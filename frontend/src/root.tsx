@@ -10,6 +10,60 @@ import "./tailwind.css";
 import "./index.css";
 import React from "react";
 import { Toaster } from "react-hot-toast";
+// Meta data function for easy updates
+
+export const meta: MetaFunction = () => [
+  { charset: "utf-8" },
+  { name: "viewport", content: "width=device-width, initial-scale=1" },
+  { name: "application-name", content: "Kooder" },
+  {
+    name: "description",
+    content:
+      "Transform your coding experience with powerful tools and seamless collaboration. Kooder agents can help developers automate tasks and boost productivity.",
+  },
+  { name: "theme-color", content: "#000000" },
+  { name: "background-color", content: "#FFFFFF" },
+  { name: "apple-mobile-web-app-capable", content: "yes" },
+  { name: "apple-mobile-web-app-status-bar-style", content: "black" },
+  { name: "apple-mobile-web-app-title", content: "Kooder" },
+  { name: "format-detection", content: "telephone=no" },
+
+  // Open Graph
+  { property: "og:type", content: "website" },
+  { property: "og:site_name", content: "Kooder" },
+  {
+    property: "og:title",
+    content: "Kooder - Simplify Coding, Amplify Results",
+  },
+  {
+    property: "og:description",
+    content:
+      "Transform your coding experience with powerful tools and seamless collaboration.",
+  },
+  { property: "og:image", content: "/kooder-1.png" },
+  { property: "og:image:width", content: "1200" },
+  { property: "og:image:height", content: "630" },
+  { property: "og:image:alt", content: "Kooder Platform Preview" },
+
+  // Twitter
+  { name: "twitter:card", content: "summary_large_image" },
+  {
+    name: "twitter:title",
+    content: "Kooder - Simplify Coding, Amplify Results",
+  },
+  {
+    name: "twitter:description",
+    content:
+      "Transform your coding experience with powerful tools and seamless collaboration.",
+  },
+  { name: "twitter:image", content: "/kooder-1.png" },
+];
+
+export const links = () => [
+  { rel: "manifest", href: "/site.webmanifest" },
+  { rel: "icon", type: "image/png", sizes: "192x192", href: "/kooder-1.png" },
+  { rel: "apple-touch-icon", href: "/kooder-1.png" },
+];
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
@@ -30,10 +84,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
-export const meta: MetaFunction = () => [
-  { title: "OpenHands" },
-  { name: "description", content: "Let's Start Building!" },
-];
 
 export default function App() {
   return <Outlet />;

@@ -6,42 +6,49 @@ import httpx
 from pydantic import SecretStr
 
 from openhands.core.logger import openhands_logger as logger
-from openhands.integrations.github.github_types import (
-    GhAuthenticationError,
-    GHUnknownException,
-    GitHubRepository,
-    GitHubUser,
+from openhands.integrations.service_types import (
+    AuthenticationError,
+    GitService,
+    Repository,
     SuggestedTask,
     TaskType,
+    UnknownException,
+    User,
 )
 from openhands.utils.import_utils import get_impl
 
 
-class GitHubService:
+class GitHubService(GitService):
     BASE_URL = 'https://api.github.com'
-    token: SecretStr = SecretStr('')
+    token: SecretStr | None = None
     refresh = False
 
     def __init__(
         self,
-        user_id: str | None = None,
-        idp_token: SecretStr | None = None,
+        user_id: str | None = None,  # GitHub user ID from Supabase metadata
+        external_auth_id: str | None = None,  # Supabase User ID
+        external_auth_token: SecretStr | None = None,  # Supabase Access Token
+        # IMPORTANT: This 'token' MUST be the provider-specific token (GitHub)
+        # extracted by SupabaseAuthMiddleware and passed via ProviderHandler.
         token: SecretStr | None = None,
         external_token_manager: bool = False,
     ):
         self.user_id = user_id
+        self.external_auth_id = external_auth_id
+        self.external_auth_token = external_auth_token
         self.external_token_manager = external_token_manager
 
         if token:
             self.token = token
+        else:
+            logger.warning(f"{self.__class__.__name__} initialized without a provider token.")
+            self.token = None
 
     async def _get_github_headers(self) -> dict:
-        """
-        Retrieve the GH Token from settings store to construct the headers
-        """
-
-        if self.user_id and not self.token:
-            self.token = await self.get_latest_token()
+        """Construct the headers using the stored provider token."""
+        if not self.token:
+            logger.error(f"{self.__class__.__name__}: Cannot make API call without a provider token.")
+            raise AuthenticationError(f'Missing {self.__class__.__name__} token')
 
         return {
             'Authorization': f'Bearer {self.token.get_secret_value()}',
@@ -51,12 +58,6 @@ class GitHubService:
     def _has_token_expired(self, status_code: int) -> bool:
         return status_code == 401
 
-    async def get_latest_token(self) -> SecretStr:
-        return self.token
-
-    async def get_latest_provider_token(self) -> SecretStr:
-        return self.token
-
     async def _fetch_data(
         self, url: str, params: dict | None = None
     ) -> tuple[Any, dict]:
@@ -65,11 +66,8 @@ class GitHubService:
                 github_headers = await self._get_github_headers()
                 response = await client.get(url, headers=github_headers, params=params)
                 if self.refresh and self._has_token_expired(response.status_code):
-                    await self.get_latest_token()
                     github_headers = await self._get_github_headers()
-                    response = await client.get(
-                        url, headers=github_headers, params=params
-                    )
+                    response = await client.get(url, headers=github_headers, params=params)
 
                 response.raise_for_status()
                 headers = {}
@@ -80,20 +78,19 @@ class GitHubService:
 
         except httpx.HTTPStatusError as e:
             if e.response.status_code == 401:
-                raise GhAuthenticationError('Invalid Github token')
-
+                raise AuthenticationError('Invalid Github token')
             logger.warning(f'Status error on GH API: {e}')
-            raise GHUnknownException('Unknown error')
+            raise UnknownException('Unknown error')
 
         except httpx.HTTPError as e:
             logger.warning(f'HTTP error on GH API: {e}')
-            raise GHUnknownException('Unknown error')
+            raise UnknownException('Unknown error')
 
-    async def get_user(self) -> GitHubUser:
+    async def get_user(self) -> User:
         url = f'{self.BASE_URL}/user'
         response, _ = await self._fetch_data(url)
 
-        return GitHubUser(
+        return User(
             id=response.get('id'),
             login=response.get('login'),
             avatar_url=response.get('avatar_url'),
@@ -104,7 +101,7 @@ class GitHubService:
 
     async def get_repositories(
         self, page: int, per_page: int, sort: str, installation_id: int | None
-    ) -> list[GitHubRepository]:
+    ) -> list[Repository]:
         params = {'page': str(page), 'per_page': str(per_page)}
         if installation_id:
             url = f'{self.BASE_URL}/user/installations/{installation_id}/repositories'
@@ -117,7 +114,7 @@ class GitHubService:
 
         next_link: str = headers.get('Link', '')
         repos = [
-            GitHubRepository(
+            Repository(
                 id=repo.get('id'),
                 full_name=repo.get('full_name'),
                 stargazers_count=repo.get('stargazers_count'),
@@ -135,7 +132,7 @@ class GitHubService:
 
     async def search_repositories(
         self, query: str, per_page: int, sort: str, order: str
-    ) -> list[GitHubRepository]:
+    ) -> list[Repository]:
         url = f'{self.BASE_URL}/search/repositories'
         params = {'q': query, 'per_page': per_page, 'sort': sort, 'order': order}
 
@@ -143,7 +140,7 @@ class GitHubService:
         repos = response.get('items', [])
 
         repos = [
-            GitHubRepository(
+            Repository(
                 id=repo.get('id'),
                 full_name=repo.get('full_name'),
                 stargazers_count=repo.get('stargazers_count'),
@@ -169,7 +166,7 @@ class GitHubService:
 
                 result = response.json()
                 if 'errors' in result:
-                    raise GHUnknownException(
+                    raise UnknownException(
                         f"GraphQL query error: {json.dumps(result['errors'])}"
                     )
 
@@ -177,23 +174,22 @@ class GitHubService:
 
         except httpx.HTTPStatusError as e:
             if e.response.status_code == 401:
-                raise GhAuthenticationError('Invalid Github token')
+                raise AuthenticationError('Invalid Github token')
 
             logger.warning(f'Status error on GH API: {e}')
-            raise GHUnknownException('Unknown error')
+            raise UnknownException('Unknown error')
 
         except httpx.HTTPError as e:
             logger.warning(f'HTTP error on GH API: {e}')
-            raise GHUnknownException('Unknown error')
+            raise UnknownException('Unknown error')
 
     async def get_suggested_tasks(self) -> list[SuggestedTask]:
-        """
-        Get suggested tasks for the authenticated user across all repositories.
+        """Get suggested tasks for the authenticated user across all repositories.
+
         Returns:
-        - PRs authored by the user
-        - Issues assigned to the user
+        - PRs authored by the user.
+        - Issues assigned to the user.
         """
-        # Get user info to use in queries
         user = await self.get_user()
         login = user.login
 
@@ -244,22 +240,16 @@ class GitHubService:
             data = response['data']['user']
             tasks: list[SuggestedTask] = []
 
-            # Process pull requests
             for pr in data['pullRequests']['nodes']:
                 repo_name = pr['repository']['nameWithOwner']
-
-                # Always add open PRs
                 task_type = TaskType.OPEN_PR
 
-                # Check for specific states
                 if pr['mergeable'] == 'CONFLICTING':
                     task_type = TaskType.MERGE_CONFLICTS
                 elif (
                     pr['commits']['nodes']
                     and pr['commits']['nodes'][0]['commit']['statusCheckRollup']
-                    and pr['commits']['nodes'][0]['commit']['statusCheckRollup'][
-                        'state'
-                    ]
+                    and pr['commits']['nodes'][0]['commit']['statusCheckRollup']['state']
                     == 'FAILURE'
                 ):
                     task_type = TaskType.FAILING_CHECKS
@@ -278,7 +268,6 @@ class GitHubService:
                     )
                 )
 
-            # Process issues
             for issue in data['issues']['nodes']:
                 repo_name = issue['repository']['nameWithOwner']
                 tasks.append(

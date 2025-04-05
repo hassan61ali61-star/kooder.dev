@@ -11,15 +11,17 @@ class S3FileStore(FileStore):
         access_key = os.getenv('AWS_ACCESS_KEY_ID')
         secret_key = os.getenv('AWS_SECRET_ACCESS_KEY')
         secure = os.getenv('AWS_S3_SECURE', 'true').lower() == 'true'
+        region = os.getenv('AWS_REGION', 'eu-west-3') 
         endpoint = self._ensure_url_scheme(secure, os.getenv('AWS_S3_ENDPOINT'))
-        if bucket_name is None:
-            bucket_name = os.environ['AWS_S3_BUCKET']
+        # if bucket_name is None:
+        bucket_name = os.environ['AWS_S3_BUCKET']
         self.bucket = bucket_name
         self.client = boto3.client(
             's3',
             aws_access_key_id=access_key,
             aws_secret_access_key=secret_key,
             endpoint_url=endpoint,
+            region_name=region,  # Add the region
             use_ssl=secure,
         )
 

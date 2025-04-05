@@ -1,3 +1,9 @@
+/* FILE STATUS: COMPLETE
+ * Path: frontend/src/hooks/query/use-user-repositories.ts
+ * Action: UPDATE
+ * Changes: [Updated useAuth import path][Changed githubTokenIsSet check to user check]
+ */
+
 import { useInfiniteQuery } from "@tanstack/react-query";
 import React from "react";
 import { retrieveGitHubUserRepositories } from "#/api/github";
@@ -5,16 +11,22 @@ import { useConfig } from "./use-config";
 import { useAuth } from "#/context/auth-context";
 
 export const useUserRepositories = () => {
-  const { githubTokenIsSet } = useAuth();
+  const { user } = useAuth();
   const { data: config } = useConfig();
+  
+  // GitHub connection check - similar to previous githubTokenIsSet
+  const isGitHubConnected = !!user && 
+    (!!user.app_metadata?.providers?.github || !!user.user_metadata?.avatar_url);
 
   const repos = useInfiniteQuery({
-    queryKey: ["repositories", githubTokenIsSet],
+    queryKey: ["repositories", isGitHubConnected],
     queryFn: async ({ pageParam }) =>
       retrieveGitHubUserRepositories(pageParam, 100),
     initialPageParam: 1,
     getNextPageParam: (lastPage) => lastPage.nextPage,
-    enabled: githubTokenIsSet && config?.APP_MODE === "oss",
+    enabled: isGitHubConnected && config?.APP_MODE === "oss",
+    staleTime: 1000 * 60 * 5, // 5 minutes
+    gcTime: 1000 * 60 * 15, // 15 minutes
   });
 
   // TODO: Once we create our custom dropdown component, we should fetch data onEndReached

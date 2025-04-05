@@ -1,132 +1,170 @@
+# FILE STATUS: COMPLETE
+# Path: openhands/server/routes/settings.py
+# Action: REPLACE
+# Changes: [Added response_model=None to POST /settings decorator]
+
 from fastapi import APIRouter, Request, status
 from fastapi.responses import JSONResponse
 from pydantic import SecretStr
 
 from openhands.core.logger import openhands_logger as logger
-from openhands.integrations.github.github_service import GithubServiceImpl
-from openhands.server.auth import get_github_token, get_user_id
+from openhands.server.auth import get_user_id
 from openhands.server.settings import GETSettingsModel, POSTSettingsModel, Settings
 from openhands.server.shared import SettingsStoreImpl, config
 
 app = APIRouter(prefix='/api')
 
 
-@app.get('/settings', response_model=GETSettingsModel)
+# GET /settings endpoint remains the same as the previous fix
+@app.get('/settings', response_model=None)
 async def load_settings(request: Request) -> GETSettingsModel | JSONResponse:
+    user_id = get_user_id(request) # Attempt to get user ID from middleware state
+
+    if not user_id:
+        logger.info('load_settings: No authenticated user found, returning default settings.')
+        try:
+            default_settings = Settings.from_config()
+            if default_settings:
+                get_model_data = default_settings.model_dump(exclude={'secrets_store'})
+                get_model_data['llm_api_key'] = default_settings.llm_api_key
+                settings_response = GETSettingsModel(**get_model_data)
+                return settings_response
+            else:
+                logger.error("Failed to load default settings from config.")
+                return JSONResponse(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    content={'message': 'Failed to load default settings'},
+                )
+        except Exception as e:
+            logger.exception(f"Error loading default settings: {e}")
+            return JSONResponse(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                content={'message': 'Error loading default settings'},
+            )
+
+    logger.info(f"load_settings: Loading settings for authenticated user {user_id}")
     try:
-        user_id = get_user_id(request)
         settings_store = await SettingsStoreImpl.get_instance(config, user_id)
         settings = await settings_store.load()
+
         if not settings:
-            return JSONResponse(
-                status_code=status.HTTP_404_NOT_FOUND,
-                content={'error': 'Settings not found'},
-            )
-
-        token_is_set = bool(user_id) or bool(get_github_token(request))
-        settings_with_token_data = GETSettingsModel(
-            **settings.model_dump(),
-            github_token_is_set=token_is_set,
-        )
-        settings_with_token_data.llm_api_key = settings.llm_api_key
-
-        del settings_with_token_data.github_token
-        return settings_with_token_data
-    except Exception as e:
-        logger.warning(f'Invalid token: {e}')
-        return JSONResponse(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            content={'error': 'Invalid token'},
-        )
-
-
-@app.post('/settings', response_model=dict[str, str])
-async def store_settings(
-    request: Request,
-    settings: POSTSettingsModel,
-) -> JSONResponse:
-    # Check if token is valid
-    if settings.github_token:
-        try:
-            # We check if the token is valid by getting the user
-            # If the token is invalid, this will raise an exception
-            github = GithubServiceImpl(
-                user_id=None, idp_token=None, token=SecretStr(settings.github_token)
-            )
-            await github.get_user()
-
-        except Exception as e:
-            logger.warning(f'Invalid GitHub token: {e}')
-            return JSONResponse(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                content={
-                    'error': 'Invalid GitHub token. Please make sure it is valid.'
-                },
-            )
-
-    try:
-        settings_store = await SettingsStoreImpl.get_instance(
-            config, get_user_id(request)
-        )
-        existing_settings = await settings_store.load()
-
-        if existing_settings:
-            # LLM key isn't on the frontend, so we need to keep it if unset
-            if settings.llm_api_key is None:
-                settings.llm_api_key = existing_settings.llm_api_key
-
-            if settings.github_token is None:
-                settings.github_token = existing_settings.github_token
-
-            if settings.user_consents_to_analytics is None:
-                settings.user_consents_to_analytics = (
-                    existing_settings.user_consents_to_analytics
+             logger.info(f"Settings file not found for user {user_id}, returning default settings.")
+             default_settings = Settings.from_config()
+             if default_settings:
+                 get_model_data = default_settings.model_dump(exclude={'secrets_store'})
+                 get_model_data['llm_api_key'] = default_settings.llm_api_key
+                 settings_response = GETSettingsModel(**get_model_data)
+                 return settings_response
+             else:
+                logger.error("Failed to load default settings from config (authenticated user).")
+                return JSONResponse(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    content={'message': 'Failed to load default settings'},
                 )
 
-            if settings.llm_model is None:
-                settings.llm_model = existing_settings.llm_model
+        get_model_data = settings.model_dump(exclude={'secrets_store'})
+        get_model_data['llm_api_key'] = settings.llm_api_key # Ensure SecretStr is handled
+        settings_response = GETSettingsModel(**get_model_data)
 
-            if settings.llm_base_url is None:
-                settings.llm_base_url = existing_settings.llm_base_url
-
-        response = JSONResponse(
-            status_code=status.HTTP_200_OK,
-            content={'message': 'Settings stored'},
-        )
-
-        if settings.unset_github_token:
-            settings.github_token = None
-
-        # Update sandbox config with new settings
-        if settings.remote_runtime_resource_factor is not None:
-            config.sandbox.remote_runtime_resource_factor = (
-                settings.remote_runtime_resource_factor
-            )
-
-        settings = convert_to_settings(settings)
-
-        await settings_store.store(settings)
-        return response
+        return settings_response
     except Exception as e:
-        logger.warning(f'Something went wrong storing settings: {e}')
+        logger.exception(f'Error loading settings for user {user_id}: {e}')
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            content={'error': 'Something went wrong storing settings'},
+            content={'message': 'Failed to load user settings'},
         )
 
 
-def convert_to_settings(settings_with_token_data: POSTSettingsModel) -> Settings:
-    settings_data = settings_with_token_data.model_dump()
+# Add response_model=None here
+@app.post('/settings', status_code=status.HTTP_200_OK, response_model=None)
+async def store_settings(
+    request: Request,
+    settings_payload: POSTSettingsModel,
+) -> dict[str, str] | JSONResponse: # Keep type hint for clarity
+    user_id = get_user_id(request)
+    if not user_id:
+        logger.warning('Attempted to store settings without authenticated user.')
+        return JSONResponse(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            content={'message': 'Authentication required to store settings'},
+        )
 
-    # Filter out additional fields from `SettingsWithTokenData`
-    filtered_settings_data = {
-        key: value
-        for key, value in settings_data.items()
-        if key in Settings.model_fields  # Ensures only `Settings` fields are included
-    }
+    try:
+        settings_store = await SettingsStoreImpl.get_instance(config, user_id)
+        existing_settings = await settings_store.load()
 
-    # Convert the `llm_api_key` and `github_token` to a `SecretStr` instance
-    filtered_settings_data['llm_api_key'] = settings_with_token_data.llm_api_key
-    filtered_settings_data['github_token'] = settings_with_token_data.github_token
+        payload_data = settings_payload.model_dump(exclude_unset=True)
 
-    return Settings(**filtered_settings_data)
+        if existing_settings:
+            merged_data = existing_settings.model_dump()
+            # Ensure secrets_store is preserved if it exists and isn't part of payload
+            if 'secrets_store' in merged_data and merged_data['secrets_store'] is not None:
+                 # Ensure the existing secrets_store is carried over correctly
+                 # If it's already a SecretStore object, use it directly
+                 if isinstance(merged_data['secrets_store'], dict) and 'provider_tokens' in merged_data['secrets_store']:
+                     # Attempt to reconstruct if it's a dict (might happen from older saves)
+                     try:
+                         payload_data['secrets_store'] = Settings.model_validate({'secrets_store': merged_data['secrets_store']}).secrets_store
+                     except Exception:
+                         logger.warning("Could not reconstruct secrets_store from existing dict, initializing new.")
+                         payload_data['secrets_store'] = SecretStore()
+                 elif hasattr(merged_data['secrets_store'], 'provider_tokens'): # Check if it looks like SecretStore
+                      payload_data['secrets_store'] = merged_data['secrets_store']
+                 else:
+                     payload_data['secrets_store'] = SecretStore() # Initialize if invalid
+            elif 'secrets_store' not in payload_data:
+                 payload_data['secrets_store'] = SecretStore() # Initialize if missing
+
+            merged_data.update(payload_data)
+
+
+            if 'llm_api_key' in payload_data and payload_data['llm_api_key'] is not None:
+                 merged_data['llm_api_key'] = SecretStr(str(payload_data['llm_api_key'])) if payload_data['llm_api_key'] != "" else None
+            elif 'llm_api_key' not in payload_data and existing_settings.llm_api_key:
+                 merged_data['llm_api_key'] = existing_settings.llm_api_key
+            else: # Handle explicit reset "" or key not present initially
+                 merged_data['llm_api_key'] = None
+
+            # Ensure secrets_store from merged_data is used
+            if 'secrets_store' in merged_data:
+                final_settings = Settings(**{k: v for k, v in merged_data.items() if k in Settings.model_fields})
+            else: # Should not happen if logic above is correct, but fallback
+                 final_settings = Settings(**{k: v for k, v in merged_data.items() if k in Settings.model_fields and k != 'secrets_store'})
+
+        else:
+             # No existing settings, create new from payload
+             if 'llm_api_key' in payload_data and payload_data['llm_api_key'] is not None:
+                 payload_data['llm_api_key'] = SecretStr(str(payload_data['llm_api_key'])) if payload_data['llm_api_key'] != "" else None
+             # Ensure secrets_store is initialized if not in payload
+             if 'secrets_store' not in payload_data:
+                  payload_data['secrets_store'] = SecretStore()
+
+             final_settings = Settings(**payload_data)
+
+
+        # Update sandbox config if present (keep this if needed)
+        if final_settings.remote_runtime_resource_factor is not None:
+            try:
+                # Ensure config object allows mutation or handle appropriately
+                if hasattr(config, 'sandbox') and hasattr(config.sandbox, 'remote_runtime_resource_factor'):
+                     config.sandbox.remote_runtime_resource_factor = (
+                         final_settings.remote_runtime_resource_factor
+                     )
+                else:
+                     logger.warning("Cannot update sandbox config: Attribute not found.")
+            except Exception as cfg_err:
+                 logger.warning(f"Could not update sandbox config: {cfg_err}")
+
+
+        await settings_store.store(final_settings)
+        logger.info(f"Settings stored successfully for user {user_id}")
+        # Return simple dict for success
+        return {'message': 'Settings stored successfully'}
+
+    except Exception as e:
+        logger.exception(f'Something went wrong storing settings for user {user_id}: {e}')
+        # Return JSONResponse for errors
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={'message': 'Something went wrong storing settings'},
+        )

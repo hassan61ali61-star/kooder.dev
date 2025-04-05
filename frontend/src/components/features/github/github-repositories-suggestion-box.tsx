@@ -1,3 +1,9 @@
+/* FILE STATUS: COMPLETE
+ * Path: frontend/src/components/features/github/github-repositories-suggestion-box.tsx
+ * Action: UPDATE
+ * Changes: [Updated user prop type to accept Supabase User][Removed gitHubAuthUrl prop][Added navigation to login page]
+ */
+
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
@@ -11,16 +17,15 @@ import { sanitizeQuery } from "#/utils/sanitize-query";
 import { useDebounce } from "#/hooks/use-debounce";
 import { BrandButton } from "../settings/brand-button";
 import GitHubLogo from "#/assets/branding/github-logo.svg?react";
+import { User } from "@supabase/supabase-js";
 
 interface GitHubRepositoriesSuggestionBoxProps {
   handleSubmit: () => void;
-  gitHubAuthUrl: string | null;
-  user: GitHubErrorReponse | GitHubUser | null;
+  user: User | null;
 }
 
 export function GitHubRepositoriesSuggestionBox({
   handleSubmit,
-  gitHubAuthUrl,
   user,
 }: GitHubRepositoriesSuggestionBoxProps) {
   const { t } = useTranslation();
@@ -41,20 +46,21 @@ export function GitHubRepositoriesSuggestionBox({
     [];
 
   const handleConnectToGitHub = () => {
-    if (gitHubAuthUrl) {
-      window.location.href = gitHubAuthUrl;
-    } else {
-      navigate("/settings");
-    }
+    // Navigate to login page instead of using GitHub auth URL
+    navigate("/login");
   };
 
+  // Check if user is authenticated with a GitHub connection
   const isLoggedIn = !!user;
+  const hasGitHubConnection = 
+    !!user?.app_metadata?.providers?.github || 
+    !!user?.user_metadata?.avatar_url;
 
   return (
     <SuggestionBox
       title={t(I18nKey.LANDING$OPEN_REPO)}
       content={
-        isLoggedIn ? (
+        isLoggedIn && hasGitHubConnection ? (
           <GitHubRepositorySelector
             onInputChange={setSearchQuery}
             onSelect={handleSubmit}
@@ -70,7 +76,9 @@ export function GitHubRepositoriesSuggestionBox({
             onClick={handleConnectToGitHub}
             startContent={<GitHubLogo width={20} height={20} />}
           >
-            {t(I18nKey.GITHUB$CONNECT)}
+            {isLoggedIn 
+              ? t(I18nKey.GITHUB$CONNECT) 
+              : t(I18nKey.CONNECT_TO_GITHUB_MODAL$CONNECT)}
           </BrandButton>
         )
       }

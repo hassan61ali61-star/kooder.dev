@@ -21,6 +21,7 @@ interface ChatInputProps {
   onImagePaste?: (files: File[]) => void;
   className?: React.HTMLAttributes<HTMLDivElement>["className"];
   buttonClassName?: React.HTMLAttributes<HTMLButtonElement>["className"];
+  buttonProps?: React.HTMLAttributes<HTMLButtonElement>;
 }
 
 export function ChatInput({
@@ -38,6 +39,7 @@ export function ChatInput({
   onImagePaste,
   className,
   buttonClassName,
+  buttonProps,
 }: ChatInputProps) {
   const { t } = useTranslation();
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
@@ -143,7 +145,11 @@ export function ChatInput({
       {showButton && (
         <div className={buttonClassName}>
           {button === "submit" && (
-            <SubmitButton isDisabled={disabled} onClick={handleSubmitMessage} />
+            <SubmitButton 
+              isDisabled={disabled} 
+              onClick={handleSubmitMessage}
+              buttonAttributes={buttonProps}
+            />
           )}
           {button === "stop" && (
             <StopButton isDisabled={disabled} onClick={onStop} />

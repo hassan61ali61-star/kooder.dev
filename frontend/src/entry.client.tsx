@@ -1,3 +1,9 @@
+/* FILE STATUS: PARTIAL
+ * Path: frontend/src/entry.client.tsx
+ * Action: UPDATE
+ * Lines: Added imports, wrapped QueryClientProvider with AuthProvider
+ * Changes: [Added AuthProvider wrapper]
+ */
 /* eslint-disable react/react-in-jsx-scope */
 /**
  * By default, Remix will handle hydrating your app on the client for you.
@@ -14,9 +20,11 @@ import "./i18n";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import store from "./store";
 import { useConfig } from "./hooks/query/use-config";
-import { AuthProvider } from "./context/auth-context";
+// diff --git a/frontend/src/entry.client.tsx b/frontend/src/entry.client.tsx
+// --- a/frontend/src/entry.client.tsx
+// +++ b/frontend/src/entry.client.tsx
+import { AuthProvider } from "./context/auth-context"; // Updated path
 import { queryClientConfig } from "./query-client-config";
-import { SettingsProvider } from "./context/settings-context";
 
 function PosthogInit() {
   const { data: config } = useConfig();
@@ -54,12 +62,11 @@ prepareApp().then(() =>
       document,
       <StrictMode>
         <Provider store={store}>
+          {/* Wrap QueryClientProvider with AuthProvider */}
           <AuthProvider>
             <QueryClientProvider client={queryClient}>
-              <SettingsProvider>
-                <HydratedRouter />
-                <PosthogInit />
-              </SettingsProvider>
+              <HydratedRouter />
+              <PosthogInit />
             </QueryClientProvider>
           </AuthProvider>
         </Provider>

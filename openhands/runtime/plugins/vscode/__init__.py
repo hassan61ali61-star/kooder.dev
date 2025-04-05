@@ -13,7 +13,8 @@ from openhands.utils.shutdown_listener import should_continue
 @dataclass
 class VSCodeRequirement(PluginRequirement):
     name: str = 'vscode'
-
+    vscode_port: int | None = None
+    vscode_connection_token: str | None = None
 
 class VSCodePlugin(Plugin):
     name: str = 'vscode'

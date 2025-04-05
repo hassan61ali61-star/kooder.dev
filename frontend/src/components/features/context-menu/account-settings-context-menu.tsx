@@ -1,3 +1,9 @@
+/* FILE STATUS: REFERENCE
+ * Path: frontend/src/components/features/context-menu/account-settings-context-menu.tsx
+ * Action: REFERENCE_ONLY
+ * Changes: [No changes needed - component already handles isLoggedIn prop correctly]
+ */
+
 import { useTranslation } from "react-i18next";
 import { ContextMenu } from "./context-menu";
 import { ContextMenuListItem } from "./context-menu-list-item";

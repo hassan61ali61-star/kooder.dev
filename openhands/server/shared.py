@@ -2,6 +2,7 @@ import os
 
 import socketio
 from dotenv import load_dotenv
+from supabase import create_client, Client
 
 from openhands.core.config import load_app_config
 from openhands.server.config.server_config import load_server_config
@@ -19,6 +20,11 @@ load_dotenv()
 config = load_app_config()
 server_config = load_server_config()
 file_store = get_file_store(config.file_store, config.file_store_path)
+
+# CHANGED: Initialize the Supabase client from environment vars (example)
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "")
+SUPABASE_SERVICE_ROLE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
+supabase_client: Client = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
 client_manager = None
 redis_host = os.environ.get('REDIS_HOST')

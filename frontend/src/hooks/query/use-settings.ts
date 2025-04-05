@@ -1,3 +1,9 @@
+/* FILE STATUS: COMPLETE
+ * Path: frontend/src/hooks/use-settings.tsx
+ * Action: UPDATE
+ * Changes: [Updated to use new Supabase auth context][Removed githubTokenIsSet dependency]
+ */
+
 import { useQuery } from "@tanstack/react-query";
 import React from "react";
 import posthog from "posthog-js";
@@ -21,33 +27,33 @@ const getSettingsQueryFn = async () => {
     ENABLE_DEFAULT_CONDENSER: apiSettings.enable_default_condenser,
     ENABLE_SOUND_NOTIFICATIONS: apiSettings.enable_sound_notifications,
     USER_CONSENTS_TO_ANALYTICS: apiSettings.user_consents_to_analytics,
+    PROVIDER_TOKENS: apiSettings.provider_tokens,
+    IS_NEW_USER: false,
   };
 };
 
 export const useSettings = () => {
-  const { setGitHubTokenIsSet, githubTokenIsSet } = useAuth();
+  const { session } = useAuth();
 
   const query = useQuery({
-    queryKey: ["settings", githubTokenIsSet],
+    queryKey: ["settings", !!session], // Depend on whether user is logged in
     queryFn: getSettingsQueryFn,
     // Only retry if the error is not a 404 because we
     // would want to show the modal immediately if the
     // settings are not found
     retry: (_, error) => error.status !== 404,
+    staleTime: 1000 * 60 * 5, // 5 minutes
+    gcTime: 1000 * 60 * 15, // 15 minutes
     meta: {
       disableToast: true,
     },
   });
 
   React.useEffect(() => {
-    if (query.data?.LLM_API_KEY) {
+    if (query.isFetched && query.data?.LLM_API_KEY) {
       posthog.capture("user_activated");
     }
-  }, [query.data?.LLM_API_KEY]);
-
-  React.useEffect(() => {
-    setGitHubTokenIsSet(!!query.data?.GITHUB_TOKEN_IS_SET);
-  }, [query.data?.GITHUB_TOKEN_IS_SET, query.isFetched]);
+  }, [query.data?.LLM_API_KEY, query.isFetched]);
 
   // We want to return the defaults if the settings aren't found so the user can still see the
   // options to make their initial save. We don't set the defaults in `initialData` above because
