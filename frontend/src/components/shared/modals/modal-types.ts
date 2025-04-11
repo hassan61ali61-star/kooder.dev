@@ -1,6 +1,6 @@
 // frontend/src/components/shared/modals/modal-types.ts
 
-import { ReactNode } from 'react';
+import { ReactNode } from "react";
 
 export interface ModalBackdropProps {
   children: ReactNode;

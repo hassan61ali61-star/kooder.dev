@@ -10,8 +10,8 @@
 // Removed: import { useLogout } from "./mutation/use-logout";
 // Removed: import { useSaveSettings } from "./mutation/use-save-settings";
 // Removed: import { useConfig } from "./query/use-config";
-import { useAuth } from '#/context/auth-context'; // Import the new auth context
-import posthog from 'posthog-js'; // Keep posthog if needed
+import { useAuth } from "#/context/auth-context"; // Import the new auth context
+import posthog from "posthog-js"; // Keep posthog if needed
 
 export const useAppLogout = () => {
   // Removed: useConfig, useLogout, useSaveSettings
@@ -23,8 +23,8 @@ export const useAppLogout = () => {
       posthog.reset(); // Reset analytics on logout
       // Optional: Add any other client-side cleanup needed after logout
     } catch (error) {
-       console.error("Logout failed:", error);
-       // Handle logout error (e.g., show a notification)
+      console.error("Logout failed:", error);
+      // Handle logout error (e.g., show a notification)
     }
     // Removed old logic for SAAS vs OSS logout and unset_github_token
   };

@@ -1,0 +1,89 @@
+<task_template>
+  <!-- Core Task Information -->
+  <task_metadata>
+    <title>[Task Title]</title>
+    <type>[ENHANCEMENT/REPLACEMENT/REFACTORING/BUGFIX/INTEGRATION]</type>
+    <priority>[HIGH/MEDIUM/LOW]</priority>
+  </task_metadata>
+
+  <!-- Detailed Task Description -->
+  <task_description>
+    [Detailed description of what needs to be implemented, fixed, or modified]
+  </task_description>
+
+  <!-- Primary Domain Classification -->
+  <primary_domain>[AUTHENTICATION/UI_COMPONENT/STATE_MANAGEMENT/API/CONFIG/etc.]</primary_domain>
+  
+  <!-- Secondary Domains -->
+  <secondary_domains>
+    <domain>[Domain1]</domain>
+    <domain>[Domain2]</domain>
+  </secondary_domains>
+
+  <!-- Domain-Specific Guidance with Conditional Logic -->
+  <domain_specific_guidance>
+    <!-- Add if_domain sections for each relevant domain -->
+    <if_domain type="[DOMAIN_TYPE]">
+      <file_patterns>
+        <pattern>[Pattern1]</pattern>
+        <pattern>[Pattern2]</pattern>
+      </file_patterns>
+      
+      <key_components>
+        <component>[Component1]</component>
+        <component>[Component2]</component>
+      </key_components>
+      
+      <integration_points>
+        <point>[IntegrationPoint1]</point>
+        <point>[IntegrationPoint2]</point>
+      </integration_points>
+    </if_domain>
+  </domain_specific_guidance>
+
+  <!-- Project Context Information -->
+  <project_context>
+    <framework>[Framework]</framework>
+    <state_management>[StateManagement]</state_management>
+    <backend_integration>[BackendIntegration]</backend_integration>
+    <conventions>
+      <file_structure>[FileStructure]</file_structure>
+      <naming_convention>[NamingConvention]</naming_convention>
+      <import_style>[ImportStyle]</import_style>
+    </conventions>
+  </project_context>
+
+  <!-- Known Starting Points -->
+  <initial_files>
+    <file path="[FilePath1]">[Description1]</file>
+    <file path="[FilePath2]">[Description2]</file>
+  </initial_files>
+
+  <!-- Specific Requirements -->
+  <requirements>
+    <requirement>[Requirement1]</requirement>
+    <requirement>[Requirement2]</requirement>
+  </requirements>
+
+  <!-- Exploration Parameters for Batch Processing -->
+  <exploration_parameters>
+    <initial_batch_size>[Number]</initial_batch_size>
+    <max_exploration_depth>[Number]</max_exploration_depth>
+    <priority_areas>
+      <area>[Area1]</area>
+      <area>[Area2]</area>
+    </priority_areas>
+    <confidence_threshold>[Number]</confidence_threshold>
+  </exploration_parameters>
+
+  <!-- Output Requirements -->
+  <output_requirements>
+    <format>[DEFAULT/CUSTOM]</format>
+    <special_annotations>
+      <annotation>[Annotation1]</annotation>
+      <annotation>[Annotation2]</annotation>
+    </special_annotations>
+  </output_requirements>
+
+  <>
+</task_template>

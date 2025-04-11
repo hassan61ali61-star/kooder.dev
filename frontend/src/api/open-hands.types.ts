@@ -1,7 +1,7 @@
 /* FILE STATUS: COMPLETE
  * Path: frontend/src/api/open-hands.types.ts
  * Action: UPDATE
- * Changes: [Added GitHubRepository interface definition]
+ * Changes: [Added GitHubRepository interface definition, Added TaskType enum and SuggestedTask interface]
  */
 import { ProjectStatus } from "#/components/features/conversation-panel/conversation-state-indicator"; // Adjust path if needed
 
@@ -81,19 +81,15 @@ export interface ResultSet<T> {
   next_page_id: string | null;
 }
 
-// Added GitHubRepository definition
+// Added GitHubRepository definition with merged adjustments
 export interface GitHubRepository {
-    id: number;
-    full_name: string; // e.g., "openai/gpt-3"
-    stargazers_count?: number;
-    html_url?: string; // URL to the repo on GitHub
-    description?: string | null;
-    // Add other fields returned by your backend's /api/github/search/repositories endpoint if needed
-    // e.g., owner: { login: string; avatar_url: string; };
-    // e.g., language: string | null;
-    // e.g., updated_at: string;
-    // The link_header field seems specific to the old /user/repos endpoint, might not be relevant for search
-    // link_header?: string | null;
+  id: number;
+  full_name: string; // e.g., "openai/gpt-3"
+  stargazers_count?: number | null; // Updated to allow null values
+  html_url?: string; // URL to the repo on GitHub (from original)
+  description?: string | null; // Description from the original definition
+  link_header?: string | null; // Added from the adjusted file (if you parse link headers client-side)
+  // Add other fields as needed, e.g., owner, language, updated_at, etc.
 }
 
 // Keep GitHubUser if needed elsewhere (e.g., for type safety if user metadata resembles this structure)
@@ -106,3 +102,22 @@ export interface GitHubUser {
   name?: string | null;
   email?: string | null;
 }
+
+// Corresponds to TaskType enum in Python
+export enum TaskType {
+  MERGE_CONFLICTS = "MERGE_CONFLICTS",
+  FAILING_CHECKS = "FAILING_CHECKS",
+  UNRESOLVED_COMMENTS = "UNRESOLVED_COMMENTS",
+  OPEN_ISSUE = "OPEN_ISSUE",
+  OPEN_PR = "OPEN_PR",
+}
+
+// Corresponds to SuggestedTask model in Python
+export interface SuggestedTask {
+  task_type: TaskType;
+  repo: string;
+  issue_number: number;
+  title: string;
+}
+
+// ... other existing types can be added here if needed ...

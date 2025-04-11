@@ -1,7 +1,7 @@
 import os
 from collections import deque
 
-import openhands.agenthub.codeact_agent.function_calling as codeact_function_calling
+import openhands.agenthub.specilized_agents.planner.function_calling as planner_function_calling
 from openhands.controller.agent import Agent
 from openhands.controller.state.state import State
 from openhands.core.config import AgentConfig
@@ -22,25 +22,10 @@ from openhands.runtime.plugins import (
 from openhands.utils.prompt import PromptManager
 
 
-class CodeActAgent(Agent):
-    VERSION = '2.2'
+class PlannerAgent(Agent):
+    VERSION = '1.0'
     """
-    The Code Act Agent is a minimalist agent.
-    The agent works by passing the model a list of action-observation pairs and prompting the model to take the next step.
-
-    ### Overview
-
-    This agent implements the CodeAct idea ([paper](https://arxiv.org/abs/2402.01030), [tweet](https://twitter.com/xingyaow_/status/1754556835703751087)) that consolidates LLM agents' **act**ions into a unified **code** action space for both *simplicity* and *performance* (see paper for more details).
-
-    The conceptual idea is illustrated below. At each turn, the agent can:
-
-    1. **Converse**: Communicate with humans in natural language to ask for clarification, confirmation, etc.
-    2. **CodeAct**: Choose to perform the task by executing code
-    - Execute any valid Linux `bash` command
-    - Execute any valid `Python` code with [an interactive Python interpreter](https://ipython.org/). This is simulated through `bash` command, see plugin system below for more details.
-
-    ![image](https://github.com/All-Hands-AI/OpenHands/assets/38853559/92b622e3-72ad-4a61-8f41-8c040b6d5fb3)
-
+    The Planner Agent is a minimalist agent.
     """
 
     sandbox_plugins: list[PluginRequirement] = [
@@ -56,7 +41,7 @@ class CodeActAgent(Agent):
         llm: LLM,
         config: AgentConfig,
     ) -> None:
-        """Initializes a new instance of the CodeActAgent class.
+        """Initializes a new instance of the PlannerAgent class.
 
         Parameters:
         - llm (LLM): The llm to be used by this agent
@@ -66,14 +51,11 @@ class CodeActAgent(Agent):
         self.reset()
 
         # Retrieve the enabled tools
-        self.tools = codeact_function_calling.get_tools(
-            codeact_enable_browsing=self.config.codeact_enable_browsing,
-            codeact_enable_jupyter=self.config.codeact_enable_jupyter,
-            codeact_enable_llm_editor=self.config.codeact_enable_llm_editor,
+        self.tools = planner_function_calling.get_tools(
             llm=self.llm,
         )
         logger.debug(
-            f"TOOLS loaded for CodeActAgent: {', '.join([tool.get('function').get('name') for tool in self.tools])}"
+            f"TOOLS loaded for PlannerAgent: {', '.join([tool.get('function').get('name') for tool in self.tools])}"
         )
         self.prompt_manager = PromptManager(
             prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts'),
@@ -86,12 +68,12 @@ class CodeActAgent(Agent):
         logger.debug(f'Using condenser: {type(self.condenser)}')
 
     def reset(self) -> None:
-        """Resets the CodeAct Agent."""
+        """Resets the Planner Agent."""
         super().reset()
         self.pending_actions.clear()
 
     def step(self, state: State) -> Action:
-        """Performs one step using the CodeAct Agent.
+        """Performs one step using the Planner Agent.
         This includes gathering info on previous steps and prompting the model to make a command to execute.
 
         Parameters:
@@ -122,7 +104,7 @@ class CodeActAgent(Agent):
         # log to litellm proxy if possible
         params['extra_body'] = {'metadata': state.to_llm_metadata(agent_name=self.name)}
         response = self.llm.completion(**params)
-        actions = codeact_function_calling.response_to_actions(response)
+        actions = planner_function_calling.response_to_actions(response)
         for action in actions:
             self.pending_actions.append(action)
         return self.pending_actions.popleft()

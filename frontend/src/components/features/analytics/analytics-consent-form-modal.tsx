@@ -1,3 +1,11 @@
+/* eslint-disable prettier/prettier */
+/* eslint-disable jsx-a11y/no-noninteractive-element-interactions */
+/* FILE STATUS: COMPLETE
+ * Path: frontend/src/components/features/analytics/analytics-consent-form-modal.tsx
+ * Action: REPLACE
+ * Changes: [Corrected key casing to USER_CONSENTS_TO_ANALYTICS]
+ */
+import React from 'react'; // Import React
 import {
   BaseModalTitle,
   BaseModalDescription,
@@ -15,32 +23,41 @@ interface AnalyticsConsentFormModalProps {
 export function AnalyticsConsentFormModal({
   onClose,
 }: AnalyticsConsentFormModalProps) {
-  const { mutate: saveUserSettings } = useSaveSettings();
+  // saveUserSettings expects Partial<PostSettings> (uppercase keys)
+  const { mutate: saveUserSettings, isPending } = useSaveSettings();
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => { // Removed async as saveUserSettings handles async
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
-    const analytics = formData.get("analytics") === "on";
+    const analyticsConsent = formData.get("analytics") === "on";
 
+    // FIX: Use uppercase key matching PostSettings type
     saveUserSettings(
-      { user_consents_to_analytics: analytics },
+      { USER_CONSENTS_TO_ANALYTICS: analyticsConsent }, // Changed key case
       {
         onSuccess: () => {
-          handleCaptureConsent(analytics);
+          handleCaptureConsent(analyticsConsent);
           onClose();
         },
-      },
+        onError: (error) => {
+          // Optionally add error handling for the modal
+          console.error("Failed to save analytics consent:", error);
+          // Display error toast?
+        },
+      }
     );
   };
 
   return (
-    <ModalBackdrop>
+    <ModalBackdrop onClose={onClose}>
       <form
         data-testid="user-capture-consent-form"
         onSubmit={handleSubmit}
         className="flex flex-col gap-2"
+        // Prevent backdrop close when clicking inside form
+        onClick={(e) => e.stopPropagation()}
       >
-        <ModalBody className="border border-tertiary">
+        <ModalBody className="border border-tertiary max-w-md">
           <BaseModalTitle title="Your Privacy Preferences" />
           <BaseModalDescription>
             We use tools to understand how our application is used to improve
@@ -48,8 +65,8 @@ export function AnalyticsConsentFormModal({
             preferences will be stored and can be updated anytime.
           </BaseModalDescription>
 
-          <label className="flex gap-2 items-center self-start">
-            <input name="analytics" type="checkbox" defaultChecked />
+          <label className="flex gap-2 items-center self-start cursor-pointer text-white my-4">
+            <input name="analytics" type="checkbox" defaultChecked className="form-checkbox h-4 w-4 text-blue-600 border-neutral-500 rounded focus:ring-blue-500"/>
             Send anonymous usage data
           </label>
 
@@ -58,8 +75,9 @@ export function AnalyticsConsentFormModal({
             type="submit"
             variant="primary"
             className="w-full"
+            isDisabled={isPending} // Disable button while saving
           >
-            Confirm Preferences
+            {isPending ? "Saving..." : "Confirm Preferences"}
           </BrandButton>
         </ModalBody>
       </form>

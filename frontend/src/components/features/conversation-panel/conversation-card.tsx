@@ -172,13 +172,13 @@ export function ConversationCard({
             <ConversationStateIndicator status={status} />
             {hasContextMenu && (
               <div className="pl-2">
-              <EllipsisButton
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  setContextMenuVisible((prev) => !prev);
-                }}
-              />
+                <EllipsisButton
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setContextMenuVisible((prev) => !prev);
+                  }}
+                />
               </div>
             )}
             <div className="relative">
@@ -192,7 +192,7 @@ export function ConversationCard({
                       ? handleDownloadViaVSCode
                       : undefined
                   }
-                  onDisplayCost={showOptions ? handleDisplayCost : undefined}                  
+                  onDisplayCost={showOptions ? handleDisplayCost : undefined}
                   position={variant === "compact" ? "top" : "bottom"}
                 />
               )}

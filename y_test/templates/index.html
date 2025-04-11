@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supabase Auth & Token Extractor</title>
+    <!-- Import Supabase JS library -->
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .container {
+            background-color: #f9f9f9;
+            border-radius: 8px;
+            padding: 30px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        button {
+            background-color: #333;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            margin: 10px 5px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .error {
+            color: #721c24;
+            background-color: #f8d7da;
+            padding: 10px;
+            border-radius: 4px;
+            margin-top: 10px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Supabase Auth & Token Extractor</h1>
+        <p>This app helps determine if GitHub/GitLab provider tokens can be retrieved from Supabase.</p>
+        
+        <div id="auth-buttons">
+            <button id="github-button">Sign in with GitHub</button>
+            <button id="gitlab-button">Sign in with GitLab</button>
+        </div>
+        
+        <div id="loading" style="display:none;">
+            <p>Authenticating...</p>
+        </div>
+        
+        <div id="error-message" class="error"></div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Create Supabase client
+            var supabaseClient = null;
+            try {
+                supabaseClient = supabase.createClient(
+                    "{{ supabase_url }}", 
+                    "{{ supabase_anon_key }}"
+                );
+                console.log("Supabase client initialized successfully");
+            } catch (err) {
+                console.error("Failed to initialize Supabase client:", err);
+                document.getElementById('error-message').textContent = "Failed to initialize Supabase: " + err.message;
+                document.getElementById('error-message').style.display = "block";
+            }
+            
+            // GitHub login
+            document.getElementById('github-button').addEventListener('click', async function() {
+                if (!supabaseClient) {
+                    document.getElementById('error-message').textContent = "Supabase client not initialized";
+                    document.getElementById('error-message').style.display = "block";
+                    return;
+                }
+                
+                try {
+                    document.getElementById('loading').style.display = "block";
+                    document.getElementById('auth-buttons').style.display = "none";
+                    
+                    const { data, error } = await supabaseClient.auth.signInWithOAuth({
+                        provider: 'github',
+                        options: {
+                            redirectTo: '{{ app_url }}/auth-callback'
+                        }
+                    });
+                    
+                    if (error) throw error;
+                } catch (error) {
+                    console.error('Login error:', error);
+                    document.getElementById('error-message').textContent = error.message || "Authentication failed";
+                    document.getElementById('error-message').style.display = "block";
+                    document.getElementById('loading').style.display = "none";
+                    document.getElementById('auth-buttons').style.display = "block";
+                }
+            });
+            
+            // GitLab login
+            document.getElementById('gitlab-button').addEventListener('click', async function() {
+                if (!supabaseClient) {
+                    document.getElementById('error-message').textContent = "Supabase client not initialized";
+                    document.getElementById('error-message').style.display = "block";
+                    return;
+                }
+                
+                try {
+                    document.getElementById('loading').style.display = "block";
+                    document.getElementById('auth-buttons').style.display = "none";
+                    
+                    const { data, error } = await supabaseClient.auth.signInWithOAuth({
+                        provider: 'gitlab',
+                        options: {
+                            redirectTo: '{{ app_url }}/auth-callback'
+                        }
+                    });
+                    
+                    if (error) throw error;
+                } catch (error) {
+                    console.error('Login error:', error);
+                    document.getElementById('error-message').textContent = error.message || "Authentication failed";
+                    document.getElementById('error-message').style.display = "block";
+                    document.getElementById('loading').style.display = "none";
+                    document.getElementById('auth-buttons').style.display = "block";
+                }
+            });
+            
+            // Check for existing session
+            async function checkSession() {
+                if (!supabaseClient) return;
+                
+                try {
+                    const { data, error } = await supabaseClient.auth.getSession();
+                    if (error) throw error;
+                    
+                    if (data && data.session) {
+                        console.log("User is already authenticated");
+                        const userData = {
+                            user_id: data.session.user.id,
+                            access_token: data.session.access_token,
+                            user_info: data.session.user
+                        };
+                        
+                        const response = await fetch('/api/set-session', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(userData)
+                        });
+                        
+                        if (response.ok) {
+                            window.location.href = '/dashboard';
+                        }
+                    }
+                } catch (err) {
+                    console.error("Session check error:", err);
+                }
+            }
+            
+            // Run session check
+            checkSession();
+        });
+    </script>
+</body>
+</html>

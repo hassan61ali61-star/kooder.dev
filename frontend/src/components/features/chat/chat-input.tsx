@@ -145,8 +145,8 @@ export function ChatInput({
       {showButton && (
         <div className={buttonClassName}>
           {button === "submit" && (
-            <SubmitButton 
-              isDisabled={disabled} 
+            <SubmitButton
+              isDisabled={disabled}
               onClick={handleSubmitMessage}
               buttonAttributes={buttonProps}
             />

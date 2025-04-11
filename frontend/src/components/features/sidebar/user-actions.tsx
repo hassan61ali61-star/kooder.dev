@@ -1,18 +1,17 @@
 /* FILE STATUS: PARTIAL
  * Path: frontend/src/components/features/sidebar/user-actions.tsx
  * Action: UPDATE
- * Lines: No structural code change, but relies on props from updated Sidebar
- * Changes: [Relies on Supabase user data passed via props]
+ * Changes: [Accept updated user prop, use new onLogout signature]
  */
 import React from "react";
 import { UserAvatar } from "./user-avatar";
 import { AccountSettingsContextMenu } from "../context-menu/account-settings-context-menu";
 
 interface UserActionsProps {
-  onLogout: () => void;
-  // Prop 'user' now receives data derived from Supabase user object
-  user?: { avatar_url?: string }; // Make avatar_url optional as it might not exist
-  isLoading?: boolean;
+  // Update user prop shape based on what Sidebar provides
+  user?: { avatar_url?: string; name?: string };
+  onLogout: () => Promise<void> | void; // Logout handler might be async now
+  isLoading?: boolean; // Pass loading state for avatar
 }
 
 export function UserActions({ onLogout, user, isLoading }: UserActionsProps) {
@@ -27,25 +26,31 @@ export function UserActions({ onLogout, user, isLoading }: UserActionsProps) {
     setAccountContextMenuIsVisible(false);
   };
 
-  const handleLogout = () => {
-    onLogout(); // Trigger the logout function passed from Sidebar
-    closeAccountMenu();
+  // handleLogout now directly calls the passed onLogout (which is Supabase signOut)
+  const handleLogout = async () => {
+    closeAccountMenu(); // Close menu first
+    try {
+      await onLogout(); // Call the async signOut
+    } catch (error) {
+      // Error handling is likely done within the Sidebar's handleLogout
+      console.error("UserActions: Logout failed", error);
+    }
   };
 
   return (
     <div data-testid="user-actions" className="w-8 h-8 relative">
-       {/* Pass potentially undefined avatar_url */}
       <UserAvatar
+        // Pass avatarUrl and potentially name for tooltip/alt text
         avatarUrl={user?.avatar_url}
+        name={user?.name}
         onClick={toggleAccountMenu}
         isLoading={isLoading}
       />
 
       {accountContextMenuIsVisible && (
         <AccountSettingsContextMenu
-          // Determine login status based on presence of user prop (derived from Supabase user)
-          isLoggedIn={!!user}
-          onLogout={handleLogout}
+          isLoggedIn={!!user} // Context menu depends on user presence
+          onLogout={handleLogout} // Pass the wrapped logout handler
           onClose={closeAccountMenu}
         />
       )}

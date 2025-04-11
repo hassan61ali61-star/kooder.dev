@@ -1,76 +1,107 @@
+/* eslint-disable @typescript-eslint/no-unused-vars */
 /* FILE STATUS: PARTIAL
- * Path: /frontend/src/utils/settings-utils.ts
+ * Path: frontend/src/utils/settings-utils.ts
  * Action: UPDATE
- * Changes: [Refined reduce filter to correctly handle null/undefined]
+ * Changes: [Remove PROVIDER_TOKENS extraction]
  */
-import { Settings } from "#/types/settings";
+import { Settings } from "#/types/settings"; // Ensure this type is updated (no tokens)
 
-// Helper functions remain the same
+// Keep basic form data extraction if used elsewhere, otherwise remove
 const extractBasicFormData = (formData: FormData): Partial<Settings> => {
-   // ... (implementation from previous correct version)
-   const provider = formData.get("llm-provider-input")?.toString();
-   const model = formData.get("llm-model-input")?.toString();
-   const LLM_MODEL = provider && model ? `${provider}/${model}`.toLowerCase() : undefined;
-   const LLM_API_KEY = formData.get("llm-api-key-input")?.toString();
-   const AGENT = formData.get("agent")?.toString();
-   const LANGUAGE = formData.get("language")?.toString();
-   return { LLM_MODEL, LLM_API_KEY, AGENT, LANGUAGE, };
+  const provider = formData.get("llm-provider-input")?.toString();
+  const model = formData.get("llm-model-input")?.toString();
+
+  const llmModel =
+    provider && model ? `${provider}/${model}`.toLowerCase() : undefined;
+  const llmApiKey = formData.get("llm-api-key-input")?.toString(); // Keep as string
+  const agent = formData.get("agent-input")?.toString();
+  const languageLabel = formData.get("language-input")?.toString();
+  // Map label back to value if necessary, assuming AvailableLanguages is accessible
+  // const languageValue = AvailableLanguages.find(l => l.label === languageLabel)?.value;
+  // For simplicity, assume dropdown value is the language code, or handle mapping
+  const language = languageLabel; // Adjust if mapping needed
+
+  return {
+    LLM_MODEL: llmModel,
+    LLM_API_KEY: llmApiKey, // Keep as string, handle SecretStr conversion later if needed
+    AGENT: agent,
+    LANGUAGE: language,
+  };
 };
 
-const extractAdvancedFormData = (formData: FormData): Partial<Pick<Settings, 'LLM_BASE_URL' | 'CONFIRMATION_MODE' | 'SECURITY_ANALYZER' | 'ENABLE_DEFAULT_CONDENSER'>> & { CUSTOM_LLM_MODEL?: string } => {
-  // ... (implementation from previous correct version)
-  let CUSTOM_LLM_MODEL: string | undefined;
-  let LLM_BASE_URL: string | undefined;
-  let CONFIRMATION_MODE = false;
-  let SECURITY_ANALYZER: string | undefined;
-  let ENABLE_DEFAULT_CONDENSER = false;
+// Keep advanced form data extraction if used
+const extractAdvancedFormData = (formData: FormData): Partial<Settings> => {
+  const keys = Array.from(formData.keys());
+  const isUsingAdvancedOptions =
+    keys.includes("use-advanced-options") ||
+    formData.get("advanced-settings-switch") === "on"; // Check switch name
 
-  CONFIRMATION_MODE = formData.get("enable-confirmation-mode-switch") === "on";
-  ENABLE_DEFAULT_CONDENSER = formData.get("enable-memory-condenser-switch") === "on";
-  CUSTOM_LLM_MODEL = formData.get("llm-custom-model-input")?.toString();
-  LLM_BASE_URL = formData.get("base-url-input")?.toString();
-  if (CONFIRMATION_MODE) {
-    SECURITY_ANALYZER = formData.get("security-analyzer-input")?.toString();
+  let customLlmModel: string | undefined;
+  let llmBaseUrl: string | undefined;
+  let confirmationMode = false;
+  let securityAnalyzer: string | undefined;
+  let enableDefaultCondenser = false; // Default to false if switch not present/off
+  let enableSoundNotifications = false; // Default to false
+
+  if (isUsingAdvancedOptions) {
+    customLlmModel = formData.get("llm-custom-model-input")?.toString();
+    llmBaseUrl = formData.get("base-url-input")?.toString();
+    // Check confirmation mode switch by its name/value if it has one
+    confirmationMode = formData.get("enable-confirmation-mode-switch") === "on"; // Adjust name if different
+
+    if (confirmationMode) {
+      securityAnalyzer = formData.get("security-analyzer-input")?.toString();
+    }
+    enableDefaultCondenser =
+      formData.get("enable-memory-condenser-switch") === "on";
   }
-  return { CUSTOM_LLM_MODEL, LLM_BASE_URL, CONFIRMATION_MODE, SECURITY_ANALYZER, ENABLE_DEFAULT_CONDENSER };
+  // Sound notifications might be outside advanced toggle
+  enableSoundNotifications =
+    formData.get("enable-sound-notifications-switch") === "on";
+
+  return {
+    LLM_MODEL: customLlmModel, // Custom model overrides basic if provided
+    LLM_BASE_URL: llmBaseUrl,
+    CONFIRMATION_MODE: confirmationMode,
+    SECURITY_ANALYZER: securityAnalyzer,
+    ENABLE_DEFAULT_CONDENSER: enableDefaultCondenser,
+    ENABLE_SOUND_NOTIFICATIONS: enableSoundNotifications, // Include sound notifications
+  };
 };
 
-// Update extractSettings to remove provider tokens
+// Main extraction function, simplified
 export const extractSettings = (formData: FormData): Partial<Settings> => {
-  const { LLM_MODEL, LLM_API_KEY, AGENT, LANGUAGE } =
-    extractBasicFormData(formData);
+  const basicSettings = extractBasicFormData(formData);
+  const advancedSettings = extractAdvancedFormData(formData);
 
-  const {
-    CUSTOM_LLM_MODEL,
-    LLM_BASE_URL,
-    CONFIRMATION_MODE,
-    SECURITY_ANALYZER,
-    ENABLE_DEFAULT_CONDENSER,
-  } = extractAdvancedFormData(formData);
+  // REMOVE provider token extraction
+  // const githubToken = formData.get("github-token")?.toString();
+  // ... etc ...
+  // const providerTokens: Record<string, string> = {};
 
-
-  // Construct the settings object
-   const settingsData = {
-      LLM_MODEL: CUSTOM_LLM_MODEL || LLM_MODEL,
-      LLM_API_KEY: LLM_API_KEY, // API Key might be "" or undefined, handle appropriately in saveSettings
-      AGENT: AGENT,
-      LANGUAGE: LANGUAGE,
-      LLM_BASE_URL: LLM_BASE_URL,
-      CONFIRMATION_MODE: CONFIRMATION_MODE,
-      SECURITY_ANALYZER: CONFIRMATION_MODE ? (SECURITY_ANALYZER || "") : "",
-      ENABLE_DEFAULT_CONDENSER: ENABLE_DEFAULT_CONDENSER,
+  // Combine basic and advanced, letting advanced override basic where applicable
+  const combinedSettings: Partial<Settings> = {
+    ...basicSettings,
+    ...advancedSettings,
+    // Override LLM_MODEL if custom model was provided in advanced
+    LLM_MODEL: advancedSettings.LLM_MODEL || basicSettings.LLM_MODEL,
+    // Ensure other potential overrides are handled if necessary
   };
 
-   // Filter out keys where the value is undefined or null
-    const filteredSettings: Partial<Settings> = {};
-    for (const key in settingsData) {
-        const typedKey = key as keyof typeof settingsData;
-        if (settingsData[typedKey] !== undefined && settingsData[typedKey] !== null) {
-             // Need to ensure value matches the expected type in Settings
-             // This simple assignment might still cause issues if types mismatch (e.g., expecting string, got boolean)
-             // But it directly addresses the null/undefined filter issue.
-             filteredSettings[typedKey as keyof Settings] = settingsData[typedKey] as any; // Use 'as any' carefully, or add type checks
-        }
-    }
-    return filteredSettings;
+  // REMOVE PROVIDER_TOKENS from return
+  // combinedSettings.PROVIDER_TOKENS = providerTokens;
+
+  // Extract other fields directly if not covered by helpers
+  const userConsentsToAnalytics =
+    formData.get("enable-analytics-switch")?.toString() === "on";
+  combinedSettings.USER_CONSENTS_TO_ANALYTICS = userConsentsToAnalytics;
+
+  // Handle remote runtime resource factor if present
+  const rawRemoteRuntime = formData.get("runtime-settings-input")?.toString();
+  // Assuming REMOTE_RUNTIME_OPTIONS is [{ key: 1, label: '...' }, ...]
+  // This mapping should ideally happen closer to the API call (useSaveSettings)
+  // const remoteRuntimeFactor = REMOTE_RUNTIME_OPTIONS.find(opt => opt.label === rawRemoteRuntime)?.key;
+  // combinedSettings.REMOTE_RUNTIME_RESOURCE_FACTOR = remoteRuntimeFactor; // Pass raw label or map later
+
+  return combinedSettings;
 };

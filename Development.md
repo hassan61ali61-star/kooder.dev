@@ -1,128 +1,257 @@
-# Development Guide
-This guide is for people working on OpenHands and editing the source code.
-If you wish to contribute your changes, check out the [CONTRIBUTING.md](https://github.com/All-Hands-AI/OpenHands/blob/main/CONTRIBUTING.md) on how to clone and setup the project initially before moving on.
-Otherwise, you can clone the OpenHands project directly.
+There are errors that I got when I tried to apply your adjustments and to solve these files I'll give you their errors and other files that could help you in adjustments to look at them.
 
-## Start the Server for Development
-### 1. Requirements
-* Linux, Mac OS, or [WSL on Windows](https://learn.microsoft.com/en-us/windows/wsl/install)  [Ubuntu >= 22.04]
-* [Docker](https://docs.docker.com/engine/install/) (For those on MacOS, make sure to allow the default Docker socket to be used from advanced settings!)
-* [Python](https://www.python.org/downloads/) = 3.12
-* [NodeJS](https://nodejs.org/en/download/package-manager) >= 20.x
-* [Poetry](https://python-poetry.org/docs/#installing-with-the-official-installer) >= 1.8
-* OS-specific dependencies:
-  - Ubuntu: build-essential => `sudo apt-get install build-essential`
-  - WSL: netcat => `sudo apt-get install netcat`
 
-Make sure you have all these dependencies installed before moving on to `make build`.
 
-#### Develop without sudo access
-If you want to develop without system admin/sudo access to upgrade/install `Python` and/or `NodeJs`, you can use `conda` or `mamba` to manage the packages for you:
+# First:-
+## Errors:-
+'''
+[{
+	"resource": "/c:/Users/mahmo/AI_Projects/Kooder/frontend/src/hooks/query/use-settings.ts",
+	"owner": "typescript",
+	"code": "2459",
+	"severity": 8,
+	"message": "Module '\"#/services/settings\"' declares 'Settings' locally, but it is not exported.",
+	"source": "ts",
+	"startLineNumber": 13,
+	"startColumn": 28,
+	"endLineNumber": 13,
+	"endColumn": 36,
+	"relatedInformation": [
+		{
+			"startLineNumber": 1,
+			"startColumn": 10,
+			"endLineNumber": 1,
+			"endColumn": 18,
+			"message": "'Settings' is declared here.",
+			"resource": "/c:/Users/mahmo/AI_Projects/Kooder/frontend/src/services/settings.ts"
+		}
+	]
+},{
+	"resource": "/c:/Users/mahmo/AI_Projects/Kooder/frontend/src/hooks/query/use-settings.ts",
+	"owner": "typescript",
+	"code": "2339",
+	"severity": 8,
+	"message": "Property 'IS_NEW_USER' does not exist on type 'ApiSettings'.",
+	"source": "ts",
+	"startLineNumber": 43,
+	"startColumn": 30,
+	"endLineNumber": 43,
+	"endColumn": 41
+}]
+'''
+## Context(files that related to the problem):-
+frontend/src/hooks/query/use-settings.ts:-
+'''
+/* eslint-disable @typescript-eslint/no-explicit-any */
+/* eslint-disable no-console */
+/* FILE STATUS: PARTIAL
+ * Path: frontend/src/hooks/query/use-settings.ts
+ * Action: UPDATE
+ * Changes: [Remove githubTokenIsSet dependency and related effect]
+ */
+import { useQuery, useQueryClient } from "@tanstack/react-query"; // Added useQueryClient
+import React from "react";
+import posthog from "posthog-js";
+import OpenHands from "#/api/open-hands";
+// REMOVE: import { useAuth } from "#/context/auth-context"; // No longer needed for token set state
+import { DEFAULT_SETTINGS, Settings } from "#/services/settings"; // Import frontend Settings type
+import { ApiSettings } from "#/types/settings"; // Import API settings type
 
-```bash
-# Download and install Mamba (a faster version of conda)
-curl -L -O "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-$(uname)-$(uname -m).sh"
-bash Miniforge3-$(uname)-$(uname -m).sh
+// Map API response to frontend Settings type
+const mapApiSettingsToFrontend = (apiSettings: ApiSettings): Settings =>
+  // Ensure all fields from Settings are mapped, using defaults if API is missing them
+  ({
+    LLM_MODEL: apiSettings.llm_model ?? DEFAULT_SETTINGS.LLM_MODEL,
+    LLM_BASE_URL: apiSettings.llm_base_url ?? DEFAULT_SETTINGS.LLM_BASE_URL,
+    AGENT: apiSettings.agent ?? DEFAULT_SETTINGS.AGENT,
+    LANGUAGE: apiSettings.language ?? DEFAULT_SETTINGS.LANGUAGE,
+    CONFIRMATION_MODE:
+      apiSettings.confirmation_mode ?? DEFAULT_SETTINGS.CONFIRMATION_MODE,
+    SECURITY_ANALYZER:
+      apiSettings.security_analyzer ?? DEFAULT_SETTINGS.SECURITY_ANALYZER,
+    LLM_API_KEY: apiSettings.llm_api_key ?? DEFAULT_SETTINGS.LLM_API_KEY, // API returns masked or null
+    REMOTE_RUNTIME_RESOURCE_FACTOR:
+      apiSettings.remote_runtime_resource_factor ??
+      DEFAULT_SETTINGS.REMOTE_RUNTIME_RESOURCE_FACTOR,
+    // REMOVE: GITHUB_TOKEN_IS_SET: apiSettings.github_token_is_set ?? false, // Removed field
+    ENABLE_DEFAULT_CONDENSER:
+      apiSettings.enable_default_condenser ??
+      DEFAULT_SETTINGS.ENABLE_DEFAULT_CONDENSER,
+    ENABLE_SOUND_NOTIFICATIONS:
+      apiSettings.enable_sound_notifications ??
+      DEFAULT_SETTINGS.ENABLE_SOUND_NOTIFICATIONS,
+    USER_CONSENTS_TO_ANALYTICS:
+      apiSettings.user_consents_to_analytics ??
+      DEFAULT_SETTINGS.USER_CONSENTS_TO_ANALYTICS,
+    PROVIDER_TOKENS: {}, // Tokens are not managed here anymore
+    IS_NEW_USER: apiSettings.IS_NEW_USER ?? false, // Map IS_NEW_USER if present in ApiSettings
+    // Map other fields if necessary
+  });
+const getSettingsQueryFn = async (): Promise<Settings | null> => {
+  try {
+    const apiSettings = await OpenHands.getSettings();
+    // Return null if API returns null/empty (e.g., 404 handled by API client)
+    if (!apiSettings) return null;
+    return mapApiSettingsToFrontend(apiSettings);
+  } catch (error: any) {
+    // Handle 404 specifically - indicates no settings saved yet
+    if (error.response?.status === 404 || error.message?.includes("404")) {
+      console.log("Settings not found (404), returning null.");
+      return null; // Return null to indicate no settings exist
+    }
+    // Re-throw other errors
+    console.error("Error fetching settings:", error);
+    throw error;
+  }
+};
 
-# Install Python 3.12, nodejs, and poetry
-mamba install python=3.12
-mamba install conda-forge::nodejs
-mamba install conda-forge::poetry
-```
+export const useSettings = () => {
+  // REMOVE old auth context usage
+  // const { setGitHubTokenIsSet, githubTokenIsSet } = useAuth();
+  const queryClient = useQueryClient();
 
-### 2. Build and Setup The Environment
-Begin by building the project which includes setting up the environment and installing dependencies. This step ensures that OpenHands is ready to run on your system:
+  const query = useQuery<Settings | null, Error>({
+    // Expect Settings or null
+    queryKey: ["settings"], // Query key should not depend on auth state handled by interceptor
+    queryFn: getSettingsQueryFn,
+    enabled: !!queryClient.getQueryData(["user"]), // Only enable if user is likely authenticated (check depends on how you manage user state in react-query) - OR rely on axios interceptor to prevent call
+    // Keep staleTime and gcTime
+    staleTime: 1000 * 60 * 5, // 5 minutes
+    gcTime: 1000 * 60 * 15, // 15 minutes
+    // Retry might be okay, but 404 is not an error to retry
+    retry: (failureCount, error) => {
+      // Don't retry on 404 or auth errors (401/403)
+      if (
+        error.message?.includes("404") ||
+        error.message?.includes("401") ||
+        error.message?.includes("403")
+      ) {
+        return false;
+      }
+      return failureCount < 3; // Retry other errors up to 3 times
+    },
+    meta: {
+      // Keep if needed
+      disableToast: true,
+    },
+  });
 
-```bash
-make build
-```
+  // Effect for posthog - keep if needed
+  React.useEffect(() => {
+    // Ensure data exists and LLM_API_KEY check is valid (it's masked now)
+    // Maybe capture event based on settings presence instead?
+    if (
+      query.isSuccess &&
+      query.data /* && query.data.LLM_API_KEY === '**********' */
+    ) {
+      // Check if settings are not default?
+      const settingsAreSet =
+        query.data.LLM_MODEL !== DEFAULT_SETTINGS.LLM_MODEL; // Example check
+      if (settingsAreSet) {
+        posthog.capture("user_settings_configured"); // Example event
+      }
+    }
+  }, [query.data, query.isSuccess]);
 
-### 3. Configuring the Language Model
-OpenHands supports a diverse array of Language Models (LMs) through the powerful [litellm](https://docs.litellm.ai) library.
-By default, we've chosen Claude Sonnet 3.5 as our go-to model, but the world is your oyster! You can unleash the
-potential of any other LM that piques your interest.
+  // REMOVE effect that sets githubTokenIsSet in old auth context
+  // React.useEffect(() => {
+  //   if (query.isFetched) setGitHubTokenIsSet(!!query.data?.GITHUB_TOKEN_IS_SET);
+  // }, [query.data?.GITHUB_TOKEN_IS_SET, query.isFetched]);
 
-To configure the LM of your choice, run:
+  // Handle case where query returns null (due to 404) by providing defaults
+  // This ensures the UI has values to work with even on first load
+  const effectiveSettings = query.data ?? DEFAULT_SETTINGS;
 
-   ```bash
-   make setup-config
-   ```
+  return {
+    ...query,
+    data: effectiveSettings, // Always return settings (fetched or default)
+    // Add flag to indicate if settings were actually fetched vs using defaults
+    isDefault: query.data === null && !query.isLoading && !query.isError,
+  };
+};
 
-   This command will prompt you to enter the LLM API key, model name, and other variables ensuring that OpenHands is tailored to your specific needs. Note that the model name will apply only when you run headless. If you use the UI, please set the model in the UI.
+'''
+frontend\src\services\settings.ts:-
+'''
+import { Settings } from "#/types/settings";
 
-   Note: If you have previously run OpenHands using the docker command, you may have already set some environmental variables in your terminal. The final configurations are set from highest to lowest priority:
-   Environment variables > config.toml variables > default variables
+export const LATEST_SETTINGS_VERSION = 5;
 
-**Note on Alternative Models:**
-See [our documentation](https://docs.all-hands.dev/modules/usage/llms) for recommended models.
+export const DEFAULT_SETTINGS: Settings = {
+  LLM_MODEL: "anthropic/claude-3-5-sonnet-20241022",
+  LLM_BASE_URL: "",
+  AGENT: "CodeActAgent",
+  LANGUAGE: "en",
+  LLM_API_KEY: null,
+  CONFIRMATION_MODE: false,
+  SECURITY_ANALYZER: "",
+  REMOTE_RUNTIME_RESOURCE_FACTOR: 1,
+  GITHUB_TOKEN_IS_SET: false,
+  ENABLE_DEFAULT_CONDENSER: true,
+  ENABLE_SOUND_NOTIFICATIONS: false,
+  USER_CONSENTS_TO_ANALYTICS: false,
+  PROVIDER_TOKENS: {
+    github: "",
+    gitlab: "",
+  },
+  IS_NEW_USER: true,
+};
 
-### 4. Running the application
-#### Option A: Run the Full Application
-Once the setup is complete, this command starts both the backend and frontend servers, allowing you to interact with OpenHands:
-```bash
-make run
-```
+/**
+ * Get the default settings
+ */
+export const getDefaultSettings = (): Settings => DEFAULT_SETTINGS;
 
-#### Option B: Individual Server Startup
-- **Start the Backend Server:** If you prefer, you can start the backend server independently to focus on backend-related tasks or configurations.
-    ```bash
-    make start-backend
-    ```
+'''
+frontend\src\types\settings.ts:-
+'''
+export type Provider = "github" | "gitlab";
 
-- **Start the Frontend Server:** Similarly, you can start the frontend server on its own to work on frontend-related components or interface enhancements.
-    ```bash
-    make start-frontend
-    ```
+export type Settings = {
+  LLM_MODEL: string;
+  LLM_BASE_URL: string;
+  AGENT: string;
+  LANGUAGE: string;
+  LLM_API_KEY: string | null;
+  CONFIRMATION_MODE: boolean;
+  SECURITY_ANALYZER: string;
+  REMOTE_RUNTIME_RESOURCE_FACTOR: number | null;
+  GITHUB_TOKEN_IS_SET: boolean;
+  ENABLE_DEFAULT_CONDENSER: boolean;
+  ENABLE_SOUND_NOTIFICATIONS: boolean;
+  USER_CONSENTS_TO_ANALYTICS: boolean | null;
+  PROVIDER_TOKENS: Record<Provider, string>;
+  IS_NEW_USER?: boolean;
+};
 
-### 6. LLM Debugging
-If you encounter any issues with the Language Model (LM) or you're simply curious, export DEBUG=1 in the environment and restart the backend.
-OpenHands will log the prompts and responses in the logs/llm/CURRENT_DATE directory, allowing you to identify the causes.
+export type ApiSettings = {
+  llm_model: string;
+  llm_base_url: string;
+  agent: string;
+  language: string;
+  llm_api_key: string | null;
+  confirmation_mode: boolean;
+  security_analyzer: string;
+  remote_runtime_resource_factor: number | null;
+  github_token_is_set: boolean;
+  enable_default_condenser: boolean;
+  enable_sound_notifications: boolean;
+  user_consents_to_analytics: boolean | null;
+  provider_tokens: Record<Provider, string>;
+};
 
-### 7. Help
-Need help or info on available targets and commands? Use the help command for all the guidance you need with OpenHands.
-```bash
-make help
- ```
+export type PostSettings = Settings & {
+  provider_tokens: Record<Provider, string>;
+  unset_github_token: boolean;
+  user_consents_to_analytics: boolean | null;
+};
 
-### 8. Testing
-To run tests, refer to the following:
-#### Unit tests
+export type PostApiSettings = ApiSettings & {
+  provider_tokens: Record<Provider, string>;
+  unset_github_token: boolean;
+  user_consents_to_analytics: boolean | null;
+};
 
-```bash
-poetry run pytest ./tests/unit/test_*.py
-```
+'''
 
-### 9. Add or update dependency
-1. Add your dependency in `pyproject.toml` or use `poetry add xxx`.
-2. Update the poetry.lock file via `poetry lock --no-update`.
 
-### 9. Use existing Docker image
-To reduce build time (e.g., if no changes were made to the client-runtime component), you can use an existing Docker container image by
-setting the SANDBOX_RUNTIME_CONTAINER_IMAGE environment variable to the desired Docker image.
-
-Example: `export SANDBOX_RUNTIME_CONTAINER_IMAGE=ghcr.io/all-hands-ai/runtime:0.29-nikolaik`
-
-## Develop inside Docker container
-
-TL;DR
-
-```bash
-make docker-dev
-```
-
-See more details [here](./containers/dev/README.md).
-
-If you are just interested in running `OpenHands` without installing all the required tools on your host.
-
-```bash
-make docker-run
-```
-
-If you do not have `make` on your host, run:
-
-```bash
-cd ./containers/dev
-./dev.sh
-```
-
-You do need [Docker](https://docs.docker.com/engine/install/) installed on your host though.

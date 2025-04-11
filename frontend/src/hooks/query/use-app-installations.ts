@@ -12,7 +12,7 @@ import { useAuth } from "#/context/auth-context";
 export const useAppInstallations = () => {
   const { data: config } = useConfig();
   const { user } = useAuth();
-  
+
   // Authentication check
   const isAuthenticated = !!user;
 

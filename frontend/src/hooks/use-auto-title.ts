@@ -15,68 +15,68 @@ const defaultTitlePattern = /^Conversation [a-f0-9]+$/;
  * by the backend and the agent has responded before generating the title.
  */
 export function useAutoTitle() {
-const { conversationId } = useParams<{ conversationId: string }>();
-const { data: conversation } = useUserConversation(conversationId ?? null);
-const queryClient = useQueryClient();
-const dispatch = useDispatch();
-const { mutate: updateConversation } = useUpdateConversation();
+  const { conversationId } = useParams<{ conversationId: string }>();
+  const { data: conversation } = useUserConversation(conversationId ?? null);
+  const queryClient = useQueryClient();
+  const dispatch = useDispatch();
+  const { mutate: updateConversation } = useUpdateConversation();
 
-const messages = useSelector((state: RootState) => state.chat.messages);
+  const messages = useSelector((state: RootState) => state.chat.messages);
 
-useEffect(() => {
+  useEffect(() => {
     if (
-    !conversation ||
-    !conversationId ||
-    !messages ||
-    messages.length === 0
+      !conversation ||
+      !conversationId ||
+      !messages ||
+      messages.length === 0
     ) {
-    return;
+      return;
     }
 
     const hasAgentMessage = messages.some(
-    (message) => message.sender === "assistant",
+      (message) => message.sender === "assistant",
     );
     const hasUserMessage = messages.some(
-    (message) => message.sender === "user",
+      (message) => message.sender === "user",
     );
 
     if (!hasAgentMessage || !hasUserMessage) {
-    return;
+      return;
     }
 
     if (conversation.title && !defaultTitlePattern.test(conversation.title)) {
-    return;
+      return;
     }
 
     updateConversation(
-    {
+      {
         id: conversationId,
         conversation: { title: "" },
-    },
-    {
+      },
+      {
         onSuccess: async () => {
-        try {
+          try {
             const updatedConversation =
-            await OpenHands.getConversation(conversationId);
+              await OpenHands.getConversation(conversationId);
 
             queryClient.setQueryData(
-            ["user", "conversation", conversationId],
-            updatedConversation,
+              ["user", "conversation", conversationId],
+              updatedConversation,
             );
-        } catch (error) {
+          } catch (error) {
             queryClient.invalidateQueries({
-            queryKey: ["user", "conversation", conversationId],
+              queryKey: ["user", "conversation", conversationId],
             });
-        }
+          }
         },
-    },
+      },
     );
-}, [
+  }, [
     messages,
     conversationId,
     conversation,
     updateConversation,
     queryClient,
     dispatch,
-]);
+  ]);
 }

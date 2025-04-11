@@ -1,4 +1,4 @@
-import { useOutletContext } from 'react-router';
+import { useOutletContext } from "react-router";
 
 interface OutletContextType {
   requireAuth: () => boolean;

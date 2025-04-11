@@ -1,15 +1,15 @@
-/* FILE STATUS: COMPLETE
+/* FILE STATUS: PARTIAL
  * Path: frontend/src/components/features/chat/interactive-chat-box.tsx
- * Action: REPLACE
+ * Action: UPDATE
+ * Changes: [Added AuthPromptModal trigger for unauthenticated users]
  */
-
 import React from "react";
-import { useAuth } from "#/context/auth-context"; // Import useAuth
-import { AuthPromptModal } from "#/components/features/auth/AuthModal"; // Corrected modal path
 import { ChatInput } from "./chat-input";
 import { cn } from "#/utils/utils";
 import { ImageCarousel } from "../images/image-carousel";
 import { UploadImageInput } from "../images/upload-image-input";
+import { useAuth } from "#/context/auth-context"; // Import useAuth
+import { AuthPromptModal } from "#/components/features/auth/AuthPromptModal"; // Import the new modal
 
 interface InteractiveChatBoxProps {
   isDisabled?: boolean;
@@ -29,10 +29,15 @@ export function InteractiveChatBox({
   onChange,
 }: InteractiveChatBoxProps) {
   const [images, setImages] = React.useState<File[]>([]);
-  const { user, isLoading: isAuthLoading } = useAuth();
-  const [isAuthModalOpen, setIsAuthModalOpen] = React.useState(false);
+  const { user, isLoading: isAuthLoading } = useAuth(); // Get user and loading state
+  const [isAuthModalOpen, setIsAuthModalOpen] = React.useState(false); // State for modal
 
   const handleUpload = (files: File[]) => {
+    // Check auth before allowing upload
+    if (!user && !isAuthLoading) {
+      setIsAuthModalOpen(true);
+      return;
+    }
     setImages((prevImages) => [...prevImages, ...files]);
   };
 
@@ -44,29 +49,29 @@ export function InteractiveChatBox({
     });
   };
 
-  const guardedHandleSubmit = (message: string) => {
-    if (isAuthLoading) return;
-    if (!user) {
+  const handleSubmit = (message: string) => {
+    // Check auth before submitting
+    if (!user && !isAuthLoading) {
       setIsAuthModalOpen(true);
-    } else {
-      onSubmit(message, images);
-      setImages([]);
-      if (message) {
-        onChange?.("");
-      }
+      return;
+    }
+    // Proceed with submission if authenticated
+    onSubmit(message, images);
+    setImages([]);
+    if (message) {
+      onChange?.("");
     }
   };
 
-  const guardedHandleStop = () => {
-    if (isAuthLoading) return;
-    if (!user) {
-      setIsAuthModalOpen(true);
-    } else {
-      onStop();
-    }
+  // Handle stop separately, usually allowed even if not authenticated
+  const handleStop = () => {
+    onStop();
   };
 
-  const trulyDisabled = isDisabled || isAuthLoading;
+  // Determine if the input/buttons should be disabled
+  // Disable if auth is loading OR if explicitly disabled
+  const effectiveDisabled = isAuthLoading || isDisabled;
+  // The submit button itself inside ChatInput handles the auth check via handleSubmit wrapper
 
   return (
     <>
@@ -88,25 +93,29 @@ export function InteractiveChatBox({
             "bg-tertiary border border-neutral-600 rounded-lg px-2",
             "transition-colors duration-200",
             "hover:border-neutral-500 focus-within:border-neutral-500",
-            trulyDisabled && "opacity-50 cursor-not-allowed pointer-events-none"
+            effectiveDisabled && "opacity-50 cursor-not-allowed", // Visual indication when disabled
           )}
         >
-          <UploadImageInput onUpload={handleUpload} />
+          {/* Pass disabled state to UploadImageInput */}
+          <UploadImageInput
+            onUpload={handleUpload}
+            disabled={effectiveDisabled}
+          />
           <ChatInput
-            disabled={trulyDisabled}
+            disabled={effectiveDisabled} // Pass effective disabled state
             button={mode}
             onChange={onChange}
-            onSubmit={guardedHandleSubmit}
-            onStop={guardedHandleStop}
+            onSubmit={handleSubmit} // Uses wrapped handleSubmit which checks auth
+            onStop={handleStop} // Uses direct onStop
             value={value}
-            onImagePaste={handleUpload}
+            onImagePaste={handleUpload} // Checks auth via handleUpload
             className="py-[10px]"
             buttonClassName="py-[10px]"
           />
         </div>
       </div>
 
-      {/* Render the auth modal if user is not signed in */}
+      {/* Render the modal */}
       <AuthPromptModal
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}

@@ -9,22 +9,22 @@ import { useUserConversation } from "./query/use-user-conversation";
  * @param suffix Optional suffix to append to the title (default: "OpenHands")
  */
 export function useDocumentTitleFromState(suffix = "OpenHands") {
-const params = useParams();
-const { data: conversation } = useUserConversation(
+  const params = useParams();
+  const { data: conversation } = useUserConversation(
     params.conversationId ?? null,
-);
-const lastValidTitleRef = useRef<string | null>(null);
+  );
+  const lastValidTitleRef = useRef<string | null>(null);
 
-useEffect(() => {
+  useEffect(() => {
     if (conversation?.title) {
-    lastValidTitleRef.current = conversation.title;
-    document.title = `${conversation.title} - ${suffix}`;
+      lastValidTitleRef.current = conversation.title;
+      document.title = `${conversation.title} - ${suffix}`;
     } else {
-    document.title = suffix;
+      document.title = suffix;
     }
 
     return () => {
-    document.title = suffix;
+      document.title = suffix;
     };
-}, [conversation, suffix]);
+  }, [conversation, suffix]);
 }

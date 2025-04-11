@@ -36,7 +36,7 @@ export default {
         dark: {
           colors: {
             primary: "#4465DB",
-            logo: "#CFB755",            
+            logo: "#CFB755",
           },
         },
       },

@@ -1,4 +1,4 @@
-import {OAuthButton} from './OAuthButton';
+import { OAuthButton } from "./OAuthButton";
 
 export default function GoogleButton() {
   // Google SVG icon
@@ -26,7 +26,7 @@ export default function GoogleButton() {
       />
     </svg>
   );
-  
+
   return (
     <OAuthButton
       provider="google"

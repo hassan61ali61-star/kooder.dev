@@ -1,154 +1,146 @@
-# openhands/storage/settings/supabase_settings_store.py
+# FILE STATUS: COMPLETE
+# Path: openhands/storage/settings/supabase_settings_store.py
+# Action: REPLACE
+# Changes: [Using official supabase-py async types]
+
 from __future__ import annotations
+import os
+
+from supabase import AsyncClient
 
 from openhands.core.logger import openhands_logger as logger
 from openhands.core.config.app_config import AppConfig
 from openhands.server.settings import Settings
 from openhands.storage.settings.settings_store import SettingsStore
-
+# Import the shared client (which is now supabase.AsyncClient)
 from openhands.server.shared import supabase_client
 
-# Static user_id for testing purposes.
-STATIC_USER_ID = "059ce3d3-ae33-427a-9dfb-2b9a354a4e3e"
-
+SUPABASE_SETTINGS_TABLE = os.environ.get("SUPABASE_SETTINGS_TABLE", "settings")
 
 class SupabaseSettingsStore(SettingsStore):
     """
     A Supabase-based implementation of the SettingsStore interface.
-    Stores user settings in a 'settings' table with columns:
-        user_id: text
-        settings: jsonb
+    Uses the official supabase-py async client.
     """
 
-    def __init__(self, supabase_client, user_id: str | None):
+    def __init__(self, client: AsyncClient, user_id: str | None):
         """
-        Initialize the store. For testing, we use the STATIC_USER_ID.
+        Initialize the store with the Supabase async client and the actual user_id.
         """
-        logger.info("SupabaseSettingsStore   __init__ called.")
-        logger.info(f"Incoming user_id argument: {user_id}")
-        logger.info(f"Static user_id is set to: {STATIC_USER_ID}")
-        self.supabase_client = supabase_client
-
-        # Force the user_id to the static ID for testing:
-        self.user_id = STATIC_USER_ID
-        logger.info(f"SupabaseSettingsStore final self.user_id: {self.user_id}")
+        logger.info(f"SupabaseSettingsStore: Initializing for user_id: {user_id}")
+        # CHANGE: Check against official AsyncClient type
+        if not isinstance(client, AsyncClient):
+             logger.error(f"SupabaseSettingsStore received incorrect client type: {type(client)}. Expected supabase.AsyncClient.")
+             # Optionally raise error
+        self.supabase_client = client
+        self.user_id = user_id
+        self.table_name = SUPABASE_SETTINGS_TABLE
 
     @classmethod
     async def get_instance(
         cls, config: AppConfig, user_id: str | None
     ) -> SupabaseSettingsStore:
         """
-        Construct a SupabaseSettingsStore by creating a supabase client
-        from environment or config. The provided user_id is ignored,
-        and the static user_id is used instead.
+        Construct a SupabaseSettingsStore using the shared async client
+        and the provided user_id.
         """
-        logger.info("SupabaseSettingsStore.get_instance() called.")
-        logger.info(f"Provided user_id to get_instance: {user_id}")
-        logger.info(f"Will ignore user_id and use STATIC_USER_ID: {STATIC_USER_ID}")
-        return cls(supabase_client, STATIC_USER_ID)
+        logger.info(f"SupabaseSettingsStore: Getting instance for user_id: {user_id}")
+        if supabase_client is None:
+            logger.error("SupabaseSettingsStore: Shared Supabase client is not initialized.")
+            raise RuntimeError("Supabase client not available")
+        return cls(supabase_client, user_id)
 
     async def load(self) -> Settings | None:
         """
-        Load settings from Supabase for this user.
-        Returns:
-            - A Settings object if found.
-            - Default Settings (from config) if not found.
+        Load settings from Supabase for the specific user_id.
         """
-        logger.info("SupabaseSettingsStore.load() called.")
-        logger.info(f"self.user_id in load(): {self.user_id}")
-
+        logger.debug(f"SupabaseSettingsStore: Loading settings for user_id: {self.user_id}")
         if not self.user_id:
-            # If there's no user ID, return defaults.
-            logger.info("No user_id supplied; returning default settings.")
+            logger.warning("SupabaseSettingsStore: No user_id provided; cannot load settings.")
             return Settings.from_config()
 
         try:
-            # Retrieve the row from Supabase using the static user_id.
-            logger.info(f"Querying test_settings table for user_id={self.user_id}")
-            resp = (
-                self.supabase_client.table("test_settings")
+            logger.debug(f"Querying '{self.table_name}' table for user_id={self.user_id}")
+            # Use official async client's methods
+            resp = await (
+                self.supabase_client.table(self.table_name)
                 .select("settings")
                 .eq("user_id", self.user_id)
-                .single()
+                .maybe_single()
                 .execute()
             )
-            logger.info(f"Supabase response: {resp.data}")
+            logger.debug(f"Supabase response data for load: {resp.data}")
 
-            if not resp.data:
-                # No existing settings row; create defaults in the DB.
-                logger.info("No existing row found. Creating defaults.")
+            if not resp.data or not resp.data.get("settings"):
+                logger.info(f"SupabaseSettingsStore: No settings found for user {self.user_id}. Creating defaults.")
                 default_settings = Settings.from_config()
-                logger.info(f"Settings.from_config() returned: {default_settings}")
-                self._create_defaults(default_settings)
+                if default_settings is not None:
+                    await self._create_defaults(default_settings)
+                else:
+                    logger.warning("SupabaseSettingsStore: Settings.from_config() returned None, cannot create defaults.")
                 return default_settings
 
-            # Correctly retrieve the settings data using the 'settings' key
             settings_data = resp.data.get("settings")
-            logger.info(f"Extracted settings_data: {settings_data}")
-
-            if not settings_data:
-                logger.info("No settings data found in the row. Returning defaults.")
-                return Settings.from_config()
-
             loaded_settings = Settings(**settings_data)
-            logger.info(f"Loaded settings from DB: {loaded_settings}")
+            logger.info(f"SupabaseSettingsStore: Loaded settings from DB for user {self.user_id}.")
             return loaded_settings
 
         except Exception as e:
-            logger.error(f"Error loading settings from Supabase: {e}")
+            logger.error(f"SupabaseSettingsStore: Error loading settings for user {self.user_id} from Supabase: {e}", exc_info=True)
             return Settings.from_config()
 
     async def store(self, settings: Settings):
         """
-        Store (upsert) the given Settings in Supabase for this user.
+        Store (upsert) the given Settings in Supabase for the specific user_id.
         """
-        logger.info("SupabaseSettingsStore.store() called.")
-        logger.info(f"self.user_id in store(): {self.user_id}")
-
+        logger.debug(f"SupabaseSettingsStore: Storing settings for user_id: {self.user_id}")
         if not self.user_id:
-            logger.warning("No user_id; cannot store settings.")
+            logger.warning("SupabaseSettingsStore: No user_id provided; cannot store settings.")
             return
 
         try:
-            # Convert the Settings object to a dictionary.
-            settings_dict = settings.model_dump(context={"expose_secrets": True})
-            logger.info(f"Storing user {self.user_id} settings to Supabase.")
-            logger.info(f"Settings to store (with secrets exposed): {settings_dict}")
-
-            # Upsert: Insert or update the row. Specify the conflict target ('user_id')
-            # so that the client updates the row if it already exists.
-            resp = self.supabase_client.table("test_settings").upsert(
-                {
-                    "user_id": self.user_id,
-                    "settings": settings_dict,
-                },
-                on_conflict="user_id"
-            ).execute()
-
-            logger.info(f"Upsert response from Supabase: {resp.data}")
+            settings_dict = settings.model_dump(mode='json', context={"expose_secrets": True})
+            logger.debug(f"SupabaseSettingsStore: Settings dictionary to store for user {self.user_id}: {settings_dict}")
+            # Use official async client's methods
+            resp = await (
+                self.supabase_client.table(self.table_name)
+                .upsert(
+                    {"user_id": self.user_id, "settings": settings_dict},
+                    on_conflict="user_id"
+                )
+                .execute()
+            )
+            logger.info(f"SupabaseSettingsStore: Upsert response for user {self.user_id}: status={resp.status_code}")
 
         except Exception as e:
-            logger.error(f"Error saving settings to Supabase: {e}")
+            logger.error(f"SupabaseSettingsStore: Error saving settings for user {self.user_id} to Supabase: {e}", exc_info=True)
 
-    def _create_defaults(self, default_settings: Settings):
+    async def _create_defaults(self, default_settings: Settings):
         """
-        Helper method to create default settings for a user in the Supabase table
-        if they do not exist. Called upon first load() if no settings row is found.
+        Helper method to create default settings for a user in the Supabase table.
         """
-        logger.info("SupabaseSettingsStore._create_defaults() called.")
+        if not self.user_id:
+             logger.warning("SupabaseSettingsStore: Cannot create defaults without user_id.")
+             return
+
+        logger.info(f"SupabaseSettingsStore: Attempting to create default settings for user {self.user_id} in '{self.table_name}'.")
         if not default_settings:
-            logger.warning("Default settings is None; skipping insert.")
+            logger.warning("SupabaseSettingsStore: Default settings object is None; skipping insert.")
             return
 
         try:
             insert_data = {
                 "user_id": self.user_id,
-                "settings": default_settings.model_dump(context={"expose_secrets": True}),
+                "settings": default_settings.model_dump(mode='json', context={"expose_secrets": True}),
             }
-            logger.info(f"Inserting default settings for user {self.user_id}: {insert_data}")
-            insert_resp = self.supabase_client.table("test_settings").insert(
-                insert_data
-            ).execute()
-            logger.info(f"Created default settings row for user {self.user_id}: {insert_resp}")
+            logger.debug(f"Default settings data for insert: {insert_data}")
+            # Use official async client's methods
+            insert_resp = await (
+                 self.supabase_client.table(self.table_name)
+                 .insert(insert_data)
+                 .execute()
+            )
+            logger.info(f"SupabaseSettingsStore: Default settings row created response for user {self.user_id}: status={insert_resp.status_code}")
+
         except Exception as e:
-            logger.error(f"Error creating default settings in Supabase: {e}")
+            logger.error(f"SupabaseSettingsStore: Error creating default settings for user {self.user_id} in Supabase: {e}", exc_info=True)

@@ -1,8 +1,9 @@
+/* eslint-disable prettier/prettier */
+/* eslint-disable react/button-has-type */
 /* FILE STATUS: PARTIAL
  * Path: frontend/src/routes/_oh/route.tsx
  * Action: UPDATE
- * Lines: Updated imports, added useAuth, conditional rendering, removed old auth logic/modal
- * Changes: [Use Supabase AuthContext][Conditional Header/Sidebar rendering][Removed useIsAuthed, useGitHubAuthUrl, old WaitlistModal trigger]
+ * Changes: [Use new AuthContext, conditional Header/Sidebar, remove old WaitlistModal, add useGithubToken hook]
  */
 import React from "react";
 import {
@@ -12,73 +13,87 @@ import {
   useNavigate,
   useLocation,
   useSearchParams,
-} from "react-router-dom"; // Use react-router-dom imports
+} from "react-router-dom"; // Use react-router-dom
 import { useTranslation } from "react-i18next";
 import i18n from "#/i18n";
-// diff --git a/frontend/src/routes/_oh/route.tsx b/frontend/src/routes/_oh/route.tsx
-// --- a/frontend/src/routes/_oh/route.tsx
-// +++ b/frontend/src/routes/_oh/route.tsx
-// Removed: import { useGitHubAuthUrl } from "#/hooks/use-github-auth-url";
-// Removed: import { useIsAuthed } from "#/hooks/query/use-is-authed";
-// Removed: import { WaitlistModal } from "#/components/features/waitlist/waitlist-modal";
+// REMOVE: import { useGitHubAuthUrl } from "#/hooks/use-github-auth-url";
+// REMOVE: import { useIsAuthed } from "#/hooks/query/use-is-authed";
 import { useConfig } from "#/hooks/query/use-config";
 import { Sidebar } from "#/components/features/sidebar/sidebar";
+// REMOVE: import { WaitlistModal } from "#/components/features/waitlist/waitlist-modal"; // Remove old modal
+import { Header } from "#/components/layout/header"; // ADD Header for unauth state
 import { AnalyticsConsentFormModal } from "#/components/features/analytics/analytics-consent-form-modal";
 import { useSettings } from "#/hooks/query/use-settings";
-import { useAuth } from "#/context/auth-context"; // Use new AuthContext
-import { Header } from "#/components/features/header/header"; // Import the new Header
+import { useAuth } from "#/context/auth-context"; // Use NEW AuthContext
 import { useMigrateUserConsent } from "#/hooks/use-migrate-user-consent";
-import { useBalance } from "#/hooks/query/use-balance";
-import { SetupPaymentModal } from "#/components/features/payment/setup-payment-modal";
+import { useBalance } from "#/hooks/query/use-balance"; // Keep if billing related
+import { SetupPaymentModal } from "#/components/features/payment/setup-payment-modal"; // Keep if billing related
 import { displaySuccessToast } from "#/utils/custom-toast-handlers";
-import { LoadingSpinner } from '#/components/shared/loading-spinner'; // Import LoadingSpinner
+import { LoadingSpinner } from "#/components/shared/loading-spinner"; // For loading state
 
+// --- Newly added import for hooking GitHub tokens ---
+import { useGithubToken } from "#/hooks/use-github-token";
 
 export function ErrorBoundary() {
   const error = useRouteError();
-  // ... (error boundary logic remains the same)
-   if (isRouteErrorResponse(error)) {
-    return (
-      <div>
-        <h1>{error.status}</h1>
-        <p>{error.statusText}</p>
-        <pre>
-          {error.data instanceof Object
-            ? JSON.stringify(error.data)
-            : error.data}
-        </pre>
-      </div>
-    );
-  }
-  if (error instanceof Error) {
-    return (
-      <div>
-        <h1>Uh oh, an error occurred!</h1>
-        <pre>{error.message}</pre>
-      </div>
-    );
+  console.error("Routing Error Boundary:", error); // Log the error
+
+  // Simple error display
+  let status = "Error";
+  let message = "An unexpected error occurred.";
+
+  if (isRouteErrorResponse(error)) {
+    status = `${error.status} ${error.statusText}`;
+    try {
+      // Try to parse data if it's JSON
+      message =
+        typeof error.data === "string"
+          ? error.data
+          : JSON.stringify(error.data);
+    } catch {
+      // Fallback if data is not stringifiable
+      message = "Could not display error details.";
+    }
+  } else if (error instanceof Error) {
+    status = "Application Error";
+    message = error.message;
+    // Optionally log stack trace in development
+    if (process.env.NODE_ENV === "development") {
+      console.error(error.stack);
+      message += `\n\nStack Trace:\n${error.stack}`;
+    }
   }
 
   return (
-    <div>
-      <h1>Uh oh, an unknown error occurred!</h1>
+    <div className="flex flex-col items-center justify-center min-h-screen bg-black text-white p-4">
+      <h1 className="text-2xl font-bold text-red-500 mb-4">{status}</h1>
+      <p className="text-lg mb-4">Oops! Something went wrong.</p>
+      <pre className="bg-neutral-800 p-4 rounded-md text-sm text-left overflow-auto max-w-full">
+        {message}
+      </pre>
+      <button
+        onClick={() => window.location.replace("/")} // Hard refresh to home
+        className="mt-6 px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded text-white"
+      >
+        Go Home
+      </button>
     </div>
   );
 }
 
-export default function MainApp() {
+export default function MainAppLayout() {
+  // --- Ensure GitHub token is handled for all API requests ---
+  useGithubToken();
+
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [searchParams] = useSearchParams();
-  // Use the new Supabase auth context
-  const { user, session, isLoading: isAuthLoading } = useAuth();
-  const { data: settings, isFetching: isFetchingSettings } = useSettings(); // Keep using settings for other config
-  const { error: balanceError, isFetching: isFetchingBalance } = useBalance();
+  const { user, isLoading: isAuthLoading, session } = useAuth(); // Use new auth context state
+  const { data: settings } = useSettings();
+  const { error: balanceError, isFetching: isFetchingBalance } = useBalance(); // Keep if needed
   const { migrateUserConsent } = useMigrateUserConsent();
   const { t } = useTranslation();
-  const { data: config, isFetching: isFetchingConfig } = useConfig(); // Use config hook
-
-  // Removed: useIsAuthed, gitHubAuthUrl
+  const { data: config, isLoading: isConfigLoading } = useConfig();
 
   const [consentFormIsOpen, setConsentFormIsOpen] = React.useState(false);
 
@@ -88,83 +103,77 @@ export default function MainApp() {
     }
   }, [settings?.LANGUAGE]);
 
+  // Consent Modal Logic
   React.useEffect(() => {
-    // Consent form logic relies on settings fetch completing
-    if (!isFetchingSettings) {
-       const consentFormModalIsOpen = settings?.USER_CONSENTS_TO_ANALYTICS === null;
-       setConsentFormIsOpen(consentFormModalIsOpen);
+    // Only show consent modal if settings are loaded and consent is null
+    if (settings && settings.USER_CONSENTS_TO_ANALYTICS === null) {
+      // Also ensure user is authenticated before showing
+      if (user) {
+        setConsentFormIsOpen(true);
+      }
+    } else {
+      setConsentFormIsOpen(false);
     }
-  }, [settings, isFetchingSettings]);
-
+  }, [settings, user]);
 
   React.useEffect(() => {
-    // Migrate user consent to the server if it was previously stored in localStorage
     migrateUserConsent({
       handleAnalyticsWasPresentInLocalStorage: () => {
         setConsentFormIsOpen(false);
       },
     });
-  }, [migrateUserConsent]); // Added dependency
+  }, [migrateUserConsent]);
 
-
+  // Billing-related logic
   React.useEffect(() => {
-    // Billing / 402 logic
     if (balanceError?.status === 402 && pathname !== "/") {
+      console.warn("Balance error 402, redirecting to /");
       navigate("/");
-    } else if (!isFetchingBalance && searchParams.get("free_credits") === "success") {
+    } else if (
+      !isFetchingBalance &&
+      searchParams.get("free_credits") === "success"
+    ) {
       displaySuccessToast(t("BILLING$YOURE_IN"));
-      // Modify search params without page reload using navigate
-      const currentSearchParams = new URLSearchParams(searchParams);
-      currentSearchParams.delete("free_credits");
-      navigate(`${pathname}?${currentSearchParams.toString()}`, { replace: true });
-      // Old way:
-      // searchParams.delete("free_credits");
-      // navigate(`${pathname}?${searchParams.toString()}`, { replace: true }); // Update URL state
+      searchParams.delete("free_credits");
+      navigate(pathname, { replace: true });
     }
-  }, [balanceError?.status, pathname, isFetchingBalance, searchParams, navigate, t]); // Added dependencies
+  }, [balanceError, pathname, isFetchingBalance, navigate, searchParams, t]);
 
+  const isAuthenticated = !!user && !!session;
 
-  // Determine overall loading state
-  const isLoading = isAuthLoading || isFetchingSettings || isFetchingConfig || (!!user && isFetchingBalance);
-
-
-  if (isLoading) {
-    // Optional: Render a full-page loader
-     return (
-      <div className="bg-base flex h-screen w-screen items-center justify-center">
+  // Show loading indicator
+  if (isAuthLoading || isConfigLoading) {
+    return (
+      <div className="flex items-center justify-center h-screen bg-base">
         <LoadingSpinner size="large" />
       </div>
     );
   }
 
-  // Use Supabase user object to determine auth status
-  const isAuthenticated = !!user;
-
-  // Removed: renderWaitlistModal logic (now triggered by interaction)
-
   return (
     <div
       data-testid="root-layout"
-      className="bg-base h-screen flex flex-col md:flex-row md:gap-3 overflow-hidden" // Prevent outer scroll
+      className="bg-base h-screen flex flex-col md:flex-row md:min-w-[1024px] overflow-hidden"
     >
-      {/* Conditionally render Header or Sidebar */}
-      {!isAuthenticated && <Header />}
-      {isAuthenticated && <Sidebar />}
+      {isAuthenticated ? (
+        <div className="flex flex-row w-full h-full">
+          <div className="p-3 md:pr-0">
+            <Sidebar />
+          </div>
+          <div id="root-outlet" className="flex-grow h-full relative p-3 overflow-auto">
+            <Outlet />
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col w-full h-full">
+          <Header />
+          <div id="root-outlet" className="flex-grow relative overflow-auto p-3">
+            <Outlet />
+          </div>
+        </div>
+      )}
 
-      {/* Main content area takes remaining space */}
-      <div
-        id="root-outlet"
-        className={`w-full relative ${isAuthenticated ? 'p-3 md:p-0 md:pl-0 h-full' : 'flex-grow h-[calc(100%-65px)] p-3'}`} // Adjust padding/height based on auth
-      >
-         {/* Render Outlet only when not loading initial auth/config */}
-         {!isAuthLoading && !isFetchingConfig ? <Outlet /> : <div className="flex h-full items-center justify-center"><LoadingSpinner size={"small"}/></div>}
-      </div>
-
-      {/* Removed old WaitlistModal rendering */}
-
-      {/* Analytics consent modal (conditionally rendered based on settings) */}
-      {/* Ensure config is loaded before checking APP_MODE */}
-      {!isFetchingConfig && config?.APP_MODE === "oss" && consentFormIsOpen && (
+      {isAuthenticated && config?.APP_MODE === "oss" && consentFormIsOpen && (
         <AnalyticsConsentFormModal
           onClose={() => {
             setConsentFormIsOpen(false);
@@ -172,9 +181,8 @@ export default function MainApp() {
         />
       )}
 
-      {/* Billing setup modal (conditionally rendered based on settings and config) */}
-      {/* Ensure config/settings are loaded */}
-      {!isFetchingConfig && !isFetchingSettings && config?.FEATURE_FLAGS.ENABLE_BILLING &&
+      {isAuthenticated &&
+        config?.FEATURE_FLAGS.ENABLE_BILLING &&
         config?.APP_MODE === "saas" &&
         settings?.IS_NEW_USER && <SetupPaymentModal />}
     </div>

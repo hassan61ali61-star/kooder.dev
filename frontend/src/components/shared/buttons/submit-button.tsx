@@ -9,7 +9,11 @@ interface SubmitButtonProps {
   buttonAttributes?: React.HTMLAttributes<HTMLButtonElement>;
 }
 
-export function SubmitButton({ isDisabled, onClick, buttonAttributes }: SubmitButtonProps) {
+export function SubmitButton({
+  isDisabled,
+  onClick,
+  buttonAttributes,
+}: SubmitButtonProps) {
   const { t } = useTranslation();
   return (
     <button

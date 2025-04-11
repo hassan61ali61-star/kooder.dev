@@ -24,7 +24,7 @@ export function ActionSuggestions({
   );
 
   const [hasPullRequest, setHasPullRequest] = React.useState(false);
-  
+
   // Check if the user is authenticated and has GitHub connected
   const isGitHubConnected = !!user && !!user.user_metadata?.avatar_url;
 

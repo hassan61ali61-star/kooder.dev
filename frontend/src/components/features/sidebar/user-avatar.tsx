@@ -1,8 +1,8 @@
+/* eslint-disable no-nested-ternary */
 /* FILE STATUS: PARTIAL
  * Path: frontend/src/components/features/sidebar/user-avatar.tsx
  * Action: UPDATE
- * Lines: No structural code change, but relies on props from UserActions
- * Changes: [Displays avatar URL from Supabase user data passed via props]
+ * Changes: [Use avatarUrl and name from props]
  */
 import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
@@ -14,36 +14,46 @@ import { TooltipButton } from "#/components/shared/buttons/tooltip-button";
 
 interface UserAvatarProps {
   onClick: () => void;
-  // Prop 'avatarUrl' now receives data derived from Supabase user metadata
-  avatarUrl?: string; // Already optional, correctly handles missing URL
+  avatarUrl?: string; // Expect avatarUrl directly
+  name?: string; // Expect name for tooltip/alt
   isLoading?: boolean;
 }
 
-export function UserAvatar({ onClick, avatarUrl, isLoading }: UserAvatarProps) {
+export function UserAvatar({
+  onClick,
+  avatarUrl,
+  name,
+  isLoading,
+}: UserAvatarProps) {
   const { t } = useTranslation();
+  const tooltipText = name
+    ? `${name} (${t(I18nKey.USER$ACCOUNT_SETTINGS)})`
+    : t(I18nKey.USER$ACCOUNT_SETTINGS);
+
   return (
     <TooltipButton
       testId="user-avatar"
-      tooltip={t(I18nKey.USER$ACCOUNT_SETTINGS)}
-      ariaLabel={t(I18nKey.USER$ACCOUNT_SETTINGS)}
+      tooltip={tooltipText}
+      ariaLabel={tooltipText}
       onClick={onClick}
       className={cn(
-        "w-8 h-8 rounded-full flex items-center justify-center overflow-hidden", // Added overflow-hidden
-        isLoading && "bg-transparent",
-        !isLoading && !avatarUrl && "bg-neutral-700", // Placeholder background
+        "w-8 h-8 rounded-full flex items-center justify-center bg-neutral-700", // Added default bg
+        "hover:ring-2 hover:ring-blue-500 transition-all", // Added hover effect
+        isLoading && "bg-transparent pointer-events-none", // Keep loading style
+        !isLoading && !avatarUrl && "bg-neutral-600", // Background for placeholder
       )}
     >
-      {/* Loading state handled */}
-      {isLoading && <LoadingSpinner size="small" />}
-      {/* Render Avatar if URL exists and not loading */}
-      {!isLoading && avatarUrl && <Avatar src={avatarUrl} />}
-      {/* Render Placeholder if no URL and not loading */}
-      {!isLoading && !avatarUrl && (
+      {isLoading ? (
+        <LoadingSpinner size="small" />
+      ) : avatarUrl ? (
+        <Avatar src={avatarUrl} /> // Added alt text
+      ) : (
+        // Placeholder Icon
         <ProfileIcon
           aria-label={t(I18nKey.USER$AVATAR_PLACEHOLDER)}
-          width={20} // Slightly smaller placeholder icon
-          height={20}
-          className="text-[#c7cedf]" // Adjusted placeholder color
+          width={24} // Slightly smaller icon
+          height={24}
+          className="text-neutral-400" // Adjusted color
         />
       )}
     </TooltipButton>

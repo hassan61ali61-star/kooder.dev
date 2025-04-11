@@ -1,4 +1,4 @@
-from openhands.agenthub.codeact_agent.codeact_agent import CodeActAgent
+from openhands.agenthub.specilized_agents.codeseeker.codeseeker_agent import CodeSeekderAgent
 from openhands.controller.agent import Agent
 
-Agent.register('CodeActAgent', CodeActAgent)
+Agent.register('CodeSeekderAgent', CodeSeekderAgent)

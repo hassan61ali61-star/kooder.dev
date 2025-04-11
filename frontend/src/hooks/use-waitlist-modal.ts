@@ -1,15 +1,15 @@
 // frontend/src/hooks/use-waitlist-modal.ts
 
-import { useState, useEffect, useCallback } from 'react';
-import { useAuth } from '#/context/auth-context';
-import { useConfig } from '#/hooks/query/use-config';
+import { useState, useEffect, useCallback } from "react";
+import { useAuth } from "#/context/auth-context";
+import { useConfig } from "#/hooks/query/use-config";
 
 export function useWaitlistModal() {
   const [isWaitlistModalOpen, setIsWaitlistModalOpen] = useState(false);
   const { user } = useAuth();
   const { data: config } = useConfig();
-  
-  const isSaas = config?.APP_MODE === 'saas';
+
+  const isSaas = config?.APP_MODE === "saas";
   const isAuthenticated = !!user;
 
   // Function to handle chat element interactions
@@ -29,24 +29,24 @@ export function useWaitlistModal() {
     if (isSaas && !isAuthenticated) {
       // Add event listeners to all chat-related elements
       const chatElements = document.querySelectorAll(
-        '.chat-input, .chat-message, .chat-toolbar, .message-form, [data-testid="chat-input"], .send-button'
+        '.chat-input, .chat-message, .chat-toolbar, .message-form, [data-testid="chat-input"], .send-button',
       );
-      
+
       const handleInteraction = (e: Event) => {
         e.preventDefault();
         e.stopPropagation();
         handleChatInteraction();
       };
-      
+
       chatElements.forEach((element) => {
-        element.addEventListener('click', handleInteraction);
-        element.addEventListener('focus', handleInteraction);
+        element.addEventListener("click", handleInteraction);
+        element.addEventListener("focus", handleInteraction);
       });
-      
+
       return () => {
         chatElements.forEach((element) => {
-          element.removeEventListener('click', handleInteraction);
-          element.removeEventListener('focus', handleInteraction);
+          element.removeEventListener("click", handleInteraction);
+          element.removeEventListener("focus", handleInteraction);
         });
       };
     }
@@ -55,6 +55,6 @@ export function useWaitlistModal() {
   return {
     isWaitlistModalOpen,
     openWaitlistModal: handleChatInteraction,
-    closeWaitlistModal
+    closeWaitlistModal,
   };
 }

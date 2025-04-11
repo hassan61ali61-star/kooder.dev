@@ -30,10 +30,10 @@ export function ChatInputWrapper(props: ChatInputWrapperProps) {
   const { user } = useAuth();
   const { data: config } = useConfig();
   const { openAuthModal } = useModal();
-  
+
   // Authentication check
   const isAuthenticated = !!user;
-  
+
   // Only show auth modal in SaaS mode
   const isSaasMode = config?.APP_MODE === "saas";
 
@@ -49,10 +49,5 @@ export function ChatInputWrapper(props: ChatInputWrapperProps) {
     }
   };
 
-  return (
-    <ChatInput
-      {...props}
-      onSubmit={handleSubmit}
-    />
-  );
+  return <ChatInput {...props} onSubmit={handleSubmit} />;
 }

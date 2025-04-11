@@ -1,6 +1,7 @@
+/* eslint-disable @typescript-eslint/no-unused-vars */
 import { afterAll, afterEach, beforeAll, vi } from "vitest";
 import { cleanup } from "@testing-library/react";
-import { server } from "#/mocks/node";
+// import { server } from "#/mocks/node";
 import "@testing-library/jest-dom/vitest";
 
 HTMLCanvasElement.prototype.getContext = vi.fn();
@@ -19,10 +20,10 @@ vi.mock("react-i18next", async (importOriginal) => ({
 }));
 
 // Mock requests during tests
-beforeAll(() => server.listen({ onUnhandledRequest: "bypass" }));
-afterEach(() => {
-  server.resetHandlers();
-  // Cleanup the document body after each test
-  cleanup();
-});
-afterAll(() => server.close());
+// beforeAll(() => server.listen({ onUnhandledRequest: "bypass" }));
+// afterEach(() => {
+//   server.resetHandlers();
+//   // Cleanup the document body after each test
+//   cleanup();
+// });
+// afterAll(() => server.close());

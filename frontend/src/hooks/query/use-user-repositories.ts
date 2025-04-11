@@ -13,10 +13,12 @@ import { useAuth } from "#/context/auth-context";
 export const useUserRepositories = () => {
   const { user } = useAuth();
   const { data: config } = useConfig();
-  
+
   // GitHub connection check - similar to previous githubTokenIsSet
-  const isGitHubConnected = !!user && 
-    (!!user.app_metadata?.providers?.github || !!user.user_metadata?.avatar_url);
+  const isGitHubConnected =
+    !!user &&
+    (!!user.app_metadata?.providers?.github ||
+      !!user.user_metadata?.avatar_url);
 
   const repos = useInfiniteQuery({
     queryKey: ["repositories", isGitHubConnected],

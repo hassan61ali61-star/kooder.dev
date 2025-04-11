@@ -22,7 +22,7 @@ export const rootReducer = combineReducers({
   jupyter: jupyterReducer,
   securityAnalyzer: securityAnalyzerReducer,
   status: statusReducer,
-  metrics: metricsReducer,  
+  metrics: metricsReducer,
 });
 
 const store = configureStore({

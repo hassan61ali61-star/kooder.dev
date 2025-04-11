@@ -6,6 +6,7 @@
 
 import React from "react";
 import { useTranslation } from "react-i18next";
+import { User } from "@supabase/supabase-js";
 import { useNavigate } from "react-router";
 import { I18nKey } from "#/i18n/declaration";
 import { SuggestionBox } from "#/components/features/suggestions/suggestion-box";
@@ -17,7 +18,6 @@ import { sanitizeQuery } from "#/utils/sanitize-query";
 import { useDebounce } from "#/hooks/use-debounce";
 import { BrandButton } from "../settings/brand-button";
 import GitHubLogo from "#/assets/branding/github-logo.svg?react";
-import { User } from "@supabase/supabase-js";
 
 interface GitHubRepositoriesSuggestionBoxProps {
   handleSubmit: () => void;
@@ -52,8 +52,8 @@ export function GitHubRepositoriesSuggestionBox({
 
   // Check if user is authenticated with a GitHub connection
   const isLoggedIn = !!user;
-  const hasGitHubConnection = 
-    !!user?.app_metadata?.providers?.github || 
+  const hasGitHubConnection =
+    !!user?.app_metadata?.providers?.github ||
     !!user?.user_metadata?.avatar_url;
 
   return (
@@ -76,8 +76,8 @@ export function GitHubRepositoriesSuggestionBox({
             onClick={handleConnectToGitHub}
             startContent={<GitHubLogo width={20} height={20} />}
           >
-            {isLoggedIn 
-              ? t(I18nKey.GITHUB$CONNECT) 
+            {isLoggedIn
+              ? t(I18nKey.GITHUB$CONNECT)
               : t(I18nKey.CONNECT_TO_GITHUB_MODAL$CONNECT)}
           </BrandButton>
         )

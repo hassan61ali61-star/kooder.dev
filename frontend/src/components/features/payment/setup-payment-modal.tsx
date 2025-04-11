@@ -7,42 +7,42 @@ import OpenHands from "#/api/open-hands";
 import { BrandButton } from "../settings/brand-button";
 import { displayErrorToast } from "#/utils/custom-toast-handlers";
 
-export function SetupPaymentModal() { 
-const { t } = useTranslation();
-const { mutate, isPending } = useMutation({
+export function SetupPaymentModal() {
+  const { t } = useTranslation();
+  const { mutate, isPending } = useMutation({
     mutationFn: OpenHands.createBillingSessionResponse,
     onSuccess: (data) => {
-    window.location.href = data;
+      window.location.href = data;
     },
     onError: () => {
-    displayErrorToast(t("BILLING$ERROR_WHILE_CREATING_SESSION"));
+      displayErrorToast(t("BILLING$ERROR_WHILE_CREATING_SESSION"));
     },
-});
+  });
 
-return (
+  return (
     <ModalBackdrop>
-    <ModalBody className="border border-tertiary">
+      <ModalBody className="border border-tertiary">
         <Kooder width={68} height={46} />
         <div className="flex flex-col gap-2 w-full items-center text-center">
-        <h1 className="text-2xl font-bold">{t("BILLING$YOUVE_GOT_50")}</h1>
-        <p>
+          <h1 className="text-2xl font-bold">{t("BILLING$YOUVE_GOT_50")}</h1>
+          <p>
             <Trans
-            i18nKey="BILLING$CLAIM_YOUR_50"
-            components={{ b: <strong /> }}
+              i18nKey="BILLING$CLAIM_YOUR_50"
+              components={{ b: <strong /> }}
             />
-        </p>
+          </p>
         </div>
         <BrandButton
-        testId="proceed-to-stripe-button"
-        type="submit"
-        variant="primary"
-        className="w-full"
-        isDisabled={isPending}
-        onClick={mutate}
+          testId="proceed-to-stripe-button"
+          type="submit"
+          variant="primary"
+          className="w-full"
+          isDisabled={isPending}
+          onClick={mutate}
         >
-        {t("BILLING$PROCEED_TO_STRIPE")}
+          {t("BILLING$PROCEED_TO_STRIPE")}
         </BrandButton>
-    </ModalBody>
+      </ModalBody>
     </ModalBackdrop>
-);
+  );
 }

@@ -68,7 +68,7 @@ const messageActions = {
       successPrediction = "I believe that the task was **not completed**.";
     } else if (message.args.task_completed === "true") {
       successPrediction =
-      "I believe that the task was **completed successfully**.";
+        "I believe that the task was **completed successfully**.";
     }
     if (successPrediction) {
       // if final_thought is not empty, add a new line before the success prediction
@@ -97,7 +97,7 @@ export function handleActionMessage(message: ActionMessage) {
     };
     store.dispatch(setMetrics(metrics));
   }
-    
+
   if (message.action === ActionType.RUN) {
     store.dispatch(appendInput(message.args.command));
   }

@@ -7,7 +7,7 @@ interface ConversationCardContextMenuProps {
   onClose: () => void;
   onDelete?: (event: React.MouseEvent<HTMLButtonElement>) => void;
   onEdit?: (event: React.MouseEvent<HTMLButtonElement>) => void;
-  onDisplayCost?: (event: React.MouseEvent<HTMLButtonElement>) => void;  
+  onDisplayCost?: (event: React.MouseEvent<HTMLButtonElement>) => void;
   onDownloadViaVSCode?: (event: React.MouseEvent<HTMLButtonElement>) => void;
   position?: "top" | "bottom";
 }
@@ -16,7 +16,7 @@ export function ConversationCardContextMenu({
   onClose,
   onDelete,
   onEdit,
-  onDisplayCost,  
+  onDisplayCost,
   onDownloadViaVSCode,
   position = "bottom",
 }: ConversationCardContextMenuProps) {
@@ -51,13 +51,13 @@ export function ConversationCardContextMenu({
         </ContextMenuListItem>
       )}
       {onDisplayCost && (
-         <ContextMenuListItem
-           testId="display-cost-button"
-           onClick={onDisplayCost}
-         >
-           Display Cost
-         </ContextMenuListItem>
-       )}      
+        <ContextMenuListItem
+          testId="display-cost-button"
+          onClick={onDisplayCost}
+        >
+          Display Cost
+        </ContextMenuListItem>
+      )}
     </ContextMenu>
   );
 }

@@ -1,0 +1,125 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Authentication Callback</title>
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            line-height: 1.6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            flex-direction: column;
+        }
+        .container {
+            width: 100%;
+            text-align: center;
+        }
+        .loading {
+            display: inline-block;
+            width: 50px;
+            height: 50px;
+            border: 5px solid rgba(92, 107, 192, 0.3);
+            border-radius: 50%;
+            border-top-color: #5c6bc0;
+            animation: spin 1s ease-in-out infinite;
+            margin-bottom: 20px;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .message {
+            font-size: 18px;
+            color: #333;
+        }
+        .error {
+            color: #d32f2f;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="loading"></div>
+        <div class="message">Completing authentication...</div>
+        <div id="error" class="error" style="display: none;"></div>
+    </div>
+    
+    <script>
+        // Initialize Supabase client
+        const supabase = supabase.createClient(
+            "{{ supabase_url }}",
+            "{{ supabase_anon_key }}"
+        );
+        
+        async function handleAuthCallback() {
+            try {
+                // Try to get session from URL
+                const { data, error } = await supabase.auth.getSession();
+                
+                if (error) {
+                    throw error;
+                }
+                
+                if (!data.session) {
+                    throw new Error("No session found");
+                }
+                
+                // Session found - store it on server and redirect
+                console.log("Authentication successful, storing session...");
+                
+                const userData = {
+                    user_id: data.session.user.id,
+                    access_token: data.session.access_token,
+                    user_info: data.session.user
+                };
+                
+                const response = await fetch('/api/set-session', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(userData)
+                });
+                
+                if (!response.ok) {
+                    throw new Error("Failed to set session on server");
+                }
+                
+                // All good, redirect to dashboard
+                window.location.href = '/dashboard';
+                
+            } catch (err) {
+                console.error("Authentication error:", err);
+                document.querySelector('.loading').style.display = 'none';
+                document.querySelector('.message').textContent = 'Authentication failed';
+                
+                const errorEl = document.getElementById('error');
+                errorEl.textContent = err.message || 'An error occurred during authentication';
+                errorEl.style.display = 'block';
+                
+                // Add a back button
+                const backBtn = document.createElement('button');
+                backBtn.textContent = 'Back to Login';
+                backBtn.style.marginTop = '20px';
+                backBtn.style.padding = '10px 15px';
+                backBtn.style.cursor = 'pointer';
+                backBtn.addEventListener('click', () => window.location.href = '/');
+                document.querySelector('.container').appendChild(backBtn);
+            }
+        }
+        
+        // Execute the callback handler when page loads
+        handleAuthCallback();
+    </script>
+</body>
+</html>
+            

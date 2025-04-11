@@ -15,7 +15,7 @@ export const useAppRepositories = () => {
   const { user } = useAuth();
   const { data: config } = useConfig();
   const { data: installations } = useAppInstallations();
-  
+
   // Authentication check
   const isAuthenticated = !!user;
 

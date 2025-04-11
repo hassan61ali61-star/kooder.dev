@@ -1,107 +1,156 @@
+/* eslint-disable @typescript-eslint/no-shadow */
 /* FILE STATUS: NEW
  * Path: frontend/src/routes/waitlist.tsx
  * Action: CREATE
  */
-import React from 'react';
-import { useNavigate } from 'react-router';
-import KooderLogo from '#/assets/branding/kooder.svg?react'; // Adjust path
-import { BrandButton } from '#/components/features/settings/brand-button'; // Adjust path
+import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import KooderLogo from "#/assets/branding/kooder.svg?react"; // Adjust path if needed
+import { BrandButton } from "#/components/features/settings/brand-button"; // Assuming this exists
+import {
+  displaySuccessToast,
+  displayErrorToast,
+} from "#/utils/custom-toast-handlers"; // Assuming this exists
 
-// Basic styling (adapt to your project's styling solution)
-const styles = {
-  container: "flex min-h-screen items-center justify-center bg-black px-4 py-12 sm:px-6 lg:px-8",
-  card: "w-full max-w-md space-y-6 rounded-xl bg-neutral-900/50 p-8 backdrop-blur-sm animate-fade-in shadow-2xl",
-  header: "text-center",
-  logoContainer: "mx-auto w-32 transition-transform hover:scale-105 cursor-pointer",
-  title: "mt-6 text-3xl font-bold tracking-tight text-white",
-  subtitle: "mt-2 text-sm text-gray-400",
-  form: "space-y-4",
-  inputLabel: "sr-only", // Hidden label, good for accessibility if input has placeholder
-  input: "block w-full rounded-md border-neutral-700 bg-neutral-800 px-3 py-2 text-white placeholder-neutral-500 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-blue-500 sm:text-sm",
-  textarea: "block w-full rounded-md border-neutral-700 bg-neutral-800 px-3 py-2 text-white placeholder-neutral-500 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-blue-500 sm:text-sm min-h-[80px]",
-  buttonContainer: "pt-2",
-};
-
-export default function WaitlistPage() {
+export default function Waitlist() {
   const navigate = useNavigate();
-  const [email, setEmail] = React.useState('');
-  const [useCase, setUseCase] = React.useState('');
-  const [submitted, setSubmitted] = React.useState(false);
+  const [email, setEmail] = useState("");
+  const [useCase, setUseCase] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (event: React.FormEvent) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    // TODO: Implement actual waitlist submission logic (e.g., API call)
-    console.log('Waitlist submission:', { email, useCase });
-    setSubmitted(true);
-    // Optionally redirect or show success message
-    // setTimeout(() => navigate('/'), 3000); // Example redirect after 3s
+    setError(null);
+    setIsLoading(true);
+
+    // Basic validation
+    if (!email || !/\S+@\S+\.\S+/.test(email)) {
+      setError("Please enter a valid email address.");
+      setIsLoading(false);
+      return;
+    }
+    if (!useCase.trim()) {
+      setError("Please describe your use case.");
+      setIsLoading(false);
+      return;
+    }
+
+    try {
+      // TODO: Implement actual waitlist submission logic here
+      // Example: POST to a serverless function or backend endpoint
+      // Removed console.log to adhere to no-console rule
+
+      // Replace with your actual API call
+      await new Promise<void>((resolve) => {
+        setTimeout(() => {
+          resolve();
+        }, 1000);
+      }); // Simulate network request
+
+      // Assuming submission is successful
+      displaySuccessToast(
+        "Successfully joined the waitlist! We will be in touch.",
+      );
+      setEmail("");
+      setUseCase("");
+      // Optional: Redirect after success
+      // navigate('/');
+    } catch (error) {
+      // Removed console.error to adhere to no-console rule
+      let message = "Failed to join the waitlist. Please try again.";
+      if (error instanceof Error) {
+        message = error.message;
+      }
+      setError(message);
+      displayErrorToast(message);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
-    <div className={styles.container}>
-      <div className={styles.card}>
-        <div className={styles.header}>
-          <div className={styles.logoContainer} onClick={() => navigate('/')}>
-            <KooderLogo />
+    <div className="flex min-h-screen items-center justify-center bg-black px-4 py-12 sm:px-6 lg:px-8">
+      <div className="w-full max-w-lg space-y-8 rounded-xl bg-neutral-900/50 p-10 backdrop-blur-sm animate-fade-in shadow-2xl border border-neutral-700">
+        <div className="text-center">
+          <div className="mx-auto w-32 transition-transform hover:scale-105">
+            <KooderLogo width={128} height={88} /> {/* Adjust size */}
           </div>
-          <h2 className={styles.title}>
-            {submitted ? "You're on the list!" : "Join the Waitlist"}
+          <h2 className="mt-6 text-3xl font-bold tracking-tight text-white">
+            Join the Waitlist
           </h2>
-           <p className={styles.subtitle}>
-            {submitted
-              ? "We'll notify you when you can access the app."
-              : "Get early access and help shape the future of AI-powered development."}
+          <p className="mt-2 text-sm text-gray-400">
+            Be the first to know when All Hands is fully available.
           </p>
         </div>
 
-        {!submitted && (
-          <form onSubmit={handleSubmit} className={styles.form}>
-            <div>
-              <label htmlFor="email" className={styles.inputLabel}>Email address</label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                required
-                className={styles.input}
-                placeholder="Email address"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-            <div>
-              <label htmlFor="use-case" className={styles.inputLabel}>How would you use this?</label>
-              <textarea
-                id="use-case"
-                name="use-case"
-                rows={3}
-                required
-                className={styles.textarea}
-                placeholder="How would you use this? (e.g., code generation, PR reviews...)"
-                value={useCase}
-                onChange={(e) => setUseCase(e.target.value)}
-              />
-            </div>
-            <div className={styles.buttonContainer}>
-              <BrandButton type="submit" variant="primary" className="w-full">
-                Join Waitlist
-              </BrandButton>
-            </div>
-          </form>
-        )}
+        <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
+          <div>
+            <label
+              htmlFor="email"
+              className="block text-sm font-medium text-gray-300"
+            >
+              Email address
+            </label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="mt-1 block w-full appearance-none rounded-md border border-neutral-600 bg-neutral-800 px-3 py-2 text-white placeholder-neutral-500 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-blue-500 sm:text-sm"
+              placeholder="you@example.com"
+            />
+          </div>
 
-         {submitted && (
-           <div className="mt-6 text-center">
-             <BrandButton type="button" variant="secondary" onClick={() => navigate('/')}>
-                Back to Home
-             </BrandButton>
-           </div>
-         )}
+          <div>
+            <label
+              htmlFor="use-case"
+              className="block text-sm font-medium text-gray-300"
+            >
+              How do you plan to use All Hands? (Optional)
+            </label>
+            <textarea
+              id="use-case"
+              name="use-case"
+              rows={4}
+              value={useCase}
+              onChange={(e) => setUseCase(e.target.value)}
+              className="mt-1 block w-full appearance-none rounded-md border border-neutral-600 bg-neutral-800 px-3 py-2 text-white placeholder-neutral-500 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-blue-500 sm:text-sm"
+              placeholder="e.g., Refactoring legacy code, generating unit tests, onboarding new developers..."
+            />
+          </div>
 
-         <div className="mt-6 text-center text-xs text-gray-500">
-           We respect your privacy. No spam, guaranteed.
-        </div>
+          {error && (
+            <p className="text-center text-sm text-red-400 bg-red-900/30 border border-red-800 rounded px-3 py-2">
+              {error}
+            </p>
+          )}
+
+          <div>
+            {/* Use your BrandButton component */}
+            <BrandButton
+              type="submit"
+              variant="primary"
+              className="w-full"
+              isDisabled={isLoading}
+            >
+              {isLoading ? "Submitting..." : "Join Waitlist"}
+            </BrandButton>
+          </div>
+
+          <div className="text-center mt-4">
+            <button
+              type="button"
+              onClick={() => navigate(-1)} // Go back to previous page
+              className="text-sm text-gray-400 hover:text-white transition-colors"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );

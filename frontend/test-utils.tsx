@@ -20,8 +20,8 @@ vi.mock("#/context/auth-context", async () => {
     useAuth: () => ({
       isAuthenticated: true,
       isLoading: false,
-      user: { id: 'test-user-id' },
-      session: { access_token: 'test-token' },
+      user: { id: "test-user-id" },
+      session: { access_token: "test-token" },
       signIn: vi.fn(),
       signOut: vi.fn(),
     }),

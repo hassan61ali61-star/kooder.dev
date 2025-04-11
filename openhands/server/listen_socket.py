@@ -1,17 +1,16 @@
-# FILE STATUS: PARTIAL
+# FILE STATUS: COMPLETE
 # Path: openhands/server/listen_socket.py
-# Action: UPDATE
-# Lines: Updated connect handler for Supabase JWT validation
-# Changes: [Replace ConversationValidatorImpl auth with Supabase JWT validation][Pass user_id to join_conversation]
+# Action: REPLACE
+# Changes: [Added logging to debug Supabase client status]
 
-# diff --git a/openhands/server/listen_socket.py b/openhands/server/listen_socket.py
-# --- a/openhands/server/listen_socket.py
-# +++ b/openhands/server/listen_socket.py
 from urllib.parse import parse_qs
-import asyncio # Added import
+import traceback
 
 from socketio.exceptions import ConnectionRefusedError
-from supabase import Client as SupabaseClient # Added import
+
+# CHANGE: Use official supabase-py async imports
+from supabase import AsyncClient
+from gotrue.errors import AuthApiError # Error type from gotrue used by supabase-py
 
 from openhands.core.logger import openhands_logger as logger
 from openhands.events.action import (
@@ -27,157 +26,152 @@ from openhands.events.observation.agent import (
 )
 from openhands.events.serialization import event_to_dict
 from openhands.events.stream import AsyncEventStreamWrapper
-from openhands.server.shared import (
-    SettingsStoreImpl,
-    config,
-    conversation_manager,
-    sio,
-)
-# Removed: from openhands.storage.conversation.conversation_validator import ConversationValidatorImpl
-from openhands.server.middleware import supabase_client # Import the initialized client
+from openhands.server import shared # Import shared
+# Import sio from shared (which is configured in listen.py)
+from openhands.server.shared import sio
 
-# Helper function to get Supabase client securely
-def _get_supabase_client() -> SupabaseClient | None:
-    # This ensures we don't try to use an uninitialized client
-    if supabase_client is None:
-         logger.error("WebSocket Auth: Supabase client not available.")
-    return supabase_client
-
-
-async def authenticate_socket_connection(connection_id: str, environ: dict) -> tuple[str | None, str | None]:
-    """Authenticates WebSocket connection using Supabase JWT."""
-    logger.info(f"Authenticating socket connection: {connection_id}")
-    query_params = parse_qs(environ.get('QUERY_STRING', ''))
-    token = query_params.get('token', [None])[0]
-
-    if not token:
-        logger.warning(f"sio:connect:{connection_id}: No token provided in query parameters.")
-        raise ConnectionRefusedError("Authentication token required")
-
-    supa_client = _get_supabase_client()
-    if not supa_client:
-        raise ConnectionRefusedError("Authentication service unavailable")
-
-    try:
-        # Verify the token using Supabase client
-        # Run sync Supabase call in thread
-        user_response = await asyncio.to_thread(supa_client.auth.get_user, token)
-
-        if user_response.user:
-            user_id = str(user_response.user.id) # Ensure user_id is a string
-            # Extract github_user_id if needed (adjust metadata key as necessary)
-            github_user_id = str(user_response.user.user_metadata.get('provider_id')) if user_response.user.user_metadata.get('provider_id') else None
-            logger.info(f"sio:connect:{connection_id}: Authenticated user ID: {user_id}, GitHub ID: {github_user_id}")
-            return user_id, github_user_id
-        else:
-            logger.warning(f"sio:connect:{connection_id}: Invalid token provided.")
-            raise ConnectionRefusedError("Invalid authentication token")
-    except Exception as e:
-        logger.error(f"sio:connect:{connection_id}: Token verification failed: {e}", exc_info=True)
-        raise ConnectionRefusedError(f"Token verification failed: {e}")
+# Helper function to get Supabase client (using official async client type)
+async def _get_supabase() -> AsyncClient:
+    """Retrieves the initialized async Supabase client from the shared module."""
+    client = getattr(shared, 'supabase_client', None)
+    if client is None:
+        # Try emergency initialization if regular initialization failed
+        try:
+            logger.error("_get_supabase: Supabase client is None, attempting emergency initialization")
+            from openhands.server.shared import initialize_shared_services
+            await initialize_shared_services()
+            client = getattr(shared, 'supabase_client', None)
+            if client:
+                logger.info("Socket API: Successfully initialized Supabase client via emergency initialization")
+            else:
+                logger.error("Socket API: Emergency initialization didn't create a valid Supabase client")
+        except Exception as e:
+            logger.error(f"Socket API: Error during emergency initialization: {e}", exc_info=True)
+            
+        # If still None after emergency init, raise error
+        if client is None:
+            logger.error("Socket API: Supabase client accessed before initialization or initialization failed.")
+            raise ConnectionRefusedError("Authentication service not available. Check server logs.")
+    
+    # CHANGE: Check against official AsyncClient type
+    if not isinstance(client, AsyncClient):
+         logger.error(f"Socket API: Incorrect Supabase client type found in shared: {type(client)}. Expected supabase.AsyncClient.")
+         raise ConnectionRefusedError("Internal server error: Invalid authentication service configuration.")
+    return client
 
 
+# Use the imported sio instance (configured in listen.py)
 @sio.event
 async def connect(connection_id: str, environ):
-    logger.info(f'sio:connect: Attempting connection for {connection_id}')
+    logger.info(f'sio:connect attempt: {connection_id}')
     query_params = parse_qs(environ.get('QUERY_STRING', ''))
-    latest_event_id_str = query_params.get('latest_event_id', ['-1'])[0]
-    conversation_id = query_params.get('conversation_id', [None])[0]
+
+    # 1. Extract Supabase token from query params
+    token = query_params.get('token', [None])[0]
+    if not token:
+        logger.error(f'sio:connect:{connection_id}: No token provided in query params')
+        raise ConnectionRefusedError('Authentication token missing')
+
+    # 2. Verify the token using Supabase admin client
+    user_id: str | None = None
+    github_user_id: str | None = None
 
     try:
-        latest_event_id = int(latest_event_id_str)
-    except ValueError:
-        logger.error(f"Invalid latest_event_id: {latest_event_id_str} for {connection_id}")
-        raise ConnectionRefusedError("Invalid latest_event_id format") from None
+        supabase_client = await _get_supabase()
+        logger.info(f'sio:connect:{connection_id}: Got valid Supabase client, verifying token')
+        
+        # Use the official async client's method
+        response = await supabase_client.auth.get_user(token)
+        user = response.user
 
+        if not user:
+            logger.error(f'sio:connect:{connection_id}: Invalid or expired token')
+            raise ConnectionRefusedError('Invalid authentication token')
+
+        user_id = str(user.id)
+        logger.info(f'sio:connect:{connection_id}: Token verified for user_id: {user_id}')
+
+        # Attempt to extract GitHub user ID (logic remains the same, check identity structure)
+        if hasattr(user, 'identities') and user.identities:
+             for identity in user.identities:
+                 id_data = getattr(identity, 'identity_data', None)
+                 if getattr(identity, 'provider', None) == 'github' and id_data and 'sub' in id_data:
+                     github_user_id = id_data['sub']
+                     logger.info(f'sio:connect:{connection_id}: Found GitHub ID: {github_user_id}')
+                     break
+
+    # CHANGE: Use official AuthApiError
+    except AuthApiError as e:
+        logger.error(f'sio:connect:{connection_id}: Supabase Auth API error: {e}')
+        # Provide a slightly more informative message if possible
+        error_detail = str(e)
+        if hasattr(e, 'message'):
+             error_detail = e.message
+        raise ConnectionRefusedError(f'Authentication error: {error_detail}')
+    except ConnectionRefusedError as e: # Catch specific error from _get_supabase
+         logger.error(f'sio:connect:{connection_id}: Failed to get Supabase client: {e}')
+         raise e # Re-raise
+    except Exception as e:
+        logger.error(f'sio:connect:{connection_id}: Unexpected error during token verification: {e}\n{traceback.format_exc()}')
+        raise ConnectionRefusedError('Internal server error during authentication')
+
+    if not user_id:
+         logger.error(f'sio:connect:{connection_id}: User ID not found after token verification steps.')
+         raise ConnectionRefusedError('Authentication failed')
+
+
+    # 3. Proceed with existing logic (remains the same)
+    latest_event_id = int(query_params.get('latest_event_id', [-1])[0])
+    conversation_id = query_params.get('conversation_id', [None])[0]
     if not conversation_id:
         logger.error(f'sio:connect:{connection_id}: No conversation_id in query params')
         raise ConnectionRefusedError('No conversation_id in query params')
 
-    try:
-        # Authenticate using Supabase token from query params
-        user_id, github_user_id = await authenticate_socket_connection(connection_id, environ)
-        # Removed old validation:
-        # cookies_str = environ.get('HTTP_COOKIE', '')
-        # conversation_validator = ConversationValidatorImpl()
-        # user_id, github_user_id = await conversation_validator.validate(
-        #     conversation_id, cookies_str
-        # )
+    settings_store = await shared.SettingsStoreImpl.get_instance(shared.config, user_id)
+    settings = await settings_store.load()
 
-        # Fetch settings using the authenticated user_id
-        settings_store = await SettingsStoreImpl.get_instance(config, user_id)
-        settings = await settings_store.load()
-
-        if not settings:
-            logger.error(f'sio:connect:{connection_id}: Settings not found for user {user_id}.')
-            # Provide a clearer error message if settings are mandatory
-            raise ConnectionRefusedError(
-                 'User configuration not found. Please complete setup.',
-                 {'msg_id': 'CONFIGURATION$SETTINGS_NOT_FOUND'} # Keep msg_id if frontend uses it
-            )
-
-
-        # Join conversation using authenticated user_id
-        event_stream = await conversation_manager.join_conversation(
-            conversation_id, connection_id, settings, user_id, github_user_id
+    if not settings:
+        logger.error(f'sio:connect:{connection_id}: Settings not found for user {user_id}')
+        raise ConnectionRefusedError(
+            'Settings not found', {'msg_id': 'CONFIGURATION$SETTINGS_NOT_FOUND'}
         )
 
-        logger.info(
-            f'sio:connect:{connection_id}: Connected to conversation {conversation_id}. Replaying event stream...'
-        )
+    event_stream = await shared.conversation_manager.join_conversation(
+        conversation_id, connection_id, settings, user_id, github_user_id
+    )
+    logger.info(
+        f'sio:connect:{connection_id}: Connected to conversation {conversation_id}. Replaying event stream...'
+    )
 
-        # Event stream replaying logic (remains the same)
-        agent_state_changed = None
-        async_stream = AsyncEventStreamWrapper(event_stream, latest_event_id + 1)
-        async for event in async_stream:
-            # logger.debug(f'Replaying event: {event.__class__.__name__} for {connection_id}') # Verbose logging
-            if isinstance(
-                event,
-                (NullAction, NullObservation, RecallAction, RecallObservation),
-            ):
-                continue
-            elif isinstance(event, AgentStateChangedObservation):
-                agent_state_changed = event
-            else:
-                await sio.emit('oh_event', event_to_dict(event), to=connection_id)
+    # Event stream replay logic (remains the same)
+    agent_state_changed = None
+    async_stream = AsyncEventStreamWrapper(event_stream, latest_event_id + 1)
+    async for event in async_stream:
+        if isinstance(
+            event,
+            (NullAction, NullObservation, RecallAction, RecallObservation),
+        ):
+            continue
+        elif isinstance(event, AgentStateChangedObservation):
+            agent_state_changed = event
+        else:
+            await sio.emit('oh_event', event_to_dict(event), to=connection_id)
 
-        if agent_state_changed:
-             # Emit the final agent state last
-             logger.debug(f'Emitting final agent state {agent_state_changed.agent_state} for {connection_id}')
-             await sio.emit('oh_event', event_to_dict(agent_state_changed), to=connection_id)
-
-        logger.info(f'sio:connect:{connection_id}: Finished replaying event stream for conversation {conversation_id}')
-
-    except ConnectionRefusedError as e:
-         logger.warning(f"Connection refused for {connection_id}: {e.args[0]}")
-         # Disconnect the client explicitly
-         await sio.disconnect(connection_id, ignore_queue=True)
-         raise # Re-raise to ensure Socket.IO handles it
-
-    except Exception as e:
-         logger.error(f"Unexpected error during connect for {connection_id}: {e}", exc_info=True)
-         # Disconnect the client explicitly on unexpected errors
-         await sio.disconnect(connection_id, ignore_queue=True)
-         # Re-raise as ConnectionRefusedError for Socket.IO
-         raise ConnectionRefusedError("Internal server error during connection") from e
+    if agent_state_changed:
+        await sio.emit('oh_event', event_to_dict(agent_state_changed), to=connection_id)
+    logger.info(f'sio:connect:{connection_id}: Finished replaying event stream for conversation {conversation_id}')
 
 
-# Other event handlers (oh_user_action, oh_action, disconnect) remain the same
+# --- Other handlers remain the same ---
 @sio.event
 async def oh_user_action(connection_id: str, data: dict):
-    # Check if user is authenticated for this connection_id? Maybe not needed if connect handles it.
-    logger.debug(f"Received oh_user_action from {connection_id}")
-    await conversation_manager.send_to_event_stream(connection_id, data)
+    await shared.conversation_manager.send_to_event_stream(connection_id, data)
 
 @sio.event
 async def oh_action(connection_id: str, data: dict):
-    # TODO: Remove this handler once all clients are updated to use oh_user_action
-    # Keeping for backward compatibility with in-progress sessions
-    logger.debug(f"Received DEPRECATED oh_action from {connection_id}")
-    await conversation_manager.send_to_event_stream(connection_id, data)
-
+    await shared.conversation_manager.send_to_event_stream(connection_id, data)
 
 @sio.event
 async def disconnect(connection_id: str):
     logger.info(f'sio:disconnect:{connection_id}')
-    await conversation_manager.disconnect_from_session(connection_id)
+    await shared.conversation_manager.disconnect_from_session(connection_id)

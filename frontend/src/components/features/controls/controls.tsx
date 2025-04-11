@@ -18,7 +18,7 @@ export function Controls({ setSecurityOpen, showSecurityLock }: ControlsProps) {
     params.conversationId ?? null,
   );
   useAutoTitle();
-  
+
   return (
     <div className="flex items-center justify-between">
       <div className="flex items-center gap-2">
@@ -32,7 +32,7 @@ export function Controls({ setSecurityOpen, showSecurityLock }: ControlsProps) {
 
       <ConversationCard
         variant="compact"
-        showOptions        
+        showOptions
         title={conversation?.title ?? ""}
         lastUpdatedAt={conversation?.created_at ?? ""}
         selectedRepository={conversation?.selected_repository ?? null}

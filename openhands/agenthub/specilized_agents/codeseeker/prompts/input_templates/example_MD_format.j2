@@ -1,0 +1,73 @@
+Example Task Request (Filled Out)
+Here's an example of how it would look filled out for the Supabase authentication task:
+
+# Task Request Form for CodeSeeker Analysis
+
+## Task Fundamentals
+- **Task Title**: Implement Supabase Authentication with OAuth Providers
+- **Task Type**: REPLACEMENT
+- **Priority**: HIGH
+
+## Task Description
+Replace existing authentication system with client-side Supabase authentication supporting GitHub and GitLab OAuth providers. Modify UI flow for unauthenticated users to show header without sidebar and display login/waitlist modal only when users interact with chat elements.
+
+## Domain-Specific Guidance
+### Primary Domain: AUTH
+1. Look for these file patterns:
+   - `auth*.js`, `Auth*.jsx`
+   - `*Provider.js`, `*Context.jsx`
+   - `use*.js` hooks related to authentication
+   - `login*.jsx`, `Login*.jsx`, `signin*.jsx`
+
+2. Key components to identify:
+   - Current auth providers or services
+   - Auth state management (contexts, stores)
+   - Protected route wrappers or guards
+   - Login/signup UI components and modals
+   - Session storage and token management
+
+3. Integration points to consider:
+   - Places where auth state affects UI rendering (conditional components)
+   - Header and sidebar components that change based on auth state
+   - API calls that include auth tokens or credentials
+
+### Secondary Domain: UI
+1. Look for these file patterns:
+   - `Modal*.jsx`, `*Modal.jsx`
+   - `Header*.jsx`, `Sidebar*.jsx`
+   - `layout*.jsx`, `Layout*.jsx`
+
+2. Key components to identify:
+   - Modal components for login/waitlist
+   - Header and sidebar components
+   - Layout components that handle overall UI structure
+
+## Project Context
+- **Framework**: React
+- **State Management**: Context API (suspected)
+- **Backend Integration**: REST API with Supabase client
+- **Known Conventions**:
+  - File Structure: Component-based with feature folders
+  - Naming Convention: PascalCase for components, camelCase for utilities
+  - Import Style: Mix of absolute and relative imports
+
+## Exploration Starting Points
+Files we already know are relevant:
+1. `src/Auth/AuthContext.jsx` - Current auth context implementation
+2. `src/components/Header/Header.jsx` - Header component that needs modification
+3. `src/components/Modal/WaitlistModal.jsx` - Existing waitlist modal
+
+## Specific Requirements
+- Authentication must happen 100% client-side using Supabase client SDK
+- Must maintain both production (SAAS) and development (OSS) modes
+- After authentication, hide header and show sidebar
+
+## File Batch Information
+- **Initial Batch Size**: 10
+- **Max Exploration Depth**: 3
+- **Priority Areas**: `src/Auth`, `src/components/Header`, `src/components/Modal`
+
+## Output Requirements
+- **Format**: Default structured format
+- **Coverage Threshold**: 80% confidence minimum
+- **Special Annotations**: Flag any files that should be completely removed vs. modified
