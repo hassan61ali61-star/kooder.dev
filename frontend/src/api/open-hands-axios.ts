@@ -12,9 +12,8 @@ import { supabase } from '#/lib/supabaseClient'; // Import supabase client
 const GITHUB_TOKEN_STORAGE_KEY = 'github_provider_token_test';
 
 export const openHands = axios.create({
-    // baseURL: '/api', // Consider setting base URL if all requests go to /api
+  baseURL: `${window.location.protocol}//${import.meta.env.VITE_BACKEND_BASE_URL || window?.location.host}`,
 });
-
 // Function to set Supabase JWT (used by AuthProvider)
 export const setAuthTokenHeader = (token: string | null) => {
   if (token) {

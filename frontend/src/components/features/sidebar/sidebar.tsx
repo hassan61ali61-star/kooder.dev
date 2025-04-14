@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unused-vars */
 /* FILE STATUS: PARTIAL
  * Path: frontend/src/components/features/sidebar/sidebar.tsx
  * Action: UPDATE

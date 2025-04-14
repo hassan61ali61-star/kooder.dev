@@ -27,13 +27,6 @@ from openhands.server.routes.security import app as security_api_router
 from openhands.server.routes.settings import app as settings_router
 from openhands.server.routes.trajectory import app as trajectory_router
 
-# --- CORRECT IMPORT ---
-# Import the router instance from your new auth routes file
-# from openhands.server.routes.auth import router as auth_router # Corrected import
-# --- END CORRECT IMPORT ---
-
-# REMOVE OLD/DELETED OAUTH ROUTER IMPORT
-# from openhands.server.routes.oauth import app as oauth_router # REMOVE THIS LINE
 
 from openhands.server.shared import conversation_manager # Assuming conversation_manager needs lifespan
 
@@ -72,9 +65,3 @@ app.include_router(settings_router)
 app.include_router(github_api_router)
 app.include_router(trajectory_router)
 
-# # --- CORRECT ROUTER INCLUSION ---
-# app.include_router(auth_router) # Include the NEW auth_router
-# # --- END CORRECT ROUTER INCLUSION ---
-
-# # REMOVE OLD/DELETED OAUTH ROUTER INCLUSION
-# # app.include_router(oauth_router) # REMOVE THIS LINE

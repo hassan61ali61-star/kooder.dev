@@ -135,8 +135,8 @@ class Runtime(FileEditRuntimeMixin):
         self.provider_handler = ProviderHandler(
             provider_tokens=git_provider_tokens
             or cast(PROVIDER_TOKEN_TYPE, MappingProxyType({})),
-            external_auth_id=user_id,
-            external_token_manager=True,
+            # external_auth_id=user_id,
+            # external_token_manager=True,
         )
         raw_env_vars: dict[str, str] = call_async_from_sync(
             self.provider_handler.get_env_vars, GENERAL_TIMEOUT, True, None, False
