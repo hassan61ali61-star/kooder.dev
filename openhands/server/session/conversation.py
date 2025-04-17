@@ -16,7 +16,7 @@ class Conversation:
     runtime: Runtime
 
     def __init__(
-        self, sid: str, file_store: FileStore, config: AppConfig, user_id: str | None
+        self, sid: str, file_store: FileStore, config: AppConfig, user_id: str
     ):
         self.sid = sid
         self.config = config

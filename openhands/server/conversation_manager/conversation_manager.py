@@ -38,7 +38,7 @@ class ConversationManager(ABC):
 
     @abstractmethod
     async def attach_to_conversation(
-        self, sid: str, user_id: str | None = None
+        self, sid: str, user_id: str
     ) -> Conversation | None:
         """Attach to an existing conversation or create a new one."""
 
@@ -52,25 +52,24 @@ class ConversationManager(ABC):
         sid: str,
         connection_id: str,
         settings: Settings,
-        user_id: str | None,
-        github_user_id: str | None,
+        user_id: str,
     ) -> EventStream | None:
         """Join a conversation and return its event stream."""
 
-    async def is_agent_loop_running(self, sid: str) -> bool:
+    async def is_agent_loop_running(self, user_id:str, sid: str) -> bool:
         """Check if an agent loop is running for the given session ID."""
-        sids = await self.get_running_agent_loops(filter_to_sids={sid})
+        sids = await self.get_running_agent_loops(user_id, filter_to_sids={sid})
         return bool(sids)
 
     @abstractmethod
     async def get_running_agent_loops(
-        self, user_id: str | None = None, filter_to_sids: set[str] | None = None
+        self, user_id: str, filter_to_sids: set[str] | None = None
     ) -> set[str]:
         """Get all running agent loops, optionally filtered by user ID and session IDs."""
 
     @abstractmethod
     async def get_connections(
-        self, user_id: str | None = None, filter_to_sids: set[str] | None = None
+        self, user_id: str, filter_to_sids: set[str] | None = None
     ) -> dict[str, str]:
         """Get all connections, optionally filtered by user ID and session IDs."""
 
@@ -79,9 +78,8 @@ class ConversationManager(ABC):
         self,
         sid: str,
         settings: Settings,
-        user_id: str | None,
+        user_id: str,
         initial_user_msg: MessageAction | None = None,
-        github_user_id: str | None = None,
     ) -> EventStream:
         """Start an event loop if one is not already running"""
 

@@ -56,6 +56,7 @@ class DockerRuntime(ActionExecutionClient):
         self,
         config: AppConfig,
         event_stream: EventStream,
+        user_id: str,
         sid: str = 'default',
         plugins: list[PluginRequirement] | None = None,
         env_vars: dict[str, str] | None = None,
@@ -93,6 +94,7 @@ class DockerRuntime(ActionExecutionClient):
         super().__init__(
             config,
             event_stream,
+            user_id,
             sid,
             plugins,
             env_vars,

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unused-vars */
 /* eslint-disable no-nested-ternary */
 /* eslint-disable prettier/prettier */
 /* FILE STATUS: COMPLETE
@@ -61,7 +62,7 @@ export const useSaveSettings = () => {
       await queryClient.invalidateQueries({ queryKey: ['settings'] });
     },
     onError: (error) => {
-       console.error("Error saving settings (useSaveSettings hook):", error);
+      //  console.error("Error saving settings (useSaveSettings hook):", error);
     },
   });
 };

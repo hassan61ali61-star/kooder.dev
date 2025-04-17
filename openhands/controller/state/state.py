@@ -105,7 +105,7 @@ class State:
     extra_data: dict[str, Any] = field(default_factory=dict)
     last_error: str = ''
 
-    def save_to_session(self, sid: str, file_store: FileStore, user_id: str | None):
+    def save_to_session(self, sid: str, file_store: FileStore, user_id: str):
         pickled = pickle.dumps(self)
         logger.debug(f'Saving state to session {sid}:{self.agent_state}')
         encoded = base64.b64encode(pickled).decode('utf-8')
@@ -127,7 +127,7 @@ class State:
 
     @staticmethod
     def restore_from_session(
-        sid: str, file_store: FileStore, user_id: str | None = None
+        sid: str, file_store: FileStore, user_id: str
     ) -> 'State':
         """
         Restores the state from the previously saved session.

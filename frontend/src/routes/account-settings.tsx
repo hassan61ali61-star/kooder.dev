@@ -48,7 +48,7 @@ function isAxiosError(error: unknown): error is AxiosError {
 }
 
 function AccountSettings() {
-  console.log("[AccountSettings] Component rendering...");
+//   console.log("[AccountSettings] Component rendering...");
   const {
     data: settings, // Note: This is 'effectiveSettings' from the hook (fetched or default)
     isFetching: isFetchingSettings,
@@ -68,14 +68,14 @@ function AccountSettings() {
 
   // Log initial settings state from useSettings
   React.useEffect(() => {
-    console.log("[AccountSettings] Initial settings state from useSettings:", {
-        settings: settings, // This is the 'effective' settings object
-        isLoading: isLoadingSettings,
-        isFetching: isFetchingSettings,
-        isFetched: isFetched,
-        isSuccess: isSuccessfulSettings,
-        isDefaultUsed: isUsingDefaultSettings,
-    });
+    // console.log("[AccountSettings] Initial settings state from useSettings:", {
+    //     settings: settings, // This is the 'effective' settings object
+    //     isLoading: isLoadingSettings,
+    //     isFetching: isFetchingSettings,
+    //     isFetched: isFetched,
+    //     isSuccess: isSuccessfulSettings,
+    //     isDefaultUsed: isUsingDefaultSettings,
+    // });
   }, [settings, isLoadingSettings, isFetchingSettings, isFetched, isSuccessfulSettings, isUsingDefaultSettings]); // Re-log if these change significantly
 
 
@@ -87,9 +87,9 @@ function AccountSettings() {
   const currentSettings: Settings = settings; // Alias for clarity, already handles fallback
 
   const determineWhetherToToggleAdvancedSettings = React.useCallback(() => {
-    console.log("[AccountSettings] Determining advanced settings toggle...");
+    // console.log("[AccountSettings] Determining advanced settings toggle...");
     if (shouldHandleSpecialSaasCase) {
-        console.log("[AccountSettings] SaaS special case: Forcing advanced.");
+        // console.log("[AccountSettings] SaaS special case: Forcing advanced.");
         return true;
     }
     // Ensure currentSettings and resources are available
@@ -98,10 +98,10 @@ function AccountSettings() {
         const baseUrlChanged = currentSettings.LLM_BASE_URL !== DEFAULT_SETTINGS.LLM_BASE_URL;
         const confirmationModeChanged = currentSettings.CONFIRMATION_MODE !== DEFAULT_SETTINGS.CONFIRMATION_MODE;
         const condenserChanged = currentSettings.ENABLE_DEFAULT_CONDENSER !== DEFAULT_SETTINGS.ENABLE_DEFAULT_CONDENSER;
-        console.log("[AccountSettings] Advanced checks:", { customModel, baseUrlChanged, confirmationModeChanged, condenserChanged });
+        // console.log("[AccountSettings] Advanced checks:", { customModel, baseUrlChanged, confirmationModeChanged, condenserChanged });
         return customModel || baseUrlChanged || confirmationModeChanged || condenserChanged;
     }
-    console.log("[AccountSettings] Advanced checks: Not enough data or not successful fetch.");
+    // console.log("[AccountSettings] Advanced checks: Not enough data or not successful fetch.");
     return false;
   }, [shouldHandleSpecialSaasCase, isSuccess, currentSettings, resources?.models]);
 
@@ -114,20 +114,20 @@ function AccountSettings() {
 
   // Effect to initialize/update local state based on fetched settings
   React.useEffect(() => {
-      console.log("[AccountSettings] Effect: Updating local state based on settings...");
+    //   console.log("[AccountSettings] Effect: Updating local state based on settings...");
       // Ensure settings are actually fetched and not just defaults from initial load
       if (currentSettings && isFetched && !isUsingDefaultSettings) {
           const advanced = determineWhetherToToggleAdvancedSettings();
-          console.log(`[AccountSettings] Effect: Setting llmConfigMode to ${advanced ? 'advanced' : 'basic'}`);
+        //   console.log(`[AccountSettings] Effect: Setting llmConfigMode to ${advanced ? 'advanced' : 'basic'}`);
           setLlmConfigMode(advanced ? "advanced" : "basic");
-          console.log(`[AccountSettings] Effect: Setting confirmationModeIsEnabled to ${!!currentSettings.CONFIRMATION_MODE}`);
+        //   console.log(`[AccountSettings] Effect: Setting confirmationModeIsEnabled to ${!!currentSettings.CONFIRMATION_MODE}`);
           setConfirmationModeIsEnabled(!!currentSettings.CONFIRMATION_MODE);
       } else if (isUsingDefaultSettings) {
-         console.log("[AccountSettings] Effect: Using default settings, setting modes to basic/default.");
+        //  console.log("[AccountSettings] Effect: Using default settings, setting modes to basic/default.");
          setLlmConfigMode("basic");
          setConfirmationModeIsEnabled(DEFAULT_SETTINGS.CONFIRMATION_MODE);
       } else {
-         console.log("[AccountSettings] Effect: Settings not ready or still fetching, waiting.");
+        //  console.log("[AccountSettings] Effect: Settings not ready or still fetching, waiting.");
       }
   }, [currentSettings, isFetched, isUsingDefaultSettings, determineWhetherToToggleAdvancedSettings]);
 
@@ -141,13 +141,13 @@ function AccountSettings() {
 
 
   const onSubmit = (formData: FormData) => {
-      console.log("[AccountSettings] onSubmit triggered.");
+    //   console.log("[AccountSettings] onSubmit triggered.");
       // --- Log Raw Form Data ---
       const rawFormData: Record<string, string | undefined> = {};
        formData.forEach((value, key) => {
            rawFormData[key] = value.toString();
        });
-       console.log("[AccountSettings] Raw FormData:", rawFormData);
+    //    console.log("[AccountSettings] Raw FormData:", rawFormData);
 
       // --- Extract and Log Form Data ---
       const languageLabel = formData.get("language-input")?.toString();
@@ -173,12 +173,12 @@ function AccountSettings() {
       else if (llmApiKeyInput) llmApiKey = llmApiKeyInput; // New value
       else llmApiKey = undefined; // Leave unchanged (don't send to backend)
 
-      console.log("[AccountSettings] Extracted Form Values:", {
-          languageValue, basicLlmModel, customLlmModel, remoteRuntimeResourceFactor,
-          userConsentsToAnalytics, enableMemoryCondenser, enableSoundNotifications,
-          llmBaseUrl, llmApiKeyInput, llmApiKey, agentInput, securityAnalyzerInput,
-          confirmationModeIsEnabled // Local state used here
-      });
+    //   console.log("[AccountSettings] Extracted Form Values:", {
+    //       languageValue, basicLlmModel, customLlmModel, remoteRuntimeResourceFactor,
+    //       userConsentsToAnalytics, enableMemoryCondenser, enableSoundNotifications,
+    //       llmBaseUrl, llmApiKeyInput, llmApiKey, agentInput, securityAnalyzerInput,
+    //       confirmationModeIsEnabled // Local state used here
+    //   });
 
       const finalLlmModel = shouldHandleSpecialSaasCase ? undefined : customLlmModel || basicLlmModel || currentSettings.LLM_MODEL; // Fallback
       const finalLlmBaseUrl = shouldHandleSpecialSaasCase ? undefined : llmBaseUrl;
@@ -200,16 +200,16 @@ function AccountSettings() {
           CONFIRMATION_MODE: confirmationModeIsEnabled,
       };
 
-      console.log("[AccountSettings] Constructed settingsToUpdate payload for mutation:", settingsToUpdate);
+    //   console.log("[AccountSettings] Constructed settingsToUpdate payload for mutation:", settingsToUpdate);
 
       saveSettings(settingsToUpdate, {
           onSuccess: () => {
-              console.log("[AccountSettings] saveSettings onSuccess callback.");
+            //   console.log("[AccountSettings] saveSettings onSuccess callback.");
               handleCaptureConsent(userConsentsToAnalytics);
               displaySuccessToast("Settings saved");
           },
           onError: (error) => {
-              console.error("[AccountSettings] saveSettings onError callback:", error);
+            //   console.error("[AccountSettings] saveSettings onError callback:", error);
               const message = isAxiosError(error)
                   ? retrieveAxiosErrorMessage(error)
                   : (error instanceof Error ? error.message : "An unknown error occurred");
@@ -219,7 +219,7 @@ function AccountSettings() {
   };
 
   const handleReset = () => {
-      console.log("[AccountSettings] handleReset triggered.");
+    //   console.log("[AccountSettings] handleReset triggered.");
       const resetPayload: Partial<PostSettings> = {
           LLM_MODEL: DEFAULT_SETTINGS.LLM_MODEL,
           LLM_BASE_URL: DEFAULT_SETTINGS.LLM_BASE_URL,
@@ -236,26 +236,26 @@ function AccountSettings() {
       };
 
       if (shouldHandleSpecialSaasCase) {
-          console.log("[AccountSettings] handleReset: Applying SaaS restrictions.");
+        //   console.log("[AccountSettings] handleReset: Applying SaaS restrictions.");
           delete resetPayload.LLM_API_KEY; delete resetPayload.LLM_BASE_URL; delete resetPayload.LLM_MODEL;
       }
 
-      console.log("[AccountSettings] Constructed resetPayload for mutation:", resetPayload);
+    //   console.log("[AccountSettings] Constructed resetPayload for mutation:", resetPayload);
 
       saveSettings(resetPayload, {
           onSuccess: () => {
-              console.log("[AccountSettings] handleReset onSuccess callback.");
+            //   console.log("[AccountSettings] handleReset onSuccess callback.");
               displaySuccessToast("Settings reset to defaults");
               setResetSettingsModalIsOpen(false);
               // Reset form fields visually after successful save
               if (formRef.current) formRef.current.reset();
                // Re-apply default state locally after reset
-               console.log("[AccountSettings] Resetting local state after successful reset.");
+            //    console.log("[AccountSettings] Resetting local state after successful reset.");
                setLlmConfigMode("basic");
                setConfirmationModeIsEnabled(DEFAULT_SETTINGS.CONFIRMATION_MODE);
           },
           onError: (error) => {
-              console.error("[AccountSettings] handleReset onError callback:", error);
+            //   console.error("[AccountSettings] handleReset onError callback:", error);
               const message = isAxiosError(error)
                   ? retrieveAxiosErrorMessage(error)
                   : (error instanceof Error ? error.message : "An unknown error occurred");
@@ -265,13 +265,15 @@ function AccountSettings() {
   };
 
   const handleLogout = async () => {
-      console.log("[AccountSettings] handleLogout triggered.");
+    //   console.log("[AccountSettings] handleLogout triggered.");
       try { await signOut(); posthog.reset(); }
-      catch (error) { console.error("Logout failed:", error); displayErrorToast("Logout failed. Please try again."); }
+      catch (error) {
+         console.error("Logout failed:", error); displayErrorToast("Logout failed. Please try again.");
+         }
   };
 
   if (isFetching) { // Check if *initial* data is loading
-      console.log("[AccountSettings] Rendering LoadingSpinner...");
+    //   console.log("[AccountSettings] Rendering LoadingSpinner...");
       return <div className="flex grow p-4 justify-center items-center"><LoadingSpinner size="large" /></div>;
   }
 
@@ -283,17 +285,17 @@ function AccountSettings() {
 
   const onToggleAdvancedMode = (isToggled: boolean) => {
       const newMode = isToggled ? "advanced" : "basic";
-      console.log(`[AccountSettings] Toggling advanced mode -> ${newMode}`);
+    //   console.log(`[AccountSettings] Toggling advanced mode -> ${newMode}`);
       setLlmConfigMode(newMode);
       if (!isToggled) {
           // Reset confirmation mode only if toggling OFF advanced mode
-           console.log(`[AccountSettings] Toggling OFF advanced: Resetting confirmation mode to ${!!currentSettings.CONFIRMATION_MODE}`);
+        //    console.log(`[AccountSettings] Toggling OFF advanced: Resetting confirmation mode to ${!!currentSettings.CONFIRMATION_MODE}`);
           setConfirmationModeIsEnabled(!!currentSettings.CONFIRMATION_MODE);
       }
   };
 
   const modelsReady = !isFetchingResources && isSuccessfulResources && modelsAndProviders;
-  console.log(`[AccountSettings] Models ready state: ${modelsReady}`);
+//   console.log(`[AccountSettings] Models ready state: ${modelsReady}`);
 
   return (
       <>

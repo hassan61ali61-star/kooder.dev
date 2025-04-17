@@ -41,7 +41,7 @@ class Session:
     loop: asyncio.AbstractEventLoop
     config: AppConfig
     file_store: FileStore
-    user_id: str | None
+    user_id: str
     logger: LoggerAdapter
 
     def __init__(
@@ -50,7 +50,7 @@ class Session:
         config: AppConfig,
         file_store: FileStore,
         sio: socketio.AsyncServer | None,
-        user_id: str | None = None,
+        user_id: str,
     ):
         self.sid = sid
         self.sio = sio
@@ -59,9 +59,9 @@ class Session:
         self.logger = OpenHandsLoggerAdapter(extra={'session_id': sid})
         self.agent_session = AgentSession(
             sid,
+            user_id,
             file_store,
             status_callback=self.queue_status_message,
-            user_id=user_id,
         )
         self.agent_session.event_stream.subscribe(
             EventStreamSubscriber.SERVER, self.on_event, self.sid

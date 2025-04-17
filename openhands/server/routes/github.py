@@ -40,7 +40,7 @@ async def get_github_service(
          # Instantiate the specific implementation class
          service = GithubServiceImpl(
              token=github_token,
-             # external_auth_id=user_id # Pass Supabase ID if service needs it
+             user_id=user_id # Pass Supabase ID if service needs it
          )
          # Return the instance which conforms to the GitService protocol
          return service

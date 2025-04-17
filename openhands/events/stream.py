@@ -33,7 +33,7 @@ class EventStreamSubscriber(str, Enum):
 
 
 async def session_exists(
-    sid: str, file_store: FileStore, user_id: str | None = None
+    sid: str, file_store: FileStore, user_id: str
 ) -> bool:
     try:
         await call_sync_from_async(file_store.list, get_conversation_dir(sid, user_id))
@@ -59,7 +59,7 @@ class AsyncEventStreamWrapper:
 
 class EventStream:
     sid: str
-    user_id: str | None
+    user_id: str
     file_store: FileStore
     secrets: dict[str, str]
     # For each subscriber ID, there is a map of callback functions - useful
@@ -73,7 +73,7 @@ class EventStream:
     _thread_pools: dict[str, dict[str, ThreadPoolExecutor]]
     _thread_loops: dict[str, dict[str, asyncio.AbstractEventLoop]]
 
-    def __init__(self, sid: str, file_store: FileStore, user_id: str | None = None):
+    def __init__(self, sid: str, file_store: FileStore, user_id: str):
         self.sid = sid
         self.file_store = file_store
         self.user_id = user_id
@@ -106,7 +106,7 @@ class EventStream:
             # During transition to new location, try old location if user_id is set
             # TODO: remove this code after 5/1/2025
             try:
-                events_dir = get_conversation_events_dir(self.sid)
+                events_dir = get_conversation_events_dir(self.user_id, self.sid)
                 events += self.file_store.list(events_dir)
             except FileNotFoundError:
                 logger.debug(f'No events found for session {self.sid} at {events_dir}')
@@ -174,7 +174,7 @@ class EventStream:
 
         del self._subscribers[subscriber_id][callback_id]
 
-    def _get_filename_for_id(self, id: int, user_id: str | None) -> str:
+    def _get_filename_for_id(self, id: int, user_id: str) -> str:
         return get_conversation_event_filename(self.sid, id, user_id)
 
     @staticmethod

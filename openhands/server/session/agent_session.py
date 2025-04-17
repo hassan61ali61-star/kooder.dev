@@ -37,7 +37,7 @@ class AgentSession:
     """
 
     sid: str
-    user_id: str | None
+    user_id: str
     event_stream: EventStream
     file_store: FileStore
     controller: AgentController | None = None
@@ -52,9 +52,9 @@ class AgentSession:
     def __init__(
         self,
         sid: str,
+        user_id: str,
         file_store: FileStore,
         status_callback: Callable | None = None,
-        user_id: str | None = None,
     ):
         """Initializes a new instance of the Session class
 
@@ -137,9 +137,9 @@ class AgentSession:
                 repo_directory=repo_directory,
             )
 
-            if git_provider_tokens:
-                provider_handler = ProviderHandler(provider_tokens=git_provider_tokens)
-                await provider_handler.set_event_stream_secrets(self.event_stream)
+            # if git_provider_tokens:
+            #     provider_handler = ProviderHandler(provider_tokens=git_provider_tokens)
+            #     # await provider_handler.set_event_stream_secrets(self.event_stream)
 
             if not self._closed:
                 if initial_message:
@@ -235,6 +235,7 @@ class AgentSession:
             self.runtime = runtime_cls(
                 config=config,
                 event_stream=self.event_stream,
+                user_id=self.user_id,
                 sid=self.sid,
                 plugins=agent.sandbox_plugins,
                 status_callback=self._status_callback,

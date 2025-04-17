@@ -26,7 +26,7 @@ class SupabaseSettingsStore(SettingsStore):
     Uses the official supabase-py async client to store and retrieve settings.
     """
 
-    def __init__(self, client: AsyncClient, user_id: str | None = None):
+    def __init__(self, client: AsyncClient, user_id: str):
         """
         Initialize the store with the Supabase async client and user ID.
         
@@ -42,7 +42,7 @@ class SupabaseSettingsStore(SettingsStore):
 
     @classmethod
     async def get_instance(
-        cls, config: AppConfig, user_id: str | None
+        cls, config: AppConfig, user_id: str
     ) -> SupabaseSettingsStore:
         """
         Create a new SupabaseSettingsStore instance.

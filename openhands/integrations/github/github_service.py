@@ -25,7 +25,7 @@ class GitHubService(GitService):
 
     def __init__(
         self,
-        user_id: str | None = None,  # GitHub user ID from Supabase metadata
+        user_id: str,  # GitHub user ID from Supabase metadata
         external_auth_id: str | None = None,  # Supabase User ID
         external_auth_token: SecretStr | None = None,  # Supabase Access Token
         # IMPORTANT: This 'token' MUST be the provider-specific token (GitHub)
