@@ -103,14 +103,14 @@ class FileConversationStore(ConversationStore):
     async def exists(self, conversation_id: str) -> bool:
         path = self.get_conversation_metadata_filename(conversation_id, self.user_id)
 
-        # ↓ Downgrade to DEBUG, because this runs on every check
-        logger.debug("STORE.EX | attempting | path=%s", path)
+        # ↓ Downgrade to info, because this runs on every check
+        logger.info("STORE.EX | attempting | path=%s", path)
 
         try:
             await call_sync_from_async(self.file_store.read, path)
 
             # ↓ New concise exit‑point log
-            logger.debug("STORE.EX | path_checked=%s exists=True", path)
+            logger.info("STORE.EX | path_checked=%s exists=True", path)
             return True
 
         except FileNotFoundError:
@@ -118,11 +118,11 @@ class FileConversationStore(ConversationStore):
 
             try:
                 await call_sync_from_async(self.file_store.read, old_path)
-                logger.debug("STORE.EX | path_checked=%s exists=False (found at old=%s)", path, old_path)
+                logger.info("STORE.EX | path_checked=%s exists=False (found at old=%s)", path, old_path)
                 return False  # strict isolation
 
             except FileNotFoundError:
-                logger.debug("STORE.EX | path_checked=%s exists=False (none)", path)
+                logger.info("STORE.EX | path_checked=%s exists=False (none)", path)
                 return False
 
 
@@ -212,5 +212,5 @@ def _sort_key(conversation: ConversationMetadata) -> str:
     if created_at:
         # Ensure timezone-aware comparison if needed, though ISO format sorts correctly
         return created_at.isoformat()
-    logger.debug(f"_sort_key: Conversation SID={conversation.conversation_id} has no created_at. Using empty string.")
+    logger.info(f"_sort_key: Conversation SID={conversation.conversation_id} has no created_at. Using empty string.")
     return '' # Handle cases where created_at might be missing

@@ -54,7 +54,7 @@ def log_structured(level: str, event_name: str, message: str, context: dict,
     """Create structured log entries following the logging framework.
     
     Args:
-        level: Log level (DEBUG, INFO, WARNING, ERROR, CRITICAL)
+        level: Log level (info, INFO, WARNING, ERROR, CRITICAL)
         event_name: Name of the event being logged
         message: Human-readable message
         context: Base context dictionary with correlation_id, user_id, etc.
@@ -96,8 +96,8 @@ def log_structured(level: str, event_name: str, message: str, context: dict,
     log_extra = {"structured_data": json.dumps(log_data)}
     
     # Log at the appropriate level
-    if level == "DEBUG":
-        logger.debug(message, extra=log_extra)
+    if level == "info":
+        logger.info(message, extra=log_extra)
     elif level == "INFO":
         logger.info(message, extra=log_extra)
     elif level == "WARNING":
@@ -237,7 +237,7 @@ async def _create_new_conversation(
         collision_count = 0
         
         log_structured(
-            "DEBUG", 
+            "info", 
             "conversation_id_generated", 
             f"Generated initial conversation ID: {conversation_id}",
             context,
@@ -264,8 +264,8 @@ async def _create_new_conversation(
         # Update context with conversation ID
         context["conversation_id"] = conversation_id
         
-        # Add the specifically requested debug log
-        logger.debug(
+        # Add the specifically requested info log
+        logger.info(
             f"CREATE | sid={conversation_id} user_id={user_id}"
         )
         

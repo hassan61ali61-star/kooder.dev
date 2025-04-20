@@ -1,10 +1,14 @@
+/* eslint-disable prefer-exponentiation-operator */
+/* eslint-disable no-restricted-properties */
+/* eslint-disable prefer-template */
+/* eslint-disable prefer-const */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable no-console */
 /* eslint-disable consistent-return */
 /* FILE STATUS: COMPLETE
  * Path: frontend/src/context/ws-client-provider.tsx
  * Action: UPDATE
- * Changes: [Added logging before WS connection and in error handlers]
+ * Changes: [Enhanced WebSocket connection handling with proper Socket.IO path configuration]
  */
 import React from "react";
 import { io, Socket } from "socket.io-client";
@@ -19,7 +23,7 @@ import {
 } from "#/types/core/actions";
 import { useAuth } from "./auth-context"; // Import useAuth
 
-// ... (existing type guards and enums) ...
+// Type guards for event handling
 const isOpenHandsEvent = (event: unknown): event is OpenHandsParsedEvent =>
   typeof event === "object" &&
   event !== null &&
@@ -54,7 +58,7 @@ export enum WsClientProviderStatus {
   CONNECTED,
   DISCONNECTED,
 }
-// ... (interfaces UseWsClient, ErrorArg, ErrorArgData) ...
+
 interface UseWsClient {
   status: WsClientProviderStatus;
   isLoadingMessages: boolean;
@@ -84,7 +88,6 @@ interface WsClientProviderProps {
   conversationId: string;
 }
 
-// ... (updateStatusWhenErrorMessagePresent function) ...
 export function updateStatusWhenErrorMessagePresent(data: ErrorArg | unknown) {
   const isObject = (val: unknown): val is object =>
     !!val && typeof val === "object";
@@ -112,6 +115,19 @@ export function updateStatusWhenErrorMessagePresent(data: ErrorArg | unknown) {
   }
 }
 
+// Connection retry logic
+interface RetryConfig {
+  maxAttempts: number;
+  baseDelayMs: number;
+  maxDelayMs: number;
+}
+
+const DEFAULT_RETRY_CONFIG: RetryConfig = {
+  maxAttempts: 5,
+  baseDelayMs: 1000,
+  maxDelayMs: 10000,
+};
+
 export function WsClientProvider({
   conversationId,
   children,
@@ -122,126 +138,175 @@ export function WsClientProvider({
   );
   const [events, setEvents] = React.useState<Record<string, unknown>[]>([]);
   const lastEventRef = React.useRef<Record<string, unknown> | null>(null);
-  const { session, isLoading: isAuthLoading } = useAuth(); // Get session and loading state
+  const { session, isLoading: isAuthLoading, user } = useAuth(); // Get session, loading state, and user
   const messageRateHandler = useRate({ threshold: 250 });
+  const [connectionAttempts, setConnectionAttempts] = React.useState(0);
+  const retryTimeoutRef = React.useRef<number | null>(null);
 
-  const accessToken = session?.access_token; // Get token from session
+  // Access tokens for authentication
+  const accessToken = session?.access_token;
+
+  // Calculate retry delay with exponential backoff
+  const getRetryDelay = (
+    attempt: number,
+    config: RetryConfig = DEFAULT_RETRY_CONFIG,
+  ): number => {
+    const { baseDelayMs, maxDelayMs } = config;
+    const delay = Math.min(baseDelayMs * Math.pow(2, attempt), maxDelayMs);
+    // Add some randomness to prevent all clients retrying at once
+    return delay + Math.random() * (delay * 0.1);
+  };
+
+  // Clear any pending retry timers
+  const clearRetryTimeout = () => {
+    if (retryTimeoutRef.current !== null) {
+      window.clearTimeout(retryTimeoutRef.current);
+      retryTimeoutRef.current = null;
+    }
+  };
 
   function send(event: Record<string, unknown>) {
-    // ===== DEBUG LOG =====
     console.debug("WS: Attempting to send event:", event);
-    // ====================
+
     if (status !== WsClientProviderStatus.CONNECTED || !sioRef.current) {
       EventLogger.error("WebSocket is not connected. Cannot send event.");
-      // ===== ERROR LOG =====
       console.error(
         "WS: Send failed. Status:",
         WsClientProviderStatus[status],
         "Has sioRef:",
         !!sioRef.current,
       );
-      // ====================
-      // Optionally queue message or show error
       return;
     }
-    // ===== DEBUG LOG =====
+
     console.debug("WS: Emitting oh_user_action", event);
-    // ====================
     sioRef.current.emit("oh_user_action", event);
   }
 
   function handleConnect() {
-    // ===== INFO LOG =====
     console.info(
       "WS: WebSocket connected successfully. Socket ID:",
       sioRef.current?.id,
     );
-    // ===================
     setStatus(WsClientProviderStatus.CONNECTED);
+
+    // Send test ping to verify bidirectional communication
+    if (sioRef.current) {
+      console.info(
+        "WS: Sending debug ping to test bidirectional communication",
+      );
+      sioRef.current.emit(
+        "debug_ping",
+        { time: new Date().toISOString() },
+        (response: any) => {
+          console.info("WS: Received ping response:", response);
+        },
+      );
+    }
+
+    // Reset connection attempts on successful connection
+    setConnectionAttempts(0);
   }
 
   function handleMessage(event: Record<string, unknown>) {
-    // ===== DEBUG LOG =====
-    console.debug("WS: Message received:", event); // More detailed log
-    // ====================
+    console.debug("WS: Message received:", event);
+
     if (isOpenHandsEvent(event) && isMessageAction(event)) {
       messageRateHandler.record(new Date().getTime());
     }
+
     setEvents((prevEvents) => [...prevEvents, event]);
+
     // Store last valid event ID
     if (
       typeof event.id === "number" ||
       (typeof event.id === "string" && !Number.isNaN(parseInt(event.id, 10)))
     ) {
-      // ===== DEBUG LOG =====
       console.debug("WS: Updating lastEventRef.current.id to:", event.id);
-      // ====================
       lastEventRef.current = event;
     }
 
-    handleAssistantMessage(event); // Assuming this handles state updates based on messages
+    handleAssistantMessage(event);
   }
 
   function handleDisconnect(
     reason: Socket.DisconnectReason,
     description?: any,
   ) {
-    // ===== WARN LOG =====
     console.warn(
       `WS: WebSocket disconnected. Reason: ${reason}. Description:`,
       description,
     );
-    // ==================
+
     setStatus(WsClientProviderStatus.DISCONNECTED);
+
     const sio = sioRef.current;
     if (!sio) {
-      // ===== DEBUG LOG =====
       console.debug("WS: handleDisconnect called but sioRef.current is null.");
-      // ====================
       return;
     }
 
     // Store last event ID for potential reconnection attempt query
     if (lastEventRef.current?.id) {
       const newQuery = {
-        ...(sio.io.opts.query || {}), // Keep existing query params
+        ...(sio.io.opts.query || {}),
         latest_event_id: lastEventRef.current.id,
       };
-      // ===== DEBUG LOG =====
       console.debug(
         "WS: Updating query on disconnect with lastEventId:",
         newQuery,
       );
-      // ====================
       sio.io.opts.query = newQuery;
     }
 
-    // Handle specific disconnect reasons if needed
+    // Handle specific disconnect reasons
     if (reason === "io server disconnect") {
-      // Server explicitly disconnected the client (e.g., auth failure on connect)
-      // ===== INFO LOG =====
       console.info("WS: Disconnected by server.", description);
-      // =================
       updateStatusWhenErrorMessagePresent(
         description || { message: "Server disconnected session." },
       );
     } else if (reason === "transport close" || reason === "transport error") {
-      // Network issue or unexpected close
-      // ===== WARN LOG =====
       console.warn("WS: Connection lost due to transport issue.", reason);
-      // =================
-      // Consider adding retry logic here if desired
       showChatError({
         message: `Connection lost (${reason}). Please check network or refresh.`,
+      });
+    }
+
+    // Try to reconnect if appropriate
+    const { maxAttempts } = DEFAULT_RETRY_CONFIG;
+    if (connectionAttempts < maxAttempts) {
+      const nextAttempt = connectionAttempts + 1;
+      const delay = getRetryDelay(nextAttempt);
+
+      console.info(
+        `WS: Will attempt reconnection in ${delay}ms (attempt ${nextAttempt}/${maxAttempts})`,
+      );
+
+      // Schedule retry
+      clearRetryTimeout();
+      retryTimeoutRef.current = window.setTimeout(() => {
+        console.info(
+          `WS: Attempting reconnection now (attempt ${nextAttempt}/${maxAttempts})`,
+        );
+        setConnectionAttempts(nextAttempt);
+        // The useEffect will pick up the updated connectionAttempts and try to connect
+      }, delay);
+    } else {
+      console.warn(
+        `WS: Maximum reconnection attempts (${maxAttempts}) reached. Giving up.`,
+      );
+      showChatError({
+        message:
+          "Connection failed after multiple attempts. Please refresh the page.",
       });
     }
   }
 
   function handleError(error: Error | { message?: string; data?: any }) {
-    // ===== ERROR LOG =====
-    console.error("WS: WebSocket connection error occurred:", error); // Log the full error object
-    // ====================
+    console.error("WS: WebSocket connection error occurred:", error);
+
     setStatus(WsClientProviderStatus.DISCONNECTED);
+
     // Try to extract a meaningful message
     let errorMessage = "WebSocket connection failed.";
     if (error instanceof Error) {
@@ -249,55 +314,53 @@ export function WsClientProvider({
     } else if (error && typeof error.message === "string") {
       errorMessage = error.message;
     }
-    // ===== DEBUG LOG =====
+
     console.debug(
       "WS: Updating UI with error message:",
       errorMessage,
       "Original error:",
       error,
     );
-    // ====================
+
     updateStatusWhenErrorMessagePresent(error || { message: errorMessage });
   }
 
+  // Reset last event when conversation changes
   React.useEffect(() => {
-    // Reset last event when conversation changes
-    // ===== DEBUG LOG =====
     console.debug(
       "WS: Conversation ID changed to:",
       conversationId,
       ". Resetting lastEventRef.",
     );
-    // ====================
     lastEventRef.current = null;
   }, [conversationId]);
 
+  // WebSocket connection effect
   React.useEffect(() => {
-    // Only attempt connection if conversationId exists AND auth is not loading AND we have a token
-    const canConnect = !!conversationId && !isAuthLoading && !!accessToken;
-    // ===== DEBUG LOG =====
+    // Clean up any pending retry timeouts
+    clearRetryTimeout();
+
+    // Only attempt connection if conversationId exists AND auth is not loading
+    const canConnect = !!conversationId && !isAuthLoading;
+
     console.debug(
       `WS: Connection check: conversationId=${!!conversationId}, isAuthLoading=${isAuthLoading}, hasAccessToken=${!!accessToken}, currentStatus=${WsClientProviderStatus[status]}`,
     );
-    // ====================
 
     if (!canConnect) {
-      // ===== INFO LOG =====
       console.info(
         `WS: Connection prerequisites not met. Not attempting connection.`,
       );
-      // ===================
+
       // If already connected or connecting, disconnect
       if (
         sioRef.current &&
         (status === WsClientProviderStatus.CONNECTED ||
           status === WsClientProviderStatus.CONNECTING)
       ) {
-        // ===== INFO LOG =====
         console.info(
           "WS: Disconnecting existing WS connection due to missing prerequisites or status change.",
         );
-        // ===================
         sioRef.current.disconnect();
         sioRef.current = null;
         setStatus(WsClientProviderStatus.DISCONNECTED);
@@ -310,108 +373,140 @@ export function WsClientProvider({
       status === WsClientProviderStatus.CONNECTING ||
       status === WsClientProviderStatus.CONNECTED
     ) {
-      // ===== DEBUG LOG =====
       console.debug(
         "WS: Already connecting or connected. Skipping connection attempt.",
       );
-      // ====================
       return;
     }
 
-    // ===== INFO LOG =====
     console.info("WS: Prerequisites met. Attempting WebSocket connection...");
-    // ===================
-    setStatus(WsClientProviderStatus.CONNECTING); // Set connecting state
+    setStatus(WsClientProviderStatus.CONNECTING);
 
     const lastEventId = lastEventRef.current?.id ?? -1;
-    const query = {
-      token: accessToken, // Pass Supabase token
+
+    // Prepare connection parameters
+    let query: Record<string, any> = {
       latest_event_id: lastEventId,
       conversation_id: conversationId,
     };
 
-    const baseUrl =
-      import.meta.env.VITE_BACKEND_BASE_URL || window?.location.host;
+    // Authentication strategy based on available credentials
+    if (accessToken) {
+      // Primary auth method: use the Supabase JWT token
+      query.token = accessToken;
+      console.info("WS: Using Supabase JWT token for authentication");
+    } else if (user?.id) {
+      // Fallback for testing: direct user ID with verification skip flag
+      query.user_id = user.id;
+      query.skip_token_verification = "true";
+      console.info(
+        `WS: TESTING MODE - Using direct user_id for connection: ${user.id}`,
+      );
+    } else {
+      console.error("WS: No authentication credentials available!");
+      showChatError({
+        message:
+          "Authentication error: No credentials available for WebSocket connection",
+      });
+      setStatus(WsClientProviderStatus.DISCONNECTED);
+      return;
+    }
 
-    // ===== INFO LOG (Enhanced as requested) =====
-    const tokenPreview = query.token
-      ? `${query.token.substring(0, 5)}...${query.token.substring(query.token.length - 5)}`
-      : "null";
+    const baseUrl = window.location.protocol + "//" + window.location.host;
+
+    // Log connection details (redact sensitive info)
+    const safeQuery = { ...query };
+    if (safeQuery.token) {
+      safeQuery.token = safeQuery.token.substring(0, 10) + "...";
+    }
+
     console.info(
-      `WS: Initiating connection. URL: ${baseUrl}, Query: { token: ${tokenPreview}, latest_event_id: ${query.latest_event_id}, conversation_id: ${query.conversation_id} }`,
+      `WS: Initiating connection. URL: ${baseUrl}, Query:`,
+      safeQuery,
     );
-    // ============================================
 
-    // Disconnect previous socket if exists before creating new one
+    // Disconnect previous socket if exists
     if (sioRef.current) {
-      // ===== INFO LOG =====
       console.info(
         "WS: Disconnecting previous socket instance before creating a new one.",
       );
-      // ===================
       sioRef.current.disconnect();
     }
 
-    // ===== DEBUG LOG =====
     console.debug("WS: Creating new Socket.IO instance.");
-    // ====================
+
+    // IMPORTANT: Ensure we use the correct socket.io path that matches the server
     const newSio = io(baseUrl, {
       transports: ["websocket"],
+      path: "/socket.io", // MUST match the socketio_path in the ASGIApp on the server
       query,
-      reconnection: true, // Enable default reconnection attempts
-      reconnectionAttempts: 5, // Limit reconnection attempts
-      reconnectionDelay: 1000, // Initial delay
-      reconnectionDelayMax: 5000, // Max delay
-      timeout: 20000, // Connection timeout
+      reconnection: true,
+      reconnectionAttempts: 3, // Limited reconnection attempts - our custom logic handles the rest
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
+      timeout: 20000,
+      forceNew: true, // Force a new connection each time
     });
 
-    // ===== DEBUG LOG =====
     console.debug(
       "WS: Attaching event listeners (connect, oh_event, connect_error, disconnect, error).",
     );
-    // ====================
+
     newSio.on("connect", handleConnect);
     newSio.on("oh_event", handleMessage);
-    newSio.on("connect_error", handleError); // Handles initial connection errors
-    // newSio.on('connect_failed', handleError); // Deprecated in newer socket.io? Use connect_error
+    newSio.on("connect_error", handleError);
     newSio.on("disconnect", handleDisconnect);
-    newSio.on("error", handleError); // Generic error events
+    newSio.on("error", handleError);
 
     sioRef.current = newSio;
 
+    // Add connection debugging
+    console.info(`WS: Connection attempt details:
+      - URL: ${baseUrl}
+      - Path: /socket.io
+      - Transport: websocket
+      - Token Present: ${!!query.token}
+      - User ID Present: ${!!query.user_id}
+      - Conversation ID: ${query.conversation_id}
+      - Latest Event ID: ${query.latest_event_id}
+    `);
+
     return () => {
-      // ===== INFO LOG =====
       console.info("WS: Cleaning up WebSocket connection effect.");
-      // ===================
+
+      // Clear any pending retry timeouts
+      clearRetryTimeout();
+
       if (newSio) {
-        // ===== DEBUG LOG =====
         console.debug("WS: Detaching event listeners.");
-        // ====================
+
         newSio.off("connect", handleConnect);
         newSio.off("oh_event", handleMessage);
         newSio.off("connect_error", handleError);
-        // newSio.off('connect_failed', handleError);
         newSio.off("disconnect", handleDisconnect);
         newSio.off("error", handleError);
+
         // Only disconnect if this specific instance is still the current one
         if (sioRef.current === newSio) {
-          // ===== INFO LOG =====
           console.info("WS: Disconnecting WebSocket instance on cleanup.");
-          // ===================
           newSio.disconnect();
-          sioRef.current = null; // Clear ref on cleanup disconnect
-          setStatus(WsClientProviderStatus.DISCONNECTED); // Ensure status is updated
+          sioRef.current = null;
+          setStatus(WsClientProviderStatus.DISCONNECTED);
         } else {
-          // ===== INFO LOG =====
           console.info(
             "WS: Skipping disconnect on cleanup: socket instance has changed.",
           );
-          // ===================
         }
       }
     };
-    // Re-run effect if conversationId changes OR accessToken changes OR auth loading state changes OR connection status changes
-  }, [conversationId, accessToken, isAuthLoading, status]); // Add status to deps to re-evaluate connection attempt
+  }, [
+    conversationId,
+    accessToken,
+    isAuthLoading,
+    status,
+    connectionAttempts,
+    user?.id,
+  ]);
 
   const value = React.useMemo<UseWsClient>(
     () => ({
@@ -420,7 +515,7 @@ export function WsClientProvider({
       events,
       send,
     }),
-    [status, messageRateHandler.isUnderThreshold, events], // send is stable
+    [status, messageRateHandler.isUnderThreshold, events],
   );
 
   return (

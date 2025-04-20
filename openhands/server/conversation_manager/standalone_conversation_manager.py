@@ -85,11 +85,11 @@ class StandaloneConversationManager(ConversationManager):
     ) -> Conversation | None:
         start_time = time.time()
         # ===== ADDED LOGGING =====
-        logger.debug(f"attach_to_conversation: Attempting attach for SID={sid}, UserID={user_id}", extra={'session_id': sid, 'user_id': user_id})
+        logger.info(f"attach_to_conversation: Attempting attach for SID={sid}, UserID={user_id}", extra={'session_id': sid, 'user_id': user_id})
         # =========================
 
         # Ensure session_exists uses the provided user_id for proper isolation
-        logger.debug(f"attach_to_conversation: Checking session existence for SID={sid}, UserID={user_id}", extra={'session_id': sid, 'user_id': user_id})
+        logger.info(f"attach_to_conversation: Checking session existence for SID={sid}, UserID={user_id}", extra={'session_id': sid, 'user_id': user_id})
         if not await session_exists(sid, self.file_store, user_id=user_id):
             logger.warning(
                 f"attach_to_conversation: Session file not found for sid={sid}, user_id={user_id}. Cannot attach.",
@@ -136,7 +136,7 @@ class StandaloneConversationManager(ConversationManager):
                 return conversation
 
             # If not found in active/detached for this user, do not create a new conversation. Return None.
-            logger.debug(
+            logger.info(
                 f"attach_to_conversation: No matching conversation found for SID={sid}, UserID={user_id}. Returning None.",
                 extra={'session_id': sid, 'user_id': user_id}
             )
@@ -156,7 +156,7 @@ class StandaloneConversationManager(ConversationManager):
         )
         room_name = ROOM_KEY.format(sid=sid)
         # ===== ADDED LOGGING =====
-        logger.debug(
+        logger.info(
             f"join_conversation: Entering SocketIO room '{room_name}' for ConnID={connection_id}",
             extra={'session_id': sid, 'connection_id': connection_id}
         )
@@ -164,7 +164,7 @@ class StandaloneConversationManager(ConversationManager):
         await self.sio.enter_room(connection_id, room_name)
         self._local_connection_id_to_session_id[connection_id] = sid
         # ===== ADDED LOGGING =====
-        logger.debug(
+        logger.info(
             f"join_conversation: Mapped ConnID={connection_id} to SID={sid}",
             extra={'session_id': sid, 'connection_id': connection_id}
         )
@@ -184,7 +184,7 @@ class StandaloneConversationManager(ConversationManager):
             )
             try:
                 await self.sio.leave_room(connection_id, room_name)
-                logger.debug(
+                logger.info(
                     f"join_conversation: Left SocketIO room '{room_name}' after failing to get event stream.",
                     extra={'session_id': sid, 'connection_id': connection_id}
                 )
@@ -205,7 +205,7 @@ class StandaloneConversationManager(ConversationManager):
     async def detach_from_conversation(self, conversation: Conversation):
         sid = conversation.sid
         user_id = conversation.user_id  # Get user_id from conversation object
-        logger.debug(
+        logger.info(
             f"detach_from_conversation: Attempting detach for SID={sid}, UserID={user_id}",
             extra={'session_id': sid, 'user_id': user_id}
         )
@@ -232,7 +232,7 @@ class StandaloneConversationManager(ConversationManager):
                     extra={'session_id': sid}
                 )
                 if sid in self._detached_conversations:
-                    logger.debug(
+                    logger.info(
                         f"detach_from_conversation: SID={sid} was already in the detached pool.",
                         extra={'session_id': sid}
                     )
@@ -241,7 +241,7 @@ class StandaloneConversationManager(ConversationManager):
         logger.info("Cleanup task started.")
         while should_continue():
             try:
-                logger.debug("_cleanup_stale: Starting cleanup cycle.")
+                logger.info("_cleanup_stale: Starting cleanup cycle.")
                 # --- Cleanup detached conversations immediately ---
                 detached_sids_to_disconnect = []
                 async with self._conversations_lock:
@@ -262,7 +262,7 @@ class StandaloneConversationManager(ConversationManager):
                 for conversation in conversations_to_disconnect:
                     sid = conversation.sid
                     try:
-                        logger.debug(
+                        logger.info(
                             f"_cleanup_stale: Disconnecting detached conversation SID={sid}.",
                             extra={'session_id': sid}
                         )
@@ -284,7 +284,7 @@ class StandaloneConversationManager(ConversationManager):
                 running_loops.sort(key=lambda item: item[1].last_active_ts)
                 sid_to_potentially_close: list[str] = []
 
-                logger.debug(
+                logger.info(
                     f"_cleanup_stale: Checking {len(running_loops)} running agent loops for inactivity (threshold: {self.config.sandbox.close_delay}s)."
                 )
                 for sid, session in running_loops:
@@ -292,7 +292,7 @@ class StandaloneConversationManager(ConversationManager):
                     last_active_str = datetime.fromtimestamp(session.last_active_ts).isoformat()
                     is_idle = session.last_active_ts < close_threshold
                     can_close = state not in [AgentState.RUNNING, None]  # Don't close running agents
-                    logger.debug(
+                    logger.info(
                         f"_cleanup_stale: Checking SID={sid}: LastActive={last_active_str}, State={state}, Idle={is_idle}, CanClose={can_close}",
                         extra={'session_id': sid}
                     )
@@ -304,14 +304,14 @@ class StandaloneConversationManager(ConversationManager):
                         )
 
                 if not sid_to_potentially_close:
-                    logger.debug("_cleanup_stale: No idle sessions eligible for closing in this cycle.")
+                    logger.info("_cleanup_stale: No idle sessions eligible for closing in this cycle.")
                 else:
-                    logger.debug(
+                    logger.info(
                         f"_cleanup_stale: Checking active connections for potential close candidates: {sid_to_potentially_close}"
                     )
-                    connections = await self.get_connections(filter_to_sids=set(sid_to_potentially_close))
+                    connections = await self.get_connections( None, filter_to_sids=set(sid_to_potentially_close))
                     connected_sids = {sid for _, sid in connections.items()}
-                    logger.debug(f"_cleanup_stale: Active connections found for SIDs: {connected_sids}")
+                    logger.info(f"_cleanup_stale: Active connections found for SIDs: {connected_sids}")
 
                     sid_to_close = [sid for sid in sid_to_potentially_close if sid not in connected_sids]
 
@@ -323,14 +323,14 @@ class StandaloneConversationManager(ConversationManager):
                         )
                         logger.info(f"_cleanup_stale: Finished closing batch of {len(sid_to_close)} sessions.")
                     else:
-                        logger.debug("_cleanup_stale: All idle candidate sessions still have active connections. Not closing any loops this cycle.")
+                        logger.info("_cleanup_stale: All idle candidate sessions still have active connections. Not closing any loops this cycle.")
 
-                logger.debug(f"_cleanup_stale: Cleanup cycle finished. Sleeping for {_CLEANUP_INTERVAL}s.")
+                logger.info(f"_cleanup_stale: Cleanup cycle finished. Sleeping for {_CLEANUP_INTERVAL}s.")
                 await asyncio.sleep(_CLEANUP_INTERVAL)
             except asyncio.CancelledError:
                 logger.info("_cleanup_stale: Task cancelled. Cleaning up remaining resources.")
                 async with self._conversations_lock:
-                    logger.debug(
+                    logger.info(
                         f"_cleanup_stale: Disconnecting {len(self._detached_conversations)} detached conversations on cancellation."
                     )
                     conversations_to_disconnect = [conv for conv, _ in self._detached_conversations.values()]
@@ -345,7 +345,7 @@ class StandaloneConversationManager(ConversationManager):
                             exc_info=True
                         )
 
-                logger.debug(f"_cleanup_stale: Closing {len(self._local_agent_loops_by_sid)} agent loops on cancellation.")
+                logger.info(f"_cleanup_stale: Closing {len(self._local_agent_loops_by_sid)} agent loops on cancellation.")
                 await wait_all(
                     self._close_session(sid) for sid in list(self._local_agent_loops_by_sid.keys())
                 )
@@ -353,17 +353,17 @@ class StandaloneConversationManager(ConversationManager):
                 return
             except Exception as e:
                 logger.error(f'_cleanup_stale: Unexpected error during cleanup cycle: {e}', exc_info=True)
-                logger.debug(f"_cleanup_stale: Sleeping for {_CLEANUP_INTERVAL}s after error.")
+                logger.info(f"_cleanup_stale: Sleeping for {_CLEANUP_INTERVAL}s after error.")
                 await asyncio.sleep(_CLEANUP_INTERVAL)
 
     async def _get_conversation_store(
         self, user_id: str 
     ) -> ConversationStore:
-        logger.debug(f"_get_conversation_store: Getting store instance for UserID={user_id}")
+        logger.info(f"_get_conversation_store: Getting store instance for UserID={user_id}")
         conversation_store_class = self._conversation_store_class
         if not conversation_store_class:
             store_class_name = self.server_config.conversation_store_class
-            logger.debug(f"_get_conversation_store: Conversation store class not cached. Importing '{store_class_name}'.")
+            logger.info(f"_get_conversation_store: Conversation store class not cached. Importing '{store_class_name}'.")
             self._conversation_store_class = conversation_store_class = get_impl(
                 ConversationStore,  # type: ignore
                 store_class_name,
@@ -373,13 +373,13 @@ class StandaloneConversationManager(ConversationManager):
         store = await conversation_store_class.get_instance(
             self.config, user_id=user_id
         )
-        logger.debug(f"_get_conversation_store: Obtained store instance: {store}")
+        logger.info(f"_get_conversation_store: Obtained store instance: {store}")
         return store
 
     async def get_running_agent_loops(
         self, user_id: str, filter_to_sids: set[str] | None = None
     ) -> set[str]:
-        logger.debug(f"get_running_agent_loops: Called with UserID={user_id}, FilterSIDs={filter_to_sids}")
+        logger.info(f"get_running_agent_loops: Called with UserID={user_id}, FilterSIDs={filter_to_sids}")
         items: Iterable[tuple[str, Session]] = self._local_agent_loops_by_sid.items()
         initial_count = len(self._local_agent_loops_by_sid)
 
@@ -390,16 +390,16 @@ class StandaloneConversationManager(ConversationManager):
 
         filtered_items = list(items)
         sids = {sid for sid, _ in filtered_items}
-        logger.debug(f"get_running_agent_loops: Found {len(sids)} matching loops out of {initial_count} total.")
+        logger.info(f"get_running_agent_loops: Found {len(sids)} matching loops out of {initial_count} total.")
         return sids
 
     async def get_connections(
-        self, user_id: str, filter_to_sids: set[str] | None = None
+        self, user_id: str | None, filter_to_sids: set[str] | None = None
     ) -> dict[str, str]:
-        logger.debug(f"get_connections: Called with UserID={user_id}, FilterSIDs={filter_to_sids}")
+        logger.info(f"get_connections: Called with UserID={user_id}, FilterSIDs={filter_to_sids}")
         connections = dict(**self._local_connection_id_to_session_id)
         initial_count = len(connections)
-        logger.debug(f"get_connections: Initial connection count: {initial_count}")
+        logger.info(f"get_connections: Initial connection count: {initial_count}")
 
         if filter_to_sids is not None:
             connections = {
@@ -407,27 +407,27 @@ class StandaloneConversationManager(ConversationManager):
                 for connection_id, sid in connections.items()
                 if sid in filter_to_sids
             }
-            logger.debug(f"get_connections: Connections after SID filter ({filter_to_sids}): {len(connections)}")
+            logger.info(f"get_connections: Connections after SID filter ({filter_to_sids}): {len(connections)}")
 
         if user_id:
             filtered_connections = {}
             sids_to_check = {sid for sid in connections.values()}
-            logger.debug(f"get_connections: Filtering by UserID={user_id}. Checking SIDs: {sids_to_check}")
+            logger.info(f"get_connections: Filtering by UserID={user_id}. Checking SIDs: {sids_to_check}")
             sessions_to_check = {sid: self._local_agent_loops_by_sid.get(sid) for sid in sids_to_check}
             for connection_id, sid in connections.items():
                 session = sessions_to_check.get(sid)
                 if session and session.user_id == user_id:
                     filtered_connections[connection_id] = sid
                 else:
-                    logger.debug(
+                    logger.info(
                         f"get_connections: Removing ConnID={connection_id} (SID={sid}) because session user mismatch "
                         f"(SessionUser={session.user_id if session else 'NotFound'}, TargetUser={user_id})"
                     )
 
             connections = filtered_connections
-            logger.debug(f"get_connections: Connections after UserID filter ({user_id}): {len(connections)}")
+            logger.info(f"get_connections: Connections after UserID filter ({user_id}): {len(connections)}")
 
-        logger.debug(f"get_connections: Returning {len(connections)} connections.")
+        logger.info(f"get_connections: Returning {len(connections)} connections.")
         return connections
 
     async def maybe_start_agent_loop(
@@ -448,7 +448,7 @@ class StandaloneConversationManager(ConversationManager):
                 extra={'session_id': sid}
             )
 
-            logger.debug(
+            logger.info(
                 f"maybe_start_agent_loop: Checking concurrent session limit ({self.config.max_concurrent_conversations}) for UserID={user_id}",
                 extra={'session_id': sid, 'user_id': user_id}
             )
@@ -485,7 +485,7 @@ class StandaloneConversationManager(ConversationManager):
                         extra={'session_id': sid, 'user_id': user_id}
                     )
 
-            logger.debug(
+            logger.info(
                 f"maybe_start_agent_loop: Creating new Session instance for SID={sid}, UserID={user_id}",
                 extra={'session_id': sid, 'user_id': user_id}
             )
@@ -503,7 +503,7 @@ class StandaloneConversationManager(ConversationManager):
             )
             asyncio.create_task(session.initialize_agent(settings, initial_user_msg))
             try:
-                logger.debug(
+                logger.info(
                     f"maybe_start_agent_loop: Subscribing server to event stream for timestamp updates (CallbackID: {UPDATED_AT_CALLBACK_ID}) for SID={sid}",
                     extra={'session_id': sid}
                 )
@@ -513,12 +513,12 @@ class StandaloneConversationManager(ConversationManager):
                     callback,
                     UPDATED_AT_CALLBACK_ID,
                 )
-                logger.debug(
+                logger.info(
                     f"maybe_start_agent_loop: Successfully subscribed to event stream for SID={sid}",
                     extra={'session_id': sid}
                 )
             except ValueError:
-                logger.debug(
+                logger.info(
                     f"maybe_start_agent_loop: Server already subscribed to event stream (CallbackID: {UPDATED_AT_CALLBACK_ID}) for SID={sid}.",
                     extra={'session_id': sid}
                 )
@@ -542,7 +542,7 @@ class StandaloneConversationManager(ConversationManager):
             )
             raise RuntimeError(f'no_event_stream:{sid}')
 
-        logger.debug(
+        logger.info(
             f"maybe_start_agent_loop: Returning event stream for SID={sid}",
             extra={'session_id': sid}
         )
@@ -577,7 +577,7 @@ class StandaloneConversationManager(ConversationManager):
 
     async def send_to_event_stream(self, connection_id: str, data: dict):
         action_type = data.get("action", "N/A") if isinstance(data, dict) else "N/A"
-        logger.debug(
+        logger.info(
             f"send_to_event_stream: Received event for ConnID={connection_id}. Action: {action_type}",
             extra={'connection_id': connection_id}
         )
@@ -589,7 +589,7 @@ class StandaloneConversationManager(ConversationManager):
             )
             raise RuntimeError(f'no_connected_session:{connection_id}')
 
-        logger.debug(
+        logger.info(
             f"send_to_event_stream: Found SID={sid} for ConnID={connection_id}. Looking for session.",
             extra={'session_id': sid, 'connection_id': connection_id}
         )
@@ -600,7 +600,7 @@ class StandaloneConversationManager(ConversationManager):
                 extra={'session_id': sid, 'connection_id': connection_id}
             )
             await session.dispatch(data)
-            logger.debug(
+            logger.info(
                 f"send_to_event_stream: Successfully dispatched event to session SID={sid}",
                 extra={'session_id': sid, 'connection_id': connection_id}
             )
@@ -628,7 +628,7 @@ class StandaloneConversationManager(ConversationManager):
                 extra={'connection_id': connection_id}
             )
             return
-        logger.debug(
+        logger.info(
             f"disconnect_from_session: Connection ConnID={connection_id} removed. Session SID={sid} may remain active if other connections exist or if detached.",
             extra={'session_id': sid, 'connection_id': connection_id}
         )
@@ -640,7 +640,7 @@ class StandaloneConversationManager(ConversationManager):
         )
         session = self._local_agent_loops_by_sid.get(sid)
         if session:
-            logger.debug(
+            logger.info(
                 f"close_session: Session SID={sid} found. Proceeding with closure.",
                 extra={'session_id': sid}
             )
@@ -669,7 +669,7 @@ class StandaloneConversationManager(ConversationManager):
             for connection_id in connection_ids_to_remove:
                 self._local_connection_id_to_session_id.pop(connection_id, None)
         else:
-            logger.debug(
+            logger.info(
                 f"_close_session: No active connection mappings found for SID={sid}.",
                 extra={'session_id': sid}
             )
@@ -720,13 +720,13 @@ class StandaloneConversationManager(ConversationManager):
     def _create_conversation_update_callback(
         self, user_id: str,  conversation_id: str
     ) -> Callable:
-        logger.debug(
+        logger.info(
             f"_create_conversation_update_callback: Creating callback for SID={conversation_id}, UserID={user_id}",
             extra={'session_id': conversation_id, 'user_id': user_id}
         )
         def callback(*args, **kwargs):
             event_type = args[0].__class__.__name__ if args else "UnknownEvent"
-            logger.debug(
+            logger.info(
                 f"_conversation_update_callback: Triggered for SID={conversation_id} by event: {event_type}. Scheduling timestamp update.",
                 extra={'session_id': conversation_id, 'event_type': event_type}
             )
@@ -741,13 +741,13 @@ class StandaloneConversationManager(ConversationManager):
     async def _update_timestamp_for_conversation(
         self, user_id: str, conversation_id: str
     ):
-        logger.debug(
+        logger.info(
             f"_update_timestamp_for_conversation: Attempting update for SID={conversation_id}, UserID={user_id}",
             extra={'session_id': conversation_id, 'user_id': user_id}
         )
         try:
             conversation_store = await self._get_conversation_store(user_id)
-            logger.debug(
+            logger.info(
                 f"_update_timestamp_for_conversation: Getting metadata for SID={conversation_id}",
                 extra={'session_id': conversation_id}
             )
@@ -755,7 +755,7 @@ class StandaloneConversationManager(ConversationManager):
             if conversation:
                 new_timestamp = datetime.now(timezone.utc)
                 conversation.last_updated_at = new_timestamp
-                logger.debug(
+                logger.info(
                     f"_update_timestamp_for_conversation: Saving updated metadata for SID={conversation_id} with timestamp {new_timestamp.isoformat()}",
                     extra={'session_id': conversation_id}
                 )
@@ -780,7 +780,7 @@ class StandaloneConversationManager(ConversationManager):
 def _last_updated_at_key(conversation: ConversationMetadata) -> float:
     last_updated_at = conversation.last_updated_at
     if last_updated_at is None:
-        logger.debug(
+        logger.info(
             f"_last_updated_at_key: Conversation SID={conversation.conversation_id} has None last_updated_at. Using 0.0 for sorting."
         )
         return 0.0

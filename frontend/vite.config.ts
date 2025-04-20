@@ -1,3 +1,4 @@
+/* eslint-disable prettier/prettier */
 /// <reference types="vitest" />
 /// <reference types="vite-plugin-svgr/client" />
 import { defineConfig, loadEnv } from "vite";
@@ -8,14 +9,16 @@ import { configDefaults } from "vitest/config";
 
 export default defineConfig(({ mode }) => {
   const {
-    VITE_BACKEND_HOST = "kooder.dev",
+    VITE_BACKEND_HOST = "127.0.0.1:3000",
+    VITE_USE_TLS = "false",
     VITE_FRONTEND_PORT = "3001",
     VITE_INSECURE_SKIP_VERIFY = "false",
   } = loadEnv(mode, process.cwd());
 
+  const USE_TLS = VITE_USE_TLS === "true";
   const INSECURE_SKIP_VERIFY = VITE_INSECURE_SKIP_VERIFY === "true";
-  const PROTOCOL = "https";
-  const WS_PROTOCOL = "wss";
+  const PROTOCOL = USE_TLS ? "https" : "http";
+  const WS_PROTOCOL = USE_TLS ? "wss" : "ws";
 
   const API_URL = `${PROTOCOL}://${VITE_BACKEND_HOST}/`;
   const WS_URL = `${WS_PROTOCOL}://${VITE_BACKEND_HOST}/`;
@@ -50,7 +53,7 @@ export default defineConfig(({ mode }) => {
         },
       },
       watch: {
-        ignored: ["**/node_modules/**", "**/.git/**"],
+        ignored: ['**/node_modules/**', '**/.git/**'],
       },
     },
     ssr: {

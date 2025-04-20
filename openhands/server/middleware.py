@@ -43,7 +43,7 @@ from openhands.integrations.provider import ProviderToken, ProviderType, PROVIDE
 # ---------------------------------------------------------------------------
 async def _get_supabase() -> AsyncClient:
     """Gets the globally initialized Supabase client."""
-    logger.debug("_get_supabase (middleware): Attempting to retrieve global Supabase client.")
+    logger.info("_get_supabase (middleware): Attempting to retrieve global Supabase client.")
     from openhands.server.shared import get_supabase as get_global_supabase
 
     client = await get_global_supabase()
@@ -58,7 +58,7 @@ async def _get_supabase() -> AsyncClient:
             f"_get_supabase (middleware): Incorrect global client type: {type(client)}. Expected AsyncClient."
         )
         raise HTTPException(status_code=500, detail="Internal auth config error.")
-    logger.debug("_get_supabase (middleware): Retrieved valid global Supabase client.")
+    logger.info("_get_supabase (middleware): Retrieved valid global Supabase client.")
     return client
 
 
@@ -79,10 +79,10 @@ class LocalhostCORSMiddleware(CORSMiddleware):
                 parsed = urlparse(origin)
                 hostname = parsed.hostname or ""
                 if hostname in ["localhost", "127.0.0.1"]:
-                    logger.debug(f"LocalhostCORSMiddleware: Allowing localhost origin: {origin}")
+                    logger.info(f"LocalhostCORSMiddleware: Allowing localhost origin: {origin}")
                     return True
             except ValueError:
-                logger.debug(f"LocalhostCORSMiddleware: Ignoring invalid origin format: {origin}")
+                logger.info(f"LocalhostCORSMiddleware: Ignoring invalid origin format: {origin}")
                 pass
         return super().is_allowed_origin(origin)
 
@@ -99,12 +99,12 @@ class CacheControlMiddleware(BaseHTTPMiddleware):
 
         if path.startswith("/assets"):
             response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
-            logger.debug(f"CacheControlMiddleware: Applied immutable cache policy for asset path: {path}")
+            logger.info(f"CacheControlMiddleware: Applied immutable cache policy for asset path: {path}")
         else:
             response.headers.setdefault("Cache-Control", "no-cache, no-store, must-revalidate, max-age=0")
             response.headers.setdefault("Pragma", "no-cache")
             response.headers.setdefault("Expires", "0")
-            logger.debug(f"CacheControlMiddleware: Applied no-cache policy for path: {path}")
+            logger.info(f"CacheControlMiddleware: Applied no-cache policy for path: {path}")
         return response
 
 
@@ -127,7 +127,7 @@ class InMemoryRateLimiter:
         self.history[key] = [ts for ts in self.history[key] if ts > cutoff]
         cleaned_count = len(self.history[key])
         if initial_count != cleaned_count:
-            logger.debug(
+            logger.info(
                 f"InMemoryRateLimiter: Cleaned {initial_count-cleaned_count} old requests for key: {key}"
             )
 
@@ -138,7 +138,7 @@ class InMemoryRateLimiter:
         self.history[key].append(now)
 
         request_count = len(self.history[key])
-        logger.debug(
+        logger.info(
             f"InMemoryRateLimiter: Request count for key {key}: {request_count}/{self.requests} (window: {self.seconds}s)"
         )
         if request_count > self.requests * 2:
@@ -167,10 +167,10 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         if not self.is_rate_limited_request(request):
-            logger.debug(f"RateLimitMiddleware: Skipping rate limit check for path: {request.url.path}")
+            logger.info(f"RateLimitMiddleware: Skipping rate limit check for path: {request.url.path}")
             return await call_next(request)
 
-        logger.debug(f"RateLimitMiddleware: Applying rate limit check for path: {request.url.path}")
+        logger.info(f"RateLimitMiddleware: Applying rate limit check for path: {request.url.path}")
         ok = await self.rate_limiter(request)
         if not ok:
             retry_after = (
@@ -185,7 +185,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 content={"message": "Too many requests"},
                 headers={"Retry-After": retry_after},
             )
-        logger.debug(
+        logger.info(
             f"RateLimitMiddleware: Request passed rate limit check for client: "
             f"{request.client.host if request.client else 'unknown'}"
         )
@@ -228,9 +228,9 @@ class SupabaseAuthMiddleware(BaseHTTPMiddleware):
         # Allow public paths and OPTIONS
         if request.method == "OPTIONS" or path in public_paths or path.startswith(("/assets", "/favicon.ico")):
             if request.method == "OPTIONS":
-                logger.debug(f"{log_prefix} Allowing OPTIONS request, Origin: {request.headers.get('origin')}")
+                logger.info(f"{log_prefix} Allowing OPTIONS request, Origin: {request.headers.get('origin')}")
             else:
-                logger.debug(f"{log_prefix} Allowing public path/asset request")
+                logger.info(f"{log_prefix} Allowing public path/asset request")
             return await call_next(request)
 
         # -------------------------------------------------------------------
@@ -267,12 +267,12 @@ class SupabaseAuthMiddleware(BaseHTTPMiddleware):
             # ----------------------------------------------------------------
             #  Verify token via Supabase
             # ----------------------------------------------------------------
-            logger.debug(f"{log_prefix} Attempting to get Supabase client for verification.")
+            logger.info(f"{log_prefix} Attempting to get Supabase client for verification.")
             supabase_client = await _get_supabase()
-            logger.debug(f"{log_prefix} Verifying Supabase token...")
+            logger.info(f"{log_prefix} Verifying Supabase token...")
             response = await supabase_client.auth.get_user(token)
             user = response.user
-            logger.debug(f"{log_prefix} Supabase get_user response: {'User found' if user else 'User not found'}")
+            logger.info(f"{log_prefix} Supabase get_user response: {'User found' if user else 'User not found'}")
 
             if not user:
                 logger.warning(f"{log_prefix} Supabase token verification failed for token: {token[:10]}...")
@@ -301,7 +301,7 @@ class SupabaseAuthMiddleware(BaseHTTPMiddleware):
                 if token_val:
                     if token_val.strip():
                         provider_tokens_map[ptype] = ProviderToken(token=SecretStr(token_val), user_id=user_id)
-                        logger.debug(f"{log_prefix} Added {ptype.value} token to request state for user {user_id}.")
+                        logger.info(f"{log_prefix} Added {ptype.value} token to request state for user {user_id}.")
                     else:
                         logger.warning(
                             f"{log_prefix} {header_name} header was present but empty for user {user_id}."
@@ -309,7 +309,7 @@ class SupabaseAuthMiddleware(BaseHTTPMiddleware):
 
             request.state.provider_tokens = MappingProxyType(provider_tokens_map)
             log_token_presence = {p.value: (pt.token is not None) for p, pt in provider_tokens_map.items()}
-            logger.debug(f"{log_prefix} provider_tokens: {log_token_presence}")
+            logger.info(f"{log_prefix} provider_tokens: {log_token_presence}")
 
         except AuthApiError as e:
             logger.warning(f"{log_prefix} Supabase Auth API error: {e.message}")
@@ -329,7 +329,7 @@ class SupabaseAuthMiddleware(BaseHTTPMiddleware):
                 content={"error": "Internal server error during authentication"},
             )
 
-        logger.debug(f"{log_prefix} Authentication successful, proceeding to next handler.")
+        logger.info(f"{log_prefix} Authentication successful, proceeding to next handler.")
         return await call_next(request)
 
     # --------------------------- helpers --------------------------- #
@@ -338,7 +338,7 @@ class SupabaseAuthMiddleware(BaseHTTPMiddleware):
         method = request.method
         log_prefix = f"[{method} {path}]"
 
-        logger.debug(f"{log_prefix} SupabaseAuthMiddleware._requires_auth: Checking auth requirement.")
+        logger.info(f"{log_prefix} SupabaseAuthMiddleware._requires_auth: Checking auth requirement.")
         protected_paths = {
             "/api/settings": ["GET", "POST"],
             "/api/github": ["GET", "POST"],
@@ -363,15 +363,15 @@ class AttachConversationMiddleware(SessionMiddlewareInterface, BaseHTTPMiddlewar
         path = request.url.path
         method = request.method
         log_prefix = f"[{method} {path}]"
-        logger.debug(f"{log_prefix} AttachConversationMiddleware: Processing request")
+        logger.info(f"{log_prefix} AttachConversationMiddleware: Processing request")
 
         # ---------- decide if we should attach ----------
         if not self._should_attach(request):
-            logger.debug(f"{log_prefix} AttachConversationMiddleware: Attachment not required. Skipping.")
+            logger.info(f"{log_prefix} AttachConversationMiddleware: Attachment not required. Skipping.")
             return await call_next(request)
 
         sid = getattr(request.state, "sid", "N/A")
-        logger.debug(f"{log_prefix} AttachConversationMiddleware: Will attach AFTER call_next. SID={sid}")
+        logger.info(f"{log_prefix} AttachConversationMiddleware: Will attach AFTER call_next. SID={sid}")
 
         response: Response | None = None
         try:
@@ -388,10 +388,10 @@ class AttachConversationMiddleware(SessionMiddlewareInterface, BaseHTTPMiddlewar
         finally:
             # detach if attached
             if getattr(request.state, "conversation", None):
-                logger.debug(f"{log_prefix} AttachConversationMiddleware: Detaching conversation post‑response.")
+                logger.info(f"{log_prefix} AttachConversationMiddleware: Detaching conversation post‑response.")
                 await self._detach_session(request)
 
-        logger.debug(
+        logger.info(
             f"{log_prefix} AttachConversationMiddleware: Finished. Response status: "
             f"{response.status_code if response else 'N/A'}"
         )
@@ -423,7 +423,7 @@ class AttachConversationMiddleware(SessionMiddlewareInterface, BaseHTTPMiddlewar
 
         request.state.sid = conversation_id
         request.state.attach_user_id = user_id_read if user_id_read != "<<<STATE_ATTR_NOT_FOUND>>>" else None
-        logger.debug(
+        logger.info(
             f"{log_prefix} AttachConversationMiddleware._should_attach: Will attach SID={conversation_id}, "
             f"UserID={request.state.attach_user_id}"
         )
@@ -437,7 +437,7 @@ class AttachConversationMiddleware(SessionMiddlewareInterface, BaseHTTPMiddlewar
         method = request.method
         log_prefix = f"[{method} {path} SID={sid}]"
 
-        logger.debug(
+        logger.info(
             f"{log_prefix} AttachConversationMiddleware._attach_conversation: Attempting attach "
             f"for UserID={user_id}"
         )
@@ -447,7 +447,7 @@ class AttachConversationMiddleware(SessionMiddlewareInterface, BaseHTTPMiddlewar
             return False
 
         try:
-            conversation_manager = getattr(shared, "conversation_manager", None)
+            conversation_manager = getattr(shared, "conversation_manager")
             if not conversation_manager:
                 logger.error(f"{log_prefix} Conversation Manager not initialized.")
                 return False
@@ -458,7 +458,7 @@ class AttachConversationMiddleware(SessionMiddlewareInterface, BaseHTTPMiddlewar
                 return False
 
             request.state.conversation = conversation
-            logger.debug(f"{log_prefix} Successfully attached conversation to request state.")
+            logger.info(f"{log_prefix} Successfully attached conversation to request state.")
             return True
 
         except Exception as e:
@@ -473,14 +473,14 @@ class AttachConversationMiddleware(SessionMiddlewareInterface, BaseHTTPMiddlewar
         log_prefix = f"[{method} {path} SID={sid}]"
 
         if not conversation:
-            logger.debug(f"{log_prefix} No conversation to detach.")
+            logger.info(f"{log_prefix} No conversation to detach.")
             return
 
         try:
             conversation_manager = getattr(shared, "conversation_manager", None)
             if conversation_manager:
                 await conversation_manager.detach_from_conversation(conversation)
-                logger.debug(f"{log_prefix} Detached via manager.")
+                logger.info(f"{log_prefix} Detached via manager.")
             else:
                 logger.error(f"{log_prefix} Conversation Manager not found during detach.")
 
@@ -489,4 +489,4 @@ class AttachConversationMiddleware(SessionMiddlewareInterface, BaseHTTPMiddlewar
         finally:
             if hasattr(request.state, "conversation"):
                 delattr(request.state, "conversation")
-                logger.debug(f"{log_prefix} Conversation object removed from request state.")
+                logger.info(f"{log_prefix} Conversation object removed from request state.")

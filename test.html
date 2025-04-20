@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>WebSocket Test</title>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+</head>
+<body>
+    <h1>WebSocket Connection Test</h1>
+    <div id="status">Connecting...</div>
+    <div id="logs"></div>
+
+    <script>
+        function addLog(msg) {
+            const logDiv = document.getElementById('logs');
+            logDiv.innerHTML += `<p>${new Date().toISOString()}: ${msg}</p>`;
+            console.log(msg);
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            addLog('Page loaded, attempting connection...');
+            
+            const socket = io('https://kooder.dev', {
+                path: '/socket.io',
+                transports: ['websocket'],
+                reconnection: true,
+                reconnectionAttempts: 5,
+                reconnectionDelay: 1000,
+                timeout: 20000
+            });
+
+            socket.on('connect', function() {
+                addLog(`Connected! Socket ID: ${socket.id}`);
+                document.getElementById('status').innerText = `Connected: ${socket.id}`;
+                
+                // Send test ping
+                socket.emit('debug_ping', { time: new Date().toISOString() }, function(response) {
+                    addLog(`Ping response: ${JSON.stringify(response)}`);
+                });
+            });
+
+            socket.on('connect_error', function(err) {
+                addLog(`Connection error: ${err.message}`);
+                document.getElementById('status').innerText = `Error: ${err.message}`;
+            });
+
+            socket.on('disconnect', function(reason) {
+                addLog(`Disconnected: ${reason}`);
+                document.getElementById('status').innerText = `Disconnected: ${reason}`;
+            });
+        });
+    </script>
+</body>
+</html>

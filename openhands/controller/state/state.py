@@ -116,7 +116,7 @@ class State:
 
             # see if state is in the old directory on saas/remote use cases and delete it.
             if user_id:
-                filename = get_conversation_agent_state_filename(sid)
+                filename = get_conversation_agent_state_filename(sid, user_id)
                 try:
                     file_store.delete(filename)
                 except Exception:
@@ -144,7 +144,7 @@ class State:
             # if user_id is provided, we are in a saas/remote use case
             # and we need to check if the state is in the old directory.
             if user_id:
-                filename = get_conversation_agent_state_filename(sid)
+                filename = get_conversation_agent_state_filename(sid, user_id)
                 encoded = file_store.read(filename)
                 pickled = base64.b64decode(encoded)
                 state = pickle.loads(pickled)

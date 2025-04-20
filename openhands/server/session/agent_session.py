@@ -242,7 +242,6 @@ class AgentSession:
                 headless_mode=False,
                 attach_to_existing=False,
                 git_provider_tokens=git_provider_tokens,
-                user_id=self.user_id,
             )
         else:
             provider_handler = ProviderHandler(
@@ -254,6 +253,7 @@ class AgentSession:
             self.runtime = runtime_cls(
                 config=config,
                 event_stream=self.event_stream,
+                user_id=self.user_id,  
                 sid=self.sid,
                 plugins=agent.sandbox_plugins,
                 status_callback=self._status_callback,
