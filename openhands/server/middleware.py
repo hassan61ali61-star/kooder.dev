@@ -371,16 +371,25 @@ class AttachConversationMiddleware(SessionMiddlewareInterface, BaseHTTPMiddlewar
             return await call_next(request)
 
         sid = getattr(request.state, "sid", "N/A")
-        logger.info(f"{log_prefix} AttachConversationMiddleware: Will attach AFTER call_next. SID={sid}")
+        
+        # CRITICAL FIX: Changed flow to always continue to call_next, regardless of attachment success
+        logger.info(f"{log_prefix} AttachConversationMiddleware: Will attempt attachment for SID={sid}")
 
         response: Response | None = None
         try:
-            # 1) let downstream handler run first
-            response = await call_next(request)
-
-            # 2) then attempt to attach
-            if not await self._attach_conversation(request):
+            # Try to attach the conversation
+            attachment_success = await self._attach_conversation(request)
+            
+            if not attachment_success:
                 logger.warning(f"{log_prefix} AttachConversationMiddleware: Attach failed or conversation missing.")
+                # IMPORTANT: Do NOT return 404 here - allow downstream handlers to run
+                # This enables container creation/initialization to happen
+            else:
+                logger.info(f"{log_prefix} AttachConversationMiddleware: Successfully attached conversation.")
+            
+            # ALWAYS call next handler - even if attachment failed
+            # This allows runtime handlers to potentially create missing containers
+            response = await call_next(request)
 
         except Exception as e:
             logger.error(f"{log_prefix} AttachConversationMiddleware: Downstream exception: {e}", exc_info=True)
@@ -417,29 +426,76 @@ class AttachConversationMiddleware(SessionMiddlewareInterface, BaseHTTPMiddlewar
         if not conversation_id or "/" in conversation_id or conversation_id == "zip-directory":
             return False
 
-        # Log user_id presence
-        user_id_read = getattr(request.state, "user_id", "<<<STATE_ATTR_NOT_FOUND>>>")
-        logger.info(f"{log_prefix} AttachConversationMiddleware._should_attach: request.state.user_id={user_id_read}")
-
+        # Try to get user_id from different sources, with fallbacks
+        user_id = None
+        
+        # 1. First try user_id from state (set by SupabaseAuthMiddleware)
+        user_id_from_state = getattr(request.state, "user_id", None)
+        if user_id_from_state:
+            user_id = user_id_from_state
+            logger.info(f"{log_prefix} _should_attach: Got user_id={user_id} from request.state")
+        
+        # 2. Try to get from query params (for GET requests)
+        elif method == "GET" and "user_id" in request.query_params:
+            user_id = request.query_params.get("user_id")
+            logger.info(f"{log_prefix} _should_attach: Got user_id={user_id} from query parameters")
+        
+        # 3. For WebSocket connections or other special cases, log what we have
+        else:
+            logger.info(f"{log_prefix} _should_attach: No user_id available from standard sources")
+        
+        # Store in request state for later use
         request.state.sid = conversation_id
-        request.state.attach_user_id = user_id_read if user_id_read != "<<<STATE_ATTR_NOT_FOUND>>>" else None
+        request.state.attach_user_id = user_id
+        
         logger.info(
-            f"{log_prefix} AttachConversationMiddleware._should_attach: Will attach SID={conversation_id}, "
-            f"UserID={request.state.attach_user_id}"
+            f"{log_prefix} _should_attach: Will attach SID={conversation_id}, UserID={user_id}"
         )
         return True
 
     async def _attach_conversation(self, request: Request) -> bool:
-        """Attach conversation using sid + request.state.user_id (direct read)."""
+        """Attach conversation using sid + user_id (with better fallback handling)."""
         sid = getattr(request.state, "sid", None)
-        user_id = getattr(request.state, "user_id")
         path = request.url.path
         method = request.method
         log_prefix = f"[{method} {path} SID={sid}]"
 
+        # Try to get user_id from multiple possible sources
+        # 1. Check attach_user_id first (set by _should_attach)
+        # 2. Fall back to user_id (set by SupabaseAuthMiddleware)
+        # 3. Try to extract from headers if available
+        user_id = getattr(request.state, "attach_user_id", None)
+        
+        if not user_id:
+            user_id = getattr(request.state, "user_id", None)
+            
+        # If we still don't have a user_id, check Authorization header
+        if not user_id and "authorization" in request.headers:
+            try:
+                # Try to get user from Supabase directly
+                auth_header = request.headers.get("authorization")
+                if auth_header and auth_header.startswith("Bearer "):
+                    token = auth_header.split(" ")[1]
+                    
+                    # Try to get Supabase client
+                    from openhands.server.shared import get_supabase
+                    supabase = await get_supabase()
+                    if supabase:
+                        response = await supabase.auth.get_user(token)
+                        if response and response.user:
+                            user_id = str(response.user.id)
+                            # Store it for future use
+                            request.state.user_id = user_id
+                            logger.info(
+                                f"{log_prefix} Extracted user_id={user_id} from Authorization header"
+                            )
+            except Exception as e:
+                logger.warning(
+                    f"{log_prefix} Failed to extract user_id from token: {e}"
+                )
+
         logger.info(
-            f"{log_prefix} AttachConversationMiddleware._attach_conversation: Attempting attach "
-            f"for UserID={user_id}"
+            f"{log_prefix} AttachConversationMiddleware._attach_conversation: Using UserID={user_id}"
         )
 
         if not sid:
@@ -447,6 +503,7 @@ class AttachConversationMiddleware(SessionMiddlewareInterface, BaseHTTPMiddlewar
             return False
 
         try:
+            from openhands.server import shared
             conversation_manager = getattr(shared, "conversation_manager")
             if not conversation_manager:
                 logger.error(f"{log_prefix} Conversation Manager not initialized.")

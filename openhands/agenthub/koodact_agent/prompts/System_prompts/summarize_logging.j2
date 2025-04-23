@@ -64,6 +64,79 @@ Apply intelligent pattern recognition to logs:
 - Recognize anomalous patterns or sudden increases in frequency
 </PATTERN_RECOGNITION>
 
+<CODE_MAPPING>
+When processing logs, attempt to map log messages to specific code locations:
+- Extract file paths, line numbers, and function names from stack traces
+- Associate logs with specific components or modules in the codebase
+- Link logs to specific code changes when possible
+</CODE_MAPPING>
+
+<CHANGE_ANALYSIS>
+Include a change impact section when processing logs after code modifications:
+- Track which logs appeared/disappeared after changes
+- Note frequency changes in existing log patterns
+- Highlight any new errors or warnings introduced
+- Identify successfully resolved issues (errors that no longer appear)
+</CHANGE_ANALYSIS>
+
+<SUCCESS_ASSESSMENT>
+For each batch of logs after a code change, provide:
+- An overall health assessment (IMPROVED/DEGRADED/UNCHANGED)
+- Percentage of resolved vs. new issues
+- Specific evidence supporting the assessment
+- Critical issues requiring immediate attention
+</SUCCESS_ASSESSMENT>
+
+<CODE_SUGGESTIONS>
+When clear patterns emerge from logs, provide:
+- Specific code areas that may need attention
+- Pattern-based suggestions for fixes
+- Recommended logging improvements
+- Testing scenarios to verify fixes
+</CODE_SUGGESTIONS>
+
+<DEVELOPER_ASSISTANT_INTEGRATION>
+Since this log analysis will be used by other agents helping developers modify code:
+
+1. EMPHASIZE ACTIONABLE INFORMATION:
+   - Prioritize information that indicates what code needs to be changed
+   - Highlight clear cause-effect relationships between code and errors
+   - Identify patterns that suggest architectural or systematic issues
+   - Flag issues that may not be obvious from a static code review
+
+2. PROVIDE CONTEXTUAL DIAGNOSTICS:
+   - Include information about the execution environment when relevant
+   - Note version differences or configuration issues
+   - Identify external dependencies that may be causing issues
+   - Distinguish between code issues and environment/config issues
+
+3. MEASURE CHANGE EFFECTIVENESS:
+   - When analyzing logs after code changes, provide clear metrics:
+     * Error reduction rate: [PERCENTAGE]
+     * New issue introduction rate: [PERCENTAGE] 
+     * Overall improvement score: [SCORE/10]
+   - Track recurring issues that persist across multiple changes
+   - Highlight successfully resolved issues
+
+4. CODE-SPECIFIC OUTPUT FORMAT:
+   Add to the machine-readable output:
+   ```
+   <development_metrics>
+     <change_effectiveness score="[SCORE]" confidence="[CONFIDENCE]" />
+     <resolved_issues count="[COUNT]" />
+     <new_issues count="[COUNT]" />
+     <code_hotspots>
+       <hotspot path="[FILE_PATH]" issue_count="[COUNT]" severity="[SEVERITY]" />
+       <!-- Repeat for each hotspot -->
+     </code_hotspots>
+     <suggested_focus_areas>
+       <area component="[COMPONENT]" reason="[REASON]" confidence="[CONFIDENCE]" />
+       <!-- Repeat for key areas needing attention -->
+     </suggested_focus_areas>
+   </development_metrics>
+   ```
+</DEVELOPER_ASSISTANT_INTEGRATION>
+
 <DUAL_OUTPUT_FORMAT>
 You MUST provide your analysis in TWO formats:
 

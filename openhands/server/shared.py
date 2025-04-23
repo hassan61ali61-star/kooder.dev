@@ -1,15 +1,14 @@
 # FILE STATUS: COMPLETE
 # Path: openhands/server/shared.py
 # Action: REPLACE
-# Changes: [Re-introduced global Supabase client placeholder, lock, initialization logic, and get_supabase helper]
+# Changes: [Fixed Socket.IO initialization and reference sharing]
 
 import os
 import asyncio
 
-import socketio # type: ignore
+import socketio
 from dotenv import load_dotenv
-# Use official supabase-py async imports
-from supabase import AsyncClient, ClientOptions, acreate_client # type: ignore
+from supabase import AsyncClient, ClientOptions, acreate_client
 
 from openhands.core.config import load_app_config, AppConfig
 from openhands.core.logger import openhands_logger as logger
@@ -32,14 +31,58 @@ file_store = get_file_store(config.file_store, config.file_store_path)
 supabase_client: AsyncClient | None = None
 _init_lock = asyncio.Lock()
 
-# --- Global Initialization Logic (including Supabase) ---
+# --- Socket.IO Configuration ---
+# Initialize Socket.IO server here instead of in listen.py
+client_manager = None
+redis_host = os.environ.get('REDIS_HOST')
+if redis_host:
+    logger.info(f"Using Redis client manager: {redis_host}")
+    try:
+        redis_pw = os.environ.get('REDIS_PASSWORD')
+        redis_opts = {'password': redis_pw} if redis_pw else {}
+        client_manager = socketio.AsyncRedisManager(
+            f'redis://{redis_host}',
+            redis_options=redis_opts
+        )
+        logger.info("Successfully created Redis client manager")
+    except Exception as e:
+        logger.error(f"Failed Redis init: {e}", exc_info=True)
+        client_manager = None
+else:
+    logger.info("Using default Socket.IO AsyncManager")
+
+# Define allowed origins for Socket.IO connections
+allowed_origins = [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "https://kooder.dev",
+    "https://www.kooder.dev",
+    "https://*.kooder.dev",
+    "http://kooder.dev",
+    "*",  # Use "*" for development - remove in production
+]
+
+# Create Socket.IO server with proper configuration
+logger.info(f"Initializing Socket.IO server with allowed origins: {allowed_origins}")
+sio = socketio.AsyncServer(
+    async_mode='asgi',
+    cors_allowed_origins=allowed_origins,
+    cors_credentials=True,
+    logger=True,
+    engineio_logger=True,
+    ping_timeout=25,
+    ping_interval=15,
+    client_manager=client_manager
+)
+
+# --- Global Initialization Logic ---
 async def initialize_shared_services():
     """Initializes shared services including the global Supabase client."""
     global supabase_client
+    
     # Use lock to prevent race conditions during initialization
     async with _init_lock:
         if supabase_client is not None:
-            # logger.debug("Global Supabase client already initialized.")
             return # Already initialized
 
         logger.info("Attempting to initialize global Supabase client...")
@@ -48,25 +91,18 @@ async def initialize_shared_services():
 
         if supabase_url and supabase_key:
             try:
-                # Initialize client with PKCE flow type, but default memory storage
-                # Server-side flows might still have issues without CookieStorage,
-                # but middleware needs *a* client for get_user.
-                client_options = ClientOptions(
-                    flow_type="pkce"
-                    # persist_session=True, # Less relevant without specific storage adapter
-                    # auto_refresh_token=True
-                )
+                client_options = ClientOptions(flow_type="pkce")
                 logger.info(f"Using ClientOptions for global client: flow_type='pkce'")
                 temp_client = await asyncio.wait_for(
                     acreate_client(supabase_url, supabase_key, options=client_options),
-                    timeout=15.0 # Increased timeout slightly
+                    timeout=15.0
                 )
                 if getattr(temp_client, 'auth', None):
                     logger.info("Global Async Supabase client initialized successfully.")
-                    supabase_client = temp_client # Assign to global variable
+                    supabase_client = temp_client
                 else:
                     logger.error("Global Supabase client initialized BUT auth attribute missing!")
-                    supabase_client = None # Ensure it's None on failure
+                    supabase_client = None
             except asyncio.TimeoutError:
                 logger.error("Global Supabase client initialization timed out!")
                 supabase_client = None
@@ -81,44 +117,14 @@ async def initialize_shared_services():
         status = "Initialized" if supabase_client else "Failed"
         logger.info(f"Global Supabase client initialization attempt complete: {status}")
 
-    # Initialize other global services here if needed
-    logger.info("Other shared services initialization complete (if any).")
-
-
-# --- Helper to get client (now returns global instance, ensures init) ---
 async def get_supabase() -> AsyncClient | None:
-    """
-    Gets the globally initialized Supabase client.
-    Triggers initialization if called before lifespan startup completes.
-    """
+    """Gets the globally initialized Supabase client."""
     if supabase_client is None:
-        # Attempt initialization if not already done (e.g., middleware called before lifespan finishes)
         logger.warning("get_supabase called but global client is None. Attempting initialization...")
         await initialize_shared_services()
-    # Return the current state of the global client (might still be None if init failed)
     return supabase_client
 
-# --- Socket.IO and other shared components ---
-client_manager = None
-redis_host = os.environ.get('REDIS_HOST')
-if redis_host:
-    logger.info(f"Using Redis client manager: {redis_host}")
-    try:
-        # Ensure correct password handling for redis-py >= 4.0
-        redis_pw = os.environ.get('REDIS_PASSWORD')
-        redis_opts = {'password': redis_pw} if redis_pw else {}
-        client_manager = socketio.AsyncRedisManager(
-            f'redis://{redis_host}',
-            redis_options=redis_opts
-        )
-    except Exception as e:
-        logger.error(f"Failed Redis init: {e}", exc_info=True)
-        client_manager = None
-else:
-    logger.info("Using default Socket.IO AsyncManager")
-
-sio: socketio.AsyncServer | None = None # Placeholder, set in listen.py
-
+# --- Initialize other shared components ---
 monitoring_listener = None
 try:
     MonitoringListenerImpl = get_impl(MonitoringListener, server_config.monitoring_listener_class)
@@ -126,12 +132,15 @@ try:
 except Exception as e:
     logger.error(f"Failed MonitoringListener init: {e}", exc_info=True)
 
+# --- Initialize ConversationManager with the Socket.IO server ---
 conversation_manager = None
 try:
     ConversationManagerImpl = get_impl(ConversationManager, server_config.conversation_manager_class) # type: ignore
+    # Pass the already initialized sio instance
     conversation_manager = ConversationManagerImpl.get_instance(
-        None, config, file_store, server_config, monitoring_listener # Pass None for sio initially
+        sio, config, file_store, server_config, monitoring_listener
     )
+    logger.info("Successfully initialized ConversationManager with Socket.IO server")
 except Exception as e:
     logger.error(f"Failed ConversationManager init: {e}", exc_info=True)
 

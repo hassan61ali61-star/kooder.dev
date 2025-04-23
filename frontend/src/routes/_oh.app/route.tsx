@@ -1,6 +1,7 @@
+// Path: frontend/src/routes/_oh.app/route.tsx
 import { useDisclosure } from "@heroui/react";
 import React from "react";
-import { Outlet } from "react-router";
+import { Outlet, useNavigate } from "react-router";
 import { useDispatch, useSelector } from "react-redux";
 import { FaServer } from "react-icons/fa";
 import { useTranslation } from "react-i18next";
@@ -36,6 +37,7 @@ import { useSettings } from "#/hooks/query/use-settings";
 import { clearFiles, clearInitialPrompt } from "#/state/initial-query-slice";
 import { RootState } from "#/store";
 import { displayErrorToast } from "#/utils/custom-toast-handlers";
+import { useAuth } from "#/context/auth-context"; // Import the auth context
 
 function AppContent() {
   useConversationConfig();
@@ -50,6 +52,10 @@ function AppContent() {
   );
   const dispatch = useDispatch();
   const endSession = useEndSession();
+  const navigate = useNavigate();
+
+  // Get authentication state and user information
+  const { user, isLoading: isAuthLoading } = useAuth();
 
   const [width, setWidth] = React.useState(window.innerWidth);
 
@@ -63,6 +69,15 @@ function AppContent() {
     () => React.lazy(() => import("#/components/features/terminal/terminal")),
     [],
   );
+
+  // Check authentication and redirect if needed
+  React.useEffect(() => {
+    if (!isAuthLoading && !user) {
+      console.info("User not authenticated, redirecting to home page");
+      displayErrorToast("Please sign in to access this page");
+      navigate("/");
+    }
+  }, [user, isAuthLoading, navigate]);
 
   React.useEffect(() => {
     if (isFetched && !conversation) {
@@ -186,8 +201,20 @@ function AppContent() {
     );
   }
 
+  // If authentication is loading, show a loading state
+  if (isAuthLoading) {
+    return <div>Loading...</div>;
+  }
+
+  // If user is not authenticated, don't render the app content
+  // (the redirect will happen from the useEffect)
+  if (!user) {
+    return null;
+  }
+
+  // Pass the user ID to the WebSocket provider
   return (
-    <WsClientProvider conversationId={conversationId}>
+    <WsClientProvider conversationId={conversationId} userId={user.id}>
       <EventHandler>
         <div data-testid="app-route" className="flex flex-col h-full gap-3">
           <div className="flex h-full overflow-auto">{renderMain()}</div>

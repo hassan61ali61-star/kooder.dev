@@ -32,6 +32,7 @@ class Conversation:
         self.runtime = runtime_cls(
             config=config,
             event_stream=self.event_stream,
+            user_id=self.user_id,            
             sid=self.sid,
             attach_to_existing=True,
             headless_mode=False,
