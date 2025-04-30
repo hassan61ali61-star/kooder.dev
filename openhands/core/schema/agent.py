@@ -49,3 +49,7 @@ class AgentState(str, Enum):
     RATE_LIMITED = 'rate_limited'
     """The agent is rate limited.
     """
+
+
+class OT_Agent(str,Enum):
+    MEDIA_AGENT = 'medai_agent'

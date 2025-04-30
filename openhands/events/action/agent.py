@@ -107,6 +107,13 @@ class AgentDelegateAction(Action):
     def message(self) -> str:
         return f"I'm asking {self.agent} for help with this task."
 
+@dataclass
+class AgentOneTask(Action):
+    agent: str
+    inputs: dict
+    thought: str = ''
+    action: str = ActionType.DELEGATE
+
 
 
 @dataclass

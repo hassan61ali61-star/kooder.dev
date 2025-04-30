@@ -31,7 +31,7 @@ class Agent(ABC):
     def __init__(
         self,
         llm: LLM,
-        config: 'AgentConfig',
+        config: 'AgentConfig'= None,
     ):
         self.llm = llm
         self.config = config

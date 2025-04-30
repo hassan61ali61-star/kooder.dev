@@ -63,6 +63,9 @@ FUNCTION_CALLING_SUPPORTED_MODELS = [
     'o1-2024-12-17',
     'o3-mini-2025-01-31',
     'o3-mini',
+    'gemini/gemini-2.5-flash-preview-04-17',
+    'gemini-2.5-flash-preview-04-17',
+    
 ]
 
 REASONING_EFFORT_SUPPORTED_MODELS = [

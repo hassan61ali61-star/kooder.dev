@@ -1,6 +1,7 @@
 from openhands.events.action.action import Action, ActionConfirmationStatus
 from openhands.events.action.agent import (
     AgentDelegateAction,
+    AgentOneTask,
     AgentFinishAction,
     AgentRejectAction,
     AgentSummarizeAction,
@@ -30,6 +31,7 @@ __all__ = [
     'AgentFinishAction',
     'AgentRejectAction',
     'AgentDelegateAction',
+    'AgentOneTask',
     'AgentSummarizeAction',
     'ChangeAgentStateAction',
     'IPythonRunCellAction',

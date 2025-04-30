@@ -36,19 +36,19 @@ async def session_exists(
     sid: str, file_store: FileStore, user_id: str
 ) -> bool:
     # Log session existence check start
-    logger.info(f"session_exists called with sid={sid}, user_id={user_id}")
+    logger.debug(f"session_exists called with sid={sid}, user_id={user_id}")
     directory = get_conversation_dir(sid, user_id)
-    logger.info(f"Computed conversation directory: {directory}")
+    logger.debug(f"Computed conversation directory: {directory}")
     try:
-        logger.info("Calling file_store.list to check session directory existence...")
+        logger.debug("Calling file_store.list to check session directory existence...")
         await call_sync_from_async(file_store.list, directory)
-        logger.info("file_store.list completed successfully, session exists")
+        logger.debug("file_store.list completed successfully, session exists")
         return True
     except FileNotFoundError as e:
-        logger.info(f"FileNotFoundError: session directory not found: {e}")
+        logger.debug(f"FileNotFoundError: session directory not found: {e}")
         return False
     except Exception as e:
-        logger.info(f"Unexpected error in session_exists: {e}")
+        logger.debug(f"Unexpected error in session_exists: {e}")
         raise
 
 
@@ -85,7 +85,7 @@ class EventStream:
 
     def __init__(self, sid: str, file_store: FileStore, user_id: str):
         # Log session initialization
-        logger.info(f"Initializing EventStream for sid={sid}, user_id={user_id}")
+        logger.debug(f"Initializing EventStream for sid={sid}, user_id={user_id}")
         self.sid = sid
         self.file_store = file_store
         self.user_id = user_id
@@ -107,14 +107,14 @@ class EventStream:
 
     def __post_init__(self) -> None:
         # Log retrieval of stored events
-        logger.info(f"Retrieving events for session {self.sid} and user {self.user_id}")
+        logger.debug(f"Retrieving events for session {self.sid} and user {self.user_id}")
         events = []
 
         try:
             events_dir = get_conversation_events_dir(self.sid, self.user_id)
             events += self.file_store.list(events_dir)
         except FileNotFoundError:
-            logger.info(f'No events found for session {self.sid} at {events_dir}')
+            logger.debug(f'No events found for session {self.sid} at {events_dir}')
 
         if self.user_id:
             # During transition to new location, try old location if user_id is set
@@ -123,7 +123,7 @@ class EventStream:
                 events_dir = get_conversation_events_dir(self.user_id, self.sid)
                 events += self.file_store.list(events_dir)
             except FileNotFoundError:
-                logger.info(f'No events found for session {self.sid} at {events_dir}')
+                logger.debug(f'No events found for session {self.sid} at {events_dir}')
 
         if not events:
             self._cur_id = 0
@@ -222,7 +222,7 @@ class EventStream:
             Events from the stream that match the criteria.
         """
         # Log event retrieval parameters
-        logger.info(f"Retrieving events for session {self.sid}, user {self.user_id}, start_id={start_id}, end_id={end_id}, reverse={reverse}")
+        logger.debug(f"Retrieving events for session {self.sid}, user {self.user_id}, start_id={start_id}, end_id={end_id}, reverse={reverse}")
 
         def should_filter(event: Event):
             if filter_hidden and hasattr(event, 'hidden') and event.hidden:
@@ -241,7 +241,7 @@ class EventStream:
                     if not should_filter(event):
                         yield event
                 except FileNotFoundError:
-                    logger.info(f'No event found for ID {event_id}')
+                    logger.debug(f'No event found for ID {event_id}')
                 event_id -= 1
         else:
             event_id = start_id
@@ -258,17 +258,17 @@ class EventStream:
 
     def get_event(self, id: int) -> Event:
         # Log single event retrieval
-        logger.info(f"Retrieving event id={id} for session {self.sid}, user {self.user_id}")
+        logger.debug(f"Retrieving event id={id} for session {self.sid}, user {self.user_id}")
         filename = self._get_filename_for_id(id, self.user_id)
         try:
             content = self.file_store.read(filename)
             data = json.loads(content)
             return event_from_dict(data)
         except FileNotFoundError:
-            logger.info(f'File {filename} not found')
+            logger.debug(f'File {filename} not found')
             # TODO remove this block after 5/1/2025
             if self.user_id:
-                logger.info(f'Falling back to legacy location for event id={id} for session {self.sid}')
+                logger.debug(f'Falling back to legacy location for event id={id} for session {self.sid}')
                 filename = self._get_filename_for_id(id, None)
                 content = self.file_store.read(filename)
                 data = json.loads(content)
@@ -317,7 +317,7 @@ class EventStream:
         with self._lock:
             event._id = self._cur_id  # type: ignore [attr-defined]
             self._cur_id += 1
-        logger.info(f'Adding {type(event).__name__} id={event.id} from {source.name}')
+        logger.debug(f'Adding {type(event).__name__} id={event.id} from {source.name}')
         event._timestamp = datetime.now().isoformat()
         event._source = source  # type: ignore [attr-defined]
         data = event_to_dict(event)

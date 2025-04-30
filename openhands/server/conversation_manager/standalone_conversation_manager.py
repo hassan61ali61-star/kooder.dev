@@ -145,7 +145,7 @@ class StandaloneConversationManager(ConversationManager):
                 await c.connect()
                 self._active_conversations[sid] = (c, 1)
                 end_time = time.time()
-                logger.info(
+                logger.debug(
                     f"Conversation {c.sid} connected in {end_time - start_time:.2f} seconds for user {user_id}",
                     extra={'session_id': sid, 'user_id': user_id}
                 )
@@ -169,7 +169,7 @@ class StandaloneConversationManager(ConversationManager):
 
         NOTE: Method signature has been updated to match the parameters passed from listen_socket.py
         """
-        logger.info(
+        logger.debug(
             f"join_conversation: Starting join for SID={sid}, ConnID={connection_id}, UserID={user_id}",
             extra={'session_id': sid, 'user_id': user_id, 'connection_id': connection_id},
         )

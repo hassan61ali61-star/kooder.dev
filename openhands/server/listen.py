@@ -3,7 +3,7 @@
 # Action: REPLACE
 # Changes: [Updated Socket.IO initialization and import order]
 
-import socketio
+import socketio # type: ignore
 
 from openhands.server.app import app as base_app
 from openhands.server.middleware import (
@@ -25,7 +25,7 @@ from openhands.server.shared import sio
 @sio.event
 async def debug_ping(sid, data):
     """Simple ping handler to test Socket.IO connection."""
-    logger.info(f"Received ping from {sid}")
+    # logger.info(f"Received ping from {sid}")
     return {"status": "ok", "message": "pong", "sid": sid}
 
 # Mount static files
@@ -33,7 +33,7 @@ try:
     base_app.mount(
         '/', SPAStaticFiles(directory='./frontend/build', html=True), name='dist'
     )
-    logger.info("Mounted static files from './frontend/build'")
+    # logger.info("Mounted static files from './frontend/build'")
 except Exception as e:
     logger.error(f"Error mounting static files: {e}")
 
@@ -56,4 +56,4 @@ app = socketio.ASGIApp(
     socketio_path='/socket.io'
 )
 
-logger.info("ASGI application created with Socket.IO server mounted at /socket.io path")
+# logger.info("ASGI application created with Socket.IO server mounted at /socket.io path")

@@ -36,7 +36,7 @@ _init_lock = asyncio.Lock()
 client_manager = None
 redis_host = os.environ.get('REDIS_HOST')
 if redis_host:
-    logger.info(f"Using Redis client manager: {redis_host}")
+    logger.debug(f"Using Redis client manager: {redis_host}")
     try:
         redis_pw = os.environ.get('REDIS_PASSWORD')
         redis_opts = {'password': redis_pw} if redis_pw else {}
@@ -44,12 +44,12 @@ if redis_host:
             f'redis://{redis_host}',
             redis_options=redis_opts
         )
-        logger.info("Successfully created Redis client manager")
+        logger.debug("Successfully created Redis client manager")
     except Exception as e:
         logger.error(f"Failed Redis init: {e}", exc_info=True)
         client_manager = None
 else:
-    logger.info("Using default Socket.IO AsyncManager")
+    logger.debug("Using default Socket.IO AsyncManager")
 
 # Define allowed origins for Socket.IO connections
 allowed_origins = [
@@ -63,7 +63,7 @@ allowed_origins = [
 ]
 
 # Create Socket.IO server with proper configuration
-logger.info(f"Initializing Socket.IO server with allowed origins: {allowed_origins}")
+logger.debug(f"Initializing Socket.IO server with allowed origins: {allowed_origins}")
 sio = socketio.AsyncServer(
     async_mode='asgi',
     cors_allowed_origins=allowed_origins,
@@ -85,20 +85,20 @@ async def initialize_shared_services():
         if supabase_client is not None:
             return # Already initialized
 
-        logger.info("Attempting to initialize global Supabase client...")
+        logger.debug("Attempting to initialize global Supabase client...")
         supabase_url = os.environ.get("SUPABASE_URL")
         supabase_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
 
         if supabase_url and supabase_key:
             try:
                 client_options = ClientOptions(flow_type="pkce")
-                logger.info(f"Using ClientOptions for global client: flow_type='pkce'")
+                logger.debug(f"Using ClientOptions for global client: flow_type='pkce'")
                 temp_client = await asyncio.wait_for(
                     acreate_client(supabase_url, supabase_key, options=client_options),
                     timeout=15.0
                 )
                 if getattr(temp_client, 'auth', None):
-                    logger.info("Global Async Supabase client initialized successfully.")
+                    logger.debug("Global Async Supabase client initialized successfully.")
                     supabase_client = temp_client
                 else:
                     logger.error("Global Supabase client initialized BUT auth attribute missing!")
@@ -115,7 +115,7 @@ async def initialize_shared_services():
             supabase_client = None
 
         status = "Initialized" if supabase_client else "Failed"
-        logger.info(f"Global Supabase client initialization attempt complete: {status}")
+        logger.debug(f"Global Supabase client initialization attempt complete: {status}")
 
 async def get_supabase() -> AsyncClient | None:
     """Gets the globally initialized Supabase client."""
@@ -140,7 +140,7 @@ try:
     conversation_manager = ConversationManagerImpl.get_instance(
         sio, config, file_store, server_config, monitoring_listener
     )
-    logger.info("Successfully initialized ConversationManager with Socket.IO server")
+    logger.debug("Successfully initialized ConversationManager with Socket.IO server")
 except Exception as e:
     logger.error(f"Failed ConversationManager init: {e}", exc_info=True)
 
