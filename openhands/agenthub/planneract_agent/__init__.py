@@ -1,4 +1,4 @@
-from openhands.agenthub.codeact_agent.codeact_agent import CodeActAgent
+from openhands.agenthub.planneract_agent.planneract_agent import PlannerActAgent
 from openhands.controller.agent import Agent
 
-Agent.register('CodeActAgent', CodeActAgent)
+Agent.register('PlannerActAgent', PlannerActAgent)

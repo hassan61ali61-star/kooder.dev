@@ -162,6 +162,10 @@ class AgentController:
 
         # replay-related
         self._replay_manager = ReplayManager(replay_events)
+        
+        logger.info(f'[AgentController {self.id}] Initialized with agent: {agent.name}, is_delegate: {is_delegate}')
+        logger.info(f'[AgentController {self.id}] Available agent_configs: {list(self.agent_configs.keys()) if self.agent_configs else "None"}')
+        logger.info(f'[AgentController {self.id}] Available llm_configs: {list(self.agent_to_llm_config.keys()) if self.agent_to_llm_config else "None"}')
 
     async def close(self, set_stop_state=True) -> None:
         """Closes the agent controller, canceling any ongoing tasks and unsubscribing from the event stream.
@@ -327,21 +331,27 @@ class AgentController:
         Args:
             event (Event): The incoming event to process.
         """
+        # Add logging for every event received
+        logger.info(f'[AgentController {self.id}] Received event: {type(event).__name__} (id={event.id})')
+        
         # If we have a delegate that is not finished or errored, forward events to it
         if self.delegate is not None:
             delegate_state = self.delegate.get_agent_state()
+            logger.info(f'[AgentController {self.id}] Delegate exists with state: {delegate_state}')
             if delegate_state not in (
                 AgentState.FINISHED,
                 AgentState.ERROR,
                 AgentState.REJECTED,
             ):
                 # Forward the event to delegate and skip parent processing
+                logger.info(f'[AgentController {self.id}] Forwarding event to delegate: {self.delegate.id}')
                 asyncio.get_event_loop().run_until_complete(
                     self.delegate._on_event(event)
                 )
                 return
             else:
                 # delegate is done or errored, so end it
+                logger.info(f'[AgentController {self.id}] Delegate is done with state {delegate_state}, ending delegation')
                 self.end_delegate()
                 return
 
@@ -364,25 +374,67 @@ class AgentController:
         elif isinstance(event, Observation):
             await self._handle_observation(event)
 
-        if self.should_step(event):
+        should_step = self.should_step(event)
+        logger.info(f'[AgentController {self.id}] Should step? {should_step} for event type {type(event).__name__}')
+        if should_step:
             self.step()
 
     async def _handle_action(self, action: Action) -> None:
         """Handles an Action from the agent or delegate."""
+        logger.info(f'[AgentController {self.id}] Handling action of type: {type(action).__name__}')
+        
         if isinstance(action, ChangeAgentStateAction):
             await self.set_agent_state_to(action.agent_state)  # type: ignore
         elif isinstance(action, MessageAction):
             await self._handle_message_action(action)
         elif isinstance(action, AgentDelegateAction):
-            await self.start_delegate(action)
-            assert self.delegate is not None
-            # Post a MessageAction with the task for the delegate
-            if 'task' in action.inputs:
+            # CRITICAL PATH FOR DEBUGGING: Add detailed inspection of the AgentDelegateAction
+            logger.info(f'[AgentController {self.id}] *** DELEGATE ACTION DETECTED ***')
+            logger.info(f'[AgentController {self.id}] Delegate Action details: agent={action.agent}, inputs={action.inputs}')
+            
+            try:
+                # Check if the agent class exists BEFORE calling start_delegate
+                agent_cls = Agent.get_cls(action.agent)
+                logger.info(f'[AgentController {self.id}] Agent class check passed: {agent_cls.__name__}')
+                
+                # Check available configs
+                logger.info(f'[AgentController {self.id}] Available agent_configs: {list(self.agent_configs.keys())}')
+                logger.info(f'[AgentController {self.id}] Available llm_configs: {list(self.agent_to_llm_config.keys())}')
+                
+                # Now proceed with delegation
+                logger.info(f'[AgentController {self.id}] Preparing to delegate to agent: {action.agent}')
+                await self.start_delegate(action)
+                
+                if self.delegate is not None:
+                    logger.info(f'[AgentController {self.id}] Delegation successful, delegate controller created: {self.delegate.id}')
+                    # Post a MessageAction with the task for the delegate
+                    if 'task' in action.inputs:
+                        logger.info(f'[AgentController {self.id}] Posting task to delegate: {action.inputs["task"]}')
+                        self.event_stream.add_event(
+                            MessageAction(content='TASK: ' + action.inputs['task']),
+                            EventSource.USER,
+                        )
+                        await self.delegate.set_agent_state_to(AgentState.RUNNING)
+                    elif 'command' in action.inputs:
+                        logger.info(f'[AgentController {self.id}] Posting task to delegate: {action.inputs["command"]}')
+                        self.event_stream.add_event(
+                            CmdRunAction(command=action.inputs.get("command"), is_input='false'),
+                            EventSource.AGENT,
+                        )
+                        await self.delegate.set_agent_state_to(AgentState.RUNNING)
+                        
+                    else:
+                        logger.error(f'[AgentController {self.id}] No task found in delegate action inputs: {action.inputs}')
+                else:
+                    logger.error(f'[AgentController {self.id}] Delegation failed, no delegate controller created after start_delegate')
+            except Exception as e:
+                logger.error(f'[AgentController {self.id}] Error during delegate action handling: {str(e)}')
+                logger.error(f'[AgentController {self.id}] Traceback: {traceback.format_exc()}')
+                # Create error observation
                 self.event_stream.add_event(
-                    MessageAction(content='TASK: ' + action.inputs['task']),
-                    EventSource.USER,
+                    ErrorObservation(content=f'Failed to delegate to agent {action.agent}: {str(e)}'),
+                    EventSource.AGENT
                 )
-                await self.delegate.set_agent_state_to(AgentState.RUNNING)
             return
 
         elif isinstance(action, AgentFinishAction):
@@ -599,41 +651,91 @@ class AgentController:
         Args:
             action (AgentDelegateAction): The action containing information about the delegate agent to start.
         """
-        agent_cls: Type[Agent] = Agent.get_cls(action.agent)
-        agent_config = self.agent_configs.get(action.agent, self.agent.config)
-        llm_config = self.agent_to_llm_config.get(action.agent, self.agent.llm.config)
-        llm = LLM(config=llm_config, retry_listener=self._notify_on_llm_retry)
-        delegate_agent = agent_cls(llm=llm, config=agent_config)
-        state = State(
-            session_id=self.id.removesuffix('-delegate'),            
-            inputs=action.inputs or {},
-            local_iteration=0,
-            iteration=self.state.iteration,
-            max_iterations=self.state.max_iterations,
-            delegate_level=self.state.delegate_level + 1,
-            # global metrics should be shared between parent and child
-            metrics=self.state.metrics,
-            # start on top of the stream
-            start_id=self.event_stream.get_latest_event_id() + 1,
-        )
-        self.log(
-            'debug',
-            f'start delegate, creating agent {delegate_agent.name} using LLM {llm}',
-        )
-
-        # Create the delegate with is_delegate=True so it does NOT subscribe directly
-        self.delegate = AgentController(
-            sid=self.id + '-delegate',
-            agent=delegate_agent,
-            event_stream=self.event_stream,
-            max_iterations=self.state.max_iterations,
-            max_budget_per_task=self.max_budget_per_task,
-            agent_to_llm_config=self.agent_to_llm_config,
-            agent_configs=self.agent_configs,
-            initial_state=state,
-            is_delegate=True,
-            headless_mode=self.headless_mode,
-        )
+        logger.info(f'[AgentController {self.id}] Starting delegate with action: {action.__dict__}')
+        logger.info(f'[AgentController {self.id}] Delegate agent name: {action.agent}')
+        # logger.info(f'[AgentController {self.id}] All registered agent types: {Agent.get_available_agent_types()}')
+        
+        try:    
+            agent_cls: Type[Agent] = Agent.get_cls(action.agent)
+            logger.info(f'[AgentController {self.id}] Successfully got agent class: {agent_cls.__name__}')
+        except Exception as e:
+            logger.error(f'[AgentController {self.id}] Failed to get agent class for {action.agent}: {str(e)}')
+            # logger.error(f'[AgentController {self.id}] Available agent types: {Agent.get_available_agent_types()}')
+            # Create error observation
+            self.event_stream.add_event(
+                ErrorObservation(content=f'Failed to delegate to agent {action.agent}: {str(e)}'),
+                EventSource.AGENT
+            )
+            return
+            
+        try:
+            agent_config = self.agent_configs.get(action.agent, self.agent.config)
+            logger.info(f'[AgentController {self.id}] Using agent config: {agent_config.__dict__ if hasattr(agent_config, "__dict__") else "default config"}')
+            
+            llm_config = self.agent_to_llm_config.get(action.agent, self.agent.llm.config)
+            logger.info(f'[AgentController {self.id}] Using LLM config: {llm_config.__dict__ if hasattr(llm_config, "__dict__") else "default config"}')
+            
+            llm = LLM(config=llm_config, retry_listener=self._notify_on_llm_retry)
+            logger.info(f'[AgentController {self.id}] Created LLM instance: {llm}')
+            
+            if action.role is not None:
+                # First try to pass the role – not every agent supports it
+                try:
+                    delegate_agent = agent_cls(
+                        llm=llm,
+                        config=agent_config,
+                        role=action.role           # NEW
+                    )
+                except TypeError:
+                    # Fallback: constructor doesn’t accept role
+                    logger.warning(
+                        f"[AgentController {self.id}] "
+                        f"Agent class {agent_cls.__name__} does not accept 'role'. "
+                        "Creating without it."
+                    )
+                    delegate_agent = agent_cls(llm=llm, config=agent_config)
+            else:
+                # No role specified – behave exactly as before
+                delegate_agent = agent_cls(llm=llm, config=agent_config)
+            logger.info(f'[AgentController {self.id}] Created delegate agent: {delegate_agent.name}')
+            
+            state = State(
+                session_id=self.id.removesuffix('-delegate'),            
+                inputs=action.inputs or {},
+                local_iteration=0,
+                iteration=self.state.iteration,
+                max_iterations=self.state.max_iterations,
+                delegate_level=self.state.delegate_level + 1,
+                # global metrics should be shared between parent and child
+                metrics=self.state.metrics,
+                # start on top of the stream
+                start_id=self.event_stream.get_latest_event_id() + 1,
+            )
+            logger.info(f'[AgentController {self.id}] Created delegate state with inputs: {action.inputs or {}}')
+            
+            # Create the delegate with is_delegate=True so it does NOT subscribe directly
+            self.delegate = AgentController(
+                sid=self.id + '-delegate',
+                agent=delegate_agent,
+                event_stream=self.event_stream,
+                max_iterations=self.state.max_iterations,
+                max_budget_per_task=self.max_budget_per_task,
+                agent_to_llm_config=self.agent_to_llm_config,
+                agent_configs=self.agent_configs,
+                initial_state=state,
+                is_delegate=True,
+                headless_mode=self.headless_mode,
+            )
+            logger.info(f'[AgentController {self.id}] Successfully created delegate controller with ID: {self.delegate.id}')
+            
+        except Exception as e:
+            logger.error(f'[AgentController {self.id}] Failed to create delegate agent: {str(e)}')
+            logger.error(f'[AgentController {self.id}] Traceback: {traceback.format_exc()}')
+            # Create error observation
+            self.event_stream.add_event(
+                ErrorObservation(content=f'Failed to create delegate agent {action.agent}: {str(e)}'),
+                EventSource.AGENT
+            )
 
     def end_delegate(self) -> None:
         """Ends the currently active delegate (e.g., if it is finished or errored).
@@ -641,21 +743,28 @@ class AgentController:
         so that this controller can resume normal operation.
         """
         if self.delegate is None:
+            logger.warning(f'[AgentController {self.id}] Attempted to end delegate, but no delegate exists')
             return
 
         delegate_state = self.delegate.get_agent_state()
+        logger.info(f'[AgentController {self.id}] Ending delegate with state: {delegate_state}')
 
         # update iteration that is shared across agents
         self.state.iteration = self.delegate.state.iteration
 
         # close the delegate controller before adding new events
-        asyncio.get_event_loop().run_until_complete(self.delegate.close())
+        try:
+            asyncio.get_event_loop().run_until_complete(self.delegate.close())
+            logger.info(f'[AgentController {self.id}] Successfully closed delegate controller')
+        except Exception as e:
+            logger.error(f'[AgentController {self.id}] Error closing delegate: {str(e)}')
 
         if delegate_state in (AgentState.FINISHED, AgentState.REJECTED):
             # retrieve delegate result
             delegate_outputs = (
                 self.delegate.state.outputs if self.delegate.state else {}
             )
+            logger.info(f'[AgentController {self.id}] Delegate outputs: {delegate_outputs}')
 
             # prepare delegate result observation
             # TODO: replace this with AI-generated summary (#2395)
@@ -669,6 +778,7 @@ class AgentController:
             # emit the delegate result observation
             obs = AgentDelegateObservation(outputs=delegate_outputs, content=content)
             self.event_stream.add_event(obs, EventSource.AGENT)
+            logger.info(f'[AgentController {self.id}] Added delegate observation for successful completion')
         else:
             # delegate state is ERROR
             # emit AgentDelegateObservation with error content
@@ -678,21 +788,28 @@ class AgentController:
             content = (
                 f'{self.delegate.agent.name} encountered an error during execution.'
             )
+            logger.info(f'[AgentController {self.id}] Delegate encountered an error: {content}')
 
             # emit the delegate result observation
             obs = AgentDelegateObservation(outputs=delegate_outputs, content=content)
             self.event_stream.add_event(obs, EventSource.AGENT)
+            logger.info(f'[AgentController {self.id}] Added delegate observation for error state')
 
         # unset delegate so parent can resume normal handling
         self.delegate = None
         self.delegateAction = None
+        logger.info(f'[AgentController {self.id}] Delegate reference cleared, parent can resume')
 
     async def _step(self) -> None:
         """Executes a single step of the parent or delegate agent. Detects stuck agents and limits on the number of iterations and the task budget."""
+        logger.info(f'[AgentController {self.id}] Starting step with agent state: {self.get_agent_state()}')
+        
         if self.get_agent_state() != AgentState.RUNNING:
+            logger.info(f'[AgentController {self.id}] Not running, skipping step')
             return
 
         if self._pending_action:
+            logger.info(f'[AgentController {self.id}] Pending action exists, skipping step: {type(self._pending_action).__name__}')
             return
 
         self.log(
@@ -731,9 +848,12 @@ class AgentController:
             action = self._replay_manager.step()
         else:
             try:
+                logger.info(f'[AgentController {self.id}] Getting agent step with agent: {self.agent.name}')
                 action = self.agent.step(self.state)
                 if action is None:
+                    logger.error(f'[AgentController {self.id}] Agent returned None instead of an action')
                     raise LLMNoActionError('No action was returned')
+                logger.info(f'[AgentController {self.id}] Agent returned action: {type(action).__name__}')
                 action._source = EventSource.AGENT  # type: ignore [attr-defined]
             except (
                 LLMMalformedActionError,
@@ -742,6 +862,7 @@ class AgentController:
                 FunctionCallValidationError,
                 FunctionCallNotExistsError,
             ) as e:
+                logger.error(f'[AgentController {self.id}] Agent error during step: {type(e).__name__}: {str(e)}')
                 self.event_stream.add_event(
                     ErrorObservation(
                         content=str(e),
@@ -789,6 +910,7 @@ class AgentController:
             # Create and log metrics for frontend display
             self._prepare_metrics_for_frontend(action)
 
+            logger.info(f'[AgentController {self.id}] Adding action to event stream: {type(action).__name__}')
             self.event_stream.add_event(action, action._source)  # type: ignore [attr-defined]
 
         await self.update_state_after_step()
@@ -1227,4 +1349,4 @@ class AgentController:
             ),
             None,
         )
-        return self._cached_first_user_message        
+        return self._cached_first_user_message

@@ -11,6 +11,11 @@ from openhands.events.action import (
     Action,
     AgentFinishAction,
 )
+from openhands.events.observation.commands import CmdOutputObservation
+from openhands.events.observation.delegate import AgentDelegateObservation
+from openhands.events.observation.error import ErrorObservation
+from openhands.events.observation.files import FileEditObservation, FileReadObservation
+from openhands.events.serialization.event import truncate_content
 from openhands.llm.llm import LLM
 from openhands.memory.condenser import Condenser
 from openhands.memory.conversation_memory import ConversationMemory
@@ -20,36 +25,14 @@ from openhands.runtime.plugins import (
     PluginRequirement,
 )
 from openhands.utils.prompt import PromptManager
+from jinja2 import Template
 
 
-class CodeSeekderAgent(Agent):
-    VERSION = '2.2'
+class CodeSeekerAgent(Agent):
+    VERSION = '1.0'
     """
     The Code Seeker Agent is a minimalist agent.
-    The agent works by passing the model a list of action-observation pairs and prompting the model to take the next step.
-
-    ### Overview
-
-    This agent implements the CodeSeeker idea ([paper](https://arxiv.org/abs/2402.01030), [tweet](https://twitter.com/xingyaow_/status/1754556835703751087)) that consolidates LLM agents' **act**ions into a unified **code** action space for both *simplicity* and *performance* (see paper for more details).
-
-    The conceptual idea is illustrated below. At each turn, the agent can:
-
-    1. **Converse**: Communicate with humans in natural language to ask for clarification, confirmation, etc.
-    2. **CodeSeeker**: Choose to perform the task by executing code
-    - Execute any valid Linux `bash` command
-    - Execute any valid `Python` code with [an interactive Python interpreter](https://ipython.org/). This is simulated through `bash` command, see plugin system below for more details.
-
-    ![image](https://github.com/All-Hands-AI/OpenHands/assets/38853559/92b622e3-72ad-4a61-8f41-8c040b6d5fb3)
-
     """
-
-    sandbox_plugins: list[PluginRequirement] = [
-        # NOTE: AgentSkillsRequirement need to go before JupyterRequirement, since
-        # AgentSkillsRequirement provides a lot of Python functions,
-        # and it needs to be initialized before Jupyter for Jupyter to use those functions.
-        AgentSkillsRequirement(),
-        JupyterRequirement(),
-    ]
 
     def __init__(
         self,
@@ -69,18 +52,18 @@ class CodeSeekderAgent(Agent):
         self.tools = codeseeker_function_calling.get_tools(
             llm=self.llm,
         )
-        logger.debug(
+        logger.info(
             f"TOOLS loaded for CodeSeekderAgent: {', '.join([tool.get('function').get('name') for tool in self.tools])}"
         )
-        self.prompt_manager = PromptManager(
-            prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts'),
-        )
+        # self.prompt_manager = PromptManager(
+        #     prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts'),
+        # )
 
         # Create a ConversationMemory instance
-        self.conversation_memory = ConversationMemory(self.config, self.prompt_manager)
+        # self.conversation_memory = ConversationMemory(self.config, self.prompt_manager)
 
-        self.condenser = Condenser.from_config(self.config.condenser)
-        logger.debug(f'Using condenser: {type(self.condenser)}')
+        # self.condenser = Condenser.from_config(self.config.condenser)
+        # logger.debug(f'Using condenser: {type(self.condenser)}')
 
     def reset(self) -> None:
         """Resets the CodeSeeker Agent."""
@@ -101,17 +84,73 @@ class CodeSeekderAgent(Agent):
         - MessageAction(content) - Message action to run (e.g. ask for clarification)
         - AgentFinishAction() - end the interaction
         """
-        # Continue with pending actions if any
-        if self.pending_actions:
-            return self.pending_actions.popleft()
+        logger.info('inside the agenttttttttttttttttttttttttttttttttttttttttttttttt')
+        prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts')
+        # First load the template
+        template = self._load_template('system_prompt', prompt_dir)
+        # Then render it to get a string
+        system_prompt_text = template.render() 
+        logger.info('system prompt uploaded successfully')
+
+        messages: list[Message] = []
+        messages.append(Message(role='system', content=[TextContent(text=system_prompt_text)]))
+        task = state.inputs.get("task", "")
+        project_path = state.inputs.get("project_path", "")
+        technology = state.inputs.get("technology", "")
+        review_scope = state.inputs.get("review_scope", "auto")
+        prompt = f"""\
+        task: {task}
+        project_path: {project_path}
+        technology: {technology}
+        review_scope: {review_scope}
+        """
+        if task == '':
+            prompt= state.get_last_user_message()
+            if prompt and prompt.content.strip() == '/exit':
+                return AgentFinishAction()
+            logger.info(f'prompt content {prompt.content}')
+            logger.info('Task is recived successfully')
+            messages.append(Message(role='user', content=[TextContent(text=prompt.content)]))
+        else:
+            messages.append(Message(role='user', content=[TextContent(text=prompt)]))
+            
 
         # if we're done, go back
-        latest_user_message = state.get_last_user_message()
-        if latest_user_message and latest_user_message.content.strip() == '/exit':
-            return AgentFinishAction()
+        # latest_user_message = state.get_last_user_message()
+        # if latest_user_message and latest_user_message.content.strip() == '/exit':
+        #     return AgentFinishAction()
+        max_message_chars = self.llm.config.max_message_chars
+        text = ''  # Initialize text with an empty string
+        for event in state.history:
+            if isinstance(event, CmdOutputObservation):
+                logger.info('insideeeee CmdOutputObservation')
+                if event.tool_call_metadata is None:
+                    text = f'\nObserved result of command executed by user:\n{event.to_agent_observation()}'
+                else:
+                    text = event.to_agent_observation()
+                if text:  # Only append if text is not empty
+                    messages.append(Message(role='user', content=[TextContent(text=text)]))
+            elif isinstance(event, AgentDelegateObservation):
+                logger.info('insideeeee AgentDelegateObservation')
+                text = event.outputs.get('content', None)
+                if text:  # Only append if text is not empty
+                    messages.append(Message(role='user', content=[TextContent(text=text)]))
+            elif isinstance(event, FileEditObservation):
+                
+                text = truncate_content(str(event), max_message_chars)
+                if text:
+                    messages.append(Message(role='user', content=[TextContent(text=text)]))
+            elif isinstance(event, FileReadObservation):
+                messages.append(Message(role='user', content=[TextContent(text=event.content)]))
+            elif isinstance(event, ErrorObservation):
+                text = truncate_content(event.content, max_message_chars)
+                text += '\n[Error occurred in processing last action]'
+                messages.append(Message(role='user', content=[TextContent(text=text)]))
 
+
+        
         # prepare what we want to send to the LLM
-        messages = self._get_messages(state)
+        # messages = self._get_messages(state)
         params: dict = {
             'messages': self.llm.format_messages_for_llm(messages),
         }
@@ -124,100 +163,74 @@ class CodeSeekderAgent(Agent):
             self.pending_actions.append(action)
         return self.pending_actions.popleft()
 
-    def _get_messages(self, state: State) -> list[Message]:
-        """Constructs the message history for the LLM conversation.
+    def _load_template(self, template_name: str, prompt_dir:str) -> Template:
+        if prompt_dir is None:
+            raise ValueError('Prompt directory is not set')
+        template_path = os.path.join(prompt_dir, f'{template_name}.j2')
+        if not os.path.exists(template_path):
+            raise FileNotFoundError(f'Prompt file {template_path} not found')
+        with open(template_path, 'r') as file:
+            return Template(file.read())
 
-        This method builds a structured conversation history by processing events from the state
-        and formatting them into messages that the LLM can understand. It handles both regular
-        message flow and function-calling scenarios.
+    # def _get_messages(self, state: State) -> list[Message]:
+    #     """Constructs the message history for the LLM conversation.
 
-        The method performs the following steps:
-        1. Initializes with system prompt and optional initial user message
-        2. Processes events (Actions and Observations) into messages
-        3. Handles tool calls and their responses in function-calling mode
-        4. Manages message role alternation (user/assistant/tool)
-        5. Applies caching for specific LLM providers (e.g., Anthropic)
-        6. Adds environment reminders for non-function-calling mode
+    #     This method builds a structured conversation history by processing events from the state
+    #     and formatting them into messages that the LLM can understand. It handles both regular
+    #     message flow and function-calling scenarios.
 
-        Args:
-            state (State): The current state object containing conversation history and other metadata
+    #     The method performs the following steps:
+    #     1. Initializes with system prompt and optional initial user message
+    #     2. Processes events (Actions and Observations) into messages
+    #     3. Handles tool calls and their responses in function-calling mode
+    #     4. Manages message role alternation (user/assistant/tool)
+    #     5. Applies caching for specific LLM providers (e.g., Anthropic)
+    #     6. Adds environment reminders for non-function-calling mode
 
-        Returns:
-            list[Message]: A list of formatted messages ready for LLM consumption, including:
-                - System message with prompt
-                - Initial user message (if configured)
-                - Action messages (from both user and assistant)
-                - Observation messages (including tool responses)
-                - Environment reminders (in non-function-calling mode)
+    #     Args:
+    #         state (State): The current state object containing conversation history and other metadata
 
-        Note:
-            - In function-calling mode, tool calls and their responses are carefully tracked
-              to maintain proper conversation flow
-            - Messages from the same role are combined to prevent consecutive same-role messages
-            - For Anthropic models, specific messages are cached according to their documentation
-        """
-        if not self.prompt_manager:
-            raise Exception('Prompt Manager not instantiated.')
+    #     Returns:
+    #         list[Message]: A list of formatted messages ready for LLM consumption, including:
+    #             - System message with prompt
+    #             - Initial user message (if configured)
+    #             - Action messages (from both user and assistant)
+    #             - Observation messages (including tool responses)
+    #             - Environment reminders (in non-function-calling mode)
 
-        # Use ConversationMemory to process initial messages
-        messages = self.conversation_memory.process_initial_messages(
-            with_caching=self.llm.is_caching_prompt_active()
-        )
+    #     Note:
+    #         - In function-calling mode, tool calls and their responses are carefully tracked
+    #           to maintain proper conversation flow
+    #         - Messages from the same role are combined to prevent consecutive same-role messages
+    #         - For Anthropic models, specific messages are cached according to their documentation
+    #     """
+    #     if not self.prompt_manager:
+    #         raise Exception('Prompt Manager not instantiated.')
 
-        # Condense the events from the state.
-        events = self.condenser.condensed_history(state)
+    #     # Use ConversationMemory to process initial messages
+    #     messages = self.conversation_memory.process_initial_messages(
+    #         with_caching=self.llm.is_caching_prompt_active()
+    #     )
 
-        logger.debug(
-            f'Processing {len(events)} events from a total of {len(state.history)} events'
-        )
+    #     # Condense the events from the state.
+    #     events = self.condenser.condensed_history(state)
 
-        # Use ConversationMemory to process events
-        messages = self.conversation_memory.process_events(
-            condensed_history=events,
-            initial_messages=messages,
-            max_message_chars=self.llm.config.max_message_chars,
-            vision_is_active=self.llm.vision_is_active(),
-        )
+    #     logger.debug(
+    #         f'Processing {len(events)} events from a total of {len(state.history)} events'
+    #     )
 
-        messages = self._enhance_messages(messages)
+    #     # Use ConversationMemory to process events
+    #     messages = self.conversation_memory.process_events(
+    #         condensed_history=events,
+    #         initial_messages=messages,
+    #         max_message_chars=self.llm.config.max_message_chars,
+    #         vision_is_active=self.llm.vision_is_active(),
+    #     )
 
-        if self.llm.is_caching_prompt_active():
-            self.conversation_memory.apply_prompt_caching(messages)
 
-        return messages
+    #     if self.llm.is_caching_prompt_active():
+    #         self.conversation_memory.apply_prompt_caching(messages)
 
-    def _enhance_messages(self, messages: list[Message]) -> list[Message]:
-        """Enhances the user message with additional context based on keywords matched.
+    #     return messages
 
-        Args:
-            messages (list[Message]): The list of messages to enhance
 
-        Returns:
-            list[Message]: The enhanced list of messages
-        """
-        assert self.prompt_manager, 'Prompt Manager not instantiated.'
-
-        results: list[Message] = []
-        is_first_message_handled = False
-        prev_role = None
-
-        for msg in messages:
-            if msg.role == 'user' and not is_first_message_handled:
-                is_first_message_handled = True
-                # compose the first user message with examples
-                self.prompt_manager.add_examples_to_initial_message(msg)
-
-            elif msg.role == 'user':
-                # Add double newline between consecutive user messages
-                if prev_role == 'user' and len(msg.content) > 0:
-                    # Find the first TextContent in the message to add newlines
-                    for content_item in msg.content:
-                        if isinstance(content_item, TextContent):
-                            # If the previous message was also from a user, prepend two newlines to ensure separation
-                            content_item.text = '\n\n' + content_item.text
-                            break
-
-            results.append(msg)
-            prev_role = msg.role
-
-        return results

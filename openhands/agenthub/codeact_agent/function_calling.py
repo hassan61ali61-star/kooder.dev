@@ -101,7 +101,7 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                 action = IPythonRunCellAction(code=arguments['code'])
             elif tool_call.function.name == 'delegate_to_browsing_agent':
                 action = AgentDelegateAction(
-                    agent='BrowsingAgent',
+                    agent='CodeSeekerAgent',
                     inputs=arguments,
                 )
 
@@ -166,6 +166,7 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                         impl_source=FileEditSource.OH_ACI,
                         **other_kwargs,
                     )
+
             # ================================================
             # AgentThinkAction
             # ================================================

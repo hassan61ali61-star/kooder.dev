@@ -50,7 +50,7 @@ CACHE_PROMPT_SUPPORTED_MODELS = [
     'claude-3-opus-20240229',
 ]
 
-# function calling supporting models
+# function calling supporting models 
 FUNCTION_CALLING_SUPPORTED_MODELS = [
     'claude-3-7-sonnet-20250219',
     'claude-3-5-sonnet',
@@ -65,7 +65,12 @@ FUNCTION_CALLING_SUPPORTED_MODELS = [
     'o3-mini',
     'gemini/gemini-2.5-flash-preview-04-17',
     'gemini-2.5-flash-preview-04-17',
-    
+    'gemini-2.5-pro-preview-05-06',
+    'gemini/gemini-2.5-pro-preview-05-06',
+    'gemini-2.0-flash',
+    'gemini/gemini-2.0-flash',
+    'gemini-2.0-flash-lite',
+    'gemini/gemini-2.0-flash-lite',
 ]
 
 REASONING_EFFORT_SUPPORTED_MODELS = [

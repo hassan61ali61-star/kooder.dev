@@ -5,22 +5,38 @@ This is similar to the functionality of `CodeActResponseParser`.
 
 import json
 
-from litellm import ( # type: ignore
+from litellm import (
     ChatCompletionToolParam,
     ModelResponse,
 )
+from openhands.core.logger import openhands_logger as logger
 
 from openhands.agenthub.specilized_agents.codeseeker.tools import (
+    ExecuteBashTool,
+    StrReplaceEditorTool,
+    ForDoucsTool,
+    CodeSeekerTool,
     FinishTool,
 )
 from openhands.core.exceptions import (
     FunctionCallNotExistsError,
+    FunctionCallValidationError,
 )
 from openhands.events.action import (
     Action,
+    AgentDelegateAction,
     AgentFinishAction,
+    AgentThinkAction,
+    BrowseInteractiveAction,
+    BrowseURLAction,
+    CmdRunAction,
+    FileEditAction,
+    FileReadAction,
+    IPythonRunCellAction,
     MessageAction,
 )
+from openhands.events.action.files import FileWriteAction
+from openhands.events.event import FileEditSource, FileReadSource
 from openhands.events.tool import ToolCallMetadata
 from openhands.llm import LLM
 
@@ -61,13 +77,68 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                 ) from e
 
             # ================================================
+            # CmdRunTool (Bash)
+            # ================================================
+
+            if tool_call.function.name == ExecuteBashTool['function']['name']:
+                if 'command' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "command" in tool call {tool_call.function.name}'
+                    )
+                # convert is_input to boolean
+                is_input = arguments.get('is_input', 'false') == 'true'
+                action = CmdRunAction(command=arguments['command'], is_input=is_input)
+
+            # ================================================
+            # CodeRetrivalTool
+            # ================================================
+            elif tool_call.function.name == ForDoucsTool['function']['name']:
+                logger.info('inside ForDoucsTool tooooooooooooooooooooooooooooooooooooooooollllllll')
+                action = AgentDelegateAction(
+                    agent='DocusAgent',
+                    inputs=arguments,
+                )
+
+            # ================================================
             # AgentFinishAction
             # ================================================
-            if tool_call.function.name == FinishTool['function']['name']:
+            elif tool_call.function.name == FinishTool['function']['name']:
                 action = AgentFinishAction(
                     final_thought=arguments.get('message', ''),
                     task_completed=arguments.get('task_completed', None),
                 )
+
+            elif tool_call.function.name == StrReplaceEditorTool['function']['name']:
+                if 'command' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "command" in tool call {tool_call.function.name}'
+                    )
+                if 'path' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "path" in tool call {tool_call.function.name}'
+                    )
+                path = arguments['path']
+                command = arguments['command']
+                other_kwargs = {
+                    k: v for k, v in arguments.items() if k not in ['command', 'path']
+                }
+
+                if command == 'view':
+                    action = FileReadAction(
+                        path=path,
+                        impl_source=FileReadSource.OH_ACI,
+                        view_range=other_kwargs.get('view_range', None),
+                    )
+                else:
+                    if 'view_range' in other_kwargs:
+                        # Remove view_range from other_kwargs since it is not needed for FileEditAction
+                        other_kwargs.pop('view_range')
+                    action = FileEditAction(
+                        path=path,
+                        command=command,
+                        impl_source=FileEditSource.OH_ACI,
+                        **other_kwargs,
+                    )
             
             else:
                 raise FunctionCallNotExistsError(
@@ -98,18 +169,17 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
 
 
 def get_tools(
+    codeact_enable_browsing: bool = False,
+    codeact_enable_llm_editor: bool = False,
+    codeact_enable_jupyter: bool = False,
     llm: LLM | None = None,
 ) -> list[ChatCompletionToolParam]:
-    SIMPLIFIED_TOOL_DESCRIPTION_LLM_SUBSTRS = ['gpt-', 'o3', 'o1']
-
-    use_simplified_tool_desc = False
-    if llm is not None:
-        use_simplified_tool_desc = any(
-            model_substr in llm.config.model
-            for model_substr in SIMPLIFIED_TOOL_DESCRIPTION_LLM_SUBSTRS
-        )
 
     tools = [
+        ExecuteBashTool,
+        StrReplaceEditorTool,
+        ForDoucsTool,
         FinishTool,
     ]
+
     return tools

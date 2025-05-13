@@ -31,17 +31,38 @@ class PromptManager:
 
     Attributes:
         prompt_dir: Directory containing prompt templates.
+        use_additional_info: Flag to include or exclude additional workspace info.
+        use_microagent_info: Flag to include or exclude microagent info.
     """
 
     def __init__(
         self,
         prompt_dir: str,
+        agent_name: str | None = None,
+        use_additional_info: bool = True,
+        use_microagent_info: bool = True,
     ):
         self.prompt_dir: str = prompt_dir
-        self.system_template: Template = self._load_template('system_prompt')
+        self.use_additional_info: bool = use_additional_info  # Option to include workspace context
+        self.use_microagent_info: bool = use_microagent_info  # Option to include microagent context
+
+        # Determine the system prompt name
+        system_prompt_name = f"{agent_name}_SP" if agent_name else "system_prompt"
+
+        # Load required templates
+        self.system_template: Template = self._load_template(system_prompt_name)
         self.user_template: Template = self._load_template('user_prompt')
-        self.additional_info_template: Template = self._load_template('additional_info')
-        self.microagent_info_template: Template = self._load_template('microagent_info')
+
+        # Load optional templates based on flags
+        if self.use_additional_info:
+            self.additional_info_template: Template = self._load_template('additional_info')
+        else:
+            self.additional_info_template = None
+
+        if self.use_microagent_info:
+            self.microagent_info_template: Template = self._load_template('microagent_info')
+        else:
+            self.microagent_info_template = None
 
     def _load_template(self, template_name: str) -> Template:
         if self.prompt_dir is None:
@@ -83,6 +104,9 @@ class PromptManager:
         repo_instructions: str = '',
     ) -> str:
         """Renders the additional info template with the stored repository/runtime info."""
+        # Return empty if additional info is disabled
+        if not self.use_additional_info or self.additional_info_template is None:
+            return ''
         return self.additional_info_template.render(
             repository_info=repository_info,
             repository_instructions=repo_instructions,
@@ -99,6 +123,9 @@ class PromptManager:
             triggered_agents: A list of MicroagentKnowledge objects containing information
                               about triggered microagents.
         """
+        # Return empty if microagent info is disabled
+        if not self.use_microagent_info or self.microagent_info_template is None:
+            return ''
         return self.microagent_info_template.render(
             triggered_agents=triggered_agents
         ).strip()

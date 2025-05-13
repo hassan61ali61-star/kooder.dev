@@ -14,11 +14,6 @@ from openhands.events.action import (
 from openhands.llm.llm import LLM
 from openhands.memory.condenser import Condenser
 from openhands.memory.conversation_memory import ConversationMemory
-from openhands.runtime.plugins import (
-    AgentSkillsRequirement,
-    JupyterRequirement,
-    PluginRequirement,
-)
 from openhands.utils.prompt import PromptManager
 
 
@@ -28,18 +23,11 @@ class ExecutorAgent(Agent):
     The Executor Agent is a minimalist agent.
     """
 
-    sandbox_plugins: list[PluginRequirement] = [
-        # NOTE: AgentSkillsRequirement need to go before JupyterRequirement, since
-        # AgentSkillsRequirement provides a lot of Python functions,
-        # and it needs to be initialized before Jupyter for Jupyter to use those functions.
-        AgentSkillsRequirement(),
-        JupyterRequirement(),
-    ]
-
     def __init__(
         self,
         llm: LLM,
         config: AgentConfig,
+        role: str,
     ) -> None:
         """Initializes a new instance of the ExecutorAgent class.
 
@@ -51,15 +39,16 @@ class ExecutorAgent(Agent):
         self.reset()
 
         # Retrieve the enabled tools
-        self.tools = executor_function_calling.get_tools(
-            codeact_enable_llm_editor=self.config.codeact_enable_llm_editor,
-            llm=self.llm,
-        )
-        logger.debug(
+        self.tools = executor_function_calling.get_tools()
+        logger.info(
             f"TOOLS loaded for ExecutorAgent: {', '.join([tool.get('function').get('name') for tool in self.tools])}"
         )
+        logger.info(f'Role of the agent is {role}.')
         self.prompt_manager = PromptManager(
             prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts'),
+            agent_name=role,
+            use_additional_info=False,
+            use_microagent_info=False,
         )
 
         # Create a ConversationMemory instance
@@ -89,6 +78,7 @@ class ExecutorAgent(Agent):
         """
         # Continue with pending actions if any
         if self.pending_actions:
+            logger.info('pending_actionssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss Executor Agent')
             return self.pending_actions.popleft()
 
         # if we're done, go back
@@ -153,7 +143,7 @@ class ExecutorAgent(Agent):
         # Condense the events from the state.
         events = self.condenser.condensed_history(state)
 
-        logger.debug(
+        logger.info(
             f'Processing {len(events)} events from a total of {len(state.history)} events'
         )
 
@@ -165,45 +155,7 @@ class ExecutorAgent(Agent):
             vision_is_active=self.llm.vision_is_active(),
         )
 
-        messages = self._enhance_messages(messages)
-
         if self.llm.is_caching_prompt_active():
             self.conversation_memory.apply_prompt_caching(messages)
 
         return messages
-
-    def _enhance_messages(self, messages: list[Message]) -> list[Message]:
-        """Enhances the user message with additional context based on keywords matched.
-
-        Args:
-            messages (list[Message]): The list of messages to enhance
-
-        Returns:
-            list[Message]: The enhanced list of messages
-        """
-        assert self.prompt_manager, 'Prompt Manager not instantiated.'
-
-        results: list[Message] = []
-        is_first_message_handled = False
-        prev_role = None
-
-        for msg in messages:
-            if msg.role == 'user' and not is_first_message_handled:
-                is_first_message_handled = True
-                # compose the first user message with examples
-                self.prompt_manager.add_examples_to_initial_message(msg)
-
-            elif msg.role == 'user':
-                # Add double newline between consecutive user messages
-                if prev_role == 'user' and len(msg.content) > 0:
-                    # Find the first TextContent in the message to add newlines
-                    for content_item in msg.content:
-                        if isinstance(content_item, TextContent):
-                            # If the previous message was also from a user, prepend two newlines to ensure separation
-                            content_item.text = '\n\n' + content_item.text
-                            break
-
-            results.append(msg)
-            prev_role = msg.role
-
-        return results

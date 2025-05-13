@@ -1,4 +1,4 @@
-from .bash import create_cmd_run_tool
+from .bash import CmdRunTool
 from .finish import FinishTool
 from .ipython import IPythonTool
 from .llm_based_edit import LLMBasedFileEditTool
@@ -7,7 +7,7 @@ from .think import ThinkTool
 
 __all__ = [
     'BrowserTool',
-    'create_cmd_run_tool',
+    'CmdRunTool',
     'FinishTool',
     'IPythonTool',
     'LLMBasedFileEditTool',

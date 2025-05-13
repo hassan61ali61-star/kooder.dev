@@ -1,6 +1,6 @@
 """This file contains the function calling implementation for different actions.
 
-This is similar to the functionality of `CodeActResponseParser`.
+This is similar to the functionality of `PlannerActResponseParser`.
 """
 
 import json
@@ -10,7 +10,7 @@ from litellm import (
     ModelResponse,
 )
 
-from openhands.agenthub.codeact_agent.tools import (
+from openhands.agenthub.planneract_agent.tools import (
     BrowserTool,
     FinishTool,
     IPythonTool,
@@ -220,36 +220,14 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
 
 
 def get_tools(
-    codeact_enable_browsing: bool = False,
-    codeact_enable_llm_editor: bool = False,
-    codeact_enable_jupyter: bool = False,
-    llm: LLM | None = None,
+    # codeact_enable_browsing: bool = False,
+    # codeact_enable_llm_editor: bool = False,
+    # codeact_enable_jupyter: bool = False,
+    # llm: LLM | None = None,
 ) -> list[ChatCompletionToolParam]:
-    SIMPLIFIED_TOOL_DESCRIPTION_LLM_SUBSTRS = ['gpt-', 'o3', 'o1']
-
-    use_simplified_tool_desc = False
-    if llm is not None:
-        use_simplified_tool_desc = any(
-            model_substr in llm.config.model
-            for model_substr in SIMPLIFIED_TOOL_DESCRIPTION_LLM_SUBSTRS
-        )
 
     tools = [
-        create_cmd_run_tool(use_simplified_description=use_simplified_tool_desc),
         ThinkTool,
         FinishTool,
     ]
-    if codeact_enable_browsing:
-        tools.append(WebReadTool)
-        tools.append(BrowserTool)
-    if codeact_enable_jupyter:
-        tools.append(IPythonTool)
-    if codeact_enable_llm_editor:
-        tools.append(LLMBasedFileEditTool)
-    else:
-        tools.append(
-            create_str_replace_editor_tool(
-                use_simplified_description=use_simplified_tool_desc
-            )
-        )
     return tools

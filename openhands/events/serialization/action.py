@@ -2,7 +2,7 @@ from openhands.core.exceptions import LLMMalformedActionError
 from openhands.events.action.action import Action
 from openhands.events.action.agent import (
     AgentDelegateAction,
-    AgentOneTask,
+    # AgentOneTask,
     AgentFinishAction,
     AgentRejectAction,
     AgentThinkAction,
@@ -35,7 +35,7 @@ actions = (
     AgentFinishAction,
     AgentRejectAction,
     AgentDelegateAction,
-    AgentOneTask,
+    # AgentOneTask,
     RecallAction,    
     ChangeAgentStateAction,
     MessageAction,

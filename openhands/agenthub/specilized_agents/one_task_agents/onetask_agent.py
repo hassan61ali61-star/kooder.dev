@@ -1,5 +1,7 @@
 import os
 
+from jinja2 import Template
+
 import openhands.agenthub.specilized_agents.one_task_agents.function_calling as onetask_function_calling
 from openhands.controller.agent import Agent
 from openhands.core.logger import openhands_logger as logger
@@ -22,11 +24,8 @@ class OneTaskAgent(Agent):
     ) -> None:
         super().__init__(llm)
         # Retrieve the enabled tools
-        if agent_name == OT_Agent.MEDIA_AGENT:
-            self.tools = onetask_function_calling.get_tools()
-            self.prompt_manager = PromptManager(
-                prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts'),
-            )
+        self.tools = onetask_function_calling.get_tools()
+
 
     def step(self, message: Message) -> str:
         # Log entry to step
@@ -67,16 +66,33 @@ class OneTaskAgent(Agent):
     def _get_messages(self, message: Message) -> list[Message]:
         """Builds the message list for the OneTaskAgent."""
         # System prompt first
+        prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts')
+        # First load the template
+        template = self._load_template('image_analysis_SP', prompt_dir)
+        # Then render it to get a string
+        system_prompt_text = template.render() 
+        logger.info('system prompt uploaded successfully')
+        
         system_msg = Message(
             role='system',
             content=[
                 TextContent(
-                    text=self.prompt_manager.get_system_message(),
+                    text=system_prompt_text,
                 )
             ],
         )
-        logger.info(f"[OneTaskAgent] System message: {system_msg}")
+        logger.info(f"[OneTaskAgent]  System message: {system_msg}")
         # Return a proper list of messages (system then user)
         combined = [system_msg, message]
         logger.info(f"[OneTaskAgent] Combined message list: {combined}")
         return combined
+    
+    
+    def _load_template(self, template_name: str, prompt_dir:str) -> Template:
+        if prompt_dir is None:
+            raise ValueError('Prompt directory is not set')
+        template_path = os.path.join(prompt_dir, f'{template_name}.j2')
+        if not os.path.exists(template_path):
+            raise FileNotFoundError(f'Prompt file {template_path} not found')
+        with open(template_path, 'r') as file:
+            return Template(file.read())

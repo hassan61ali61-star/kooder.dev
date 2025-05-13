@@ -1,4 +1,4 @@
-from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChunk
+from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChunk # type: ignore
 
 _FINISH_DESCRIPTION = """Signals the completion of the current task or conversation.
 

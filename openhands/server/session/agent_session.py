@@ -228,7 +228,7 @@ class AgentSession:
         if self.runtime is not None:
             raise RuntimeError('Runtime already created')
 
-        self.logger.debug(f'Initializing runtime `{runtime_name}` now...')
+        self.logger.info(f'Initializing runtime `{runtime_name}` now...')
         runtime_cls = get_runtime_cls(runtime_name)
 
         if runtime_cls == RemoteRuntime:

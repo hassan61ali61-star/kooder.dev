@@ -148,8 +148,16 @@ def event_to_trajectory(event: 'Event', include_screenshots: bool = False) -> di
     return d
 
 
-def truncate_content(content: str, max_chars: int | None = None) -> str:
-    """Truncate the middle of the observation content if it is too long."""
+def truncate_content(content: str | None, max_chars: int | None = None) -> str:
+    """Truncate the middle of the observation content if it is too long.
+
+    * Accepts **None** and treats it as an empty string to avoid TypeErrors.
+    * If *max_chars* is negative or *None*, no truncation is performed.
+    """
+    # ─── Defensive guard ────────────────────────────────────────────────────────
+    if content is None:
+        content = ""  # avoids len(None) TypeError while preserving semantics
+
     if max_chars is None or len(content) <= max_chars or max_chars < 0:
         return content
 

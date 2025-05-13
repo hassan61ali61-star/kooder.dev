@@ -9,10 +9,13 @@ from litellm import ( # type: ignore
     ChatCompletionToolParam,
     ModelResponse,
 )
+from openhands.core.logger import openhands_logger as logger
 
 from openhands.agenthub.kooder.tools import (
     ForClarificationsTool,
     ForMediaDescriberTool,
+    ForCodeRetrivalTool,
+    ExecutorGeneralAgentTool,
 )
 from openhands.core.exceptions import (
     FunctionCallNotExistsError,
@@ -23,6 +26,7 @@ from openhands.events.action import (
     MessageAction,
     AgentOneTask,
 )
+from openhands.events.action.agent import AgentDelegateAction
 from openhands.events.event import FileEditSource, FileReadSource
 from openhands.events.tool import ToolCallMetadata
 from openhands.core.schema import OT_Agent
@@ -86,10 +90,11 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
             #         task_completed=arguments.get('task_completed', None),
             #     )
 
-            # # ================================================
-            # # AgentThinkAction
-            # # ================================================
+            # ================================================
+            # AgentThinkAction
+            # ================================================
             if tool_call.function.name == ForMediaDescriberTool['function']['name']:
+                logger.info('inside One Taskkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk')
                 if 'media_type' not in arguments:
                     raise FunctionCallValidationError(
                         f'Missing required argument "code" in tool call {tool_call.function.name}'
@@ -99,16 +104,26 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                     inputs=arguments,
                 )
 
-            # # ================================================
-            # # BrowserTool
-            # # ================================================
-            # elif tool_call.function.name == BrowserTool['function']['name']:
-            #     if 'code' not in arguments:
-            #         raise FunctionCallValidationError(
-            #             f'Missing required argument "code" in tool call {tool_call.function.name}'
-            #         )
-            #     action = BrowseInteractiveAction(browser_actions=arguments['code'])
+            # ================================================
+            # CodeRetrivalTool
+            # ================================================
+            elif tool_call.function.name == ForCodeRetrivalTool['function']['name']:
+                logger.info('inside the tooooooooooooooooooooooooooooooooooooooooollllllll')
+                action = AgentDelegateAction(
+                    agent='CodeSeekerAgent',
+                    inputs=arguments,
+                )
 
+            # ================================================
+            # CodeRetrivalTool
+            # ================================================
+            elif tool_call.function.name == ExecutorGeneralAgentTool['function']['name']:
+                logger.info('inside the ExecutorAgent')
+                action = AgentDelegateAction(
+                    agent='ExecutorAgent',
+                    inputs=arguments,
+                    role='general_executor'
+                )
 
             else:
                 raise FunctionCallNotExistsError(
@@ -143,6 +158,8 @@ def get_tools(
 
     tools = [
         ForMediaDescriberTool,
-        ForClarificationsTool,
+        # ForClarificationsTool,
+        ForCodeRetrivalTool,
+        ExecutorGeneralAgentTool,
     ]
     return tools

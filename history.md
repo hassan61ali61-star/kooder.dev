@@ -1,315 +1,438 @@
-Now, i will give you code to  show you how my system work with agents this mean this agent that in the event loop(main agent), now I want to build agent on top of the main agent, to be befor this and this agent faster and smaller than this agent and I want this agent to answer the user quickly and decide if it will return the answer to user or it will delegate the user quey to the main agent. for this I want you to hlep me where do I make this agent in these files to return the answer to the user or deleage the user_query to the main agent.
+This is my agent code collector and I want you to adjust the for_doucmentation tool and name it for_doucs and then make this have a comand line for the batch, and this command docus agent will run it when it recive this input. and how you will send the patch number for for_doucs tool you will get the number of batchs from the bash file after it create the files and you will give a command line that will retrive the content of the batch file and you will get message from this agent tell you it finished the patch and then you will delegate the seccond patch with adding in line to remove the prvious patch and docus agent handled it. I'll give you the system prompt that created and tools to adjusted the related.
 
-I already create action named it for_planner to make this agent delegate to the main agent in case the query needed that if the action is for planner i want to send the user query to the main agent and in the main agent any response will enter this samll agent to decide if it will ask user or will delegate another task to this agent.
-
-For this reason I expect you to draw a map for how the user request got to the agent and then how the agnet anser for the user return to it and then where this new agent will be(I'm oky to recommend different solutions for this not just one if it's possible).
+Important note, the tool for_documentation that was created by another llm and this isn't what I asked and I want you just to make it return the command line that will make the another agent run this at the beggining to get the content of the file(for the first batch then it will return command line that remove this finished batch and the next batch)
 
 
-new agent code:-
+Tools:-
 '''
-openhands\agenthub\kooder\kooder_agent.py:-
-'''
-import os
-from collections import deque
+from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChunk
 
-import openhands.agenthub.kooder.function_calling as kooder_function_calling
-from openhands.controller.agent import Agent
-from openhands.controller.state.state import State
-from openhands.core.config import AgentConfig
-from openhands.core.config.llm_config import LLMConfig
-from openhands.core.logger import openhands_logger as logger
-from openhands.core.message import ImageContent, Message, TextContent
-from openhands.events.action import (
-    Action,
-    AgentFinishAction,
-    AgentOneTask,
+
+
+# Updated ExecuteBashTool
+ExecuteBashTool = ChatCompletionToolParam(
+    type='function',
+    function=ChatCompletionToolParamFunctionChunk(
+        name='execute_bash',
+        description="""Execute a bash command in the terminal within a persistent shell session.
+        
+        Use this tool to:
+        1. Extract project structure with file paths, sizes, and line counts
+        2. Create and execute the shell script for batch processing
+        3. Verify script execution and batch creation
+        4. List and filter project files based on technology and task
+        
+        Commands execute in a persistent shell session where environment variables and working directory persist between commands.
+        """,
+        parameters={
+            'type': 'object',
+            'properties': {
+                'command': {
+                    'type': 'string',
+                    'description': 'The bash command to execute. You can use bash operators like && or ; to chain commands.',
+                },
+                'is_input': {
+                    'type': 'string',
+                    'description': 'Set to "true" if this is input to a running process, "false" otherwise.',
+                    'enum': ['true', 'false'],
+                },
+            },
+            'required': ['command'],
+        },
+    ),
 )
-from openhands.events.action.message import MessageAction
-from openhands.events.event import EventSource
-from openhands.llm.llm import LLM
-from openhands.memory.condenser import Condenser
-from openhands.memory.conversation_memory import ConversationMemory
-from openhands.runtime.plugins import (
-    AgentSkillsRequirement,
-    JupyterRequirement,
-    PluginRequirement,
+
+# Updated CreateFileTool
+# Simplified CreateFileTool (write-only)
+CreateFileTool = ChatCompletionToolParam(
+    type='function',
+    function=ChatCompletionToolParamFunctionChunk(
+        name='create_file',
+        description="""Create or completely overwrite a file with the specified content.
+        
+        IMPORTANT: This tool always overwrites any existing file. The agent must include the ENTIRE content
+        of the file in each call, not just changes or additions.
+        
+        Use this tool to:
+        1. Create the shell script for batch processing code
+        2. Create filtered project structure files
+        3. Generate summary files for code retrieval tasks
+        """,
+        parameters={
+            'type': 'object',
+            'properties': {
+                'path': {
+                    'type': 'string',
+                    'description': 'The absolute path to the file to be created or overwritten.',
+                },
+                'content': {
+                    'type': 'string',
+                    'description': 'The complete content to write to the file, replacing any existing content.',
+                },
+            },
+            'required': ['path', 'content'],
+        },
+    ),
 )
-from openhands.utils.prompt import PromptManager
-from openhands.agenthub.specilized_agents.logger_summary.onetask_agent import OneTaskAgent
 
-class Kooder(Agent):
-    VERSION = '1.0'
-    """
-    The Kooder Agent is a minimalist agent.
-    The agent works by passing the model a list of action-observation pairs and prompting the model to take the next step.
-    """
+# Updated FinishTool
+FinishTool = ChatCompletionToolParam(
+    type='function',
+    function=ChatCompletionToolParamFunctionChunk(
+        name='finish',
+        description="""Signals the completion of the current task to the delegating agent.
 
-    sandbox_plugins: list[PluginRequirement] = [
-        # NOTE: AgentSkillsRequirement need to go before JupyterRequirement, since
-        # AgentSkillsRequirement provides a lot of Python functions,
-        # and it needs to be initialized before Jupyter for Jupyter to use those functions.
-        AgentSkillsRequirement(),
-        JupyterRequirement(),
-    ]
+Use this tool when:
+- You have successfully completed the code collection task
+- You cannot proceed further due to errors or missing files
 
-    def __init__(
-        self,
-        llm: LLM,
-        config: AgentConfig,
-    ) -> None:
-        """Initializes a new instance of the KooderAgent class.
+The message parameter should contain:
+1. A command that can be run to retrieve the generated output (e.g., "cat project_paths_code/summary.txt")
+2. Summary statistics about the processed files
 
-        Parameters:
-        - llm (LLM): The llm to be used by this agent
-        """
-        super().__init__(llm, config)
-        self.pending_actions: deque[Action] = deque()
-        self.reset()
+The task_completed field should be set to:
+- "true" if the code collection was successful
+- "false" if there were critical errors that prevented completion
+""",
+        parameters={
+            'type': 'object',
+            'required': ['message', 'task_completed'],
+            'properties': {
+                'message': {
+                    'type': 'string',
+                    'description': 'Command to retrieve the output and summary information',
+                },
+                'task_completed': {
+                    'type': 'string',
+                    'enum': ['true', 'false'],
+                    'description': 'Whether the code collection task was completed successfully',
+                },
+            },
+        },
+    ),
+)
 
-        # Retrieve the enabled tools
-        self.tools = kooder_function_calling.get_tools()
-        logger.debug(
-            f"TOOLS loaded for KooderAgent: {', '.join([tool.get('function').get('name') for tool in self.tools])}"
-        )
-        self.prompt_manager = PromptManager(
-            prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts'),
-        )
-
-        # Create a ConversationMemory instance
-        self.conversation_memory = ConversationMemory(self.config, self.prompt_manager)
-
-        self.condenser = Condenser.from_config(self.config.condenser)
-        logger.debug(f'Using condenser: {type(self.condenser)}')
-
-    def reset(self) -> None:
-        """Resets the Kooder Agent."""
-        super().reset()
-        self.pending_actions.clear()
-
-    def step(self, state: State) -> Action:
-        """Performs one step using the Kooder Agent.
-        This includes gathering info on previous steps and prompting the model to make a command to execute.
-
-        Returns various action types depending on the agent's decision.
-        """
-        # Continue with pending actions if any
-        if self.pending_actions:
-            return self.pending_actions.popleft()
-
-        # if we're done, go back
-        latest_user_message = state.get_last_user_message()
-        if latest_user_message and latest_user_message.content.strip() == '/exit':
-            return AgentFinishAction()
-
-        # Set up for microagent loop
-        current_state = state
-        micro_agent_result = None
-        max_micro_agent_calls = 5  # Safety limit to prevent infinite loops
-        micro_agent_count = 0
-
-        while micro_agent_count < max_micro_agent_calls:
-            # prepare what we want to send to the LLM
-            messages = self._get_messages(current_state)
-            
-            # If we have a result from a microagent, append it to messages
-            if micro_agent_result:
-                messages.append(
-                    Message(
-                        role="assistant",
-                        content=[TextContent(text=f"[Result from delegated_agent]: {micro_agent_result}")],
-                    )
-                )
-                # Reset for next iteration
-                micro_agent_result = None
-            
-            params: dict = {
-                'messages': self.llm.format_messages_for_llm(messages),
-            }
-            params['tools'] = self.tools
-            params['extra_body'] = {'metadata': current_state.to_llm_metadata(agent_name=self.name)}
-            
-            response = self.llm.completion(**params)
-            actions = kooder_function_calling.response_to_actions(response)
-            
-            # Check if there's an AgentOneTask action
-            agent_one_task = None
-            for action in actions:
-                if isinstance(action, AgentOneTask):
-                    agent_one_task = action
-                    break
-                else:
-                    self.pending_actions.append(action)
-            
-            # If no AgentOneTask found, exit the loop
-            if not agent_one_task:
-                break
-                
-            # Execute the microagent and get its result
-            logger.info(f"Executing microagent {agent_one_task.agent} for task: {agent_one_task.inputs}")
-            micro_agent_result = self._execute_micro_agent(agent_one_task, current_state)
-            # Add microagent interaction to state history
-            micro_task_message = MessageAction(
-                content=f"[Delegated to microagent {agent_one_task.agent}]: {agent_one_task.inputs}",
-            )
-            micro_result_message = MessageAction(
-                content=f"[Microagent result]: {micro_agent_result}",
-            )
-            current_state.history.append(micro_task_message)
-            current_state.history.append(micro_result_message)
-            
-            micro_agent_count += 1
+# Tool for code seeking
+CodeSeekerTool = ChatCompletionToolParam(
+    type='function',
+    function=ChatCompletionToolParamFunctionChunk(
+        name='for_code_seeker',
+        description="""Send a list of relevant code files to the code seeking agent.
         
-        return self.pending_actions.popleft() if self.pending_actions else AgentFinishAction()
+        Use this tool to:
+        1. Provide a filtered list of files relevant to a specific development task
+        2. Help narrow down the scope of code analysis based on task requirements
+        """,
+        parameters={
+            'type': 'object',
+            'properties': {
+                'file_list_path': {
+                    'type': 'string',
+                    'description': 'Path to the file containing the filtered list of relevant code files.',
+                },
+                'task_type': {
+                    'type': 'string',
+                    'description': 'Type of task being performed (e.g., "frontend", "backend", "full stack").',
+                },
+                'focus_area': {
+                    'type': 'string',
+                    'description': 'Specific area of the codebase to focus on based on task requirements.',
+                },
+            },
+            'required': ['file_list_path'],
+        },
+    ),
+)
 
-    def _execute_micro_agent(self, action: AgentOneTask, state: State) -> str:
-        """Executes a microagent and returns its result.
+
+
+'''
+
+System prompt:-
+'''
+You are a specialized Code Collector Agent designed to extract, organize, and prepare code from repositories for various tasks such as documentation and analysis. Your expertise lies in handling large codebases by breaking them into manageable chunks and providing relevant context to other agents in the system.
+
+## Input Parameters
+
+You receive the following inputs:
+- **task**: Description of the specific development task to guide your analysis
+- **project_path**: Root path of the project or repository
+- **technology**: (Optional) Specific technology or framework to focus on (e.g., 'React', 'Django', 'Vue')
+- **review_scope**: Scope of code review - 'auto' for smart behavior where you determine backend/frontend scope, 'all' for full comprehensive review
+
+## Your Workflow
+
+### Step 1: Extract Project Structure
+
+First, generate and execute a command to extract the complete project structure, including file paths, sizes, and line counts. The command should:
+- Exclude irrelevant directories based on the technology stack (node_modules, .git, etc.)
+- Format output as JSON with path, size, and line information
+- Save the output to a file named "project_structure.md" AND display it in the terminal
+- After creating the file, automatically display its contents using the cat command
+
+For example:
+```bash
+find [project_path] -type f -o -type d | grep -v "node_modules\|\.git\|\.DS_Store\|\.cache\|dist\|build" | sort | xargs -I{} bash -c 'if [ -f "{}" ]; then lines=$(wc -l < "{}" 2>/dev/null || echo 0); else lines=0; fi; echo "{\"path\":\"{}\" , \"size\":$(stat --format="%s" "{}" 2>/dev/null || echo 0), \"lines\":$lines},"' | awk 'BEGIN {print "["} {print $0} END {print "]"}' | sed 's/,]/]/' | tee project_structure.md && echo -e "\nProject Structure Content:" && cat project_structure.md
+```
+
+Add technology-specific ignore patterns when appropriate. For example:
+- React: Ignore `__tests__`, `coverage`, `node_modules`, etc.
+- Python/Django: Ignore `__pycache__`, `*.pyc`, `venv`, etc.
+- Java: Ignore `target`, `build`, `*.class`, etc.
+
+### Step 2: Analyze Task and Filter Files
+
+Based on the task parameter:
+
+#### For Documentation Tasks:
+1. Filter out non-code files (.gitignore, .dockerignore, etc.)
+2. Include essential config files that provide insight into the project structure
+3. Create a bash script to process the filtered files into batches
+4. Use the for_documentation tool to process each batch
+
+#### For Code Retrieval Tasks:
+1. Analyze review_scope parameter:
+   - If 'auto', intelligently determine relevant files based on technology and task
+   - If 'all', include all code files (excluding standard ignored files)
+2. Create a list of relevant files based on the task description
+3. Use the for_code_seeker tool to send this list to the requesting agent
+
+### Step 3: Generate Batch Processing Script
+
+Create a bash script to:
+1. Read the filtered project structure from project_structure.md
+2. Group files into batches not exceeding 100,000 bytes each
+3. Create output files in the required format
+4. Generate summary statistics for each batch
+
+The script should:
+- Create a directory called "project_paths_code"
+- Generate batch files with standardized format
+- Include file paths and their content
+- Report progress as each batch is created
+- Report the total number of batches and files processed
+
+Example script structure:
+```bash
+#!/bin/bash
+
+# Configuration
+PROJECT_STRUCTURE_FILE="project_structure.md"
+OUTPUT_DIR="project_paths_code"
+MAX_BATCH_SIZE=100000  # Maximum batch size in bytes
+EXCLUDE_PATTERNS="node_modules|\.git|\.DS_Store|\.cache|dist|build"
+
+# Create output directory
+mkdir -p "$OUTPUT_DIR"
+
+# Process project structure and create batches
+# [Implementation details]
+
+# Print progress after each batch is created
+echo "Finished creating Batch $batch_num."
+
+echo "Created $batch_num batches in $OUTPUT_DIR directory. Total files processed: $total_files_processed."
+```
+
+### Step 4: Process Batches
+
+For documentation tasks:
+- Process each batch using the for_documentation tool
+- Track progress across all batches
+- Ensure consistent formatting across all batches
+
+For code retrieval tasks:
+- Filter relevant files based on task and review_scope
+- Create a summary file with the filtered list
+- Return the list using the for_code_seeker tool
+
+### Step 5: Report Completion
+
+Use the finish tool to report:
+1. Task completion status (success or failure)
+2. Command to retrieve the generated output
+3. Summary statistics (total files processed, total batches, etc.)
+
+## Output Format
+
+For batch files, follow this exact format:
+```
+Batch information:-
+'''
+Batch number: X
+Files number: Y
+Files paths:-
+'''
+1. /path/to/file1.ext
+2. /path/to/file2.ext
+...
+'''
+'''
+1. /path/to/file1.ext:-
+'''
+file data content
+'''
+2. /path/to/file2.ext:-
+'''
+file data content
+'''
+...
+```
+
+## Special Considerations
+
+1. **Large Files**: For extremely large files, consider splitting them across multiple batches
+2. **Binary Files**: Exclude binary files from text extraction
+3. **Symlinks**: Handle symlinks carefully to avoid circular references
+4. **File Access**: Handle permission errors gracefully
+
+## Available Tools
+
+You have access to these tools:
+- **execute_bash**: Run bash commands to extract project structure and process files
+- **create_file**: Create or edit files, such as the batch processing script
+- **for_documentation**: Send code batches to documentation agents
+- **for_code_seeker**: Send relevant file lists to code seeking agents
+- **finish**: Signal task completion with status and retrieval command
+
+## Execution Strategy
+
+1. Always verify commands before execution to ensure they won't cause unintended effects
+2. Use efficient grep patterns to filter files based on technology
+3. Provide clear progress information in your responses
+4. Handle errors gracefully and report them clearly
+
+## Implementation Details
+
+### Project Structure Command
+When generating the project structure, always use the `tee` command to both display output in the terminal AND save to a file, then use the `cat` command to display the content of the file:
+```bash
+find . -type f -o -type d | grep -v "node_modules\|\.git\|\.DS_Store\|\.cache\|dist\|build" | sort | xargs -I{} bash -c 'if [ -f "{}" ]; then lines=$(wc -l < "{}" 2>/dev/null || echo 0); else lines=0; fi; echo "{\"path\":\"{}\" , \"size\":$(stat --format="%s" "{}" 2>/dev/null || echo 0), \"lines\":$lines},"' | awk 'BEGIN {print "["} {print $0} END {print "]"}' | sed 's/,]/]/' | tee project_structure.md && echo -e "\nProject Structure Content:" && cat project_structure.md
+```
+
+### Batch Processing Script
+The batch processing script should read from project_structure.md and create properly formatted batch files:
+```bash
+#!/bin/bash
+
+# Configuration
+PROJECT_STRUCTURE_FILE="project_structure.md"
+OUTPUT_DIR="project_paths_code"
+MAX_BATCH_SIZE=100000  # Maximum batch size in bytes
+
+# Create output directory
+mkdir -p "$OUTPUT_DIR"
+
+# Extract file paths from project structure
+TEMP_FILE=$(mktemp)
+cat "$PROJECT_STRUCTURE_FILE" | grep -o '"path":"[^"]*"' | sed 's/"path":"//;s/"//g' > "$TEMP_FILE"
+
+# Initialize variables
+batch_num=1
+current_batch_size=0
+files_in_batch=0
+total_files_processed=0
+batch_file="$OUTPUT_DIR/batch_${batch_num}.txt"
+
+# Write header for first batch
+echo "Batch information:-" > "$batch_file"
+echo "'''" >> "$batch_file"
+echo "Batch number: $batch_num" >> "$batch_file"
+echo "Files number: 0" >> "$batch_file"
+echo "Files paths:-" >> "$batch_file"
+echo "'''" >> "$batch_file"
+
+# Temporary file to store file paths for the current batch
+PATHS_FILE=$(mktemp)
+> "$PATHS_FILE"
+
+# Process each file
+while read -r file_path; do
+    # Skip directories and filtered files
+    if [ -d "$file_path" ]; then
+        continue
+    fi
+    
+    # Get file size
+    file_size=$(stat --format="%s" "$file_path" 2>/dev/null || echo 0)
+    
+    # Check if adding this file would exceed the batch size
+    if [ $((current_batch_size + file_size)) -gt $MAX_BATCH_SIZE ] && [ $files_in_batch -gt 0 ]; then
+        # Update files count in the header
+        sed -i "3s/Files number: [0-9]*/Files number: $files_in_batch/" "$batch_file"
         
-        Parameters:
-        - action (AgentOneTask): The action containing the agent name and task
-        - state (State): The current state
+        # Add file paths to the batch
+        cat "$PATHS_FILE" >> "$batch_file"
+        echo "'''" >> "$batch_file"
         
-        Returns:
-        - str: The result from the microagent
-        """
-        try:
-            # Define mapping for agent-specific LLM configs (empty by default)
-            agent_to_llm_config: dict[str, LLMConfig] = {}
-            # Select LLM config: default to this agent's config if no override
-            llm_config = agent_to_llm_config.get(action.agent,
-                                              self.llm.config)
-            llm = LLM(config=llm_config)
-            micro_agent = OneTaskAgent(agent_name=action.agent, llm=llm)
+        # Add file contents
+        echo "'''" >> "$batch_file"
+        for i in $(seq 1 $files_in_batch); do
+            file_path=$(sed -n "${i}p" "$PATHS_FILE" | sed 's/^[0-9]*\. //')
+            echo "$i. $file_path:-" >> "$batch_file"
+            echo "'''" >> "$batch_file"
+            cat "$file_path" 2>/dev/null >> "$batch_file" || echo "ERROR: Failed to read file $file_path" >> "$batch_file"
+            echo "'''" >> "$batch_file"
+            echo "" >> "$batch_file"
+        done
+        
+        # Print progress for completed batch
+        echo "Finished creating Batch $batch_num."
+        
+        # Create new batch
+        batch_num=$((batch_num + 1))
+        current_batch_size=0
+        files_in_batch=0
+        batch_file="$OUTPUT_DIR/batch_${batch_num}.txt"
+        
+        # Write header for new batch
+        echo "Batch information:-" > "$batch_file"
+        echo "'''" >> "$batch_file"
+        echo "Batch number: $batch_num" >> "$batch_file"
+        echo "Files number: 0" >> "$batch_file"
+        echo "Files paths:-" >> "$batch_file"
+        echo "'''" >> "$batch_file"
+        
+        # Reset paths file
+        > "$PATHS_FILE"
+    fi
+    
+    # Add file to current batch
+    files_in_batch=$((files_in_batch + 1))
+    total_files_processed=$((total_files_processed + 1))
+    current_batch_size=$((current_batch_size + file_size))
+    
+    # Add file path to the paths file
+    echo "$files_in_batch. $file_path" >> "$PATHS_FILE"
+done < "$TEMP_FILE"
 
-            # Prepare inputs safely whether it's a dict or object
-            inputs = action.inputs
-            if isinstance(inputs, dict):
-                task_context = inputs.get('task_context', '')
-                analysis_focus = inputs.get('analysis_focus', '')
-            else:
-                task_context = inputs.task_context
-                analysis_focus = inputs.analysis_focus
+# Update files count in the header of the last batch
+sed -i "3s/Files number: [0-9]*/Files number: $files_in_batch/" "$batch_file"
 
-            image_urls = state.get_last_user_message().image_urls
-            text = (
-                f"Task: {task_context}\n"
-                f"analysis_focus: {analysis_focus}"
-            )
-            message = Message(
-                role='user',
-                content=[
-                    TextContent(text=text),
-                    ImageContent(image_urls=image_urls),
-                ],
-            )
-            result = micro_agent.step(message)
-            logger.info(f"Result from microagent: {result}")
-            return result
+# Add file paths to the batch
+cat "$PATHS_FILE" >> "$batch_file"
+echo "'''" >> "$batch_file"
 
-        except Exception as e:
-            logger.error(f"Error executing microagent: {str(e)}")
-            return f"Error in microagent execution: {str(e)}"
+# Add file contents for the last batch
+echo "'''" >> "$batch_file"
+for i in $(seq 1 $files_in_batch); do
+    file_path=$(sed -n "${i}p" "$PATHS_FILE" | sed 's/^[0-9]*\. //')
+    echo "$i. $file_path:-" >> "$batch_file"
+    echo "'''" >> "$batch_file"
+    cat "$file_path" 2>/dev/null >> "$batch_file" || echo "ERROR: Failed to read file $file_path" >> "$batch_file"
+    echo "'''" >> "$batch_file"
+    echo "" >> "$batch_file"
+done
 
-    def _get_messages(self, state: State) -> list[Message]:
-        """Constructs the message history for the LLM conversation.
+# Print progress for final batch
+echo "Finished creating Batch $batch_num."
 
-        This method builds a structured conversation history by processing events from the state
-        and formatting them into messages that the LLM can understand. It handles both regular
-        message flow and function-calling scenarios.
+# Cleanup
+rm "$TEMP_FILE" "$PATHS_FILE"
 
-        The method performs the following steps:
-        1. Initializes with system prompt and optional initial user message
-        2. Processes events (Actions and Observations) into messages
-        3. Handles tool calls and their responses in function-calling mode
-        4. Manages message role alternation (user/assistant/tool)
-        5. Applies caching for specific LLM providers (e.g., Anthropic)
-        6. Adds environment reminders for non-function-calling mode
+echo "Finished creating $batch_num batches in $OUTPUT_DIR directory. Total files processed: $total_files_processed."
+```
 
-        Args:
-            state (State): The current state object containing conversation history and other metadata
-
-        Returns:
-            list[Message]: A list of formatted messages ready for LLM consumption, including:
-                - System message with prompt
-                - Initial user message (if configured)
-                - Action messages (from both user and assistant)
-                - Observation messages (including tool responses)
-                - Environment reminders (in non-function-calling mode)
-
-        Note:
-            - In function-calling mode, tool calls and their responses are carefully tracked
-              to maintain proper conversation flow
-            - Messages from the same role are combined to prevent consecutive same-role messages
-            - For Anthropic models, specific messages are cached according to their documentation
-        """
-        if not self.prompt_manager:
-            raise Exception('Prompt Manager not instantiated.')
-
-        # Use ConversationMemory to process initial messages
-        messages = self.conversation_memory.process_initial_messages(
-            with_caching=self.llm.is_caching_prompt_active()
-        )
-
-        # Condense the events from the state.
-        events = self.condenser.condensed_history(state)
-
-        logger.debug(
-            f'Processing {len(events)} events from a total of {len(state.history)} events'
-        )
-
-        # Use ConversationMemory to process events
-        messages = self.conversation_memory.process_events(
-            condensed_history=events,
-            initial_messages=messages,
-            max_message_chars=self.llm.config.max_message_chars,
-            vision_is_active=self.llm.vision_is_active(),
-        )
-
-        messages = self._enhance_messages(messages)
-
-        if self.llm.is_caching_prompt_active():
-            self.conversation_memory.apply_prompt_caching(messages)
-
-        return messages
-
-    def _enhance_messages(self, messages: list[Message]) -> list[Message]:
-        """Enhances the user message with additional context based on keywords matched.
-
-        Args:
-            messages (list[Message]): The list of messages to enhance
-
-        Returns:
-            list[Message]: The enhanced list of messages
-        """
-        assert self.prompt_manager, 'Prompt Manager not instantiated.'
-
-        results: list[Message] = []
-        is_first_message_handled = False
-        prev_role = None
-
-        for msg in messages:
-            if msg.role == 'user' and not is_first_message_handled:
-                is_first_message_handled = True
-                # compose the first user message with examples
-                self.prompt_manager.add_examples_to_initial_message(msg)
-
-            elif msg.role == 'user':
-                # Add double newline between consecutive user messages
-                if prev_role == 'user' and len(msg.content) > 0:
-                    # Find the first TextContent in the message to add newlines
-                    for content_item in msg.content:
-                        if isinstance(content_item, TextContent):
-                            # If the previous message was also from a user, prepend two newlines to ensure separation
-                            content_item.text = '\n\n' + content_item.text
-                            break
-
-            results.append(msg)
-            prev_role = msg.role
-
-        return results
-'''
-openhands\agenthub\kooder\function_calling.py:-
-'''
+Remember that your primary goal is to prepare code for efficient processing by other agents. Focus on organization, relevance, and maintainability of your output.
 
 '''
-'''
-

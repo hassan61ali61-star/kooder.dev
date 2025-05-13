@@ -10,12 +10,14 @@ from litellm import ( # type: ignore
     ModelResponse,
 )
 
+from openhands.core.logger import openhands_logger as logger
+
 from openhands.agenthub.specilized_agents.executor.tools import (
     FinishTool,
     IPythonTool,
     LLMBasedFileEditTool,
     ThinkTool,
-    create_cmd_run_tool,
+    CmdRunTool,
     create_str_replace_editor_tool,
 )
 from openhands.core.exceptions import (
@@ -35,7 +37,6 @@ from openhands.events.action import (
 )
 from openhands.events.event import FileEditSource, FileReadSource
 from openhands.events.tool import ToolCallMetadata
-from openhands.llm import LLM
 
 
 def combine_thought(action: Action, thought: str) -> Action:
@@ -77,7 +78,7 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
             # CmdRunTool (Bash)
             # ================================================
 
-            if tool_call.function.name == create_cmd_run_tool()['function']['name']:
+            if tool_call.function.name == CmdRunTool['function']['name']:
                 if 'command' not in arguments:
                     raise FunctionCallValidationError(
                         f'Missing required argument "command" in tool call {tool_call.function.name}'
@@ -105,11 +106,8 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
             # AgentFinishAction
             # ================================================
             elif tool_call.function.name == FinishTool['function']['name']:
-                action = AgentFinishAction(
-                    final_thought=arguments.get('message', ''),
-                    task_completed=arguments.get('task_completed', None),
-                )
-
+                logger.info(f'End of the agent task, task status:- {arguments.get('task')}')
+                action = AgentFinishAction(outputs={'content': arguments.get('task')})
             # ================================================
             # LLMBasedFileEditTool (LLM-based file editor, deprecated)
             # ================================================
@@ -198,31 +196,24 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
 
 
 def get_tools(
-    codeact_enable_browsing: bool = False,
-    codeact_enable_llm_editor: bool = False,
-    codeact_enable_jupyter: bool = False,
-    llm: LLM | None = None,
+    # codeact_enable_browsing: bool = False,
+    # codeact_enable_llm_editor: bool = False,
+    # codeact_enable_jupyter: bool = False,
+    # llm: LLM | None = None,
 ) -> list[ChatCompletionToolParam]:
-    SIMPLIFIED_TOOL_DESCRIPTION_LLM_SUBSTRS = ['gpt-', 'o3', 'o1']
-
-    use_simplified_tool_desc = False
-    if llm is not None:
-        use_simplified_tool_desc = any(
-            model_substr in llm.config.model
-            for model_substr in SIMPLIFIED_TOOL_DESCRIPTION_LLM_SUBSTRS
-        )
 
     tools = [
-        create_cmd_run_tool(use_simplified_description=use_simplified_tool_desc),
+        CmdRunTool,
         ThinkTool,
         FinishTool,
+        LLMBasedFileEditTool
     ]
-    if codeact_enable_llm_editor:
-        tools.append(LLMBasedFileEditTool)
-    else:
-        tools.append(
-            create_str_replace_editor_tool(
-                use_simplified_description=use_simplified_tool_desc
-            )
-        )
+    # if codeact_enable_llm_editor:
+    #     tools.append(LLMBasedFileEditTool)
+    # else:
+    #     tools.append(
+    #         create_str_replace_editor_tool(
+    #             use_simplified_description=use_simplified_tool_desc
+    #         )
+    #     )
     return tools

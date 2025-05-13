@@ -10,6 +10,7 @@ from openhands.agenthub import (  # noqa: E402
     visualbrowsing_agent,
     kooder,
 )
+from openhands.agenthub.specilized_agents import codeseeker, docus_agent, executor
 from openhands.controller.agent import Agent  # noqa: E402
 
 __all__ = [
@@ -19,4 +20,7 @@ __all__ = [
     'browsing_agent',
     'visualbrowsing_agent',
     'kooder',
+    'codeseeker',
+    'docus_agent'
+    'executor'
 ]
