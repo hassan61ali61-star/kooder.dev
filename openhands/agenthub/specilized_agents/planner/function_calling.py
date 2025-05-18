@@ -10,10 +10,11 @@ from litellm import ( # type: ignore
     ModelResponse,
 )
 
+from openhands.core.logger import openhands_logger as logger
 from openhands.agenthub.specilized_agents.planner.tools import (
     FinishTool,
-    ThinkTool,
-    create_cmd_run_tool,
+    Planner_For_ExecutorTool,
+    For_UserTool,
 )
 from openhands.core.exceptions import (
     FunctionCallNotExistsError,
@@ -28,6 +29,7 @@ from openhands.events.action import (
     FileReadAction,
     MessageAction,
 )
+from openhands.events.action.agent import AgentDelegateAction
 from openhands.events.event import FileEditSource, FileReadSource
 from openhands.events.tool import ToolCallMetadata
 from openhands.llm import LLM
@@ -72,14 +74,14 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
             # CmdRunTool (Bash)
             # ================================================
 
-            if tool_call.function.name == create_cmd_run_tool()['function']['name']:
-                if 'command' not in arguments:
-                    raise FunctionCallValidationError(
-                        f'Missing required argument "command" in tool call {tool_call.function.name}'
-                    )
-                # convert is_input to boolean
-                is_input = arguments.get('is_input', 'false') == 'true'
-                action = CmdRunAction(command=arguments['command'], is_input=is_input)
+            if tool_call.function.name == Planner_For_ExecutorTool['function']['name']:
+                logger.info('inside Planner_For_ExecutorTool tooooooooooooooooooooooooooooooooooooooooollllllll')
+                action = AgentDelegateAction(
+                    agent='ExecutorAgent',
+                    inputs=arguments,
+                    role=arguments['role']
+                )
+
 
             # ================================================
             # AgentFinishAction
@@ -93,8 +95,18 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
             # ================================================
             # AgentThinkAction
             # ================================================
-            elif tool_call.function.name == ThinkTool['function']['name']:
-                action = AgentThinkAction(thought=arguments.get('thought', ''))
+            elif tool_call.function.name == For_UserTool['function']['name']:
+                # Combine all phases into one string
+                phases = arguments['phases']
+                content = "\n\n".join(
+                    f"**{phase['phase_title']}**\n{phase['phase_details']}"
+                    for phase in phases
+                )
+                action = MessageAction(
+                    content=content,
+                    wait_for_response=True,
+                )
+
 
             else:
                 raise FunctionCallNotExistsError(
@@ -125,20 +137,13 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
 
 
 def get_tools(
-    llm: LLM | None = None,
+    # llm: LLM | None = None,
 ) -> list[ChatCompletionToolParam]:
-    SIMPLIFIED_TOOL_DESCRIPTION_LLM_SUBSTRS = ['gpt-', 'o3', 'o1']
 
-    use_simplified_tool_desc = False
-    if llm is not None:
-        use_simplified_tool_desc = any(
-            model_substr in llm.config.model
-            for model_substr in SIMPLIFIED_TOOL_DESCRIPTION_LLM_SUBSTRS
-        )
 
     tools = [
-        create_cmd_run_tool(use_simplified_description=use_simplified_tool_desc),
-        ThinkTool,
+        Planner_For_ExecutorTool,
+        For_UserTool,
         FinishTool,
     ]
 

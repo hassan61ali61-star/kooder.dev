@@ -3,6 +3,7 @@ import time
 from copy import deepcopy
 from logging import LoggerAdapter
 
+from openhands.core.config.llm_config import LLMConfig
 import socketio
 
 from openhands.controller.agent import Agent
@@ -119,20 +120,44 @@ class Session:
         default_llm_config.api_key = settings.llm_api_key
         default_llm_config.base_url = settings.llm_base_url
 
-        # TODO: override other LLM config & agent config groups (#2075)
+        # Create separate LLMs for each agent using their specific configurations
+        kooder_llm = LLM(
+            config=self.config.get_llm_config("llm1"),
+            retry_listener=self._notify_on_llm_retry,
+        )
+        
+        # Both Planner and Executor use the same LLM (llm2)
+        planner_executor_llm = LLM(
+            config=self.config.get_llm_config("llm2"),
+            retry_listener=self._notify_on_llm_retry,
+        )
+        
+        # Log the LLMs being used for transparency
+        self.logger.info(f'Using LLM {kooder_llm.config.model} for Kooder')
+        self.logger.info(f'Using LLM {planner_executor_llm.config.model} for PlannerAgent and ExecutorAgent')
 
-        llm = self._create_llm(agent_cls)
-        agent_config = self.config.get_agent_config(agent_cls)
+        # Get the agent configs for each agent type
+        kooder_config = self.config.get_agent_config("Kooder")
+        planner_config = self.config.get_agent_config("PlannerAgent")
+        executor_config = self.config.get_agent_config("ExecutorAgent")
 
+        
+        # Create condensers if needed
         if settings.enable_default_condenser:
+            # Use the kooder LLM for condenser
             default_condenser_config = LLMSummarizingCondenserConfig(
-                llm_config=llm.config, keep_first=3, max_size=40
+                llm_config=kooder_llm.config, keep_first=3, max_size=40
             )
             self.logger.info(f'Enabling default condenser: {default_condenser_config}')
-            agent_config.condenser = default_condenser_config
+            kooder_config.condenser = default_condenser_config
+            planner_config.condenser = default_condenser_config
+            executor_config.condenser = default_condenser_config
 
-        agent = Agent.get_cls(agent_cls)(llm, agent_config)
-
+        # Initialize each agent with its specific LLM and config
+        kooder = Agent.get_cls("Kooder")(planner_executor_llm, kooder_config)
+        planner = Agent.get_cls("PlannerAgent")(planner_executor_llm, planner_config)
+        # executor = Agent.get_cls("ExecutorAgent")(planner_executor_llm, executor_config)
+        
         git_provider_tokens = None
         selected_repository = None
         selected_branch = None
@@ -145,7 +170,9 @@ class Session:
             await self.agent_session.start(
                 runtime_name=self.config.runtime,
                 config=self.config,
-                agent=agent,
+                kooder=planner,
+                planner=planner,
+                # executor=executor,
                 max_iterations=max_iterations,
                 max_budget_per_task=self.config.max_budget_per_task,
                 agent_to_llm_config=self.config.get_agent_to_llm_config_map(),

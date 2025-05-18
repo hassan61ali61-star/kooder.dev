@@ -9,8 +9,10 @@ import asyncio
 import socketio
 from dotenv import load_dotenv
 from supabase import AsyncClient, ClientOptions, acreate_client
+from pydantic import SecretStr
 
-from openhands.core.config import load_app_config, AppConfig
+from openhands.core.config import load_app_config, AppConfig, LLMConfig
+from openhands.core.config.agent_config import AgentConfig
 from openhands.core.logger import openhands_logger as logger
 from openhands.server.config.server_config import load_server_config, ServerConfig
 from openhands.server.conversation_manager.conversation_manager import ConversationManager
@@ -25,6 +27,38 @@ load_dotenv()
 # --- Configuration Loading ---
 config: AppConfig = load_app_config()
 server_config: ServerConfig = load_server_config()
+
+# Configure multiple LLMs for different agents
+# Create three different LLM configurations
+llm1 = LLMConfig(
+    model="gemini/gemini-2.5-flash-preview-04-17",
+    api_key=SecretStr(os.environ.get("GOOGLE_API_KEY", "")),
+)
+
+llm2 = LLMConfig(
+    model="gemini/gemini-2.5-pro-preview-05-06",
+    api_key=SecretStr(os.environ.get("GOOGLE_API_KEY", "")),
+)
+
+draft_editor = LLMConfig(
+    model="gemini/gemini-2.5-flash-preview-04-17",
+    api_key=SecretStr(os.environ.get("GOOGLE_API_KEY", "")),
+)
+# Add them to the config with unique names
+config.llms["llm1"] = llm1
+config.llms["llm2"] = llm2
+config.llms["draft_editor"] = draft_editor
+
+# Configure agent configs to use specific LLMs
+agent1_config = AgentConfig(llm_config="llm1")
+agent2_config = AgentConfig(llm_config="llm2")
+agent3_config = AgentConfig(llm_config="llm2")
+
+# Set these agent configs
+config.agents["Kooder"] = agent1_config
+config.agents["PlannerAgent"] = agent2_config
+config.agents["ExecutorAgent"] = agent2_config
+
 file_store = get_file_store(config.file_store, config.file_store_path)
 
 # --- Global Supabase Client Placeholder and Lock ---

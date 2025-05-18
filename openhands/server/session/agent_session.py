@@ -39,6 +39,9 @@ class AgentSession:
     sid: str
     user_id: str
     event_stream: EventStream
+    # kooder_event_stream: EventStream
+    # planner_event_stream: EventStream
+    # executor_event_stream: EventStream    
     file_store: FileStore
     controller: AgentController | None = None
     runtime: Runtime | None = None
@@ -65,6 +68,9 @@ class AgentSession:
 
         self.sid = sid
         self.event_stream = EventStream(sid, file_store, user_id)
+        # self.kooder_event_stream = EventStream(sid, file_store, user_id, "kooder")
+        # self.planner_event_stream = EventStream(sid, file_store, user_id, "PlannerAgent")
+        # self.executor_event_stream = EventStream(sid, file_store, user_id, "ExecutorAgent")
         self.file_store = file_store
         self._status_callback = status_callback
         self.user_id = user_id
@@ -76,7 +82,9 @@ class AgentSession:
         self,
         runtime_name: str,
         config: AppConfig,
-        agent: Agent,
+        kooder: Agent,
+        planner: Agent,
+        # executor: Agent,
         max_iterations: int,
         git_provider_tokens: PROVIDER_TOKEN_TYPE | None = None,
         max_budget_per_task: float | None = None,
@@ -114,20 +122,47 @@ class AgentSession:
             runtime_connected = await self._create_runtime(
                 runtime_name=runtime_name,
                 config=config,
-                agent=agent,
+                agent=kooder,
                 git_provider_tokens=git_provider_tokens,
                 selected_repository=selected_repository,
                 selected_branch=selected_branch,
             )
-
+            
             self.controller = self._create_controller(
-                agent,
+                kooder,
                 config.security.confirmation_mode,
                 max_iterations,
                 max_budget_per_task=max_budget_per_task,
                 agent_to_llm_config=agent_to_llm_config,
                 agent_configs=agent_configs,
             )
+
+            # self.kooder_controller = self._create_controller(
+            #     kooder,
+            #     config.security.confirmation_mode,
+            #     max_iterations,
+            #     max_budget_per_task=max_budget_per_task,
+            #     agent_to_llm_config=agent_to_llm_config,
+            #     agent_configs=agent_configs,
+            # )
+            
+            # self.planner_controller = self._create_controller(
+            #     planner,
+            #     config.security.confirmation_mode,
+            #     max_iterations,
+            #     max_budget_per_task=max_budget_per_task,
+            #     agent_to_llm_config=agent_to_llm_config,
+            #     agent_configs=agent_configs,
+            # )
+            
+            # self.executor_controller = self._create_controller(
+            #     executor,
+            #     config.security.confirmation_mode,
+            #     max_iterations,
+            #     max_budget_per_task=max_budget_per_task,
+            #     agent_to_llm_config=agent_to_llm_config,
+            #     agent_configs=agent_configs,
+            # )
 
             repo_directory = None
             if self.runtime and runtime_connected and selected_repository:
@@ -171,6 +206,7 @@ class AgentSession:
         if self._closed:
             return
         self._closed = True
+        
         while self._starting and should_continue():
             self.logger.debug(
                 f'Waiting for initialization to finish before closing session {self.sid}'
@@ -181,14 +217,33 @@ class AgentSession:
                     f'Waited too long for initialization to finish before closing session {self.sid}'
                 )
                 break
+        
+        # Close all event streams
+        # for event_stream in [self.kooder_event_stream, self.planner_event_stream, self.executor_event_stream]:
         if self.event_stream is not None:
             self.event_stream.close()
-        if self.controller is not None:
-            end_state = self.controller.get_state()
-            end_state.save_to_session(self.sid, self.file_store, self.user_id)
-            await self.controller.close()
+        
+        # Handle all controllers
+        controllers = {
+            "controller": self.controller
+            # "kooder": self.kooder_controller,
+            # "planner": self.planner_controller,
+            # "executor": self.executor_controller
+        }
+        
+        for controller_name, controller in controllers.items():
+            if controller is not None:
+                try:
+                    end_state = controller.get_state()
+                    end_state.save_to_session(self.sid, self.file_store, self.user_id)
+                    await controller.close()
+                    self.logger.debug(f"Closed {controller_name} controller")
+                except Exception as e:
+                    self.logger.error(f"Error closing {controller_name} controller: {e}")
+        
         if self.runtime is not None:
             self.runtime.close()
+        
         if self.security_analyzer is not None:
             await self.security_analyzer.close()
 
@@ -346,6 +401,7 @@ class AgentSession:
             initial_state=self._maybe_restore_state(),
         )
 
+        
         return controller
 
     async def _create_memory(

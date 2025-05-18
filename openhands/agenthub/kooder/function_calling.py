@@ -13,6 +13,7 @@ from openhands.core.logger import openhands_logger as logger
 
 from openhands.agenthub.kooder.tools import (
     ForClarificationsTool,
+    ForPlannerTool,
     ForMediaDescriberTool,
     ForCodeRetrivalTool,
     ExecutorGeneralAgentTool,
@@ -115,6 +116,16 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                 )
 
             # ================================================
+            # ForPlannerTool
+            # ================================================
+            elif tool_call.function.name == ForPlannerTool['function']['name']:
+                logger.info('inside the ExecutorAgent')
+                action = AgentDelegateAction(
+                    agent='PlannerAgent',
+                    inputs=arguments,
+                )
+
+            # ================================================
             # CodeRetrivalTool
             # ================================================
             elif tool_call.function.name == ExecutorGeneralAgentTool['function']['name']:
@@ -122,9 +133,9 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                 action = AgentDelegateAction(
                     agent='ExecutorAgent',
                     inputs=arguments,
-                    role='general_executor'
+                    role='General_Executor'
                 )
-
+            
             else:
                 raise FunctionCallNotExistsError(
                     f'Tool {tool_call.function.name} is not registered. (arguments: {arguments}). Please check the tool name and retry with an existing tool.'
@@ -159,6 +170,7 @@ def get_tools(
     tools = [
         ForMediaDescriberTool,
         # ForClarificationsTool,
+        ForPlannerTool,
         ForCodeRetrivalTool,
         ExecutorGeneralAgentTool,
     ]

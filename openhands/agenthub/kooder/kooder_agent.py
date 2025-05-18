@@ -18,13 +18,15 @@ from openhands.events.event import EventSource
 from openhands.llm.llm import LLM
 from openhands.memory.condenser import Condenser
 from openhands.memory.conversation_memory import ConversationMemory
+
+from openhands.utils.prompt import PromptManager
+from openhands.agenthub.specilized_agents.one_task_agents.onetask_agent import OneTaskAgent
 from openhands.runtime.plugins import (
     AgentSkillsRequirement,
     JupyterRequirement,
     PluginRequirement,
 )
-from openhands.utils.prompt import PromptManager
-from openhands.agenthub.specilized_agents.one_task_agents.onetask_agent import OneTaskAgent
+
 
 class Kooder(Agent):
     VERSION = '1.0'

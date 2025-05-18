@@ -1,0 +1,108 @@
+<task_request>
+## Project Context
+This is an open-source app for developers to access their repositories, create PRs, and adjust files. The app is designed to run in both production and development environments.
+
+## Task Objective
+Implement authentication using Supabase that supports GitHub and GitLab sign-in methods while handling appropriate token management for repository access, with a custom UI flow for unauthenticated users.
+
+## Current Implementation
+The existing app has its own authentication system and shows a waitlist modal to unauthenticated users immediately upon opening the app.
+
+## Desired Changes
+- Replace the current authentication with Supabase auth that supports GitHub and GitLab sign-in
+- Modify the UI flow for unauthenticated users:
+  * Show only header (no sidebar) with signup/signin buttons
+  * Display waitlist modal only when users try to interact with chat elements
+  * Update waitlist modal design to match reference image
+
+## Authentication Flow
+- Unauthenticated users in SAAS mode should only see header (no sidebar) with signup/signin buttons
+- Waitlist modal should only appear when unauthenticated users try to interact with chat elements
+- Authentication limited to GitHub and GitLab only (no Google)
+- Design for waitlist modal should match attached reference image
+
+## Technical Requirements
+- Authentication: Supabase with GitHub and GitLab providers
+- Environment Modes: 
+  * SAAS mode (production): Users authenticate via OAuth
+  * OSS mode (development): Users provide tokens manually
+- External Services: GitHub API, GitLab API
+- User Flows: 
+  * Initial visit → Header with auth buttons → Sign-in → Full app access
+  * Chat interaction (while unauthenticated) → Waitlist modal → Sign-in options
+
+## Available Resources
+- Current authentication files from the open-source app
+- Example Supabase authentication implementation from another app
+- Button components that can be reused
+
+## Reference Files
+### Open Source App Files
+[Placeholder for attachments from original open source app]
+
+### Previous Supabase Implementation
+[Placeholder for attachments from your previous app using Supabase]
+
+## Known Constraints
+- Must maintain both production and development modes
+- Must implement the specific UI flow for unauthenticated users
+- Authentication restricted to GitHub and GitLab only
+
+## Questions Before Implementation
+- How does the current app detect user interactions with chat elements?
+- Are there specific actions that should trigger the waitlist modal?
+- What specific Supabase configuration is preferred?
+</task_request>
+<task_request>
+## Project Context
+This is an open-source app for developers to access their repositories, create PRs, and adjust files. The app is designed to run in both production and development environments.
+
+## Task Objective
+Implement purely client-side authentication using Supabase SDK that supports GitHub and GitLab sign-in methods while handling appropriate token management for repository access, with a custom UI flow for unauthenticated users.
+
+## Current Implementation
+The existing app has its own authentication system and shows a waitlist modal to unauthenticated users immediately upon opening the app.
+
+## Desired Changes
+- Replace the current authentication with purely client-side Supabase auth that supports GitHub and GitLab sign-in
+- All authentication must happen in the browser using Supabase client SDK only, following the pattern in the provided Supabase files
+- No backend authentication code should be written or used
+- Modify the UI flow for unauthenticated users:
+  * Show only header (no sidebar) with signup/signin buttons for unauthenticated users
+  * When user is authenticated, hide header and show sidebar
+  * Display login/waitlist modal only when users try to interact with chat elements (specifically when clicking send buttons in chat box)
+  * The modal should have two buttons: "Login" and "Join Waitlist"
+  * If user clicks "Login", redirect to a login route with GitHub and GitLab authentication buttons
+  * If user clicks "Join Waitlist", redirect to waitlist form collecting email and use case
+
+## Authentication Flow
+- Authentication must happen 100% on the client side using Supabase client SDK
+- Unauthenticated users should only see header (no sidebar)
+- Login/waitlist modal appears only when users click send buttons in chat box
+- Modal design should be similar to Vercel modals in the reference images
+- Login page should offer only GitHub and GitLab authentication options
+- Waitlist form should collect email and use case information
+- After authentication, hide header and show sidebar
+
+## Technical Requirements
+- Authentication: Purely client-side Supabase SDK with GitHub and GitLab providers
+- Environment Modes:
+  * SAAS mode (production): Users authenticate via Supabase client SDK (which handles the OAuth flow internally without any custom backend code)
+  * OSS mode (development): Users provide tokens manually (focus on SAAS mode)
+- External Services: GitHub API, GitLab API
+- User Flows:
+  * Initial visit → Header only (no sidebar) → Interact with chat → Modal with Login/Waitlist options → Sign-in → Hide header, show sidebar
+  * Chat interaction (click send) → Modal → Join Waitlist → Email + use case form
+
+## Available Resources
+- Current authentication files from the open-source app
+- Example Supabase authentication implementation from another app
+- Button components that can be reused
+
+## Known Constraints
+- Must maintain both production and development modes
+- Must implement the specific UI flow for unauthenticated users
+- Authentication restricted to GitHub and GitLab only
+- All authentication must be handled exclusively by Supabase client SDK in the browser
+- No custom backend authentication code or servers should be used whatsoever
+</task_request>

@@ -52,7 +52,7 @@ class PlannerAgent(Agent):
 
         # Retrieve the enabled tools
         self.tools = planner_function_calling.get_tools(
-            llm=self.llm,
+            # llm=self.llm,
         )
         logger.debug(
             f"TOOLS loaded for PlannerAgent: {', '.join([tool.get('function').get('name') for tool in self.tools])}"
@@ -86,6 +86,7 @@ class PlannerAgent(Agent):
         - MessageAction(content) - Message action to run (e.g. ask for clarification)
         - AgentFinishAction() - end the interaction
         """
+        logger.info('inside Planner agent step method 1111111111111111111111111')
         # Continue with pending actions if any
         if self.pending_actions:
             return self.pending_actions.popleft()
@@ -100,11 +101,14 @@ class PlannerAgent(Agent):
         params: dict = {
             'messages': self.llm.format_messages_for_llm(messages),
         }
+        logger.info('inside Planner agent step method 222222222222222222222222')        
         params['tools'] = self.tools
         # log to litellm proxy if possible
         params['extra_body'] = {'metadata': state.to_llm_metadata(agent_name=self.name)}
         response = self.llm.completion(**params)
+        logger.info('inside Planner agent step method 333333333333333333333333')        
         actions = planner_function_calling.response_to_actions(response)
+        logger.info('inside Planner agent step method 444444444444444444444444')                
         for action in actions:
             self.pending_actions.append(action)
         return self.pending_actions.popleft()

@@ -11,6 +11,11 @@ from openhands.events.action import (
     Action,
     AgentFinishAction,
 )
+from openhands.runtime.plugins import (
+    AgentSkillsRequirement,
+    JupyterRequirement,
+    PluginRequirement,
+)
 from openhands.llm.llm import LLM
 from openhands.memory.condenser import Condenser
 from openhands.memory.conversation_memory import ConversationMemory
@@ -23,6 +28,14 @@ class ExecutorAgent(Agent):
     The Executor Agent is a minimalist agent.
     """
 
+    sandbox_plugins: list[PluginRequirement] = [
+        # NOTE: AgentSkillsRequirement need to go before JupyterRequirement, since
+        # AgentSkillsRequirement provides a lot of Python functions,
+        # and it needs to be initialized before Jupyter for Jupyter to use those functions.
+        AgentSkillsRequirement(),
+        JupyterRequirement(),
+    ]
+    
     def __init__(
         self,
         llm: LLM,
