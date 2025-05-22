@@ -4,24 +4,23 @@ FinishTool = ChatCompletionToolParam(
     type='function',
     function=ChatCompletionToolParamFunctionChunk(
         name='finish',
-        description="""Signals the completion of the current task to the delegating agent.
-
-Use this tool when:
-- You have successfully completed the task.
-- You cannot proceed further due to errors or missing files.
-- You need to provide a clear summary of task completion.
-- You need to explain why you’re unable to complete the task.
-""",
+        description="""Signals the completion of the current task to the delegating agent with both task outcome and essential project information.""",
         parameters={
             'type': 'object',
-            'required': ['task'],
+            'required': ['outcome'],
             'properties': {
-                'task': {
+                'outcome': {
                     'type': 'string',
                     'description': (
-                        "A concise summary of the task’s outcome. "
-                        "Include confirmation of success or a clear explanation "
-                        "of any errors or missing files that prevented completion."
+                        "A complete report containing both task outcome and project context.\n\n"
+                        "FORMAT:\n"
+                        "## Task Outcome\n"
+                        "Clear summary of what was accomplished or any errors encountered\n\n"
+                        "## Project Context\n"
+                        "- **Project Path:** /workspace/path-to-project\n"
+                        "- **Key Files:** List only important file paths created/modified (no file contents)\n"
+                        "- **Project Structure:** Brief description of application organization\n\n"
+                        "IMPORTANT: Keep brief (max 15 lines). NEVER include file contents or code snippets."
                     ),
                 }
             },

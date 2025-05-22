@@ -33,7 +33,7 @@ export function AccountSettingsContextMenu({
     <ContextMenu
       testId="account-settings-context-menu"
       ref={ref}
-      className="absolute right-full md:left-full -top-1 z-10" // Adjust positioning as needed
+      className="absolute right-full md:left-full -top-1 z-10 w-fit"
     >
       {/* Use the internal handleLogout */}
       <ContextMenuListItem onClick={handleLogout} isDisabled={!isLoggedIn}>

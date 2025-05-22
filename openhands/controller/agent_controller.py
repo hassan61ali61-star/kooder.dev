@@ -172,7 +172,9 @@ class AgentController:
 
         Note that it's fairly important that this closes properly, otherwise the state is incomplete.
         """
-        if set_stop_state:
+        if self.delegate is not None:
+            pass
+        elif set_stop_state:
             await self.set_agent_state_to(AgentState.STOPPED)
 
         # we made history, now is the time to rewrite it!
@@ -232,11 +234,14 @@ class AgentController:
         e: Exception,
     ):
         """React to an exception by setting the agent state to error and sending a status message."""
-        await self.set_agent_state_to(AgentState.ERROR)
+        # Store the error reason before setting the agent state
+        self.state.last_error = f'{type(e).__name__}: {str(e)}'
+        
         if self.status_callback is not None:
             err_id = ''
             if isinstance(e, AuthenticationError):
                 err_id = 'STATUS$ERROR_LLM_AUTHENTICATION'
+                self.state.last_error = err_id
             elif isinstance(
                 e,
                 (
@@ -246,15 +251,22 @@ class AgentController:
                 ),
             ):
                 err_id = 'STATUS$ERROR_LLM_SERVICE_UNAVAILABLE'
+                self.state.last_error = err_id
             elif isinstance(e, InternalServerError):
                 err_id = 'STATUS$ERROR_LLM_INTERNAL_SERVER_ERROR'
+                self.state.last_error = err_id
             elif isinstance(e, BadRequestError) and 'ExceededBudget' in str(e):
                 err_id = 'STATUS$ERROR_LLM_OUT_OF_CREDITS'
+                # Set error reason for budget exceeded
+                self.state.last_error = err_id
             elif isinstance(e, RateLimitError):
                 await self.set_agent_state_to(AgentState.RATE_LIMITED)
                 return
-            self.status_callback('error', err_id, type(e).__name__ + ': ' + str(e))
+            self.status_callback('error', err_id, self.state.last_error)
 
+        # Set the agent state to ERROR after storing the reason
+        await self.set_agent_state_to(AgentState.ERROR)
+        
     def step(self):
         asyncio.create_task(self._step_with_exception_handling())
 
@@ -301,6 +313,9 @@ class AgentController:
         if isinstance(event, Action):
             if isinstance(event, MessageAction) and event.source == EventSource.USER:
                 return True
+            # elif isinstance(event, AgentFinishAction) and event.for_agent == True:
+            #     logger.info('Inside should_step meothe in AgentFinishAction')
+            #     return True
             if (
                 isinstance(event, MessageAction)
                 and self.get_agent_state() != AgentState.AWAITING_USER_INPUT
@@ -311,29 +326,29 @@ class AgentController:
                 return True
             return False
         if isinstance(event, Observation):
-            if (
+            if isinstance(event, AgentDelegateObservation):
+                logger.info('Inside should_step meothe in AgentDelegateObservation')                
+                return True
+            elif (
                 isinstance(event, NullObservation)
                 and event.cause is not None
                 and event.cause
                 > 0  # NullObservation has cause > 0 (RecallAction), not 0 (user message)
             ):
                 return True
+            
             if isinstance(event, AgentStateChangedObservation) or isinstance(
                 event, NullObservation
             ):
                 return False
+            
             return True
         return False
 
     def on_event(self, event: Event) -> None:
-        """Callback from the event stream. Notifies the controller of incoming events.
-
-        Args:
-            event (Event): The incoming event to process.
-        """
-        # Add logging for every event received
+        """Callback from the event stream. Notifies the controller of incoming events."""
         logger.info(f'[AgentController {self.id}] Received event: {type(event).__name__} (id={event.id})')
-        
+
         # If we have a delegate that is not finished or errored, forward events to it
         if self.delegate is not None:
             delegate_state = self.delegate.get_agent_state()
@@ -343,7 +358,6 @@ class AgentController:
                 AgentState.ERROR,
                 AgentState.REJECTED,
             ):
-                # Forward the event to delegate and skip parent processing
                 logger.info(f'[AgentController {self.id}] Forwarding event to delegate: {self.delegate.id}')
                 asyncio.get_event_loop().run_until_complete(
                     self.delegate._on_event(event)
@@ -352,7 +366,7 @@ class AgentController:
             else:
                 # delegate is done or errored, so end it
                 logger.info(f'[AgentController {self.id}] Delegate is done with state {delegate_state}, ending delegation')
-                self.end_delegate()
+                asyncio.get_event_loop().run_until_complete(self.end_delegate())  # ← CHANGED
                 return
 
         # continue parent processing only if there's no active delegate
@@ -367,6 +381,8 @@ class AgentController:
 
         # if the event is not filtered out, add it to the history
         if not any(isinstance(event, filter_type) for filter_type in self.filter_out):
+            if isinstance(event, AgentDelegateObservation):
+                logger.info("In _on_event AgentDelegateObservationnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn")
             self.state.history.append(event)
 
         if isinstance(event, Action):
@@ -440,7 +456,10 @@ class AgentController:
         elif isinstance(action, AgentFinishAction):
             self.state.outputs = action.outputs
             self.state.metrics.merge(self.state.local_metrics)
+            # if action.for_agent == False:
             await self.set_agent_state_to(AgentState.FINISHED)
+            # else:
+            #     await self.set_agent_state_to(AgentState.RUNNING)
         elif isinstance(action, AgentRejectAction):
             self.state.outputs = action.outputs
             self.state.metrics.merge(self.state.local_metrics)
@@ -531,8 +550,18 @@ class AgentController:
 
             if self.get_agent_state() != AgentState.RUNNING:
                 await self.set_agent_state_to(AgentState.RUNNING)
-        elif action.source == EventSource.AGENT and action.wait_for_response:
-            await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)
+        elif action.source == EventSource.AGENT:
+            # Check if we need to trigger microagents based on agent message content
+            recall_action = RecallAction(
+                query=action.content, recall_type=RecallType.KNOWLEDGE
+            )
+            self._pending_action = recall_action
+            # This is source=AGENT because the agent message is the trigger for the microagent retrieval
+            self.event_stream.add_event(recall_action, EventSource.AGENT)
+
+            # If the agent is waiting for a response, set the appropriate state
+            if action.wait_for_response:
+                await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)
 
     def _reset(self) -> None:
         """Resets the agent controller."""
@@ -622,8 +651,14 @@ class AgentController:
             self.event_stream.add_event(self._pending_action, EventSource.AGENT)
 
         self.state.agent_state = new_state
+
+        # Create observation with reason field if it's an error state        
+        reason = ''
+        if new_state == AgentState.ERROR:
+            reason = self.state.last_error
+            
         self.event_stream.add_event(
-            AgentStateChangedObservation('', self.state.agent_state),
+            AgentStateChangedObservation('', self.state.agent_state, reason),
             EventSource.ENVIRONMENT,
         )
 
@@ -737,11 +772,8 @@ class AgentController:
                 EventSource.AGENT
             )
 
-    def end_delegate(self) -> None:
-        """Ends the currently active delegate (e.g., if it is finished or errored).
-
-        so that this controller can resume normal operation.
-        """
+    async def end_delegate(self) -> None:
+        """Ends the currently active delegate (e.g., if it is finished or errored)."""
         if self.delegate is None:
             logger.warning(f'[AgentController {self.id}] Attempted to end delegate, but no delegate exists')
             return
@@ -749,53 +781,37 @@ class AgentController:
         delegate_state = self.delegate.get_agent_state()
         logger.info(f'[AgentController {self.id}] Ending delegate with state: {delegate_state}')
 
-        # update iteration that is shared across agents
+        # sync iteration counter
         self.state.iteration = self.delegate.state.iteration
 
-        # close the delegate controller before adding new events
+        # graceful close of delegate controller
         try:
-            asyncio.get_event_loop().run_until_complete(self.delegate.close())
+            await self.delegate.close()
             logger.info(f'[AgentController {self.id}] Successfully closed delegate controller')
         except Exception as e:
             logger.error(f'[AgentController {self.id}] Error closing delegate: {str(e)}')
 
         if delegate_state in (AgentState.FINISHED, AgentState.REJECTED):
-            # retrieve delegate result
-            delegate_outputs = (
-                self.delegate.state.outputs if self.delegate.state else {}
-            )
-            logger.info(f'[AgentController {self.id}] Delegate outputs: {delegate_outputs}')
+            delegate_outputs = self.delegate.state.outputs if self.delegate.state else {}
+            logger.info(f'delegate_outputssssssssssssssssssssssssss:- {delegate_outputs}')
 
-            # prepare delegate result observation
-            # TODO: replace this with AI-generated summary (#2395)
-            formatted_output = ', '.join(
-                f'{key}: {value}' for key, value in delegate_outputs.items()
-            )
-            content = (
-                f'{self.delegate.agent.name} finishes task with {formatted_output}'
-            )
-
-            # emit the delegate result observation
+            formatted_output = ', '.join(f'{k}: {v}' for k, v in delegate_outputs.items())
+            content = f'{self.delegate.agent.name} finishes task with {formatted_output}'
             obs = AgentDelegateObservation(outputs=delegate_outputs, content=content)
-            self.event_stream.add_event(obs, EventSource.AGENT)
+            
+            await self.set_agent_state_to(AgentState.RUNNING)
+            self.delegate = None
+            self.delegateAction = None
+            await self._on_event(obs)
             logger.info(f'[AgentController {self.id}] Added delegate observation for successful completion')
         else:
-            # delegate state is ERROR
-            # emit AgentDelegateObservation with error content
-            delegate_outputs = (
-                self.delegate.state.outputs if self.delegate.state else {}
-            )
-            content = (
-                f'{self.delegate.agent.name} encountered an error during execution.'
-            )
-            logger.info(f'[AgentController {self.id}] Delegate encountered an error: {content}')
-
-            # emit the delegate result observation
+            delegate_outputs = self.delegate.state.outputs if self.delegate.state else {}
+            content = f'{self.delegate.agent.name} encountered an error during execution.'
             obs = AgentDelegateObservation(outputs=delegate_outputs, content=content)
             self.event_stream.add_event(obs, EventSource.AGENT)
             logger.info(f'[AgentController {self.id}] Added delegate observation for error state')
 
-        # unset delegate so parent can resume normal handling
+        # reset delegate refs
         self.delegate = None
         self.delegateAction = None
         logger.info(f'[AgentController {self.id}] Delegate reference cleared, parent can resume')
@@ -854,6 +870,7 @@ class AgentController:
                     logger.error(f'[AgentController {self.id}] Agent returned None instead of an action')
                     raise LLMNoActionError('No action was returned')
                 logger.info(f'[AgentController {self.id}] Agent returned action: {type(action).__name__}')
+            
                 action._source = EventSource.AGENT  # type: ignore [attr-defined]
             except (
                 LLMMalformedActionError,

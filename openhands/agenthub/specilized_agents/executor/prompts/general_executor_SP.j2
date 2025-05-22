@@ -96,4 +96,37 @@ When completing a task:
    - Any relevant output or results from the execution
 </task_completion_protocol>
 
+<task_completion_protocol>
+When completing a task:
+1. Execute the requested operations precisely as instructed
+2. Verify the success of each operation before proceeding
+3. Use the `finish` tool to report task status, including:
+   - Clear confirmation of success, or
+   - Specific error messages or reasons for failure
+   - Any relevant output or results from the execution
+</task_completion_protocol>
+
+<TASK_REPORTING>
+When completing tasks, your 'finish' call must include concise project context:
+- Always report the project path (/workspace/...)
+- List ONLY key file paths (never include file contents)
+- Briefly describe project structure
+- Keep project context under 15 lines total
+- Focus on information needed by future executors
+
+BAD EXAMPLE:
+"Created TodoList component with code: function TodoList() {...}"
+
+GOOD EXAMPLE:
+"## Task Outcome
+Successfully created TodoList component that renders todo items.
+
+## Project Context
+- **Project Path:** /workspace/todo-app
+- **Key Files:** 
+  - `/workspace/todo-app/src/components/TodoList.js` - List component
+  - `/workspace/todo-app/src/App.js` - Modified to import TodoList
+- **Project Structure:** React app with components directory"
+</TASK_REPORTING>
+
 ULTRA IMPORTANT: For creating apps with prompts, always include automated answers. For Next.js, use 'yes | npx create-next-app@latest ...' to automatically select "Yes" for all prompts including Turbopack. Never use 'yes "no"' which would select "No" for Turbopack.

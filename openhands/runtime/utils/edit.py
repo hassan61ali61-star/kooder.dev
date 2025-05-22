@@ -2,8 +2,9 @@ import os
 import re
 import tempfile
 from abc import ABC, abstractmethod
+from typing import Any
 
-from openhands_aci.utils.diff import get_diff
+from openhands_aci.utils.diff import get_diff  # type: ignore
 
 from openhands.core.config import AppConfig
 from openhands.core.logger import openhands_logger as logger
@@ -52,12 +53,12 @@ IMPORTANT:
 """.strip()
 
 
-def _extract_code(string):
+def _extract_code(string: str) -> str | None:
     pattern = r'```(?:\w*\n)?(.*?)```'
     matches = re.findall(pattern, string, re.DOTALL)
     if not matches:
         return None
-    return matches[0]
+    return str(matches[0])
 
 
 def get_new_file_contents(
@@ -77,9 +78,7 @@ def get_new_file_contents(
         new_contents = _extract_code(resp['choices'][0]['message']['content'])
         if new_contents is not None:
             return new_contents
-        logger.info(f"Failed to extract code from LLM response. Retries left: {num_retries-1}")
         num_retries -= 1
-    logger.info("All retries exhausted when extracting code from LLM response")
     return None
 
 
@@ -104,7 +103,7 @@ class FileEditRuntimeMixin(FileEditRuntimeInterface):
     # This restricts the number of lines we can edit to avoid exceeding the token limit.
     MAX_LINES_TO_EDIT = 300
 
-    def __init__(self, enable_llm_editor: bool, *args, **kwargs):
+    def __init__(self, enable_llm_editor: bool, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.enable_llm_editor = enable_llm_editor
 
@@ -136,7 +135,6 @@ class FileEditRuntimeMixin(FileEditRuntimeInterface):
             or start > total_lines
             or (start > end and end != -1 and start != -1)
         ):
-            logger.info(f"Range validation failed: start={start}, end={end}, total_lines={total_lines}. Invalid start value.")
             return ErrorObservation(
                 f'Invalid range for editing: start={start}, end={end}, total lines={total_lines}. start must be >= 1 and <={total_lines} (total lines of the edited file), start <= end, or start == -1 (append to the end of the file).'
             )
@@ -145,7 +143,6 @@ class FileEditRuntimeMixin(FileEditRuntimeInterface):
             or end > total_lines
             or (end < start and start != -1 and end != -1)
         ):
-            logger.info(f"Range validation failed: start={start}, end={end}, total_lines={total_lines}. Invalid end value.")
             return ErrorObservation(
                 f'Invalid range for editing: start={start}, end={end}, total lines={total_lines}. end must be >= 1 and <= {total_lines} (total lines of the edited file), end >= start, or end == -1 (to edit till the end of the file).'
             )
@@ -182,7 +179,6 @@ class FileEditRuntimeMixin(FileEditRuntimeInterface):
             )
 
             if len(updated_lint_error) > 0:
-                logger.info(f"Linting failed for {filepath}. Found {len(updated_lint_error)} lint errors.")
                 _obs = FileEditObservation(
                     content=diff,
                     path=filepath,
@@ -215,7 +211,6 @@ class FileEditRuntimeMixin(FileEditRuntimeInterface):
             isinstance(obs, ErrorObservation)
             and 'File not found'.lower() in obs.content.lower()
         ):
-            logger.info(f"File not found: {action.path}. Creating a new file.")
             logger.debug(
                 f'Agent attempted to edit a file that does not exist. Creating the file. Error msg: {obs.content}'
             )
@@ -224,12 +219,11 @@ class FileEditRuntimeMixin(FileEditRuntimeInterface):
                 FileWriteAction(path=action.path, content=action.content.strip())
             )
             if isinstance(obs, ErrorObservation):
-                logger.info(f"Error when writing to new file {action.path}: {obs.content}")
                 return obs
             if not isinstance(obs, FileWriteObservation):
-                error_msg = f'Expected FileWriteObservation, got {type(obs)}: {str(obs)}'
-                logger.info(error_msg)
-                raise ValueError(error_msg)
+                raise ValueError(
+                    f'Expected FileWriteObservation, got {type(obs)}: {str(obs)}'
+                )
             return FileEditObservation(
                 content=get_diff('', action.content, action.path),
                 path=action.path,
@@ -238,9 +232,9 @@ class FileEditRuntimeMixin(FileEditRuntimeInterface):
                 new_content=action.content,
             )
         if not isinstance(obs, FileReadObservation):
-            error_msg = f'Expected FileReadObservation, got {type(obs)}: {str(obs)}'
-            logger.info(error_msg)
-            raise ValueError(error_msg)
+            raise ValueError(
+                f'Expected FileReadObservation, got {type(obs)}: {str(obs)}'
+            )
 
         original_file_content = obs.content
         old_file_lines = original_file_content.split('\n')
@@ -271,8 +265,6 @@ class FileEditRuntimeMixin(FileEditRuntimeInterface):
                     return error_obs
 
             obs = self.write(FileWriteAction(path=action.path, content=updated_content))
-            if isinstance(obs, ErrorObservation):
-                logger.info(f"Error when writing updated content to {action.path}: {obs.content}")
             return FileEditObservation(
                 content=diff,
                 path=action.path,
@@ -294,7 +286,6 @@ class FileEditRuntimeMixin(FileEditRuntimeInterface):
         # Get the range of lines to edit - reject if too long
         length_of_range = end_idx - start_idx
         if length_of_range > self.MAX_LINES_TO_EDIT + 1:
-            logger.info(f"Edit range too long: {length_of_range} lines from L{start_idx + 1} to L{end_idx}. Max allowed: {self.MAX_LINES_TO_EDIT}")
             error_msg = (
                 f'[Edit error: The range of lines to edit is too long.]\n'
                 f'[The maximum number of lines allowed to edit at once is {self.MAX_LINES_TO_EDIT}. '
@@ -311,10 +302,10 @@ class FileEditRuntimeMixin(FileEditRuntimeInterface):
                 'Here are some snippets that maybe relevant to the provided edit.\n'
             )
             for i, chunk in enumerate(topk_chunks):
-                error_msg += f'[begin relevant snippet {i+1}. Line range: L{chunk.line_range[0]}-L{chunk.line_range[1]}. Similarity: {chunk.normalized_lcs}]\n'
+                error_msg += f'[begin relevant snippet {i + 1}. Line range: L{chunk.line_range[0]}-L{chunk.line_range[1]}. Similarity: {chunk.normalized_lcs}]\n'
                 error_msg += f'[Browse around it via `open_file("{action.path}", {(chunk.line_range[0] + chunk.line_range[1]) // 2})`]\n'
                 error_msg += chunk.visualize() + '\n'
-                error_msg += f'[end relevant snippet {i+1}]\n'
+                error_msg += f'[end relevant snippet {i + 1}]\n'
                 error_msg += '-' * 40 + '\n'
 
             error_msg += 'Consider using `open_file` to explore around the relevant snippets if needed.\n'
@@ -328,7 +319,6 @@ class FileEditRuntimeMixin(FileEditRuntimeInterface):
             self.draft_editor_llm, content_to_edit, action.content
         )
         if _edited_content is None:
-            logger.info(f"Failed to get new file contents for {action.path}. LLM edit failed.")
             ret_err = ErrorObservation(
                 'Failed to get new file contents. '
                 'Please try to reduce the number of edits and try again.'
@@ -356,8 +346,6 @@ class FileEditRuntimeMixin(FileEditRuntimeInterface):
                 return error_obs
 
         obs = self.write(FileWriteAction(path=action.path, content=updated_content))
-        if isinstance(obs, ErrorObservation):
-            logger.info(f"Error when writing edited content to {action.path}: {obs.content}")
         ret_obs = FileEditObservation(
             content=diff,
             path=action.path,

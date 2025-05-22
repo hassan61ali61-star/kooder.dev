@@ -1,7 +1,7 @@
 from openhands.storage.files import FileStore
-from openhands.storage.google_cloud import GoogleCloudFileStore
-from openhands.storage.local import LocalFileStore
-from openhands.storage.memory import InMemoryFileStore
+# from openhands.storage.google_cloud import GoogleCloudFileStore
+# from openhands.storage.local import LocalFileStore
+# from openhands.storage.memory import InMemoryFileStore
 from openhands.storage.s3 import S3FileStore
 
 

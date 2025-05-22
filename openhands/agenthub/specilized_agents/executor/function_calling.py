@@ -107,7 +107,8 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
             # ================================================
             elif tool_call.function.name == FinishTool['function']['name']:
                 logger.info(f'End of the agent task, task status:- {arguments.get('task')}')
-                action = AgentFinishAction(outputs={'content': arguments.get('task')})
+                action = AgentFinishAction(outputs={'content': arguments.get('task')}, for_agent=True)
+                
             # ================================================
             # LLMBasedFileEditTool (LLM-based file editor, deprecated)
             # ================================================
@@ -125,6 +126,7 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                     content=arguments['content'],
                     start=arguments.get('start', 1),
                     end=arguments.get('end', -1),
+                    impl_source=FileEditSource.LLM_BASED_EDIT
                 )
             elif (
                 tool_call.function.name
@@ -190,7 +192,13 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                 wait_for_response=True,
             )
         )
-
+    # Add response id to actions
+    # This will ensure we can match both actions without tool calls (e.g. MessageAction)
+    # and actions with tool calls (e.g. CmdRunAction, IPythonRunCellAction, etc.)
+    # with the token usage data
+    for action in actions:
+        action.response_id = response.id
+        
     assert len(actions) >= 1
     return actions
 

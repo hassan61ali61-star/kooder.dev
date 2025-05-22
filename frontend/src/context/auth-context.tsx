@@ -7,10 +7,12 @@
 /* eslint-disable no-nested-ternary */
 /* eslint-disable @typescript-eslint/no-shadow */
 /* eslint-disable prettier/prettier */
-/* FILE STATUS: COMPLETE
+/* FILE STATUS: UPDATE
  * Path: frontend/src/context/auth-context.tsx
- * Action: REPLACE
- * Changes: [Implement client-side signIn, add githubProviderToken state, load/clear from localStorage]
+ * Action: UPDATE
+ * Changes: [Simplified useEffect for onAuthStateChange, ensuring isLoading is managed by the listener's first event]
+ *          [Corrected useCallback dependencies for signOut]
+ *          [Used functional state updates for githubProviderToken to avoid unnecessary dependencies]
  */
 import React, { createContext, useContext, useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import { Session, User, Provider } from '@supabase/supabase-js';
@@ -22,9 +24,8 @@ const GITHUB_TOKEN_STORAGE_KEY = 'github_provider_token_test'; // localStorage k
 interface AuthContextType {
   user: User | null;
   session: Session | null;
-  githubProviderToken: string | null; // Add state for the provider token
+  githubProviderToken: string | null;
   isLoading: boolean;
-  // Use supabase-js signInWithOAuth directly
   signIn: (provider: Provider, options?: { redirectTo?: string; scopes?: string }) => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -34,19 +35,17 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
-  const [githubProviderToken, setGithubProviderToken] = useState<string | null>(null); // State for token
-  const [isLoading, setIsLoading] = useState(true);
+  const [githubProviderToken, setGithubProviderToken] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true); // Start true, listener sets to false
   const isMounted = useRef(true);
 
-  // --- Load GitHub token from localStorage on initial mount ---
+  // Load GitHub token from localStorage on initial mount
   useEffect(() => {
     try {
       const storedToken = localStorage.getItem(GITHUB_TOKEN_STORAGE_KEY);
       if (storedToken) {
         // console.log("[AuthProvider] Loaded GitHub provider token from localStorage.");
         setGithubProviderToken(storedToken);
-      } else {
-        // console.log("[AuthProvider] No GitHub provider token found in localStorage.");
       }
     } catch (e) {
       // console.warn("[AuthProvider] Failed to access localStorage for GitHub token:", e);
@@ -55,107 +54,90 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     isMounted.current = true;
-    // console.log("[AuthProvider] Mounting & Initializing session check.");
-    setIsLoading(true); // Ensure loading is true at start of effect
+    // setIsLoading(true) here would cause a flicker if already true.
+    // Initial state of isLoading is true, so it's fine.
 
-    // Check session first
-    supabase.auth.getSession()
-      .then(({ data, error }) => {
-        if (!isMounted.current) return;
-        if (error) // console.error("[AuthProvider] Initial getSession Error:", error.message);
-
-        // console.log("[AuthProvider] Initial getSession:", data.session ? "Session found." : "No session.");
-        setSession(data.session);
-        setUser(data.session?.user ?? null);
-        if (data.session?.access_token) {
-          setAuthTokenHeader(data.session.access_token);
-        } else {
-          removeAuthTokenHeader();
-        }
-      })
-      .finally(() => {
-         // Set loading false after getSession completes, before listener runs
-         if (isMounted.current) {
-             // console.log("[AuthProvider] Initial getSession finished. Setting loading false.");
-             setIsLoading(false);
-         }
-      });
-
-    // Listener handles subsequent changes AND initial session from hash redirect
-    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, currentSession) => {
       if (!isMounted.current) return;
-      // console.log("[AuthProvider] onAuthStateChange Event:", event);
 
-      // Update session and user state
-      setSession(session);
-      setUser(session?.user ?? null);
+      // console.log(`[AuthProvider] onAuthStateChange Event: ${event}`, currentSession);
 
-      // Update Axios header
-      if (session?.access_token) {
-        setAuthTokenHeader(session.access_token);
+      setSession(currentSession);
+      setUser(currentSession?.user ?? null);
+
+      if (currentSession?.access_token) {
+        setAuthTokenHeader(currentSession.access_token);
         // console.log("[AuthProvider] Axios token header SET from onAuthStateChange.");
-         // *** Check for provider token ONLY on SIGNED_IN ***
-         // This assumes the callback component has ALREADY stored it
-         if (event === 'SIGNED_IN') {
-             // console.log("[AuthProvider] SIGNED_IN event: Checking localStorage for provider token.");
-             try {
-                 const storedToken = localStorage.getItem(GITHUB_TOKEN_STORAGE_KEY);
-                 if (storedToken) {
-                     // console.log("[AuthProvider] Found provider token in localStorage after SIGNED_IN.");
-                     setGithubProviderToken(storedToken);
-                 } else {
-                      // This might happen if the callback failed or user logs in via email etc.
-                      // console.warn("[AuthProvider] SIGNED_IN but no provider token found in localStorage. Clearing state.");
-                      // Ensure token state is cleared if user signs in via non-OAuth method
-                      if(githubProviderToken) setGithubProviderToken(null);
-                 }
-             } catch (e) {
-                 // console.warn("[AuthProvider] Failed to access localStorage post-SIGNED_IN:", e);
-             }
-         }
-      } else {
+
+        // Handle GitHub provider token based on session/event
+        // (Typically on SIGNED_IN or if session is present and token might be needed)
+        if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') {
+          try {
+            const storedToken = localStorage.getItem(GITHUB_TOKEN_STORAGE_KEY);
+            if (storedToken) {
+              // console.log("[AuthProvider] Found GitHub provider token in localStorage after relevant event.");
+              setGithubProviderToken(storedToken);
+            } else {
+              // If session active but no provider token, ensure it's cleared from state
+              setGithubProviderToken(prevToken => {
+                if (prevToken && !storedToken) {
+                  // console.warn("[AuthProvider] Clearing stale GitHub provider token from state.");
+                  return null;
+                }
+                return prevToken;
+              });
+            }
+          } catch (e) {
+            // console.warn("[AuthProvider] Failed to access localStorage for GitHub token:", e);
+          }
+        }
+      } else { // No session or access token
         removeAuthTokenHeader();
         // console.log("[AuthProvider] Axios token header REMOVED from onAuthStateChange.");
         // Clear provider token state if session disappears
-        if (githubProviderToken) {
-            // console.log("[AuthProvider] Session lost, clearing provider token state.");
-            setGithubProviderToken(null);
-             try { // Also clear from storage on session loss
-                  localStorage.removeItem(GITHUB_TOKEN_STORAGE_KEY);
-                  // console.log("[AuthProvider] Cleared provider token from localStorage.");
-             } catch(e) { 
-              // console.warn("Failed to clear token from storage", e); 
-              }
-        }
+        setGithubProviderToken(prevToken => {
+          if (prevToken) {
+            // console.log("[AuthProvider] Session lost, clearing GitHub provider token from state and localStorage.");
+            try {
+              localStorage.removeItem(GITHUB_TOKEN_STORAGE_KEY);
+            } catch (e) { /* console.warn("Failed to clear token from storage", e); */ }
+            return null;
+          }
+          return prevToken;
+        });
       }
 
-      // If initial loading was ongoing, listener marks it complete
-      if (isLoading) {
-           // console.log("[AuthProvider] First onAuthStateChange event received. Setting loading false.");
-           setIsLoading(false);
+      // This ensures isLoading becomes false once the *first* auth event is processed.
+      // Subsequent events (like token refresh) won't set it back to true here.
+      if (isLoading) { // Check against 'isLoading' captured in the closure
+        // console.log("[AuthProvider] Initial auth state processed by listener. Setting isLoading to false.");
+        setIsLoading(false);
       }
     });
 
+    // Supabase client's onAuthStateChange should fire with the initial session state.
+    // No need for an additional supabase.auth.getSession() call here as per Supabase docs.
+
     return () => {
       isMounted.current = false;
-      // console.log("[AuthProvider] Cleanup: Unsubscribing listener.");
-      authListener.subscription.unsubscribe();
+      // console.log("[AuthProvider] Cleanup: Unsubscribing auth listener.");
+      if (authListener && authListener.subscription) {
+        authListener.subscription.unsubscribe();
+      }
     };
-  }, []); // Remove isLoading dependency
+  }, []); // Empty dependency array: effect runs once on mount, cleans up on unmount.
 
-  // --- Client-Side signIn ---
   const signIn = useCallback(async (provider: Provider, options?: { redirectTo?: string; scopes?: string }): Promise<void> => {
     // console.log(`[AuthProvider] signIn called for provider: ${provider}`);
-    setIsLoading(true); // Indicate loading during redirect phase
+    setIsLoading(true);
 
-    // Define default scopes
     const defaultScopes: Record<string, string> = {
-        github: 'repo admin:repo_hook workflow read:user user:email',
-        gitlab: 'api read_user read_api read_repository write_repository'
+      github: 'repo admin:repo_hook workflow read:user user:email',
+      gitlab: 'api read_user read_api read_repository write_repository'
     };
 
-    // Determine the redirect URL (must match Supabase dashboard settings)
-    const redirectUrl = options?.redirectTo || `${window.location.origin}/auth/callback`; // Default callback path
+    // IMPORTANT: Ensure this redirectURL is whitelisted in your Supabase project's auth settings.
+    const redirectUrl = options?.redirectTo || `${window.location.origin}/auth/callback`;
     // console.log(`[AuthProvider] Using redirect URL: ${redirectUrl}`);
 
     try {
@@ -168,26 +150,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
       if (error) {
         // console.error(`[AuthProvider] Supabase signInWithOAuth error for ${provider}:`, error);
-        setIsLoading(false); // Stop loading on immediate error
+        setIsLoading(false);
         throw error;
       }
-      // Redirect is handled by Supabase/browser, loading state will resolve via listener
-      // console.log(`[AuthProvider] signInWithOAuth initiated for ${provider}. Waiting for redirect...`);
-      // No explicit return needed for Promise<void>
-    } catch(err) {
-        setIsLoading(false); // Ensure loading stops on unexpected error
-        // console.error("[AuthProvider] Unexpected error during signIn initiation:", err);
-        throw err; // Re-throw
+      // Browser handles redirect; isLoading resolves via listener after redirect.
+    } catch (err) {
+      setIsLoading(false);
+      // console.error("[AuthProvider] Unexpected error during signIn initiation:", err);
+      throw err;
     }
-  }, []); // No dependencies needed if using window.location.origin
+  }, [setIsLoading]); // setIsLoading is stable
 
-  // --- signOut ---
   const signOut = useCallback(async (): Promise<void> => {
     // console.log("[AuthProvider] signOut called.");
     setIsLoading(true);
     removeAuthTokenHeader();
-    // Clear stored provider token immediately on sign out attempt
-    setGithubProviderToken(null);
+    setGithubProviderToken(null); // Clear state
     try {
       localStorage.removeItem(GITHUB_TOKEN_STORAGE_KEY);
       // console.log("[AuthProvider] Cleared GitHub provider token from localStorage.");
@@ -198,32 +176,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
-      // console.log("[AuthProvider] signOut successful via Supabase.");
-      // State (user, session) cleared by listener
+      // State (user, session, isLoading) will be cleared/updated by the onAuthStateChange listener.
     } catch (error) {
       // console.error("[AuthProvider] Sign-out Error:", error);
-      // Don't reset loading here, listener will handle state change
-      throw error; // Re-throw error
-    } finally {
-        // Although listener handles state, ensure loading becomes false if listener doesn't fire
-        // Use a small delay to allow listener precedence
-        setTimeout(() => {
-            if (isMounted.current && isLoading) {
-                // console.log("[AuthProvider] Forcing loading=false after signOut timeout.");
-                setIsLoading(false);
-            }
-        }, 500);
+      // If listener fails, isLoading might remain true. Consider a failsafe if problems persist.
+      // For now, rely on listener.
+      setIsLoading(false); // Fallback if listener is slow or fails after signout error
+      throw error;
     }
-  }, [isLoading, githubProviderToken]); // Include isLoading and githubProviderToken
+  }, [setIsLoading, setGithubProviderToken]); // Stable setters
 
   const value = useMemo<AuthContextType>(() => ({
     user,
     session,
-    githubProviderToken, // Expose the token
+    githubProviderToken,
     isLoading,
     signIn,
     signOut
-  }), [user, session, githubProviderToken, isLoading, signIn, signOut]); // Add token to dependencies
+  }), [user, session, githubProviderToken, isLoading, signIn, signOut]);
 
   return (
     <AuthContext.Provider value={value}>

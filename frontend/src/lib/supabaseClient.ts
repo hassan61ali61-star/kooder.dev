@@ -1,7 +1,7 @@
-/* eslint-disable prettier/prettier */
-/* FILE STATUS: UPDATED WITH LOGGING FOR INIT CHECK
+/* FILE STATUS: UPDATE
  * Path: frontend/src/lib/supabaseClient.ts
- * Action: Added logs to verify Supabase client initialization
+ * Action: UPDATE
+ * Changes: [Added explicit auth options to createClient for clarity and robustness]
  */
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
@@ -16,11 +16,17 @@ if (!supabaseUrl || !supabaseAnonKey) {
 }
 
 // Create Supabase client
-export const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey);
+export const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey, {
+  auth: {
+    autoRefreshToken: true,
+    persistSession: true,
+    detectSessionInUrl: true, // Important for OAuth callbacks and session recovery
+  },
+});
 
 // Log client initialization status
 if (supabase) {
-  console.log('[Supabase Init] ✅ Supabase client initialized successfully.');
+  console.log('[Supabase Init] ✅ Supabase client initialized successfully with explicit auth options.');
 } else {
   console.error('[Supabase Init] ❌ Failed to initialize Supabase client.');
 }

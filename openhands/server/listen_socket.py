@@ -29,7 +29,7 @@ from openhands.server.shared import (
     get_supabase,
 )
 from openhands.storage.conversation.conversation_validator import (
-    ConversationValidatorImpl,
+    create_conversation_validator,
 )
 
 
@@ -82,7 +82,7 @@ async def connect(connection_id: str, environ):
         if not user_id:
             logger.debug("No user_id from params or headers, attempting to validate from cookies")
             cookies_str = environ.get('HTTP_COOKIE', '')
-            conversation_validator = ConversationValidatorImpl()
+            conversation_validator = create_conversation_validator()
             validated_user_id, _ = await conversation_validator.validate(
                 conversation_id, cookies_str
             )
@@ -134,6 +134,8 @@ async def connect(connection_id: str, environ):
         
         # Event replay logic
         agent_state_changed = None
+        if event_stream is None:
+            raise ConnectionRefusedError('Failed to join conversation')
         async_stream = AsyncEventStreamWrapper(event_stream, latest_event_id + 1)
         events_replayed = 0
         

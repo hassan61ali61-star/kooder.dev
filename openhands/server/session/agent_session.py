@@ -22,7 +22,7 @@ from openhands.runtime.base import Runtime
 from openhands.runtime.impl.remote.remote_runtime import RemoteRuntime
 from openhands.security import SecurityAnalyzer, options
 from openhands.storage.files import FileStore
-from openhands.utils.async_utils import call_sync_from_async
+from openhands.utils.async_utils import EXECUTOR, call_sync_from_async
 from openhands.utils.shutdown_listener import should_continue
 
 WAIT_TIME_BEFORE_CLOSE = 90
@@ -242,7 +242,7 @@ class AgentSession:
                     self.logger.error(f"Error closing {controller_name} controller: {e}")
         
         if self.runtime is not None:
-            self.runtime.close()
+            EXECUTOR.submit(self.runtime.close)
         
         if self.security_analyzer is not None:
             await self.security_analyzer.close()

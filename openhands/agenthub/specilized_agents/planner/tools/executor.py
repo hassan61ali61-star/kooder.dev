@@ -5,6 +5,7 @@ _PLANNER_FOR_EXECUTOR_DESCRIPTION = """Delegates a specific task to the appropri
 
 - Use 'General_Executor' for project setup, infrastructure, or basic operations.
 - Use 'FullStack_Executor' for frontend/backend implementation.
+- Use 'Frontend_Executor' for specialized frontend component development and UI implementation.
 """
 
 Planner_For_ExecutorTool = ChatCompletionToolParam(
@@ -17,13 +18,24 @@ Planner_For_ExecutorTool = ChatCompletionToolParam(
             'properties': {
                 'task': {
                     'type': 'string',
-                    'description': 'Comprehensive task information including: detailed description, expected outcomes, and any relevant context or background information. Format this as a single well-structured string with clear sections.',
+                    'description': (
+                        'Comprehensive task description including: detailed instructions AND project context.\n\n'
+                        'FORMAT:\n'
+                        '## Task Description\n'
+                        '[Detailed task instructions]\n\n'
+                        '## Project Context\n'
+                        '- **Project Path:** /workspace/path-to-project\n'
+                        '- **Key Files:** [Important file paths]\n'
+                        '- **Project Structure:** [Brief description]\n\n'
+                        'Note: Include project context from previous executor when available. For first tasks, omit project context section.'
+                    ),
                 },
                 'role': {
                     'type': 'string',
                     'description': 'The type of executor agent to delegate the task to.',
-                    'enum': ['General_Executor', 'FullStack_Executor'],
+                    'enum': ['General_Executor', 'FullStack_Executor', 'Frontend_Executor'],
                 },
+                # Other parameters remain unchanged
                 'task_type': {
                     'type': 'string',
                     'description': 'The technical domain or layer this task belongs to.',

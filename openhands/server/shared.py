@@ -39,7 +39,10 @@ llm2 = LLMConfig(
     model="gemini/gemini-2.5-pro-preview-05-06",
     api_key=SecretStr(os.environ.get("GOOGLE_API_KEY", "")),
 )
-
+sm_llm = LLMConfig(
+    model="gemini/gemini-2.0-flash-lite",
+    api_key=SecretStr(os.environ.get("GOOGLE_API_KEY", "")),
+)
 draft_editor = LLMConfig(
     model="gemini/gemini-2.5-flash-preview-04-17",
     api_key=SecretStr(os.environ.get("GOOGLE_API_KEY", "")),
@@ -48,6 +51,7 @@ draft_editor = LLMConfig(
 config.llms["llm1"] = llm1
 config.llms["llm2"] = llm2
 config.llms["draft_editor"] = draft_editor
+config.llms["sm_llm"] = sm_llm
 
 # Configure agent configs to use specific LLMs
 agent1_config = AgentConfig(llm_config="llm1")
