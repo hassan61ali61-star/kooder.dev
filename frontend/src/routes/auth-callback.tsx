@@ -2,123 +2,90 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 /* eslint-disable prettier/prettier */
 /* eslint-disable react/self-closing-comp */
-/* FILE STATUS: NEW
+/* FILE STATUS: UPDATE
  * Path: frontend/src/routes/auth-callback.tsx
- * Action: CREATE
+ * Action: UPDATE
+ * Changes: [Greatly simplified: relies on AuthProvider and Supabase SDK to handle hash.]
+ *          [Shows loading and redirects after a short delay, assuming session is established by then.]
  */
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
-import { LoadingSpinner } from '#/components/shared/loading-spinner'; // Adjust path if needed
-import { supabase } from '#/lib/supabaseClient'; // Adjust path if needed
-
-const GITHUB_TOKEN_STORAGE_KEY = 'github_provider_token_test';
+import { useNavigate } from 'react-router-dom';
+import { LoadingSpinner } from '#/components/shared/loading-spinner';
+import { useAuth } from '#/context/auth-context'; // Import useAuth
 
 const AuthCallback: React.FC = () => {
   const navigate = useNavigate();
-  const location = useLocation(); // Use location to get hash
+  const { isLoading: authIsLoading, session, githubProviderToken } = useAuth(); // Use auth context
+  const [message, setMessage] = useState<string>('Finalizing authentication...');
   const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string>('Processing authentication...');
-  const [retryCount, setRetryCount] = useState(0);
-  const maxRetries = 5; // Retry a few times in case hash isn't immediately available
 
   useEffect(() => {
-    const processAuth = () => {
-      setMessage(`Processing attempt ${retryCount + 1}...`);
-      console.log(`[AuthCallback] Attempt ${retryCount + 1} - Hash: ${location.hash}`);
+    console.log('[AuthCallback] Mounted. Waiting for authentication to complete...');
+    console.log(`[AuthCallback] Current auth state: isLoading=${authIsLoading}, session=${session ? 'exists' : 'null'}, providerToken=${githubProviderToken ? 'exists' : 'null'}`);
 
-      // Check for explicit error parameters from Supabase redirect
-      const searchParams = new URLSearchParams(location.search);
-      const errorParam = searchParams.get('error');
-      const errorDescParam = searchParams.get('error_description');
+    // The Supabase SDK's `detectSessionInUrl:true` and `AuthProvider`'s `onAuthStateChange`
+    // should handle processing the tokens from the URL hash automatically.
+    // We wait for the auth state to settle.
 
-      if (errorParam) {
-          console.error(`[AuthCallback] Error from Supabase redirect: ${errorParam} - ${errorDescParam}`);
-          setError(`Authentication failed: ${errorDescParam || errorParam}`);
-          setMessage("Authentication failed.");
-          // Redirect to login after showing error briefly
-          setTimeout(() => navigate('/login?error=callback_failed'), 3000);
-          return;
-      }
+    const timeoutDuration = 5000; // Max wait time: 5 seconds
+    let navigationTimer: NodeJS.Timeout | null = null;
 
-
-      // Parse the hash fragment
-      const hashParams = new URLSearchParams(location.hash.substring(1)); // Remove '#'
-      const providerToken = hashParams.get('provider_token');
-      const accessToken = hashParams.get('access_token'); // Supabase session token
-      const refreshToken = hashParams.get('refresh_token');
-      const errorHash = hashParams.get('error');
-      const errorDescHash = hashParams.get('error_description');
-
-      console.log(`[AuthCallback] Parsed Hash - provider_token: ${providerToken ? 'FOUND' : 'MISSING'}`);
-      console.log(`[AuthCallback] Parsed Hash - access_token: ${accessToken ? 'FOUND' : 'MISSING'}`);
-      console.log(`[AuthCallback] Parsed Hash - refresh_token: ${refreshToken ? 'FOUND' : 'MISSING'}`);
-
-       if (errorHash) {
-           console.error(`[AuthCallback] Error in hash: ${errorHash} - ${errorDescHash}`);
-           setError(`Authentication failed: ${errorDescHash || errorHash}`);
-           setMessage("Authentication failed.");
-           setTimeout(() => navigate('/login?error=callback_failed'), 3000);
-           return;
-       }
-
-      // We primarily need the provider_token for this test.
-      // The access/refresh tokens are handled by the Supabase SDK's onAuthStateChange listener.
-      if (providerToken) {
-        console.log('[AuthCallback] GitHub Provider Token FOUND in hash:', providerToken);
-        setMessage('Provider token found! Storing...');
-        try {
-          // Store the token in localStorage (FOR TEST ONLY)
-          localStorage.setItem(GITHUB_TOKEN_STORAGE_KEY, providerToken);
-          console.log('[AuthCallback] GitHub provider token stored in localStorage.');
-
-          // Also print to backend logs via a simple API call (optional test)
-          // fetch('/api/debug/log-token', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({token: providerToken}) });
-
-          setMessage('Authentication successful! Redirecting...');
-
-          // Redirect to the intended page or home
-          const redirectPath = sessionStorage.getItem('authRedirectPath') || '/';
-          sessionStorage.removeItem('authRedirectPath'); // Clean up
-          console.log(`[AuthCallback] Redirecting to: ${redirectPath}`);
-          // Use replace to avoid callback being in history
-          navigate(redirectPath, { replace: true });
-
-        } catch (e) {
-          console.error("[AuthCallback] Failed to store provider token:", e);
-          setError('Failed to store authentication details. Please try logging in again.');
-          setMessage("Storage error.");
-           setTimeout(() => navigate('/login?error=storage_failed'), 3000);
+    const checkAuthStateAndRedirect = () => {
+        // If auth is still loading after a delay, something might be slow or stuck.
+        // If session is established, we can redirect.
+        // Provider token check is secondary here, main session is key.
+        if (!authIsLoading) { // AuthProvider has finished its initial loading
+            if (session) {
+                console.log('[AuthCallback] Session established. Provider token status:', githubProviderToken ? 'Available' : 'Not available in AuthContext');
+                setMessage('Authentication successful! Redirecting...');
+                const redirectPath = sessionStorage.getItem('authRedirectPath') || '/';
+                sessionStorage.removeItem('authRedirectPath');
+                console.log(`[AuthCallback] Navigating to: ${redirectPath}`);
+                navigate(redirectPath, { replace: true });
+            } else {
+                console.error('[AuthCallback] Authentication process completed, but no session established.');
+                setError('Failed to establish a session. Please try logging in again.');
+                setMessage('Authentication failed.');
+                // Optional: Redirect to login after showing error
+                setTimeout(() => navigate('/login?error=session_not_established', { replace: true }), 3000);
+            }
+        } else {
+            // Auth is still loading, wait or timeout
+            console.log('[AuthCallback] Auth is still loading. Will check again or timeout.');
         }
-      } else if (accessToken) {
-           // If no provider token, but we have Supabase tokens, maybe it wasn't GitHub/GitLab?
-           // Or maybe the provider token isn't always included?
-           // The onAuthStateChange listener should handle session establishment anyway.
-           console.warn("[AuthCallback] Access token found, but NO provider token in hash. Session should establish via listener.");
-           setMessage("Processing session... Redirecting soon.");
-            const redirectPath = sessionStorage.getItem('authRedirectPath') || '/';
-            sessionStorage.removeItem('authRedirectPath');
-            console.log(`[AuthCallback] Redirecting (no provider token found) to: ${redirectPath}`);
-           // Give listener time to fire before redirecting
-           setTimeout(() => navigate(redirectPath, { replace: true }), 500);
-      }
-      else if (retryCount < maxRetries) {
-           // Hash might not be available immediately, retry after a short delay
-           console.warn(`[AuthCallback] No tokens found in hash on attempt ${retryCount + 1}. Retrying...`);
-           setMessage(`Processing... (Attempt ${retryCount + 2})`);
-           setTimeout(() => setRetryCount(retryCount + 1), 300); // Retry after 300ms
-      }
-      else {
-         // If no tokens found after retries
-         console.error('[AuthCallback] No provider token or access token found in hash after retries.');
-         setError('Authentication failed: Necessary details not found after redirect.');
-         setMessage("Authentication timed out or failed.");
-          setTimeout(() => navigate('/login?error=callback_timeout'), 3000);
-      }
     };
 
-    processAuth();
+    // Give AuthProvider some time to process the session from the URL
+    const initialDelayTimer = setTimeout(() => {
+        console.log('[AuthCallback] Initial delay over. Checking auth state.');
+        checkAuthStateAndRedirect(); // Check immediately after delay
 
-  }, [navigate, location.hash, retryCount]); // Re-run if hash changes or retryCount increments
+        // If still loading, set a longer timeout for navigation or error
+        if (authIsLoading && !session) {
+            setMessage('Still finalizing... this might take a moment.');
+            navigationTimer = setTimeout(() => {
+                console.warn('[AuthCallback] Timeout waiting for authentication. Current state:', { authIsLoading, session });
+                if (!session) { // If still no session after timeout
+                    setError('Authentication timed out. Please try logging in again.');
+                    setMessage('Authentication timed out.');
+                    setTimeout(() => navigate('/login?error=callback_timeout_long', { replace: true }), 3000);
+                } else { // Session established just in time
+                    checkAuthStateAndRedirect();
+                }
+            }, timeoutDuration - 500); // Subtract initial delay
+        }
+    }, 500); // Initial short delay (e.g., 500ms) for SDK to process hash
+
+    return () => {
+      clearTimeout(initialDelayTimer);
+      if (navigationTimer) {
+        clearTimeout(navigationTimer);
+      }
+      console.log('[AuthCallback] Unmounted.');
+    };
+  // Depend on authIsLoading, session, githubProviderToken to re-evaluate if they change.
+  // navigate is stable.
+  }, [authIsLoading, session, githubProviderToken, navigate]);
 
   return (
     <div className="flex flex-col items-center justify-center min-h-screen bg-black text-white">
