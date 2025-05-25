@@ -49,63 +49,63 @@ class InitSessionRequest(BaseModel):
 
 
 # Helper function for structured logging
-def log_structured(level: str, event_name: str, message: str, context: dict, 
-                  metrics: dict = None, error_info: dict = None, additional_context: dict = None) -> None:
-    """Create structured log entries following the logging framework.
+# def log_structured(level: str, event_name: str, message: str, context: dict, 
+#                   metrics: dict = None, error_info: dict = None, additional_context: dict = None) -> None:
+#     """Create structured log entries following the logging framework.
     
-    Args:
-        level: Log level (info, INFO, WARNING, ERROR, CRITICAL)
-        event_name: Name of the event being logged
-        message: Human-readable message
-        context: Base context dictionary with correlation_id, user_id, etc.
-        metrics: Optional performance metrics
-        error_info: Optional error details
-        additional_context: Optional additional context to merge with base context
-    """
-    # Create a copy of context to avoid modifying the original
-    context_copy = context.copy() if context else {}
+#     Args:
+#         level: Log level (info, INFO, WARNING, ERROR, CRITICAL)
+#         event_name: Name of the event being logged
+#         message: Human-readable message
+#         context: Base context dictionary with correlation_id, user_id, etc.
+#         metrics: Optional performance metrics
+#         error_info: Optional error details
+#         additional_context: Optional additional context to merge with base context
+#     """
+#     # Create a copy of context to avoid modifying the original
+#     context_copy = context.copy() if context else {}
     
-    # Merge additional context if provided
-    if additional_context:
-        context_copy.update(additional_context)
+#     # Merge additional context if provided
+#     if additional_context:
+#         context_copy.update(additional_context)
     
-    log_data = {
-        "event": event_name,
-        "message": message,
-        "context": context_copy
-    }
+#     log_data = {
+#         "event": event_name,
+#         "message": message,
+#         "context": context_copy
+#     }
     
-    # Add optional metrics
-    if metrics:
-        log_data["metrics"] = metrics
+#     # Add optional metrics
+#     if metrics:
+#         log_data["metrics"] = metrics
     
-    # Add error information if applicable
-    if error_info:
-        log_data["error"] = error_info
+#     # Add error information if applicable
+#     if error_info:
+#         log_data["error"] = error_info
     
-    # Add standard operational context
-    log_data["context"].update({
-        "component": "conversation_service",
-        "hostname": os.environ.get("HOSTNAME", "unknown"),
-        "environment": os.environ.get("DEPLOYMENT_ENV", "unknown"),
-        "process_id": os.getpid(),
-        "timestamp": datetime.now(timezone.utc).isoformat()
-    })
+#     # Add standard operational context
+#     log_data["context"].update({
+#         "component": "conversation_service",
+#         "hostname": os.environ.get("HOSTNAME", "unknown"),
+#         "environment": os.environ.get("DEPLOYMENT_ENV", "unknown"),
+#         "process_id": os.getpid(),
+#         "timestamp": datetime.now(timezone.utc).isoformat()
+#     })
     
-    # Convert to JSON string for extra field
-    log_extra = {"structured_data": json.dumps(log_data)}
+#     # Convert to JSON string for extra field
+#     log_extra = {"structured_data": json.dumps(log_data)}
     
-    # Log at the appropriate level
-    if level == "info":
-        logger.info(message, extra=log_extra)
-    elif level == "INFO":
-        logger.info(message, extra=log_extra)
-    elif level == "WARNING":
-        logger.warning(message, extra=log_extra)
-    elif level == "ERROR":
-        logger.error(message, extra=log_extra)
-    elif level == "CRITICAL":
-        logger.critical(message, extra=log_extra)
+#     # Log at the appropriate level
+#     if level == "info":
+#         logger.info(message, extra=log_extra)
+#     elif level == "INFO":
+#         logger.info(message, extra=log_extra)
+#     elif level == "WARNING":
+#         logger.warning(message, extra=log_extra)
+#     elif level == "ERROR":
+#         logger.error(message, extra=log_extra)
+#     elif level == "CRITICAL":
+#         logger.critical(message, extra=log_extra)
 
 
 async def _create_new_conversation(
@@ -133,12 +133,12 @@ async def _create_new_conversation(
     }
     
     # Start of conversation creation - comprehensive logging
-    log_structured(
-        "INFO", 
-        "conversation_creation_started", 
-        "Creating new conversation",
-        context
-    )
+    # log_structured(
+    #     "INFO", 
+    #     "conversation_creation_started", 
+    #     "Creating new conversation",
+    #     context
+    # )
     
     # Legacy logging for backward compatibility
     logger.info(
@@ -147,12 +147,12 @@ async def _create_new_conversation(
     )
     
     settings_time_start = time.time()
-    log_structured(
-        "INFO", 
-        "settings_load_started", 
-        "Loading user settings",
-        context
-    )
+    # log_structured(
+    #     "INFO", 
+    #     "settings_load_started", 
+    #     "Loading user settings",
+    #     context
+    # )
     
     try:
         # Load settings
@@ -160,13 +160,13 @@ async def _create_new_conversation(
         settings = await settings_store.load()
         
         settings_time_ms = round((time.time() - settings_time_start) * 1000)
-        log_structured(
-            "INFO", 
-            "settings_loaded", 
-            "User settings loaded successfully",
-            context,
-            metrics={"settings_load_time_ms": settings_time_ms}
-        )
+        # log_structured(
+        #     "INFO", 
+        #     "settings_loaded", 
+        #     "User settings loaded successfully",
+        #     context,
+        #     metrics={"settings_load_time_ms": settings_time_ms}
+        # )
 
         session_init_args: dict = {}
         if settings:
@@ -176,34 +176,34 @@ async def _create_new_conversation(
                 not settings.llm_api_key
                 or settings.llm_api_key.get_secret_value().isspace()
             ):
-                log_structured(
-                    "ERROR", 
-                    "llm_api_key_missing", 
-                    f"Missing API key for model {settings.llm_model}",
-                    context,
-                    error_info={
-                        "error_type": "LLMAuthenticationError",
-                        "model": settings.llm_model
-                    }
-                )
+                # log_structured(
+                #     "ERROR", 
+                #     "llm_api_key_missing", 
+                #     f"Missing API key for model {settings.llm_model}",
+                #     context,
+                #     error_info={
+                #         "error_type": "LLMAuthenticationError",
+                #         "model": settings.llm_model
+                #     }
+                # )
                 
                 # Legacy logging
                 logger.warn(f'Missing api key for model {settings.llm_model}')
                 raise LLMAuthenticationError(
                     'Error authenticating with the LLM provider. Please check your API key'
                 )
-        else:
-            log_structured(
-                "ERROR", 
-                "settings_not_found", 
-                "Settings not present, cannot start conversation",
-                context,
-                error_info={"error_type": "MissingSettingsError"}
-            )
+        # else:
+        #     log_structured(
+        #         "ERROR", 
+        #         "settings_not_found", 
+        #         "Settings not present, cannot start conversation",
+        #         context,
+        #         error_info={"error_type": "MissingSettingsError"}
+        #     )
             
             # Legacy logging
-            logger.warn('Settings not present, not starting conversation')
-            raise MissingSettingsError('Settings not found')
+            # logger.warn('Settings not present, not starting conversation')
+            # raise MissingSettingsError('Settings not found')
 
         # Continue with conversation initialization
         session_init_args['git_provider_tokens'] = git_provider_tokens
@@ -211,55 +211,55 @@ async def _create_new_conversation(
         session_init_args['selected_branch'] = selected_branch
         conversation_init_data = ConversationInitData(**session_init_args)
         
-        # Load conversation store
-        store_time_start = time.time()
-        log_structured(
-            "INFO", 
-            "conversation_store_loading", 
-            "Loading conversation store",
-            context
-        )
+        # # Load conversation store
+        # store_time_start = time.time()
+        # # log_structured(
+        # #     "INFO", 
+        # #     "conversation_store_loading", 
+        # #     "Loading conversation store",
+        # #     context
+        # # )
         
         conversation_store = await ConversationStoreImpl.get_instance(config, user_id)
         
-        store_time_ms = round((time.time() - store_time_start) * 1000)
-        log_structured(
-            "INFO", 
-            "conversation_store_loaded", 
-            "Conversation store loaded successfully",
-            context,
-            metrics={"store_load_time_ms": store_time_ms}
-        )
+        # store_time_ms = round((time.time() - store_time_start) * 1000)
+        # log_structured(
+        #     "INFO", 
+        #     "conversation_store_loaded", 
+        #     "Conversation store loaded successfully",
+        #     context,
+        #     metrics={"store_load_time_ms": store_time_ms}
+        # )
 
         # Generate unique conversation ID
-        id_generation_start = time.time()
+        # id_generation_start = time.time()
         conversation_id = uuid.uuid4().hex
-        collision_count = 0
+        # collision_count = 0
         
-        log_structured(
-            "info", 
-            "conversation_id_generated", 
-            f"Generated initial conversation ID: {conversation_id}",
-            context,
-            additional_context={"conversation_id": conversation_id}
-        )
+        # log_structured(
+        #     "info", 
+        #     "conversation_id_generated", 
+        #     f"Generated initial conversation ID: {conversation_id}",
+        #     context,
+        #     additional_context={"conversation_id": conversation_id}
+        # )
         
         while await conversation_store.exists(conversation_id):
-            collision_count += 1
-            log_structured(
-                "WARNING", 
-                "conversation_id_collision", 
-                f"Collision on conversation ID: {conversation_id}. Retrying...",
-                context,
-                additional_context={"conversation_id": conversation_id},
-                metrics={"collision_count": collision_count}
-            )
+            # collision_count += 1
+            # log_structured(
+            #     "WARNING", 
+            #     "conversation_id_collision", 
+            #     f"Collision on conversation ID: {conversation_id}. Retrying...",
+            #     context,
+            #     additional_context={"conversation_id": conversation_id},
+            #     metrics={"collision_count": collision_count}
+            # )
             
             # Legacy logging
             logger.warning(f'Collision on conversation ID: {conversation_id}. Retrying...')
             conversation_id = uuid.uuid4().hex
         
-        id_generation_time_ms = round((time.time() - id_generation_start) * 1000)
+        # id_generation_time_ms = round((time.time() - id_generation_start) * 1000)
         
         # Update context with conversation ID
         context["conversation_id"] = conversation_id
@@ -269,16 +269,16 @@ async def _create_new_conversation(
             f"CREATE | sid={conversation_id} user_id={user_id}"
         )
         
-        log_structured(
-            "INFO", 
-            "conversation_id_finalized", 
-            f"New conversation ID finalized: {conversation_id}",
-            context,
-            metrics={
-                "id_generation_time_ms": id_generation_time_ms,
-                "collision_count": collision_count
-            }
-        )
+        # log_structured(
+        #     "INFO", 
+        #     "conversation_id_finalized", 
+        #     f"New conversation ID finalized: {conversation_id}",
+        #     context,
+        #     metrics={
+        #         "id_generation_time_ms": id_generation_time_ms,
+        #         "collision_count": collision_count
+        #     }
+        # )
         
         # Legacy logging
         logger.info(
@@ -287,26 +287,26 @@ async def _create_new_conversation(
         )
 
         # Generate conversation title
-        title_start_time = time.time()
+        # title_start_time = time.time()
         conversation_title = get_default_conversation_title(conversation_id)
-        title_time_ms = round((time.time() - title_start_time) * 1000)
+        # title_time_ms = round((time.time() - title_start_time) * 1000)
         
-        log_structured(
-            "INFO", 
-            "conversation_title_generated", 
-            f"Generated default conversation title: {conversation_title}",
-            context,
-            metrics={"title_generation_time_ms": title_time_ms}
-        )
+        # log_structured(
+        #     "INFO", 
+        #     "conversation_title_generated", 
+        #     f"Generated default conversation title: {conversation_title}",
+        #     context,
+        #     metrics={"title_generation_time_ms": title_time_ms}
+        # )
 
         # Save metadata
-        metadata_start_time = time.time()
-        log_structured(
-            "INFO", 
-            "metadata_saving", 
-            f"Saving metadata for conversation {conversation_id}",
-            context
-        )
+        # metadata_start_time = time.time()
+        # log_structured(
+        #     "INFO", 
+        #     "metadata_saving", 
+        #     f"Saving metadata for conversation {conversation_id}",
+        #     context
+        # )
         
         # Legacy logging
         logger.info(f'Saving metadata for conversation {conversation_id}')
@@ -321,23 +321,23 @@ async def _create_new_conversation(
         
         await conversation_store.save_metadata(metadata)
         
-        metadata_time_ms = round((time.time() - metadata_start_time) * 1000)
-        log_structured(
-            "INFO", 
-            "metadata_saved", 
-            f"Successfully saved metadata for conversation {conversation_id}",
-            context,
-            metrics={"metadata_save_time_ms": metadata_time_ms}
-        )
+        # metadata_time_ms = round((time.time() - metadata_start_time) * 1000)
+        # log_structured(
+        #     "INFO", 
+        #     "metadata_saved", 
+        #     f"Successfully saved metadata for conversation {conversation_id}",
+        #     context,
+        #     metrics={"metadata_save_time_ms": metadata_time_ms}
+        # )
 
         # Start agent loop
-        agent_start_time = time.time()
-        log_structured(
-            "INFO", 
-            "agent_loop_starting", 
-            f"Starting agent loop for conversation {conversation_id}",
-            context
-        )
+        # agent_start_time = time.time()
+        # log_structured(
+        #     "INFO", 
+        #     "agent_loop_starting", 
+        #     f"Starting agent loop for conversation {conversation_id}",
+        #     context
+        # )
         
         # Legacy logging
         logger.info(
@@ -358,16 +358,16 @@ async def _create_new_conversation(
                 image_urls=image_urls or [],
             )
             
-            log_structured(
-                "INFO", 
-                "initial_message_created", 
-                "Created initial message action for conversation",
-                context,
-                additional_context={
-                    "has_text": bool(user_msg),
-                    "image_count": len(image_urls or [])
-                }
-            )
+            # log_structured(
+            #     "INFO", 
+            #     "initial_message_created", 
+            #     "Created initial message action for conversation",
+            #     context,
+            #     additional_context={
+            #         "has_text": bool(user_msg),
+            #         "image_count": len(image_urls or [])
+            #     }
+            # )
             
         # Start agent loop with optional initial message
         await conversation_manager.maybe_start_agent_loop(
@@ -377,19 +377,19 @@ async def _create_new_conversation(
             initial_user_msg=initial_message_action,
         )
         
-        agent_time_ms = round((time.time() - agent_start_time) * 1000)
-        total_time_ms = round((time.time() - start_time) * 1000)
+        # agent_time_ms = round((time.time() - agent_start_time) * 1000)
+        # total_time_ms = round((time.time() - start_time) * 1000)
         
-        log_structured(
-            "INFO", 
-            "conversation_created", 
-            f"Successfully created and initialized conversation {conversation_id}",
-            context,
-            metrics={
-                "agent_loop_start_time_ms": agent_time_ms,
-                "total_creation_time_ms": total_time_ms
-            }
-        )
+        # log_structured(
+        #     "INFO", 
+        #     "conversation_created", 
+        #     f"Successfully created and initialized conversation {conversation_id}",
+        #     context,
+        #     metrics={
+        #         "agent_loop_start_time_ms": agent_time_ms,
+        #         "total_creation_time_ms": total_time_ms
+        #     }
+        # )
         
         # Legacy logging
         logger.info(f'Finished initializing conversation {conversation_id}')
@@ -407,14 +407,14 @@ async def _create_new_conversation(
             "traceback": traceback.format_exc()
         }
         
-        log_structured(
-            "ERROR", 
-            "conversation_creation_failed", 
-            f"Unexpected error creating conversation: {e}",
-            context,
-            error_info=error_details,
-            metrics={"time_at_error_ms": error_time_ms}
-        )
+        # log_structured(
+        #     "ERROR", 
+        #     "conversation_creation_failed", 
+        #     f"Unexpected error creating conversation: {e}",
+        #     context,
+        #     error_info=error_details,
+        #     metrics={"time_at_error_ms": error_time_ms}
+        # )
         raise
 
 
@@ -439,12 +439,12 @@ async def new_conversation(request: Request, data: InitSessionRequest):
         "has_images": bool(data.image_urls and len(data.image_urls) > 0)
     }
     
-    log_structured(
-        "INFO", 
-        "api_new_conversation_request", 
-        "Received request to initialize new conversation",
-        context
-    )
+    # log_structured(
+    #     "INFO", 
+    #     "api_new_conversation_request", 
+    #     "Received request to initialize new conversation",
+    #     context
+    # )
     
     # Legacy logging
     logger.info('Initializing new conversation')
@@ -468,15 +468,15 @@ async def new_conversation(request: Request, data: InitSessionRequest):
         
         # Update context with conversation ID
         context["conversation_id"] = conversation_id
-        total_time_ms = round((time.time() - start_time) * 1000)
+        # total_time_ms = round((time.time() - start_time) * 1000)
         
-        log_structured(
-            "INFO", 
-            "api_new_conversation_success", 
-            f"Successfully created new conversation {conversation_id}",
-            context,
-            metrics={"total_api_time_ms": total_time_ms}
-        )
+        # log_structured(
+        #     "INFO", 
+        #     "api_new_conversation_success", 
+        #     f"Successfully created new conversation {conversation_id}",
+        #     context,
+        #     metrics={"total_api_time_ms": total_time_ms}
+        # )
 
         return JSONResponse(
             content={'status': 'ok', 'conversation_id': conversation_id}
@@ -488,14 +488,14 @@ async def new_conversation(request: Request, data: InitSessionRequest):
             "error_message": str(e)
         }
         
-        log_structured(
-            "ERROR", 
-            "api_new_conversation_settings_error", 
-            f"Settings error when creating conversation: {e}",
-            context,
-            error_info=error_details,
-            metrics={"time_at_error_ms": error_time_ms}
-        )
+        # log_structured(
+        #     "ERROR", 
+        #     "api_new_conversation_settings_error", 
+        #     f"Settings error when creating conversation: {e}",
+        #     context,
+        #     error_info=error_details,
+        #     metrics={"time_at_error_ms": error_time_ms}
+        # )
         
         return JSONResponse(
             content={
@@ -513,14 +513,14 @@ async def new_conversation(request: Request, data: InitSessionRequest):
             "error_message": str(e)
         }
         
-        log_structured(
-            "ERROR", 
-            "api_new_conversation_llm_auth_error", 
-            f"LLM authentication error when creating conversation: {e}",
-            context,
-            error_info=error_details,
-            metrics={"time_at_error_ms": error_time_ms}
-        )
+        # log_structured(
+        #     "ERROR", 
+        #     "api_new_conversation_llm_auth_error", 
+        #     f"LLM authentication error when creating conversation: {e}",
+        #     context,
+        #     error_info=error_details,
+        #     metrics={"time_at_error_ms": error_time_ms}
+        # )
         
         return JSONResponse(
             content={
@@ -538,14 +538,14 @@ async def new_conversation(request: Request, data: InitSessionRequest):
             "traceback": traceback.format_exc()
         }
         
-        log_structured(
-            "ERROR", 
-            "api_new_conversation_unexpected_error", 
-            f"Unexpected error during conversation creation: {e}",
-            context,
-            error_info=error_details,
-            metrics={"time_at_error_ms": error_time_ms}
-        )
+        # log_structured(
+        #     "ERROR", 
+        #     "api_new_conversation_unexpected_error", 
+        #     f"Unexpected error during conversation creation: {e}",
+        #     context,
+        #     error_info=error_details,
+        #     metrics={"time_at_error_ms": error_time_ms}
+        # )
         
         return JSONResponse(
             content={

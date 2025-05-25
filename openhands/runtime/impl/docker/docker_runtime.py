@@ -124,7 +124,7 @@ class DockerRuntime(ActionExecutionClient):
         return self.api_url
 
     async def connect(self):
-        self.send_status_message('STATUS$STARTING_RUNTIME')
+        # self.send_status_message('STATUS$STARTING_RUNTIME')
         try:
             await call_sync_from_async(self._attach_to_container)
         except docker.errors.NotFound as e:
@@ -139,7 +139,7 @@ class DockerRuntime(ActionExecutionClient):
                     raise ValueError(
                         'Neither runtime container image nor base container image is set'
                     )
-                self.send_status_message('STATUS$STARTING_CONTAINER')
+                # self.send_status_message('STATUS$STARTING_CONTAINER')
                 self.runtime_container_image = build_runtime_image(
                     self.base_container_image,
                     self.runtime_builder,
@@ -153,32 +153,32 @@ class DockerRuntime(ActionExecutionClient):
                 'info', f'Starting runtime with image: {self.runtime_container_image}'
             )
             await call_sync_from_async(self._init_container)
-            self.log(
-                'info',
-                f'Container started: {self.container_name}. VSCode URL: {self.vscode_url}',
-            )
+            # self.log(
+            #     'info',
+            #     f'Container started: {self.container_name}. VSCode URL: {self.vscode_url}',
+            # )
 
-        if DEBUG_RUNTIME:
-            self.log_streamer = LogStreamer(self.container, self.log)
-        else:
-            self.log_streamer = None
+        # if DEBUG_RUNTIME:
+        #     self.log_streamer = LogStreamer(self.container, self.log)
+        # else:
+        #     self.log_streamer = None
 
-        if not self.attach_to_existing:
-            self.log('info', f'Waiting for client to become ready at {self.api_url}...')
-            self.send_status_message('STATUS$WAITING_FOR_CLIENT')
+        # if not self.attach_to_existing:
+        #     self.log('info', f'Waiting for client to become ready at {self.api_url}...')
+        #     self.send_status_message('STATUS$WAITING_FOR_CLIENT')
 
         await call_sync_from_async(self._wait_until_alive)
 
-        if not self.attach_to_existing:
-            self.log('info', 'Runtime is ready.')
+        # if not self.attach_to_existing:
+        #     self.log('info', 'Runtime is ready.')
 
         if not self.attach_to_existing:
             await call_sync_from_async(self.setup_initial_env)
 
-        self.log(
-            'debug',
-            f'Container initialized with plugins: {[plugin.name for plugin in self.plugins]}. VSCode URL: {self.vscode_url}',
-        )
+        # self.log(
+        #     'debug',
+        #     f'Container initialized with plugins: {[plugin.name for plugin in self.plugins]}. VSCode URL: {self.vscode_url}',
+        # )
         if not self.attach_to_existing:
             self.send_status_message(' ')
         self._runtime_initialized = True
@@ -195,7 +195,7 @@ class DockerRuntime(ActionExecutionClient):
             raise ex
 
     def _init_container(self):
-        self.log('debug', 'Preparing to start container...')
+        # self.log('debug', 'Preparing to start container...')
         self.send_status_message('STATUS$PREPARING_CONTAINER')
         self._host_port = self._find_available_port(EXECUTION_SERVER_PORT_RANGE)
         self._container_port = self._host_port
@@ -265,37 +265,22 @@ class DockerRuntime(ActionExecutionClient):
             # Verify the directory was created and is accessible
             if not os.path.exists(user_workspace_path):
                 raise RuntimeError(f"Failed to create workspace directory: {user_workspace_path}")
-            
-                
-            self.log('info', f'User workspace created/verified: {user_workspace_path}')
-            
+                        
         except Exception as e:
             self.log('error', f'Failed to create user workspace: {e}')
             # Fallback to base workspace if user-specific creation fails
             user_workspace_path = self.config.workspace_mount_path
             self.log('warning', f'Falling back to base workspace: {user_workspace_path}')
         
-        if (
-            self.config.workspace_mount_path is not None
-            and self.config.workspace_mount_path_in_sandbox is not None
-        ):
-            # Use user-specific workspace path
-            volumes = {
-                user_workspace_path: {
-                    'bind': self.config.workspace_mount_path_in_sandbox,
-                    'mode': 'rw',
-                }
+
+        # Use user-specific workspace path
+        volumes = {
+            user_workspace_path: {
+                'bind': self.config.workspace_mount_path_in_sandbox,
+                'mode': 'rw',
             }
-            logger.debug(f'Mount dir: {user_workspace_path}')
-        else:
-            logger.debug(
-                'Mount dir is not set, will not mount the workspace directory to the container'
-            )
-            volumes = None
-        self.log(
-            'debug',
-            f'Sandbox workspace: {self.config.workspace_mount_path_in_sandbox}',
-        )
+        }
+
 
         command = get_action_execution_server_startup_command(
             server_port=self._container_port,

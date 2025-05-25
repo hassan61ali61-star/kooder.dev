@@ -25,10 +25,6 @@ app = APIRouter(prefix='/api/billing')
 # Constants
 MINIMUM_AMOUNT = 10
 MAXIMUM_AMOUNT = 25000
-# STRIPE_SUCCESS_URL = os.environ.get('STRIPE_SUCCESS_URL', 'http://localhost:3000/settings/billing?checkout=success')
-# STRIPE_CANCEL_URL = os.environ.get('STRIPE_CANCEL_URL', 'http://localhost:3000/settings/billing?checkout=cancel')
-# STRIPE_SETUP_SUCCESS_URL = os.environ.get('STRIPE_SETUP_SUCCESS_URL', 'http://localhost:3000')
-# STRIPE_SETUP_CANCEL_URL = os.environ.get('STRIPE_SETUP_CANCEL_URL', 'http://localhost:3000')
 
 STRIPE_SUCCESS_URL= 'https://kooder.dev/settings/billing?checkout=success'
 STRIPE_CANCEL_URL= 'https://kooder.dev/settings/billing?checkout=cancel'

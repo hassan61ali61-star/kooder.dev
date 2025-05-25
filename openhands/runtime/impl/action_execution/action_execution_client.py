@@ -67,7 +67,7 @@ class ActionExecutionClient(Runtime):
         plugins: list[PluginRequirement] | None = None,
         env_vars: dict[str, str] | None = None,
         status_callback: Any | None = None,
-         attach_to_existing: bool = False,
+        attach_to_existing: bool = False,
         headless_mode: bool = True,
         git_provider_tokens: PROVIDER_TOKEN_TYPE | None = None,
         ):

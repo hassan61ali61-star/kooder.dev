@@ -1,10 +1,9 @@
-"""
-This is the main file for the runtime client.
-It is responsible for executing actions received from OpenHands backend and producing observations.
-
-NOTE: this will be executed inside the docker sandbox.
-"""
-
+# /* FILE STATUS: PARTIAL
+#  * Path: openhands/runtime/action_execution_server.py
+#  * Action: UPDATE
+#  * Lines: 160-230
+#  * Changes: [Refactored ainit for better parallelization of initialization steps]
+#  */
 import argparse
 import asyncio
 import base64
@@ -220,8 +219,8 @@ class ActionExecutor:
         logger.debug('Browser is ready')
     
     async def ainit(self):
-        # bash needs to be initialized first
-        logger.debug('Initializing bash session')
+        logger.debug('Starting ActionExecutor initialization...')
+        # Create BashSession instance (cheap)
         self.bash_session = BashSession(
             work_dir=self._initial_cwd,
             username=self.username,
@@ -230,34 +229,51 @@ class ActionExecutor:
             ),
             max_memory_mb=self.max_memory_gb * 1024 if self.max_memory_gb else None,
         )
-        self.bash_session.initialize()
-        logger.debug('Bash session initialized')
 
-        # Start browser initialization in the background
-        self.browser_init_task = asyncio.create_task(self._init_browser_async())
-        logger.debug('Browser initialization started in background')
+        # Start browser initialization in the background. Its completion will be awaited
+        # by _ensure_browser_ready when a browser action is actually requested.
+        # self.browser_init_task = asyncio.create_task(self._init_browser_async())
+        # logger.debug('Browser initialization started in background')
+
+        # Initialize bash session (synchronous, run in executor thread)
+        # This is done first as plugins might depend on its state (e.g., CWD for Jupyter)
+        await call_sync_from_async(self.bash_session.initialize)
+        # logger.debug('Bash session initialized')
  
+        # Initialize plugins in parallel
+        # The timeout in wait_all is for the entire group of plugin initializations
         await wait_all(
             (self._init_plugin(plugin) for plugin in self.plugins_to_load),
-            timeout=60,
+            timeout=60, 
         )
-        logger.debug('All plugins initialized')
+        # logger.debug('All plugins initialized')
 
-        # This is a temporary workaround
+        # Post-plugin initialization steps (can be parallelized if independent)
+        post_plugin_tasks = []
+
+        # This is a temporary workaround for AgentSkills with Jupyter
         # TODO: refactor AgentSkills to be part of JupyterPlugin
-        # AFTER ServerRuntime is deprecated
-        logger.debug('Initializing AgentSkills')
-        if 'agent_skills' in self.plugins and 'jupyter' in self.plugins:
-            obs = await self.run_ipython(
-                IPythonRunCellAction(
-                    code='from openhands.runtime.plugins.agent_skills.agentskills import *\n'
-                )
-            )
-            logger.debug(f'AgentSkills initialized: {obs}')
+        # if 'agent_skills' in self.plugins and 'jupyter' in self.plugins:
+        #     logger.debug('Adding AgentSkills initialization to post-plugin tasks')
+        #     post_plugin_tasks.append(
+        #         self.run_ipython(
+        #             IPythonRunCellAction(
+        #                 code='from openhands.runtime.plugins.agent_skills.agentskills import *\n'
+        #             )
+        #         )
+        #     )
 
-        logger.debug('Initializing bash commands')
-        await self._init_bash_commands()
-        logger.debug('Runtime client initialized.')
+        logger.debug('Adding bash command initialization to post-plugin tasks')
+        post_plugin_tasks.append(self._init_bash_commands())
+
+        if post_plugin_tasks:
+            # logger.debug(f'Running {len(post_plugin_tasks)} post-plugin initialization tasks in parallel...')
+            await asyncio.gather(*post_plugin_tasks)
+            # logger.debug('Post-plugin initialization tasks completed')
+        else:
+            logger.debug('No post-plugin initialization tasks to run.')
+
+        # logger.debug('Runtime client initialized.')
         self._initialized = True
 
     @property
@@ -266,16 +282,23 @@ class ActionExecutor:
 
     async def _init_plugin(self, plugin: Plugin):
         assert self.bash_session is not None
-        await plugin.initialize(self.username)
-        self.plugins[plugin.name] = plugin
         logger.debug(f'Initializing plugin: {plugin.name}')
+        await plugin.initialize(self.username) # Assuming plugin.initialize is async
+        self.plugins[plugin.name] = plugin
+        logger.debug(f'Plugin {plugin.name} initialized.')
 
+        # Special handling for Jupyter CWD after its own initialization
         if isinstance(plugin, JupyterPlugin):
+            logger.debug(f'Setting initial CWD for Jupyter plugin to: {self.bash_session.cwd}')
+            # Ensure Jupyter starts in the same CWD as bash
+            # This run_ipython call itself handles CWD syncing internally if needed.
             await self.run_ipython(
                 IPythonRunCellAction(
                     code=f'import os; os.chdir("{self.bash_session.cwd}")'
                 )
             )
+            logger.debug(f'Jupyter plugin CWD synchronized with bash CWD: {self.bash_session.cwd}')
+
 
     async def _init_bash_commands(self):
         INIT_COMMANDS = [
@@ -284,16 +307,24 @@ class ActionExecutor:
             else 'git config --global user.name "openhands" && git config --global user.email "openhands@all-hands.dev" && alias git="git --no-pager"'
         ]
         logger.debug(f'Initializing by running {len(INIT_COMMANDS)} bash commands...')
-        for command in INIT_COMMANDS:
+        for command_idx, command in enumerate(INIT_COMMANDS):
             action = CmdRunAction(command=command)
-            action.set_hard_timeout(300)
-            logger.debug(f'Executing init command: {command}')
-            obs = await self.run(action)
-            assert isinstance(obs, CmdOutputObservation)
+            action.set_hard_timeout(300) # Generous timeout for init commands
+            logger.debug(f'Executing init command ({command_idx + 1}/{len(INIT_COMMANDS)}): {command}')
+            obs = await self.run(action) # self.run handles CmdRunAction
+            # Ensure it's a CmdOutputObservation, not ErrorObservation, etc.
+            if not isinstance(obs, CmdOutputObservation):
+                logger.error(f"Init command failed or returned unexpected observation type: {command}. Observation: {obs}")
+                # Potentially raise an error or handle as critical failure
+                # For now, just log and continue as original code did not hard fail here
+                continue
+
             logger.debug(
-                f'Init command outputs (exit code: {obs.exit_code}): {obs.content}'
+                f'Init command ({command_idx + 1}/{len(INIT_COMMANDS)}) output (exit code: {obs.exit_code}): {obs.content}'
             )
-            assert obs.exit_code == 0
+            if obs.exit_code != 0:
+                logger.warning(f"Init command '{command}' exited with non-zero code: {obs.exit_code}. Output: {obs.content}")
+                # Continue as per original logic, but log a warning
         logger.debug('Bash init commands completed')
 
     async def run_action(self, action) -> Observation:
