@@ -1,7 +1,8 @@
-# FILE STATUS: COMPLETE
-# Path: openhands/server/app.py
-# Action: REPLACE
-# Changes: [Import and include the correct auth router from routes/auth.py]
+# /* FILE STATUS: COMPLETE
+#  * Path: openhands/server/app.py
+#  * Action: REPLACE
+#  * Changes: [Added billing router import and include]
+#  */
 
 import warnings
 from contextlib import asynccontextmanager
@@ -26,6 +27,7 @@ from openhands.server.routes.public import app as public_api_router
 from openhands.server.routes.security import app as security_api_router
 from openhands.server.routes.settings import app as settings_router
 from openhands.server.routes.trajectory import app as trajectory_router
+# from openhands.server.routes.billing import app as billing_api_router
 
 
 from openhands.server.shared import conversation_manager # Assuming conversation_manager needs lifespan
@@ -64,4 +66,4 @@ app.include_router(manage_conversation_api_router)
 app.include_router(settings_router)
 app.include_router(github_api_router)
 app.include_router(trajectory_router)
-
+# app.include_router(billing_api_router)

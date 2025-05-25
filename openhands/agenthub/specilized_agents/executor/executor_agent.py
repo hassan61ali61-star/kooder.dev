@@ -33,7 +33,7 @@ class ExecutorAgent(Agent):
         # AgentSkillsRequirement provides a lot of Python functions,
         # and it needs to be initialized before Jupyter for Jupyter to use those functions.
         AgentSkillsRequirement(),
-        JupyterRequirement(),
+        # JupyterRequirement(),
     ]
     
     def __init__(

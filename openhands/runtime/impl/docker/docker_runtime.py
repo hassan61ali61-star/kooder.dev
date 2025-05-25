@@ -253,19 +253,40 @@ class DockerRuntime(ActionExecutionClient):
         # also update with runtime_startup_env_vars
         environment.update(self.config.sandbox.runtime_startup_env_vars)
 
-        self.log('debug', f'Workspace Base: {self.config.workspace_base}')
+        # Create user-specific workspace path
+        import os
+        user_workspace_path = f"/opt/workspace_base/{self.user_id}/{self.sid}"
+        
+        # Ensure the directory exists with proper error handling
+        try:
+            # Create all parent directories as well
+            os.makedirs(user_workspace_path, exist_ok=True)
+            
+            # Verify the directory was created and is accessible
+            if not os.path.exists(user_workspace_path):
+                raise RuntimeError(f"Failed to create workspace directory: {user_workspace_path}")
+            
+                
+            self.log('info', f'User workspace created/verified: {user_workspace_path}')
+            
+        except Exception as e:
+            self.log('error', f'Failed to create user workspace: {e}')
+            # Fallback to base workspace if user-specific creation fails
+            user_workspace_path = self.config.workspace_mount_path
+            self.log('warning', f'Falling back to base workspace: {user_workspace_path}')
+        
         if (
             self.config.workspace_mount_path is not None
             and self.config.workspace_mount_path_in_sandbox is not None
         ):
-            # e.g. result would be: {"/home/user/openhands/workspace": {'bind': "/workspace", 'mode': 'rw'}}
+            # Use user-specific workspace path
             volumes = {
-                self.config.workspace_mount_path: {
+                user_workspace_path: {
                     'bind': self.config.workspace_mount_path_in_sandbox,
                     'mode': 'rw',
                 }
             }
-            logger.debug(f'Mount dir: {self.config.workspace_mount_path}')
+            logger.debug(f'Mount dir: {user_workspace_path}')
         else:
             logger.debug(
                 'Mount dir is not set, will not mount the workspace directory to the container'

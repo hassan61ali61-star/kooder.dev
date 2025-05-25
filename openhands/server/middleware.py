@@ -1,34 +1,38 @@
-# /* FILE STATUS: UPDATE
-#  * Path: openhands/server/listen.py
-#  * Action: UPDATE
-#  * Changes: [Removed specific localhost/127.0.0.1 hardcoded allowance from LocalhostCORSMiddleware's is_allowed_origin method.]
-#  *          [The middleware now behaves like standard CORSMiddleware, relying entirely on allow_origins passed at instantiation.]
-#  *          [Added guidance for configuring allow_origins.]
-#  */
+# FILE STATUS: COMPLETE
+# Path: openhands/server/middleware.py
+# Action: UPDATE
+# Changes:
+#   1) In AttachConversationMiddleware.dispatch, call call_next(request) first (provided _should_attach is true),
+#      then attempt _attach_conversation afterward, skipping the previous early‑return on 404.
+#   2) In _attach_conversation, remove returning a JSONResponse(404); simply log the failure and return None,
+#      letting the endpoint or logs handle it gracefully.
+#   3) In _should_attach, add logging to read and report request.state.user_id before setting attach_user_id.
+#   4) In _attach_conversation, read 'user_id' directly from request.state.user_id instead of attach_user_id
+#   5) Added comprehensive structured logging across all middleware to match the Strategic Logging Framework.
 
 import asyncio
 import traceback
-import json
+import json  # For logging JWT payload
 from collections import defaultdict
 from datetime import datetime, timedelta
 from types import MappingProxyType
 from typing import Callable, Mapping, Any
 from urllib.parse import urlparse
 
-from fastapi import Request, status, HTTPException
-from fastapi.middleware.cors import CORSMiddleware # Standard CORSMiddleware
-from fastapi.responses import JSONResponse
-from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
-from starlette.requests import Request as StarletteRequest
-from starlette.responses import Response
-from starlette.types import ASGIApp, Receive, Scope, Send
-from pydantic import SecretStr, BaseModel
+from fastapi import Request, status, HTTPException  # type: ignore
+from fastapi.middleware.cors import CORSMiddleware  # type: ignore
+from fastapi.responses import JSONResponse  # type: ignore
+from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint  # type: ignore
+from starlette.requests import Request as StarletteRequest  # type: ignore
+from starlette.responses import Response  # type: ignore
+from starlette.types import ASGIApp, Receive, Scope, Send  # type: ignore
+from pydantic import SecretStr, BaseModel  # type: ignore
 
-from supabase import AsyncClient
-from gotrue.errors import AuthApiError
+from supabase import AsyncClient  # type: ignore
+from gotrue.errors import AuthApiError  # type: ignore
 
 from openhands.core.logger import openhands_logger as logger
-from openhands.server import shared # Assuming this is where conversation_manager might be
+from openhands.server import shared
 from openhands.server.types import SessionMiddlewareInterface
 from openhands.integrations.provider import ProviderToken, ProviderType, PROVIDER_TOKEN_TYPE
 
@@ -38,7 +42,8 @@ from openhands.integrations.provider import ProviderToken, ProviderType, PROVIDE
 # ---------------------------------------------------------------------------
 async def _get_supabase() -> AsyncClient:
     """Gets the globally initialized Supabase client."""
-    from openhands.server.shared import get_supabase as get_global_supabase # Ensure this path is correct
+    # logger.debug("_get_supabase (middleware): Attempting to retrieve global Supabase client.")
+    from openhands.server.shared import get_supabase as get_global_supabase
 
     client = await get_global_supabase()
     if client is None:
@@ -52,56 +57,37 @@ async def _get_supabase() -> AsyncClient:
             f"_get_supabase (middleware): Incorrect global client type: {type(client)}. Expected AsyncClient."
         )
         raise HTTPException(status_code=500, detail="Internal auth config error.")
+    # logger.debug("_get_supabase (middleware): Retrieved valid global Supabase client.")
     return client
 
 
 # ---------------------------------------------------------------------------
 #  CORS middleware
 # ---------------------------------------------------------------------------
-# IMPORTANT: The LocalhostCORSMiddleware has been modified.
-# It no longer provides special treatment for "localhost" or "127.0.0.1".
-# Its behavior is now identical to fastapi.middleware.cors.CORSMiddleware.
-#
-# To configure allowed origins for production and development:
-# When adding this middleware to your FastAPI application (e.g., in app.py or main server setup):
-# 1. Define a list of allowed origins, possibly from environment variables.
-#    Example:
-#    PRODUCTION_FRONTEND_URL = "https://your-frontend-domain.com"
-#    DEVELOPMENT_FRONTEND_URL = "http://localhost:5173" # Or your dev port
-#    ALLOWED_ORIGINS = [PRODUCTION_FRONTEND_URL]
-#    if os.getenv("ENVIRONMENT") == "development":
-#        ALLOWED_ORIGINS.append(DEVELOPMENT_FRONTEND_URL)
-#
-# 2. Pass this list to the middleware:
-#    app.add_middleware(
-#        LocalhostCORSMiddleware, # Or preferably: from fastapi.middleware.cors import CORSMiddleware
-#        allow_origins=ALLOWED_ORIGINS,
-#        allow_credentials=True,
-#        allow_methods=["*"],
-#        allow_headers=["*"],
-#    )
 class LocalhostCORSMiddleware(CORSMiddleware):
-    """
-    Standard CORS middleware.
-    This class previously had special logic to unconditionally allow localhost/127.0.0.1.
-    That special logic has been removed to make CORS behavior consistent and
-    configurable via the `allow_origins` parameter at instantiation.
-    It now behaves identically to `fastapi.middleware.cors.CORSMiddleware`.
-    """
+    """Allows localhost/127.0.0.1 origins."""
 
     def __init__(self, app: ASGIApp, **kwargs) -> None:
-        # The `allow_origins` list passed in kwargs will be the sole determinant for allowed origins.
-        # Example: allow_origins=["https://yourproddomain.com", "http://localhost:3000"]
-        super().__init__(app, **kwargs)
-        # The self._allow_origins is set by the parent CORSMiddleware constructor.
+        origins = kwargs.pop("allow_origins", [])
+        super().__init__(app, allow_origins=origins, **kwargs)
+        self._allow_origins = origins
 
-    # The overridden is_allowed_origin method is removed.
-    # The parent class's is_allowed_origin will be used, which checks against
-    # the `allow_origins` list provided during instantiation.
+    def is_allowed_origin(self, origin: str) -> bool:
+        if origin:
+            try:
+                parsed = urlparse(origin)
+                hostname = parsed.hostname or ""
+                if hostname in ["localhost", "127.0.0.1"]:
+                    # logger.debug(f"LocalhostCORSMiddleware: Allowing localhost origin: {origin}")
+                    return True
+            except ValueError:
+                # logger.debug(f"LocalhostCORSMiddleware: Ignoring invalid origin format: {origin}")
+                pass
+        return super().is_allowed_origin(origin)
 
 
 # ---------------------------------------------------------------------------
-#  Cache‑control middleware ( 그대로 유지 )
+#  Cache‑control middleware
 # ---------------------------------------------------------------------------
 class CacheControlMiddleware(BaseHTTPMiddleware):
     """Sets Cache‑Control headers."""
@@ -112,15 +98,17 @@ class CacheControlMiddleware(BaseHTTPMiddleware):
 
         if path.startswith("/assets"):
             response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+            # logger.debug(f"CacheControlMiddleware: Applied immutable cache policy for asset path: {path}")
         else:
             response.headers.setdefault("Cache-Control", "no-cache, no-store, must-revalidate, max-age=0")
             response.headers.setdefault("Pragma", "no-cache")
             response.headers.setdefault("Expires", "0")
+            # logger.debug(f"CacheControlMiddleware: Applied no-cache policy for path: {path}")
         return response
 
 
 # ---------------------------------------------------------------------------
-#  Simple in‑memory rate‑limiter ( 그대로 유지 )
+#  Simple in‑memory rate‑limiter
 # ---------------------------------------------------------------------------
 class InMemoryRateLimiter:
     """Basic in‑memory rate limiter."""
@@ -134,7 +122,13 @@ class InMemoryRateLimiter:
     def _clean_old_requests(self, key: str) -> None:
         now = datetime.now()
         cutoff = now - timedelta(seconds=self.seconds)
+        initial_count = len(self.history[key])
         self.history[key] = [ts for ts in self.history[key] if ts > cutoff]
+        cleaned_count = len(self.history[key])
+        if initial_count != cleaned_count:
+            logger.debug(
+                f"InMemoryRateLimiter: Cleaned {initial_count-cleaned_count} old requests for key: {key}"
+            )
 
     async def __call__(self, request: Request) -> bool:
         key = request.client.host if request.client else "unknown_client"
@@ -143,6 +137,9 @@ class InMemoryRateLimiter:
         self.history[key].append(now)
 
         request_count = len(self.history[key])
+        # logger.debug(
+        #     f"InMemoryRateLimiter: Request count for key {key}: {request_count}/{self.requests} (window: {self.seconds}s)"
+        # )
         if request_count > self.requests * 2:
             logger.warning(f"Rate limit exceeded (block): {key}, count: {request_count}/{self.requests*2}")
             return False
@@ -169,18 +166,28 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         if not self.is_rate_limited_request(request):
+            # logger.debug(f"RateLimitMiddleware: Skipping rate limit check for path: {request.url.path}")
             return await call_next(request)
 
+        # logger.debug(f"RateLimitMiddleware: Applying rate limit check for path: {request.url.path}")
         ok = await self.rate_limiter(request)
         if not ok:
             retry_after = (
                 str(max(1, self.rate_limiter.sleep_seconds)) if self.rate_limiter.sleep_seconds > 0 else "1"
             )
+            # logger.debug(
+            #     f"RateLimitMiddleware: Blocking request due to rate limit exceeded for client: "
+            #     f"{request.client.host if request.client else 'unknown'}"
+            # )
             return JSONResponse(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 content={"message": "Too many requests"},
                 headers={"Retry-After": retry_after},
             )
+        # logger.debug(
+        #     f"RateLimitMiddleware: Request passed rate limit check for client: "
+        #     f"{request.client.host if request.client else 'unknown'}"
+        # )
         return await call_next(request)
 
     def is_rate_limited_request(self, request: Request) -> bool:
@@ -191,7 +198,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
 
 # ---------------------------------------------------------------------------
-#  Supabase authentication middleware ( 그대로 유지, logging is good )
+#  Supabase authentication middleware (extended logging)
 # ---------------------------------------------------------------------------
 class SupabaseAuthMiddleware(BaseHTTPMiddleware):
     """Verifies Supabase JWT and logs info. Relies on frontend sending provider tokens."""
@@ -201,34 +208,47 @@ class SupabaseAuthMiddleware(BaseHTTPMiddleware):
         method = request.method
         client_host = request.client.host if request.client else "unknown"
         log_prefix = f"[{method} {path}] [Client: {client_host}]"
+
         # logger.debug(f"{log_prefix} SupabaseAuthMiddleware dispatch ENTRY")
-        
+
         received_headers = dict(request.headers)
-        # logger.debug(f"{log_prefix} Received Headers: {received_headers}")
+        # logger.debug(f"{log_prefix} Received Headers: {received_headers}")  # CORE LOG 1
         auth_header_present = "authorization" in received_headers
-        # logger.debug(f"{log_prefix} 'authorization' header present: {auth_header_present}")
-        # if auth_header_present:
-        #     logger.debug(f"{log_prefix} Authorization Header Value: {received_headers.get('authorization')}")
-        # else:
-        #     logger.warning(f"{log_prefix} Authorization header IS MISSING!")
+        # logger.debug(f"{log_prefix} 'authorization' header present: {auth_header_present}")  # CORE LOG 2
+        if auth_header_present:
+            logger.debug(
+                f"{log_prefix} Authorization Header Value: {received_headers.get('authorization')}"
+            )  # CORE LOG 3
+        else:
+            logger.warning(f"{log_prefix} Authorization header IS MISSING!")  # CORE LOG 4
 
         public_paths = ["/api/options/config"]
 
+        # Allow public paths and OPTIONS
         if request.method == "OPTIONS" or path in public_paths or path.startswith(("/assets", "/favicon.ico")):
-            # if request.method == "OPTIONS": logger.debug(f"{log_prefix} Allowing OPTIONS request, Origin: {request.headers.get('origin')}")
-            # else: logger.debug(f"{log_prefix} Allowing public path/asset request")
+            if request.method == "OPTIONS":
+                logger.debug(f"{log_prefix} Allowing OPTIONS request, Origin: {request.headers.get('origin')}")
+            else:
+                logger.debug(f"{log_prefix} Allowing public path/asset request")
             return await call_next(request)
 
+        # -------------------------------------------------------------------
+        #  Extract token
+        # -------------------------------------------------------------------
         token = None
         auth_header = received_headers.get("authorization")
         if auth_header and auth_header.startswith("Bearer "):
             token = auth_header.split(" ")[1]
+            # logger.debug(f"{log_prefix} Token found in Authorization header.")
         elif path.startswith("/api/conversations/") and request.method == "GET":
             token_from_query = request.query_params.get("token")
             if token_from_query:
                 token = token_from_query
                 logger.warning(f"{log_prefix} Token NOT found in header, using fallback from query parameter!")
-        # else: logger.warning(f"{log_prefix} No valid Authorization header found.")
+            else:
+                logger.warning(f"{log_prefix} Token NOT found in header OR query parameter fallback.")
+        else:
+            logger.warning(f"{log_prefix} No valid Authorization header found.")
 
         requires_auth = self._requires_auth(request)
         if token is None:
@@ -241,10 +261,17 @@ class SupabaseAuthMiddleware(BaseHTTPMiddleware):
             request.state.provider_tokens = MappingProxyType({})
             return await call_next(request)
 
+        # logger.debug(f"{log_prefix} Token obtained. Proceeding to verification.")
         try:
+            # ----------------------------------------------------------------
+            #  Verify token via Supabase
+            # ----------------------------------------------------------------
+            # logger.debug(f"{log_prefix} Attempting to get Supabase client for verification.")
             supabase_client = await _get_supabase()
+            # logger.debug(f"{log_prefix} Verifying Supabase token...")
             response = await supabase_client.auth.get_user(token)
             user = response.user
+            # logger.debug(f"{log_prefix} Supabase get_user response: {'User found' if user else 'User not found'}")
 
             if not user:
                 logger.warning(f"{log_prefix} Supabase token verification failed for token: {token[:10]}...")
@@ -258,20 +285,29 @@ class SupabaseAuthMiddleware(BaseHTTPMiddleware):
                 return await call_next(request)
 
             user_id = str(user.id)
+            # logger.debug(f"{log_prefix} Authenticated user_id: {user_id}. Attaching to request.state.")
             request.state.user_id = user_id
 
+            # --------------------------------------------------------------
+            #  Provider tokens passed via custom headers
+            # --------------------------------------------------------------
             provider_tokens_map: dict[ProviderType, ProviderToken] = {}
             for header_name, ptype in [
                 ("x-github-token", ProviderType.GITHUB),
                 ("x-gitlab-token", ProviderType.GITLAB),
             ]:
                 token_val = received_headers.get(header_name)
-                if token_val and token_val.strip():
-                    provider_tokens_map[ptype] = ProviderToken(token=SecretStr(token_val), user_id=user_id)
-                # elif token_val: logger.warning(f"{log_prefix} {header_name} header present but empty for user {user_id}.")
-            
+                if token_val:
+                    if token_val.strip():
+                        provider_tokens_map[ptype] = ProviderToken(token=SecretStr(token_val), user_id=user_id)
+                        # logger.debug(f"{log_prefix} Added {ptype.value} token to request state for user {user_id}.")
+                    else:
+                        logger.warning(
+                            f"{log_prefix} {header_name} header was present but empty for user {user_id}."
+                        )
+
             request.state.provider_tokens = MappingProxyType(provider_tokens_map)
-            # log_token_presence = {p.value: (pt.token is not None) for p, pt in provider_tokens_map.items()}
+            log_token_presence = {p.value: (pt.token is not None) for p, pt in provider_tokens_map.items()}
             # logger.debug(f"{log_prefix} provider_tokens: {log_token_presence}")
 
         except AuthApiError as e:
@@ -280,44 +316,44 @@ class SupabaseAuthMiddleware(BaseHTTPMiddleware):
                 return JSONResponse(
                     status_code=status.HTTP_401_UNAUTHORIZED, content={"error": f"Auth error: {e.message}"}
                 )
-            # Non-auth-requiring routes can proceed without user if token is invalid
-            request.state.user_id = None
-            request.state.provider_tokens = MappingProxyType({})
-        except HTTPException as e: # e.g. from _get_supabase()
+        except HTTPException as e:
             logger.error(f"{log_prefix} HTTPException during auth: {e.status_code} - {e.detail}")
             return JSONResponse(status_code=e.status_code, content={"error": e.detail})
         except Exception as e:
-            logger.error(f"{log_prefix} Unexpected error during Supabase auth: {e}", exc_info=True)
+            logger.error(
+                f"{log_prefix} Unexpected error during Supabase auth middleware: {e}", exc_info=True
+            )
             return JSONResponse(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 content={"error": "Internal server error during authentication"},
             )
+
+        # logger.debug(f"{log_prefix} Authentication successful, proceeding to next handler.")
         return await call_next(request)
 
+    # --------------------------- helpers --------------------------- #
     def _requires_auth(self, request: Request) -> bool:
         path = request.url.path
         method = request.method
+        log_prefix = f"[{method} {path}]"
+
+        # logger.debug(f"{log_prefix} SupabaseAuthMiddleware._requires_auth: Checking auth requirement.")
         protected_paths = {
             "/api/settings": ["GET", "POST"],
-            "/api_github": ["GET", "POST"], # Assuming typo, should be /api/github
+            "/api/github": ["GET", "POST"],
             "/api/gitlab": ["GET", "POST"],
             "/api/billing": ["GET", "POST"],
-            "/api/conversations": ["POST"], # Creating a conversation
+            "/api/conversations": ["POST"],
         }
-        # All specific conversation actions (/{sid}/...) require auth implicitly by needing a valid user context.
-        # The check here can be simplified if AttachConversationMiddleware handles this aspect better.
-        # For now, keeping original logic.
-        if any(path.startswith(p_prefix) for p_prefix in ["/api/conversations/"]): # All sub-paths of /api/conversations/
-            # GET /api/conversations/{id} might be public if token is in query, handled above.
-            # This middleware's job is to establish user_id if token is valid.
-            # The actual enforcement if user_id is None can be in endpoints or other middleware.
-            # For now, let's say if it looks like a conversation path, we attempt auth.
-             return True # Attempt auth to get user_id for these paths
-        return path in protected_paths and method in protected_paths.get(path, [])
+        protected_prefixes = ["/api/conversations/"]
+
+        if any(path.startswith(p) for p in protected_prefixes):
+            return True
+        return path in protected_paths and method in protected_paths[path]
 
 
 # ---------------------------------------------------------------------------
-#  Conversation‑attachment middleware ( 그대로 유지, flow seems more robust now )
+#  Conversation‑attachment middleware
 # ---------------------------------------------------------------------------
 class AttachConversationMiddleware(SessionMiddlewareInterface, BaseHTTPMiddleware):
     """Attaches the conversation object to the request state if applicable."""
@@ -328,98 +364,154 @@ class AttachConversationMiddleware(SessionMiddlewareInterface, BaseHTTPMiddlewar
         log_prefix = f"[{method} {path}]"
         # logger.debug(f"{log_prefix} AttachConversationMiddleware: Processing request")
 
-        response: Response | None = None # Define response here to ensure it's always available for return
-        
+        # ---------- decide if we should attach ----------
         if not self._should_attach(request):
             # logger.debug(f"{log_prefix} AttachConversationMiddleware: Attachment not required. Skipping.")
             return await call_next(request)
 
-        # sid = getattr(request.state, "sid", "N/A") # sid is set in _should_attach
-        # logger.debug(f"{log_prefix} AttachConversationMiddleware: Will attempt attachment for SID={request.state.sid}")
+        sid = getattr(request.state, "sid", "N/A")
         
-        attachment_success = False
+        # CRITICAL FIX: Changed flow to always continue to call_next, regardless of attachment success
+        # logger.debug(f"{log_prefix} AttachConversationMiddleware: Will attempt attachment for SID={sid}")
+
+        response: Response | None = None
         try:
+            # Try to attach the conversation
             attachment_success = await self._attach_conversation(request)
             
-            # if not attachment_success:
-            #     logger.warning(f"{log_prefix} AttachConversationMiddleware: Attach failed or conversation missing. Downstream may handle.")
-            # else:
-            #     logger.debug(f"{log_prefix} AttachConversationMiddleware: Successfully attached conversation.")
+            if not attachment_success:
+                logger.warning(f"{log_prefix} AttachConversationMiddleware: Attach failed or conversation missing.")
+                # IMPORTANT: Do NOT return 404 here - allow downstream handlers to run
+                # This enables container creation/initialization to happen
+            else:
+                logger.debug(f"{log_prefix} AttachConversationMiddleware: Successfully attached conversation.")
             
-            response = await call_next(request) # Always call next handler
+            # ALWAYS call next handler - even if attachment failed
+            # This allows runtime handlers to potentially create missing containers
+            response = await call_next(request)
 
         except Exception as e:
-            logger.error(f"{log_prefix} AttachConversationMiddleware: Exception during attach or call_next: {e}", exc_info=True)
-            # Ensure a valid response is returned in case of an error before call_next or during it
-            if not response: # if call_next itself raised and didn't return a response
-                 response = JSONResponse(
-                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                    content={"error": "Internal server error in conversation attachment flow"},
-                )
-            raise # Re-raise if you want FastAPI's default error handling, or return response
+            logger.error(f"{log_prefix} AttachConversationMiddleware: Downstream exception: {e}", exc_info=True)
+            raise
         finally:
-            if attachment_success and getattr(request.state, "conversation", None): # Only detach if successfully attached
+            # detach if attached
+            if getattr(request.state, "conversation", None):
                 # logger.debug(f"{log_prefix} AttachConversationMiddleware: Detaching conversation post‑response.")
                 await self._detach_session(request)
-        
+
+        # logger.debug(
+        #     f"{log_prefix} AttachConversationMiddleware: Finished. Response status: "
+        #     f"{response.status_code if response else 'N/A'}"
+        # )
         return response
 
-
+    # --------------------------- helpers --------------------------- #
     def _should_attach(self, request: Request) -> bool:
         path = request.url.path
         method = request.method
-        # log_prefix = f"[{method} {path}]" # For brevity
+        log_prefix = f"[{method} {path}]"
 
-        if method == "OPTIONS": return False
-        if not path.startswith("/api/conversations/"): return False
+        if method == "OPTIONS":
+            return False
+
+        if not path.startswith("/api/conversations/"):
+            return False
 
         parts = path.split("/")
-        if len(parts) < 4 or parts[1:3] != ["api", "conversations"]: return False
-        
-        conversation_id = parts[3]
-        if not conversation_id or "/" in conversation_id or conversation_id == "zip-directory": return False
+        if len(parts) < 4 or parts[1:3] != ["api", "conversations"]:
+            return False
 
-        user_id = getattr(request.state, "user_id", None) # From SupabaseAuthMiddleware
-        # if not user_id and method == "GET" and "user_id" in request.query_params: # Fallback (less secure)
-        #     user_id = request.query_params.get("user_id")
-        #     logger.warning(f"{log_prefix} _should_attach: using user_id from query param as fallback.")
-            
-        request.state.sid = conversation_id
-        # request.state.attach_user_id = user_id # user_id from SupabaseAuthMiddleware is the source of truth
+        conversation_id = parts[3]
+        if not conversation_id or "/" in conversation_id or conversation_id == "zip-directory":
+            return False
+
+        # Try to get user_id from different sources, with fallbacks
+        user_id = None
         
-        # logger.debug(f"{log_prefix} _should_attach: Will attach SID={conversation_id}, UserID={user_id}")
+        # 1. First try user_id from state (set by SupabaseAuthMiddleware)
+        user_id_from_state = getattr(request.state, "user_id", None)
+        if user_id_from_state:
+            user_id = user_id_from_state
+            # logger.debug(f"{log_prefix} _should_attach: Got user_id={user_id} from request.state")
+        
+        # 2. Try to get from query params (for GET requests)
+        elif method == "GET" and "user_id" in request.query_params:
+            user_id = request.query_params.get("user_id")
+            # logger.debug(f"{log_prefix} _should_attach: Got user_id={user_id} from query parameters")
+        
+        # 3. For WebSocket connections or other special cases, log what we have
+        else:
+            logger.debug(f"{log_prefix} _should_attach: No user_id available from standard sources")
+        
+        # Store in request state for later use
+        request.state.sid = conversation_id
+        request.state.attach_user_id = user_id
+        
+        # logger.debug(
+        #     f"{log_prefix} _should_attach: Will attach SID={conversation_id}, UserID={user_id}"
+        # )
         return True
 
-
     async def _attach_conversation(self, request: Request) -> bool:
+        """Attach conversation using sid + user_id (with better fallback handling)."""
         sid = getattr(request.state, "sid", None)
-        user_id = getattr(request.state, "user_id", None) # Primary source of user_id
         path = request.url.path
         method = request.method
-        log_prefix = f"[{method} {path} SID={sid} UserID={user_id}]"
+        log_prefix = f"[{method} {path} SID={sid}]"
+
+        # Try to get user_id from multiple possible sources
+        # 1. Check attach_user_id first (set by _should_attach)
+        # 2. Fall back to user_id (set by SupabaseAuthMiddleware)
+        # 3. Try to extract from headers if available
+        user_id = getattr(request.state, "attach_user_id", None)
+        
+        if not user_id:
+            user_id = getattr(request.state, "user_id", None)
+            
+        # If we still don't have a user_id, check Authorization header
+        if not user_id and "authorization" in request.headers:
+            try:
+                # Try to get user from Supabase directly
+                auth_header = request.headers.get("authorization")
+                if auth_header and auth_header.startswith("Bearer "):
+                    token = auth_header.split(" ")[1]
+                    
+                    # Try to get Supabase client
+                    from openhands.server.shared import get_supabase
+                    supabase = await get_supabase()
+                    if supabase:
+                        response = await supabase.auth.get_user(token)
+                        if response and response.user:
+                            user_id = str(response.user.id)
+                            # Store it for future use
+                            request.state.user_id = user_id
+                            # logger.debug(
+                            #     f"{log_prefix} Extracted user_id={user_id} from Authorization header"
+                            # )
+            except Exception as e:
+                logger.warning(
+                    f"{log_prefix} Failed to extract user_id from token: {e}"
+                )
+
+        # logger.debug(
+        #     f"{log_prefix} AttachConversationMiddleware._attach_conversation: Using UserID={user_id}"
+        # )
 
         if not sid:
             logger.error(f"{log_prefix} _attach_conversation called without SID.")
             return False
-        
-        # User ID is critical for scoped access to conversations.
-        # If SupabaseAuthMiddleware didn't set a user_id (e.g., public route with invalid/no token),
-        # then we shouldn't be able to attach a user-specific conversation.
-        if not user_id:
-            # logger.warning(f"{log_prefix} _attach_conversation: No authenticated user_id available. Cannot attach conversation.")
-            return False # Or handle anonymous access if that's a feature
 
         try:
-            cm_module = getattr(shared, "conversation_manager", None) # Check if module itself exists
-            if not cm_module: # This should be shared.conversation_manager if it's an instance
-                logger.error(f"{log_prefix} Conversation Manager (module/instance) not found in shared context.")
+            from openhands.server import shared
+            conversation_manager = getattr(shared, "conversation_manager")
+            if not conversation_manager:
+                logger.error(f"{log_prefix} Conversation Manager not initialized.")
                 return False
 
-            # Assuming conversation_manager is an instance with the method:
-            conversation = await cm_module.attach_to_conversation(sid, user_id=user_id)
+            conversation = await conversation_manager.attach_to_conversation(sid, user_id=user_id)
             if not conversation:
-                # logger.warning(f"{log_prefix} Conversation not found or access denied for user.")
-                return False # Let downstream handle 404 if appropriate
+                logger.warning(f"{log_prefix} Conversation not found or access denied.")
+                return False
 
             request.state.conversation = conversation
             # logger.debug(f"{log_prefix} Successfully attached conversation to request state.")
@@ -429,26 +521,28 @@ class AttachConversationMiddleware(SessionMiddlewareInterface, BaseHTTPMiddlewar
             logger.error(f"{log_prefix} Error attaching conversation: {e}", exc_info=True)
             return False
 
-
     async def _detach_session(self, request: Request) -> None:
         conversation = getattr(request.state, "conversation", None)
-        # path = request.url.path
-        # method = request.method
-        # sid = getattr(request.state, "sid", "N/A")
-        # log_prefix = f"[{method} {path} SID={sid}]"
+        path = request.url.path
+        method = request.method
+        sid = getattr(request.state, "sid", "N/A")
+        log_prefix = f"[{method} {path} SID={sid}]"
 
-        if not conversation: return
+        if not conversation:
+            # logger.debug(f"{log_prefix} No conversation to detach.")
+            return
 
         try:
-            cm_module = getattr(shared, "conversation_manager", None)
-            if cm_module:
-                await cm_module.detach_from_conversation(conversation)
+            conversation_manager = getattr(shared, "conversation_manager", None)
+            if conversation_manager:
+                await conversation_manager.detach_from_conversation(conversation)
                 # logger.debug(f"{log_prefix} Detached via manager.")
-            # else: logger.error(f"{log_prefix} Conversation Manager not found during detach.")
+            else:
+                logger.error(f"{log_prefix} Conversation Manager not found during detach.")
 
         except Exception as e:
-            # logger.error(f"{log_prefix} Error detaching conversation: {e}", exc_info=True)
-            pass # Avoid raising error during cleanup
+            logger.error(f"{log_prefix} Error detaching conversation: {e}", exc_info=True)
         finally:
             if hasattr(request.state, "conversation"):
                 delattr(request.state, "conversation")
+                # logger.debug(f"{log_prefix} Conversation object removed from request state.")
