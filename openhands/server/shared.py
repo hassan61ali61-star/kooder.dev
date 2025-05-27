@@ -74,15 +74,15 @@ _init_lock = asyncio.Lock()
 client_manager = None
 redis_host = os.environ.get('REDIS_HOST')
 if redis_host:
-    logger.debug(f"Using Redis client manager: {redis_host}")
+    logger.info(f"Using Redis client manager: {redis_host}")
     try:
         redis_pw = os.environ.get('REDIS_PASSWORD')
         redis_opts = {'password': redis_pw} if redis_pw else {}
         client_manager = socketio.AsyncRedisManager(
-            f'redis://{redis_host}',
+            f'rediss://{redis_host}',
             redis_options=redis_opts
         )
-        logger.debug("Successfully created Redis client manager")
+        logger.info("Successfully created Redis client manager")
     except Exception as e:
         logger.error(f"Failed Redis init: {e}", exc_info=True)
         client_manager = None
