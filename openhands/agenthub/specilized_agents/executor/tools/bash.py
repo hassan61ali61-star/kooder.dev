@@ -43,4 +43,4 @@ CmdRunTool = ChatCompletionToolParam(
                 'required': ['command'],
             },
         ),
-     )
+)
