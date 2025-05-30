@@ -212,7 +212,7 @@ def get_tools(
 
     tools = [
         CmdRunTool,
-        ThinkTool,
+        # ThinkTool,
         FinishTool,
         LLMBasedFileEditTool
     ]

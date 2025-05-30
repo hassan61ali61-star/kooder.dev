@@ -150,59 +150,59 @@ class PlannerAgent(Agent):
         )
 
         # Condense the events from the state.
-        events = self.condenser.condensed_history(state)
+        # events = self.condenser.condensed_history(state)
 
-        logger.debug(
-            f'Processing {len(events)} events from a total of {len(state.history)} events'
-        )
+        # logger.debug(
+        #     f'Processing {len(events)} events from a total of {len(state.history)} events'
+        # )
 
         # Use ConversationMemory to process events
         messages = self.conversation_memory.process_events(
-            condensed_history=events,
+            condensed_history=state.history,
             initial_messages=messages,
             max_message_chars=self.llm.config.max_message_chars,
             vision_is_active=self.llm.vision_is_active(),
         )
 
-        messages = self._enhance_messages(messages)
+        # messages = self._enhance_messages(messages)
 
         if self.llm.is_caching_prompt_active():
             self.conversation_memory.apply_prompt_caching(messages)
 
         return messages
 
-    def _enhance_messages(self, messages: list[Message]) -> list[Message]:
-        """Enhances the user message with additional context based on keywords matched.
+    # def _enhance_messages(self, messages: list[Message]) -> list[Message]:
+    #     """Enhances the user message with additional context based on keywords matched.
 
-        Args:
-            messages (list[Message]): The list of messages to enhance
+    #     Args:
+    #         messages (list[Message]): The list of messages to enhance
 
-        Returns:
-            list[Message]: The enhanced list of messages
-        """
-        assert self.prompt_manager, 'Prompt Manager not instantiated.'
+    #     Returns:
+    #         list[Message]: The enhanced list of messages
+    #     """
+    #     assert self.prompt_manager, 'Prompt Manager not instantiated.'
 
-        results: list[Message] = []
-        is_first_message_handled = False
-        prev_role = None
+    #     results: list[Message] = []
+    #     is_first_message_handled = False
+    #     prev_role = None
 
-        for msg in messages:
-            if msg.role == 'user' and not is_first_message_handled:
-                is_first_message_handled = True
-                # compose the first user message with examples
-                self.prompt_manager.add_examples_to_initial_message(msg)
+    #     for msg in messages:
+    #         if msg.role == 'user' and not is_first_message_handled:
+    #             is_first_message_handled = True
+    #             # compose the first user message with examples
+    #             self.prompt_manager.add_examples_to_initial_message(msg)
 
-            elif msg.role == 'user':
-                # Add double newline between consecutive user messages
-                if prev_role == 'user' and len(msg.content) > 0:
-                    # Find the first TextContent in the message to add newlines
-                    for content_item in msg.content:
-                        if isinstance(content_item, TextContent):
-                            # If the previous message was also from a user, prepend two newlines to ensure separation
-                            content_item.text = '\n\n' + content_item.text
-                            break
+    #         elif msg.role == 'user':
+    #             # Add double newline between consecutive user messages
+    #             if prev_role == 'user' and len(msg.content) > 0:
+    #                 # Find the first TextContent in the message to add newlines
+    #                 for content_item in msg.content:
+    #                     if isinstance(content_item, TextContent):
+    #                         # If the previous message was also from a user, prepend two newlines to ensure separation
+    #                         content_item.text = '\n\n' + content_item.text
+    #                         break
 
-            results.append(msg)
-            prev_role = msg.role
+    #         results.append(msg)
+    #         prev_role = msg.role
 
-        return results
+    #     return results
