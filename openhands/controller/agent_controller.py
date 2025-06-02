@@ -172,9 +172,7 @@ class AgentController:
 
         Note that it's fairly important that this closes properly, otherwise the state is incomplete.
         """
-        if self.delegate is not None:
-            pass
-        elif set_stop_state:
+        if set_stop_state:
             await self.set_agent_state_to(AgentState.STOPPED)
 
         # we made history, now is the time to rewrite it!
@@ -407,16 +405,7 @@ class AgentController:
             #logger.info(f'[AgentController {self.id}] Delegate Action details: agent={action.agent}, inputs={action.inputs}')
             
             try:
-                # Check if the agent class exists BEFORE calling start_delegate
-                agent_cls = Agent.get_cls(action.agent)
-                #logger.info(f'[AgentController {self.id}] Agent class check passed: {agent_cls.__name__}')
-                
-                # Check available configs
-                #logger.info(f'[AgentController {self.id}] Available agent_configs: {list(self.agent_configs.keys())}')
-                #logger.info(f'[AgentController {self.id}] Available llm_configs: {list(self.agent_to_llm_config.keys())}')
-                
-                # Now proceed with delegation
-                #logger.info(f'[AgentController {self.id}] Preparing to delegate to agent: {action.agent}')
+                # Check if the agent class exists BEFORE calling start_delegat
                 await self.start_delegate(action)
                 
                 if self.delegate is not None:
@@ -784,7 +773,7 @@ class AgentController:
 
         # graceful close of delegate controller
         try:
-            await self.delegate.close()
+            await self.delegate.close(set_stop_state=False)
             #logger.info(f'[AgentController {self.id}] Successfully closed delegate controller')
         except Exception as e:
             logger.error(f'[AgentController {self.id}] Error closing delegate: {str(e)}')
@@ -797,7 +786,6 @@ class AgentController:
             content = f'{self.delegate.agent.name} finishes task with {formatted_output}'
             obs = AgentDelegateObservation(outputs=delegate_outputs, content=content)
             
-            await self.set_agent_state_to(AgentState.RUNNING)
             self.delegate = None
             self.delegateAction = None
             await self._on_event(obs)

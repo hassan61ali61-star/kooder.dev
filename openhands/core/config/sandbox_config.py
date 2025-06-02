@@ -59,7 +59,7 @@ class SandboxConfig(BaseModel):
         default=None
     )  # can be "None" (default to gvisor) or "sysbox" (support docker inside runtime + more stable)
     enable_auto_lint: bool = Field(
-        default=False
+        default=True
     )  # once enabled, OpenHands would lint files after editing
     use_host_network: bool = Field(default=True)
     runtime_binding_address: str = Field(default='0.0.0.0')

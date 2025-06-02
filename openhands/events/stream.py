@@ -1,4 +1,5 @@
 import asyncio
+import os
 import queue
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -13,9 +14,9 @@ from openhands.events.serialization.event import event_from_dict, event_to_dict
 from openhands.io import json
 from openhands.storage import FileStore
 from openhands.storage.locations import (
-    get_conversation_dir,
-    get_conversation_event_filename,
-    get_conversation_events_dir,
+    get_conversation_dir, # Unchanged
+    get_conversation_event_filename, # Will be changed
+    get_conversation_events_dir, # Will be changed
 )
 from openhands.utils.async_utils import call_sync_from_async
 from openhands.utils.shutdown_listener import should_continue
@@ -33,7 +34,7 @@ class EventStreamSubscriber(str, Enum):
 
 
 async def session_exists(
-    sid: str, file_store: FileStore, user_id: str
+    sid: str, file_store: FileStore, user_id: str | None # Allow user_id to be None
 ) -> bool:
     # Log session existence check start
     logger.debug(f"session_exists called with sid={sid}, user_id={user_id}")
@@ -71,7 +72,8 @@ class AsyncEventStreamWrapper:
 
 class EventStream:
     sid: str
-    user_id: str
+    user_id: str | None
+    agent_name: str | None
     file_store: FileStore
     secrets: dict[str, str]
     # For each subscriber ID, there is a map of callback functions - useful
@@ -85,12 +87,13 @@ class EventStream:
     _thread_pools: dict[str, dict[str, ThreadPoolExecutor]]
     _thread_loops: dict[str, dict[str, asyncio.AbstractEventLoop]]
 
-    def __init__(self, sid: str, file_store: FileStore, user_id: str):
+    def __init__(self, sid: str, file_store: FileStore, user_id: str | None, agent_name: str | None = None):
         # Log session initialization
-        logger.debug(f"Initializing EventStream for sid={sid}, user_id={user_id}")
+        logger.debug(f"Initializing EventStream for sid={sid}, user_id={user_id}, agent_name={agent_name}")
         self.sid = sid
         self.file_store = file_store
         self.user_id = user_id
+        self.agent_name = agent_name
         self._stop_flag = threading.Event()
         self._queue: queue.Queue[Event] = queue.Queue()
         self._thread_pools = {}
@@ -109,33 +112,58 @@ class EventStream:
 
     def __post_init__(self) -> None:
         # Log retrieval of stored events
-        logger.debug(f"Retrieving events for session {self.sid} and user {self.user_id}")
-        events = []
+        logger.debug(f"Retrieving events for session {self.sid}, user {self.user_id}, agent {self.agent_name}")
+        
+        all_event_filenames = []
 
+        # Path 1: Current agent-specific path
+        events_dir_agent_specific = get_conversation_events_dir(self.sid, self.user_id, self.agent_name)
         try:
-            events_dir = get_conversation_events_dir(self.sid, self.user_id)
-            events += self.file_store.list(events_dir)
+            all_event_filenames.extend(self.file_store.list(events_dir_agent_specific))
+            logger.debug(f"Found {len(all_event_filenames)} events in agent-specific path: {events_dir_agent_specific}")
         except FileNotFoundError:
-            logger.debug(f'No events found for session {self.sid} at {events_dir}')
+            logger.debug(f'No events found for session {self.sid}, agent {self.agent_name} at {events_dir_agent_specific}')
 
-        if self.user_id:
-            # During transition to new location, try old location if user_id is set
-            # TODO: remove this code after 5/1/2025
+        # Path 2: Fallback to shared path if agent_name is specified and agent-specific path yielded no events
+        # This helps load history if transitioning from shared to agent-specific for an existing session
+        if self.agent_name and not all_event_filenames:
+            events_dir_shared = get_conversation_events_dir(self.sid, self.user_id, None)
             try:
-                events_dir = get_conversation_events_dir(self.user_id, self.sid)
-                events += self.file_store.list(events_dir)
+                shared_events = self.file_store.list(events_dir_shared)
+                all_event_filenames.extend(shared_events)
+                logger.debug(f"Found {len(shared_events)} events in shared path (fallback): {events_dir_shared}")
             except FileNotFoundError:
-                logger.debug(f'No events found for session {self.sid} at {events_dir}')
+                logger.debug(f'No events found at shared path {events_dir_shared} either.')
+        
+        # Path 3: Legacy fallback (user_id/sid swap, shared events)
+        # This is typically for older sessions before user_id was consistently in the primary path slot.
+        # This should ideally also check a shared path (agent_name=None).
+        if not all_event_filenames and self.user_id: # Only if user_id was present
+            # Assuming the legacy structure had sid where user_id is now, and user_id where sid is now.
+            # And it was a shared event log.
+            events_dir_legacy_shared = get_conversation_events_dir(sid=self.user_id, user_id=self.sid, agent_name=None)
+            try:
+                legacy_events = self.file_store.list(events_dir_legacy_shared)
+                all_event_filenames.extend(legacy_events)
+                logger.debug(f"Found {len(legacy_events)} events in legacy shared path (fallback): {events_dir_legacy_shared}")
+            except FileNotFoundError:
+                logger.debug(f'No events found for session {self.sid} at legacy shared path {events_dir_legacy_shared}')
+        
+        # Deduplicate filenames in case fallbacks listed the same directory (e.g., agent_name=None initially)
+        # This is unlikely if paths are truly distinct but safe.
+        unique_event_filenames = sorted(list(set(all_event_filenames)))
 
-        if not events:
+        if not unique_event_filenames:
             self._cur_id = 0
             return
 
         # if we have events, we need to find the highest id to prepare for new events
-        for event_str in events:
-            id = self._get_id_from_filename(event_str)
-            if id >= self._cur_id:
-                self._cur_id = id + 1
+        for event_str in unique_event_filenames:
+            id_val = self._get_id_from_filename(event_str)
+            if id_val >= self._cur_id:
+                self._cur_id = id_val + 1
+        logger.debug(f"Event stream initialized. Next event ID will be: {self._cur_id}")
+
 
     def _init_thread_loop(self, subscriber_id: str, callback_id: str) -> None:
         loop = asyncio.new_event_loop()
@@ -147,7 +175,10 @@ class EventStream:
     def close(self) -> None:
         self._stop_flag.set()
         if self._queue_thread.is_alive():
-            self._queue_thread.join()
+            self._queue_thread.join(timeout=5.0) # Add timeout to join
+            if self._queue_thread.is_alive():
+                logger.warning(f"EventStream queue thread for sid={self.sid}, agent={self.agent_name} did not terminate gracefully.")
+
 
         subscriber_ids = list(self._subscribers.keys())
         for subscriber_id in subscriber_ids:
@@ -157,7 +188,11 @@ class EventStream:
 
         # Clear queue
         while not self._queue.empty():
-            self._queue.get()
+            try:
+                self._queue.get_nowait()
+            except queue.Empty:
+                break
+        logger.debug(f"EventStream closed for sid={self.sid}, agent={self.agent_name}")
 
     def _clean_up_subscriber(self, subscriber_id: str, callback_id: str) -> None:
         if subscriber_id not in self._subscribers:
@@ -166,37 +201,45 @@ class EventStream:
         if callback_id not in self._subscribers[subscriber_id]:
             logger.warning(f'Callback not found during cleanup: {callback_id}')
             return
+        
+        # Stop and close the asyncio event loop for the subscriber thread
         if (
             subscriber_id in self._thread_loops
             and callback_id in self._thread_loops[subscriber_id]
         ):
             loop = self._thread_loops[subscriber_id][callback_id]
+            if loop.is_running():
+                loop.call_soon_threadsafe(loop.stop) # Request stop
+            # Give some time for tasks to finish, then close
+            # Note: Direct loop.close() can be problematic if tasks are pending.
+            # Consider a more robust shutdown if issues arise.
             try:
-                loop.stop()
-                loop.close()
+                # Attempt to run remaining tasks until completion
+                # This is a simplification; a full robust shutdown is complex.
+                if not loop.is_closed():
+                    loop.close()
             except Exception as e:
                 logger.warning(
                     f'Error closing loop for {subscriber_id}/{callback_id}: {e}'
                 )
             del self._thread_loops[subscriber_id][callback_id]
 
+        # Shutdown the ThreadPoolExecutor
         if (
             subscriber_id in self._thread_pools
             and callback_id in self._thread_pools[subscriber_id]
         ):
             pool = self._thread_pools[subscriber_id][callback_id]
-            pool.shutdown()
+            pool.shutdown(wait=True) # Wait for tasks to complete
             del self._thread_pools[subscriber_id][callback_id]
 
         del self._subscribers[subscriber_id][callback_id]
 
-    def _get_filename_for_id(self, id: int, user_id: str) -> str:
-        return get_conversation_event_filename(self.sid, id, user_id)
-
     @staticmethod
     def _get_id_from_filename(filename: str) -> int:
         try:
-            return int(filename.split('/')[-1].split('.')[0])
+            # Ensure we only split the actual filename, not directory parts
+            return int(os.path.basename(filename).split('.')[0])
         except ValueError:
             logger.warning(f'get id from filename ({filename}) failed.')
             return -1
@@ -224,7 +267,7 @@ class EventStream:
             Events from the stream that match the criteria.
         """
         # Log event retrieval parameters
-        logger.debug(f"Retrieving events for session {self.sid}, user {self.user_id}, start_id={start_id}, end_id={end_id}, reverse={reverse}")
+        logger.debug(f"Retrieving events for session {self.sid}, user {self.user_id}, agent {self.agent_name}, start_id={start_id}, end_id={end_id}, reverse={reverse}")
 
         def should_filter(event: Event) -> bool:
             if filter_hidden and hasattr(event, 'hidden') and event.hidden:
@@ -243,7 +286,7 @@ class EventStream:
                     if not should_filter(event):
                         yield event
                 except FileNotFoundError:
-                    logger.debug(f'No event found for ID {event_id}')
+                    logger.debug(f'No event found for ID {event_id} (reverse iteration)')
                 event_id -= 1
         else:
             event_id = start_id
@@ -255,29 +298,50 @@ class EventStream:
                     if not should_filter(event):
                         yield event
                 except FileNotFoundError:
-                    break
+                    logger.debug(f'No event found for ID {event_id} (forward iteration), stopping.')
+                    break # Stop if an event ID is missing in sequential order
                 event_id += 1
 
     def get_event(self, id: int) -> Event:
-        # Log single event retrieval
-        logger.debug(f"Retrieving event id={id} for session {self.sid}, user {self.user_id}")
-        filename = self._get_filename_for_id(id, self.user_id)
+        # Path 1: Try with current agent_name and user_id
+        filename_agent_specific = get_conversation_event_filename(self.sid, id, self.user_id, self.agent_name)
         try:
-            content = self.file_store.read(filename)
+            content = self.file_store.read(filename_agent_specific)
             data = json.loads(content)
             return event_from_dict(data)
         except FileNotFoundError:
-            logger.debug(f'File {filename} not found')
-            # TODO remove this block after 5/1/2025
+            logger.debug(f"Event id={id} not found at agent-specific path: {filename_agent_specific}")
+
+            # Path 2: Fallback to shared path (agent_name=None) if an agent_name was originally specified
+            if self.agent_name is not None:
+                filename_shared = get_conversation_event_filename(self.sid, id, self.user_id, None)
+                try:
+                    content = self.file_store.read(filename_shared)
+                    data = json.loads(content)
+                    logger.debug(f"Found event id={id} in shared path (fallback 1): {filename_shared}")
+                    return event_from_dict(data)
+                except FileNotFoundError:
+                    logger.debug(f"Event id={id} not found at shared path: {filename_shared}")
+            
+            # Path 3: Legacy fallback (user_id/sid swap, shared events)
+            # This is tried if user_id was present, as the original fallback logic implied.
             if self.user_id:
-                logger.debug(f'Falling back to legacy location for event id={id} for session {self.sid}')
-                filename = self._get_filename_for_id(id, None)
-                content = self.file_store.read(filename)
-                data = json.loads(content)
-                return event_from_dict(data)
-            raise
+                # Assuming sid was old user_id, and user_id was old sid, and events were shared.
+                filename_legacy_shared = get_conversation_event_filename(sid=self.user_id, id=id, user_id=self.sid, agent_name=None)
+                try:
+                    content = self.file_store.read(filename_legacy_shared)
+                    data = json.loads(content)
+                    logger.debug(f"Found event id={id} in legacy shared path (fallback 2): {filename_legacy_shared}")
+                    return event_from_dict(data)
+                except FileNotFoundError:
+                    logger.debug(f"Event id={id} not found at legacy shared path: {filename_legacy_shared}")
+
+            # If all fallbacks fail, raise the error for the primary (agent-specific) path
+            raise FileNotFoundError(f"Event file not found for id {id} at primary path {filename_agent_specific} or any fallback paths.")
 
     def get_latest_event(self) -> Event:
+        if self._cur_id == 0:
+            raise FileNotFoundError("No events in the stream to get the latest event.")
         return self.get_event(self._cur_id - 1)
 
     def get_latest_event_id(self) -> int:
@@ -289,32 +353,42 @@ class EventStream:
         callback: Callable[[Event], None],
         callback_id: str,
     ) -> None:
-        initializer = partial(self._init_thread_loop, subscriber_id, callback_id)
-        pool = ThreadPoolExecutor(max_workers=1, initializer=initializer)
-        if subscriber_id not in self._subscribers:
-            self._subscribers[subscriber_id] = {}
-            self._thread_pools[subscriber_id] = {}
+        initializer = partial(self._init_thread_loop, subscriber_id.value, callback_id) # Use .value for Enum
+        pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix=f"EventStream-{self.sid}-{subscriber_id.value}-{callback_id}", initializer=initializer)
+        
+        sub_id_val = subscriber_id.value
+        if sub_id_val not in self._subscribers:
+            self._subscribers[sub_id_val] = {}
+            self._thread_pools[sub_id_val] = {}
 
-        if callback_id in self._subscribers[subscriber_id]:
-            raise ValueError(
-                f'Callback ID on subscriber {subscriber_id} already exists: {callback_id}'
-            )
+        if callback_id in self._subscribers[sub_id_val]:
+            # Clean up existing before re-subscribing to avoid resource leaks
+            logger.warning(f'Callback ID {callback_id} on subscriber {sub_id_val} already exists. Cleaning up old one first.')
+            self._clean_up_subscriber(sub_id_val, callback_id)
+            # raise ValueError(
+            #     f'Callback ID on subscriber {subscriber_id.value} already exists: {callback_id}'
+            # )
 
-        self._subscribers[subscriber_id][callback_id] = callback
-        self._thread_pools[subscriber_id][callback_id] = pool
+        self._subscribers[sub_id_val][callback_id] = callback
+        self._thread_pools[sub_id_val][callback_id] = pool
+        logger.info(f"Subscribed {sub_id_val}/{callback_id} to event stream for sid={self.sid}, agent={self.agent_name}")
+
 
     def unsubscribe(
         self, subscriber_id: EventStreamSubscriber, callback_id: str
     ) -> None:
-        if subscriber_id not in self._subscribers:
-            logger.warning(f'Subscriber not found during unsubscribe: {subscriber_id}')
+        sub_id_val = subscriber_id.value
+        if sub_id_val not in self._subscribers:
+            logger.warning(f'Subscriber not found during unsubscribe: {sub_id_val}')
             return
 
-        if callback_id not in self._subscribers[subscriber_id]:
-            logger.warning(f'Callback not found during unsubscribe: {callback_id}')
+        if callback_id not in self._subscribers[sub_id_val]:
+            logger.warning(f'Callback not found during unsubscribe for {sub_id_val}: {callback_id}')
             return
 
-        self._clean_up_subscriber(subscriber_id, callback_id)
+        self._clean_up_subscriber(sub_id_val, callback_id)
+        logger.info(f"Unsubscribed {sub_id_val}/{callback_id} from event stream for sid={self.sid}, agent={self.agent_name}")
+
 
     def add_event(self, event: Event, source: EventSource) -> None:
         if event.id != Event.INVALID_ID:
@@ -324,17 +398,28 @@ class EventStream:
         with self._lock:
             event._id = self._cur_id  # type: ignore [attr-defined]
             self._cur_id += 1
-        logger.debug(f'Adding {type(event).__name__} id={event.id} from {source.name}')
+        
+        event_type_name = type(event).__name__
+        logger.debug(f'Adding {event_type_name} id={event.id} from {source.name} to stream for agent {self.agent_name}')
+        
         event._timestamp = datetime.now().isoformat()
         event._source = source  # type: ignore [attr-defined]
         data = event_to_dict(event)
-        data = self._replace_secrets(data)
-        event = event_from_dict(data)
-        if event.id is not None:
+        data = self._replace_secrets(data) # Sanitize secrets before writing
+        
+        # event_from_dict(data) # This was here, maybe to re-validate, but seems redundant if we just wrote it
+                                # Keeping it commented out as it might be a source of an issue if data is mutated
+                                # and then used by _queue.put(event) if `event` object was intended.
+                                # The current code puts the original `event` object in the queue, which is fine.
+        
+        if event.id is not None: # Should always be true due to lock assignment
+            filename_to_write = get_conversation_event_filename(self.sid, event.id, self.user_id, self.agent_name)
             self.file_store.write(
-                self._get_filename_for_id(event.id, self.user_id), json.dumps(data)
+                filename_to_write, json.dumps(data)
             )
-        self._queue.put(event)
+            logger.debug(f"Event id={event.id} written to {filename_to_write}")
+        
+        self._queue.put(event) # Put the original, in-memory event object
 
     def set_secrets(self, secrets: dict[str, str]) -> None:
         self.secrets = secrets.copy()
@@ -343,53 +428,108 @@ class EventStream:
         self.secrets.update(secrets)
 
     def _replace_secrets(self, data: dict[str, Any]) -> dict[str, Any]:
-        for key in data:
-            if isinstance(data[key], dict):
-                data[key] = self._replace_secrets(data[key])
-            elif isinstance(data[key], str):
-                for secret in self.secrets.values():
-                    data[key] = data[key].replace(secret, '<secret_hidden>')
-        return data
+        # Protect against very large or deeply nested data structures if they are not expected
+        # This is a basic check; more sophisticated checks might be needed for production systems.
+        MAX_DEPTH = 20 
+        
+        def recursive_replace(current_data, depth):
+            if depth > MAX_DEPTH:
+                logger.warning("Max recursion depth reached in _replace_secrets. Skipping deeper levels.")
+                return current_data
+
+            if isinstance(current_data, dict):
+                new_dict = {}
+                for key, value in current_data.items():
+                    new_dict[key] = recursive_replace(value, depth + 1)
+                return new_dict
+            elif isinstance(current_data, list):
+                new_list = []
+                for item in current_data:
+                    new_list.append(recursive_replace(item, depth + 1))
+                return new_list
+            elif isinstance(current_data, str):
+                temp_val = current_data
+                for secret_val in self.secrets.values():
+                    if secret_val and secret_val in temp_val: # Ensure secret_val is not empty
+                        temp_val = temp_val.replace(secret_val, '<secret_hidden>')
+                return temp_val
+            return current_data
+
+        return recursive_replace(data, 0)
+
 
     def _run_queue_loop(self) -> None:
         self._queue_loop = asyncio.new_event_loop()
         asyncio.set_event_loop(self._queue_loop)
         try:
+            logger.debug(f"Starting event processing queue loop for sid={self.sid}, agent={self.agent_name}")
             self._queue_loop.run_until_complete(self._process_queue())
+        except Exception as e:
+            logger.error(f"Exception in _run_queue_loop for sid={self.sid}, agent={self.agent_name}: {e}", exc_info=True)
         finally:
-            self._queue_loop.close()
+            if not self._queue_loop.is_closed():
+                self._queue_loop.close()
+            logger.debug(f"Event processing queue loop stopped for sid={self.sid}, agent={self.agent_name}")
+
 
     async def _process_queue(self) -> None:
         while should_continue() and not self._stop_flag.is_set():
             event = None
             try:
-                event = self._queue.get(timeout=0.1)
+                event = self._queue.get(timeout=0.1) # Non-blocking get with timeout
             except queue.Empty:
+                await asyncio.sleep(0.01) # Brief sleep to prevent busy-waiting if queue is often empty
+                continue
+            
+            if event is None: # Should not happen with timeout, but as a safeguard
                 continue
 
             # pass each event to each callback in order
-            for key in sorted(self._subscribers.keys()):
+            # Make a copy of subscriber keys for safe iteration if _subscribers can change during iteration
+            subscriber_keys = list(self._subscribers.keys()) 
+            for key in subscriber_keys: # Iterate over sorted keys if order matters, e.g. sorted(subscriber_keys)
+                if key not in self._subscribers: # Check if subscriber was removed
+                    continue
                 callbacks = self._subscribers[key]
-                for callback_id in callbacks:
+                callback_ids = list(callbacks.keys()) # Copy for safe iteration
+                for callback_id in callback_ids:
+                    if callback_id not in callbacks: # Check if callback was removed
+                        continue
+                        
                     callback = callbacks[callback_id]
-                    pool = self._thread_pools[key][callback_id]
-                    future = pool.submit(callback, event)
-                    future.add_done_callback(self._make_error_handler(callback_id, key))
+                    pool = self._thread_pools.get(key, {}).get(callback_id) # Safely get pool
+
+                    if pool and not pool._shutdown: # Check if pool exists and is not shut down
+                        try:
+                            future = pool.submit(callback, event)
+                            # Consider adding timeout to future.result() if callbacks can hang
+                            future.add_done_callback(self._make_error_handler(callback_id, key))
+                        except RuntimeError as e: # Catch if pool is shutting down
+                             logger.error(f"RuntimeError submitting task to pool for {key}/{callback_id} (likely pool shutdown): {e}")
+                        except Exception as e: # Catch other submission errors
+                             logger.error(f"Error submitting task to pool for {key}/{callback_id}: {e}", exc_info=True)
+                    elif pool and pool._shutdown:
+                        logger.warning(f"ThreadPoolExecutor for {key}/{callback_id} is shutdown. Cannot submit event.")
+                    else:
+                         logger.warning(f"ThreadPoolExecutor not found or already shutdown for {key}/{callback_id}.")
+
 
     def _make_error_handler(
-        self, callback_id: str, subscriber_id: str
+        self, callback_id: str, subscriber_id: str 
     ) -> Callable[[Any], None]:
         def _handle_callback_error(fut: Any) -> None:
             try:
                 # This will raise any exception that occurred during callback execution
-                fut.result()
+                fut.result(timeout=5.0) # Add timeout to result
+            except asyncio.TimeoutError:
+                logger.error(f'Timeout in event callback {callback_id} for subscriber {subscriber_id}')
             except Exception as e:
                 logger.error(
                     f'Error in event callback {callback_id} for subscriber {subscriber_id}: {str(e)}',
+                    exc_info=True # Log full traceback
                 )
-                # Re-raise in the main thread so the error is not swallowed
-                raise e
-
+                # Depending on severity, you might want to re-raise or handle differently
+                # For now, just logging. Re-raising might stop the event processing loop.
         return _handle_callback_error
 
     def filtered_events_by_source(self, source: EventSource) -> Iterable[Event]:

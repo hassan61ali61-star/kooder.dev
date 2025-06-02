@@ -1,10 +1,6 @@
-# /* FILE STATUS: PARTIAL
+# /* FILE STATUS: COMPLETE
 #  * Path: openhands/server/session/agent_session.py
-#  * Action: UPDATE
-#  * Lines: 70-175  (plus new timing + logging additions)
-#  * Changes: [Parallelized controller and memory creation in start method, added fine-grained
-#  *           performance timers & INFO-level logs for runtime, controller, memory, and total
-#  *           session start-up durations]
+#  * Action: REPLACE
 #  */
 import asyncio
 import time
@@ -27,7 +23,7 @@ from openhands.memory.memory import Memory
 from openhands.microagent.microagent import BaseMicroAgent
 from openhands.runtime import DockerRuntime
 from openhands.runtime.base import Runtime
-from openhands.runtime.impl.remote.remote_runtime import RemoteRuntime
+# from openhands.runtime.impl.remote.remote_runtime import RemoteRuntime # Assuming this might be used or was relevant
 from openhands.security import SecurityAnalyzer, options
 from openhands.storage.files import FileStore
 from openhands.utils.async_utils import EXECUTOR, call_sync_from_async
@@ -45,14 +41,14 @@ class AgentSession:
     """
 
     sid: str
-    user_id: str
+    user_id: str | None # user_id can be None
     event_stream: EventStream
-    # kooder_event_stream: EventStream
-    # planner_event_stream: EventStream
-    # executor_event_stream: EventStream
+    # kooder_event_stream: EventStream # Example for future multi-stream setup
+    # planner_event_stream: EventStream # Example for future multi-stream setup
+    # executor_event_stream: EventStream # Example for future multi-stream setup
     file_store: FileStore
     controller: AgentController | None = None
-    memory: Memory | None = None  # <-- new explicit attribute to hold Memory instance
+    memory: Memory | None = None
     runtime: Runtime | None = None
     security_analyzer: SecurityAnalyzer | None = None
     _starting: bool = False
@@ -64,7 +60,7 @@ class AgentSession:
     def __init__(
         self,
         sid: str,
-        user_id: str,
+        user_id: str | None, # user_id can be None
         file_store: FileStore,
         status_callback: Callable | None = None,
     ):
@@ -72,28 +68,41 @@ class AgentSession:
 
         Parameters:
         - sid: The session ID
+        - user_id: The user ID (can be None for global sessions)
         - file_store: Instance of the FileStore
+        - status_callback: Optional callback for status updates
         """
 
         self.sid = sid
-        self.event_stream = EventStream(sid, file_store, user_id)
-        # self.kooder_event_stream = EventStream(sid, file_store, user_id, "kooder")
-        # self.planner_event_stream = EventStream(sid, file_store, user_id, "PlannerAgent")
-        # self.executor_event_stream = EventStream(sid, file_store, user_id, "ExecutorAgent")
+        self.user_id = user_id
         self.file_store = file_store
         self._status_callback = status_callback
-        self.user_id = user_id
+        
         self.logger = OpenHandsLoggerAdapter(
-            extra={'session_id': sid, 'user_id': user_id}
+            extra={'session_id': sid, 'user_id': user_id or 'global'}
         )
+
+        # Initialize the main event stream for a default/primary agent.
+        # For this phase, we'll assume "PlannerAgent" is the primary agent
+        # as it's often the entry point in many OpenHands configurations.
+        # This name will be used in the event storage path: .../{sid}/PlannerAgent/events/
+        # If no specific agent is acting as "main", a generic name like "default_agent" could be used.
+        self.event_stream = EventStream(sid, file_store, user_id, agent_name="PlannerAgent") 
+                                                                    # ^ MODIFIED: Added agent_name
+
+        # Example for future multi-agent setup:
+        # self.kooder_event_stream = EventStream(sid, file_store, user_id, agent_name="Kooder")
+        # self.planner_event_stream = EventStream(sid, file_store, user_id, agent_name="PlannerAgent")
+        # self.executor_event_stream = EventStream(sid, file_store, user_id, agent_name="ExecutorAgent")
+
 
     async def start(
         self,
         runtime_name: str,
         config: AppConfig,
-        kooder: Agent,
-        planner: Agent,
-        # executor: Agent,
+        kooder: Agent, # In user's session.py, this is PlannerAgent instance
+        planner: Agent, # Also PlannerAgent instance
+        # executor: Agent, # Not used currently
         max_iterations: int,
         git_provider_tokens: PROVIDER_TOKEN_TYPE | None = None,
         max_budget_per_task: float | None = None,
@@ -103,16 +112,6 @@ class AgentSession:
         selected_branch: str | None = None,
         initial_message: MessageAction | None = None,
     ):
-        """Starts the Agent session
-        Parameters:
-        - runtime_name: The name of the runtime associated with the session
-        - config:
-        - agent:
-        - max_iterations:
-        - max_budget_per_task:
-        - agent_to_llm_config:
-        - agent_configs:
-        """
         if self.controller or self.runtime:
             raise RuntimeError(
                 'Session already started. You need to close this session and start a new one.'
@@ -122,20 +121,21 @@ class AgentSession:
             self.logger.warning('Session closed before starting')
             return
         self._starting = True
-        started_at_wall = time.time()            # wall-clock start (kept for legacy logic)
-        started_at_perf = time.perf_counter()    # perf counter for total duration
+        started_at_wall = time.time()
+        started_at_perf = time.perf_counter()
         self._started_at = started_at_wall
-        finished = False                         # For monitoring
+        finished = False
         runtime_connected = False
         try:
-            # self._create_security_analyzer(config.security.security_analyzer)
+            # self._create_security_analyzer(config.security.security_analyzer) # Assuming this uses self.event_stream
 
-            # -------- Runtime initialisation timer --------
             t_runtime_start = time.perf_counter()
+            # The kooder agent (which is planner in the provided session.py) is passed.
+            # Its sandbox_plugins will be used. Runtime subscribes to self.event_stream.
             runtime_connected = await self._create_runtime(
                 runtime_name=runtime_name,
                 config=config,
-                agent=kooder,  # Assuming kooder agent's sandbox_plugins are representative
+                agent=kooder, 
                 git_provider_tokens=git_provider_tokens,
                 selected_repository=selected_repository,
                 selected_branch=selected_branch,
@@ -147,12 +147,11 @@ class AgentSession:
             )
 
             if runtime_connected and self.runtime:
-                # Controller and Memory creation can be parallelized as they both depend on runtime
-                # but not necessarily on each other directly for basic instantiation.
-
+                # The main controller is created with the `kooder` agent (which is PlannerAgent)
+                # and `self.event_stream` (which is now PlannerAgent's stream).
                 controller_creation_task = call_sync_from_async(
-                    self._create_controller,  # This method returns the controller
-                    kooder,
+                    self._create_controller,
+                    kooder, # This is the PlannerAgent instance
                     config.security.confirmation_mode,
                     max_iterations,
                     max_budget_per_task=max_budget_per_task,
@@ -161,15 +160,15 @@ class AgentSession:
                 )
 
                 repo_directory = None
-                if selected_repository:  # self.runtime is already set by _create_runtime
+                if selected_repository:
                     repo_directory = selected_repository.split('/')[-1]
 
-                memory_creation_task = self._create_memory(  # This method returns memory
+                # Memory is created with `self.event_stream` (PlannerAgent's stream).
+                memory_creation_task = self._create_memory(
                     selected_repository=selected_repository,
                     repo_directory=repo_directory,
                 )
 
-                # -------- Controller & Memory initialisation timer --------
                 t_ctrl_mem_start = time.perf_counter()
                 created_controller, created_memory = await asyncio.gather(
                     controller_creation_task,
@@ -184,43 +183,27 @@ class AgentSession:
                 self.controller = created_controller
                 self.memory = created_memory
             else:
-                # If runtime didn't connect, ensure controller and memory are None
                 self.controller = None
                 self.memory = None
                 self.logger.warning(
                     'Runtime did not connect. Controller and Memory will not be initialized.'
                 )
 
-            # The commented out controllers (kooder, planner, executor) would follow a similar pattern
-            # if they were to be individually managed. For now, kooder’s controller is the primary one.
-
-            # Example for other controllers if they were active and independent:
-            # if runtime_connected and self.runtime:
-            #     planner_controller_task = call_sync_from_async(
-            #         self._create_controller, planner, ...
-            #     )
-            #     executor_controller_task = call_sync_from_async(
-            #         self._create_controller, executor, ...
-            #     )
-            #     # Await them, assign to self.planner_controller, self.executor_controller
-
             if not self._closed:
                 if initial_message:
                     self.event_stream.add_event(initial_message, EventSource.USER)
                     self.event_stream.add_event(
-                        ChangeAgentStateAction(AgentState.RUNNING),
+                        ChangeAgentStateAction(AgentState.RUNNING, ''), # Added empty thought
                         EventSource.ENVIRONMENT,
                     )
                 else:
                     self.event_stream.add_event(
-                        ChangeAgentStateAction(AgentState.AWAITING_USER_INPUT),
+                        ChangeAgentStateAction(AgentState.AWAITING_USER_INPUT, ''), # Added empty thought
                         EventSource.ENVIRONMENT,
                     )
-            finished = True  # Mark as finished for logging purposes
+            finished = True
         finally:
             self._starting = False
-
-            # -------- Total session-start duration --------
             total_start_duration = time.perf_counter() - started_at_perf
             success = (
                 finished
@@ -235,7 +218,6 @@ class AgentSession:
             )
 
     async def close(self):
-        """Closes the Agent session"""
         if self._closed:
             return
         self._closed = True
@@ -245,118 +227,90 @@ class AgentSession:
                 f'Waiting for initialization to finish before closing session {self.sid}'
             )
             await asyncio.sleep(WAIT_TIME_BEFORE_CLOSE_INTERVAL)
-            if time.time() <= self._started_at + WAIT_TIME_BEFORE_CLOSE:
+            # Check against perf_counter if _started_at was set with it, or ensure consistency
+            if time.time() > self._started_at + WAIT_TIME_BEFORE_CLOSE: # Using time.time() consistent with _started_at
                 self.logger.error(
                     f'Waited too long for initialization to finish before closing session {self.sid}'
                 )
                 break
-
-        # Close all event streams
-        # for event_stream in [self.kooder_event_stream, self.planner_event_stream, self.executor_event_stream]:
+        
+        # Close the main event stream
         if self.event_stream is not None:
             self.event_stream.close()
+        # If other agent-specific streams were initialized, they would be closed here too:
+        # if self.kooder_event_stream is not None: self.kooder_event_stream.close()
+        # etc.
 
-        # Handle all controllers
         controllers = {
             "controller": self.controller
-            # "kooder": self.kooder_controller,
-            # "planner": self.planner_controller,
-            # "executor": self.executor_controller
+            # Potentially other controllers if they were managed directly by AgentSession
         }
 
-        for controller_name, controller in controllers.items():
-            if controller is not None:
+        for controller_name, controller_instance in controllers.items():
+            if controller_instance is not None:
                 try:
-                    end_state = controller.get_state()
-                    end_state.save_to_session(self.sid, self.file_store, self.user_id)
-                    await controller.close()
+                    end_state = controller_instance.get_state() # This is a State object
+                    # State saving path does not yet include agent_name, events are separate
+                    end_state.save_to_session(self.sid, self.file_store, self.user_id) 
+                    await controller_instance.close()
                     self.logger.debug(f"Closed {controller_name} controller")
                 except Exception as e:
-                    self.logger.error(f"Error closing {controller_name} controller: {e}")
+                    self.logger.error(f"Error closing {controller_name} controller: {e}", exc_info=True)
 
         if self.runtime is not None:
-            EXECUTOR.submit(self.runtime.close)
+            # Ensure runtime close is thread-safe if it involves blocking IO
+            await call_sync_from_async(self.runtime.close) # Assuming runtime.close() can be sync
 
         if self.security_analyzer is not None:
             await self.security_analyzer.close()
+        
+        self.logger.info(f"AgentSession {self.sid} closed.")
 
-    def _create_security_analyzer(self, security_analyzer: str | None):
-        """Creates a SecurityAnalyzer instance that will be used to analyze the agent actions
 
-        Parameters:
-        - security_analyzer: The name of the security analyzer to use
-        """
-
-        if security_analyzer:
-            self.logger.debug(f'Using security analyzer: {security_analyzer}')
+    def _create_security_analyzer(self, security_analyzer_name: str | None):
+        if security_analyzer_name:
+            self.logger.debug(f'Using security analyzer: {security_analyzer_name}')
+            # SecurityAnalyzer is initialized with the main event_stream
             self.security_analyzer = options.SecurityAnalyzers.get(
-                security_analyzer, SecurityAnalyzer
+                security_analyzer_name, SecurityAnalyzer
             )(self.event_stream)
 
     async def _create_runtime(
         self,
         runtime_name: str,
         config: AppConfig,
-        agent: Agent,
+        agent: Agent, # The agent whose plugins are used for runtime setup
         git_provider_tokens: PROVIDER_TOKEN_TYPE | None = None,
         selected_repository: str | None = None,
         selected_branch: str | None = None,
     ) -> bool:
-        """Creates a runtime instance
-
-        Parameters:
-        - runtime_name: The name of the runtime associated with the session
-        - config:
-        - agent:
-
-        Return True on successfully connected, False if could not connect.
-        Raises if already created, possibly in other situations.
-        """
-
         if self.runtime is not None:
             raise RuntimeError('Runtime already created')
 
-        # self.logger.info(f'Initializing runtime `{runtime_name}` now...')
-        # runtime_cls = get_runtime_cls(runtime_name)
-
-        # if runtime_cls == RemoteRuntime:
-        #     self.runtime = runtime_cls(
-        #         config=config,
-        #         event_stream=self.event_stream,
-        #         user_id=self.user_id,
-        #         sid=self.sid,
-        #         plugins=agent.sandbox_plugins,
-        #         status_callback=self._status_callback,
-        #         headless_mode=False,
-        #         attach_to_existing=False,
-        #         git_provider_tokens=git_provider_tokens,
-        #     )
-        # else:
         provider_handler = ProviderHandler(
             provider_tokens=git_provider_tokens
             or cast(PROVIDER_TOKEN_TYPE, MappingProxyType({}))
         )
         env_vars = await provider_handler.get_env_vars(expose_secrets=True)
 
+        # Runtime is initialized with the main event_stream
+        # TODO: Decide if RemoteRuntime is a valid option or if DockerRuntime is always used.
+        # For now, assuming DockerRuntime as per the provided snippet.
+        # if runtime_name == "remote": # Made-up check, replace with actual
+        #     self.runtime = RemoteRuntime(...) 
+        # else:
         self.runtime = DockerRuntime(
             config=config,
-            event_stream=self.event_stream,
+            event_stream=self.event_stream, # Main agent's stream
             user_id=self.user_id,
             sid=self.sid,
             plugins=agent.sandbox_plugins,
             status_callback=self._status_callback,
-            headless_mode=False,
-            attach_to_existing=False,
+            headless_mode=False, # Assuming not headless from context
+            attach_to_existing=False, # Default
             env_vars=env_vars,
         )
-
-        # FIXME: this sleep is a terrible hack.
-        # This is to give the websocket a second to connect, so that
-        # the status messages make it through to the frontend.
-        # We should find a better way to plumb status messages through.
-        # RECOMMENDATION: Investigate replacing this sleep with a more robust synchronization
-        # mechanism for frontend status messages if it causes noticeable delays or issues.
-        # await asyncio.sleep(1)
+        
         try:
             await self.runtime.connect()
         except AgentRuntimeUnavailableError as e:
@@ -367,7 +321,7 @@ class AgentSession:
                 )
             return False
 
-        if selected_repository and git_provider_tokens:
+        if selected_repository and git_provider_tokens: # git_provider_tokens check ensures tokens are available
             await call_sync_from_async(
                 self.runtime.clone_repo,
                 git_provider_tokens,
@@ -375,112 +329,79 @@ class AgentSession:
                 selected_branch,
             )
             await call_sync_from_async(self.runtime.maybe_run_setup_script)
-
-        # self.logger.debug(
-        #     f'Runtime initialized with plugins: {[plugin.name for plugin in self.runtime.plugins]}'
-        # )
         return True
 
     def _create_controller(
         self,
-        agent: Agent,
+        agent: Agent, # The specific agent instance for this controller
         confirmation_mode: bool,
         max_iterations: int,
         max_budget_per_task: float | None = None,
         agent_to_llm_config: dict[str, LLMConfig] | None = None,
         agent_configs: dict[str, AgentConfig] | None = None,
     ) -> AgentController:
-        """Creates an AgentController instance
-
-        Parameters:
-        - agent:
-        - confirmation_mode: Whether to use confirmation mode
-        - max_iterations:
-        - max_budget_per_task:
-        - agent_to_llm_config:
-        - agent_configs:
-        """
-
-        # This method is now called via call_sync_from_async, so self.controller check is less relevant here
-        # as it's assigned after this method returns.
-        # if self.controller is not None:
-        #     raise RuntimeError('Controller already created')
         if self.runtime is None:
             raise RuntimeError(
                 'Runtime must be initialized before the agent controller'
             )
 
-        msg = (
-            '\n--------------------------------- OpenHands Configuration ---------------------------------\n'
-            f'LLM: {agent.llm.config.model}\n'
-            f'Base URL: {agent.llm.config.base_url}\n'
-        )
-
-        msg += (
-            f'Agent: {agent.name}\n'
-            f'Runtime: {self.runtime.__class__.__name__}\n'
-            f'Plugins: {agent.sandbox_plugins}\n'
-            '-------------------------------------------------------------------------------------------'
-        )
-        self.logger.debug(msg)
-
+        # Controller is initialized with the main event_stream
+        # (which is now agent-specific, e.g., PlannerAgent's stream)
         controller = AgentController(
-            sid=self.sid,
-            event_stream=self.event_stream,
+            sid=self.sid, # Session ID, not agent specific ID for controller
+            event_stream=self.event_stream, # Main agent's stream
             agent=agent,
             max_iterations=int(max_iterations),
             max_budget_per_task=max_budget_per_task,
             agent_to_llm_config=agent_to_llm_config,
             agent_configs=agent_configs,
             confirmation_mode=confirmation_mode,
-            headless_mode=False,
+            headless_mode=False, # Assuming not headless
             status_callback=self._status_callback,
-            initial_state=self._maybe_restore_state(),
+            initial_state=self._maybe_restore_state(), # State restoration path might need agent awareness if states are also split
         )
-
+        self.logger.info(f"Created controller for agent: {agent.name} using event stream for agent: {self.event_stream.agent_name}")
         return controller
 
     async def _create_memory(
         self, selected_repository: str | None, repo_directory: str | None
     ) -> Memory:
+        # Memory is initialized with the main event_stream
         memory = Memory(
-            event_stream=self.event_stream,
+            event_stream=self.event_stream, # Main agent's stream
             sid=self.sid,
             status_callback=self._status_callback,
         )
 
         if self.runtime:
-            # sets available hosts and other runtime info
             memory.set_runtime_info(self.runtime)
-
-            # loads microagents from repo/.openhands/microagents
             microagents: list[BaseMicroAgent] = await call_sync_from_async(
                 self.runtime.get_microagents_from_selected_repo, selected_repository
             )
             memory.load_user_workspace_microagents(microagents)
-
             if selected_repository and repo_directory:
                 memory.set_repository_info(selected_repository, repo_directory)
+        
+        self.logger.info(f"Created memory instance using event stream for agent: {self.event_stream.agent_name}")
         return memory
 
     def _maybe_restore_state(self) -> State | None:
-        """Helper method to handle state restore logic."""
         restored_state = None
-
-        # Attempt to restore the state from session.
-        # Use a heuristic to figure out if we should have a state:
-        # if we have events in the stream.
+        # State restoration path does not yet include agent_name.
+        # For this phase, agent state remains session-global.
         try:
             restored_state = State.restore_from_session(
                 self.sid, self.file_store, self.user_id
             )
             self.logger.debug(f'Restored state from session, sid: {self.sid}')
         except Exception as e:
-            if self.event_stream.get_latest_event_id() > 0:
-                # if we have events, we should have a state
-                self.logger.warning(f'State could not be restored: {e}')
+            # Check if any events exist in the primary (agent-specific) stream
+            # or potentially a shared stream if that was the old behavior.
+            # get_latest_event_id() on self.event_stream will check its specific path.
+            if self.event_stream.get_latest_event_id() > -1: # Changed from > 0 to > -1 as 0 is a valid ID
+                self.logger.warning(f'State could not be restored for session {self.sid}: {e}', exc_info=True)
             else:
-                self.logger.debug('No events found, no state to restore')
+                self.logger.debug(f'No events found in stream for agent {self.event_stream.agent_name}, no state to restore for session {self.sid}')
         return restored_state
 
     def get_state(self) -> AgentState | None:
@@ -488,9 +409,8 @@ class AgentSession:
         if controller:
             return controller.state.agent_state
         if time.time() > self._started_at + WAIT_TIME_BEFORE_CLOSE:
-            # If 5 minutes have elapsed and we still don't have a controller, something has gone wrong
             return AgentState.ERROR
-        return None
+        return None # Or AgentState.LOADING if appropriate before controller is up
 
     def is_closed(self) -> bool:
         return self._closed
