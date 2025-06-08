@@ -71,6 +71,8 @@ FUNCTION_CALLING_SUPPORTED_MODELS = [
     'gemini/gemini-2.0-flash',
     'gemini-2.0-flash-lite',
     'gemini/gemini-2.0-flash-lite',
+    'claude-sonnet-4-20250514',
+    'claude-opus-4-20250514',
 ]
 
 REASONING_EFFORT_SUPPORTED_MODELS = [
@@ -265,6 +267,13 @@ class LLM(RetryMixin, DebugMixin):
                 f'LLM: calling litellm completion with model: {self.config.model}, base_url: {self.config.base_url}, args: {args}, kwargs: {kwargs}'
             )
             resp: ModelResponse = self._completion_unwrapped(*args, **kwargs)
+
+            # Check if choices are empty, which can happen with content filtering
+            if not resp.choices:
+                from openhands.core.exceptions import LLMResponseError
+
+                logger.error(f'LLM response has no choices. Response: {resp}')
+                raise LLMResponseError('LLM response is empty or filtered.')
 
             # Calculate and record latency
             latency = time.time() - start_time

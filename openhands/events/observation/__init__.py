@@ -24,6 +24,7 @@ from openhands.events.observation.files import (
 from openhands.events.observation.observation import Observation
 from openhands.events.observation.reject import UserRejectObservation
 from openhands.events.observation.success import SuccessObservation
+from openhands.events.observation.inter_agent import InterAgentDelegateObservation
 
 __all__ = [
     'Observation',
@@ -44,4 +45,5 @@ __all__ = [
     'AgentCondensationObservation',
     'RecallObservation',
     'RecallType',
+    'InterAgentDelegateObservation',
 ]

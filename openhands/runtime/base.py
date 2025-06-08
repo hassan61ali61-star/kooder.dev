@@ -10,7 +10,7 @@ import tempfile
 from abc import abstractmethod
 from pathlib import Path
 from types import MappingProxyType
-from typing import Callable, cast
+from typing import Callable, cast, List, TYPE_CHECKING
 from zipfile import ZipFile
 
 import httpx
@@ -63,6 +63,9 @@ from openhands.utils.async_utils import (
     call_sync_from_async,
 )
 
+if TYPE_CHECKING:
+    from openhands.events.stream import EventStream as EventStreamType # For type hinting
+
 STATUS_MESSAGES = {
     'STATUS$STARTING_RUNTIME': 'Starting runtime...',
     'STATUS$STARTING_CONTAINER': 'Starting container...',
@@ -96,12 +99,13 @@ class Runtime(FileEditRuntimeMixin):
     initial_env_vars: dict[str, str]
     attach_to_existing: bool
     status_callback: Callable | None
+    event_streams: List["EventStreamType"]
 
     def __init__(
         self,
         config: AppConfig,
-        event_stream: EventStream,
-        user_id: str,
+        event_streams: List["EventStreamType"], # Changed from single EventStream to List[EventStream]
+        user_id: str | None,
         sid: str = 'default',
         plugins: list[PluginRequirement] | None = None,
         env_vars: dict[str, str] | None = None,
@@ -111,10 +115,17 @@ class Runtime(FileEditRuntimeMixin):
         git_provider_tokens: PROVIDER_TOKEN_TYPE | None = None,
     ):
         self.sid = sid
-        self.event_stream = event_stream
-        self.event_stream.subscribe(
-            EventStreamSubscriber.RUNTIME, self.on_event, self.sid
-        )
+        self.event_streams = event_streams # Store the list of event streams
+        for i, stream in enumerate(self.event_streams):
+            # Create a unique callback_id for each stream subscription, e.g., runtime-PlannerAgent
+            # Ensure agent_name is not None for this to be fully unique, or use index as fallback.
+            agent_id_suffix = stream.agent_name if stream.agent_name else f"stream_{i}"
+            callback_id = f"{EventStreamSubscriber.RUNTIME.value}-{agent_id_suffix}"
+            stream.subscribe(
+                EventStreamSubscriber.RUNTIME, self.on_event, callback_id
+            )
+            logger.info(f"Runtime subscribed to event stream for agent: {stream.agent_name or f'stream_{i}'} with callback_id: {callback_id}")
+
         self.plugins = (
             copy.deepcopy(plugins) if plugins is not None and len(plugins) > 0 else []
         )
@@ -160,7 +171,7 @@ class Runtime(FileEditRuntimeMixin):
     def setup_initial_env(self) -> None:
         if self.attach_to_existing:
             return
-        logger.debug(f'Adding env vars: {self.initial_env_vars.keys()}')
+        logger.debug(f'Adding env vars: {list(self.initial_env_vars.keys())}') # Log keys only for security
         self.add_env_vars(self.initial_env_vars)
         if self.config.sandbox.runtime_startup_env_vars:
             self.add_env_vars(self.config.sandbox.runtime_startup_env_vars)
@@ -193,23 +204,27 @@ class Runtime(FileEditRuntimeMixin):
     # ====================================================================
 
     def add_env_vars(self, env_vars: dict[str, str]) -> None:
-        env_vars = {key.upper(): value for key, value in env_vars.items()}
+        env_vars_upper = {key.upper(): value for key, value in env_vars.items()}
+        logger.debug(f"Adding env vars to runtime: {list(env_vars_upper.keys())}") # Log keys
 
         # Add env vars to the IPython shell (if Jupyter is used)
         if any(isinstance(plugin, JupyterRequirement) for plugin in self.plugins):
             code = 'import os\n'
-            for key, value in env_vars.items():
+            for key, value in env_vars_upper.items():
                 # Note: json.dumps gives us nice escaping for free
                 code += f'os.environ["{key}"] = {json.dumps(value)}\n'
             code += '\n'
-            self.run_ipython(IPythonRunCellAction(code))
-            # Note: we don't log the vars values, they're leaking info
+            # This action will be processed by the runtime and its observation sent back via an event stream.
+            # The specific stream doesn't matter as much for this internal setup action, 
+            # but ideally, it's tied to a primary or system-level stream if one exists.
+            # For now, this synchronous call implies direct execution within the runtime's context.
+            self.run_ipython(IPythonRunCellAction(code=code))
             logger.debug('Added env vars to IPython')
 
         # Add env vars to the Bash shell and .bashrc for persistence
         cmd = ''
         bashrc_cmd = ''
-        for key, value in env_vars.items():
+        for key, value in env_vars_upper.items():
             # Note: json.dumps gives us nice escaping for free
             cmd += f'export {key}={json.dumps(value)}; '
             # Add to .bashrc if not already present
@@ -217,30 +232,38 @@ class Runtime(FileEditRuntimeMixin):
         if not cmd:
             return
         cmd = cmd.strip()
-        logger.debug(
-            'Adding env vars to bash'
-        )  # don't log the vars values, they're leaking info
-
-        obs = self.run(CmdRunAction(cmd))
+        
+        obs = self.run(CmdRunAction(command=cmd))
         if not isinstance(obs, CmdOutputObservation) or obs.exit_code != 0:
-            raise RuntimeError(
-                f'Failed to add env vars [{env_vars.keys()}] to environment: {obs.content}'
-            )
+            # Log specific env vars that failed if possible, or at least the keys
+            logger.error(f'Failed to add env vars [{list(env_vars_upper.keys())}] to environment: {obs.content}')
+            raise RuntimeError(f'Failed to add env vars to environment: {obs.content}')
 
         # Add to .bashrc for persistence
         bashrc_cmd = bashrc_cmd.strip()
-        logger.debug(f'Adding env var to .bashrc: {env_vars.keys()}')
-        obs = self.run(CmdRunAction(bashrc_cmd))
-        if not isinstance(obs, CmdOutputObservation) or obs.exit_code != 0:
-            raise RuntimeError(
-                f'Failed to add env vars [{env_vars.keys()}] to .bashrc: {obs.content}'
+        obs_bashrc = self.run(CmdRunAction(command=bashrc_cmd))
+        if not isinstance(obs_bashrc, CmdOutputObservation) or obs_bashrc.exit_code != 0:
+            logger.error(f'Failed to add env vars [{list(env_vars_upper.keys())}] to .bashrc: {obs_bashrc.content}')
+            raise RuntimeError(f'Failed to add env vars to .bashrc: {obs_bashrc.content}')
+        logger.debug(f"Successfully added env vars to bash and .bashrc: {list(env_vars_upper.keys())}")
+
+    # Modified signature to include originating_stream
+    def on_event(self, event: Event, originating_stream: "EventStreamType") -> None:
+        if isinstance(event, Action):
+            if originating_stream._queue_loop is None:
+                logger.error(
+                    f"EventStream for agent {originating_stream.agent_name} has no queue loop to schedule coroutine."
+                )
+                return
+
+            # Schedule the async _handle_action coroutine to run on the event stream's loop
+            asyncio.run_coroutine_threadsafe(
+                self._handle_action(event, originating_stream),
+                originating_stream._queue_loop,
             )
 
-    def on_event(self, event: Event) -> None:
-        if isinstance(event, Action):
-            asyncio.get_event_loop().run_until_complete(self._handle_action(event))
-
-    async def _export_latest_git_provider_tokens(self, event: Action) -> None:
+    # Modified signature for _export_latest_git_provider_tokens
+    async def _export_latest_git_provider_tokens(self, event: Action, originating_stream: "EventStreamType") -> None:
         """
         Refresh runtime provider tokens when agent attemps to run action with provider token
         """
@@ -254,51 +277,43 @@ class Runtime(FileEditRuntimeMixin):
         if not providers_called:
             return
 
-        logger.info(f'Fetching latest github token for runtime: {self.sid}')
+        logger.info(f'Fetching latest git provider tokens for runtime: {self.sid} due to action on stream: {originating_stream.agent_name}')
         env_vars = await self.provider_handler.get_env_vars(
             providers=providers_called, expose_secrets=False, get_latest=True
         )
 
-        # This statement is to debug expired github tokens, and will be removed later
-        if ProviderType.GITHUB not in env_vars:
-            logger.error(f'Failed to refresh github token for runtime: {self.sid}')
+        if not env_vars:
             return
-
-        if len(env_vars) == 0:
-            return
-
-        raw_token = env_vars[ProviderType.GITHUB].get_secret_value()
-        if not self.prev_token:
-            logger.info(
-                f'Setting github token in runtime: {self.sid}\nToken value: {raw_token[0:5]}; length: {len(raw_token)}'
-            )
-        elif self.prev_token.get_secret_value() != raw_token:
-            logger.info(
-                f'Setting new github token in runtime {self.sid}\nToken value: {raw_token[0:5]}; length: {len(raw_token)}'
-            )
-
-        self.prev_token = SecretStr(raw_token)
+        
+        # Example for GitHub, extend if other providers are used similarly
+        if ProviderType.GITHUB in env_vars:
+            raw_token = env_vars[ProviderType.GITHUB].get_secret_value()
+            # Simplified logging for token change
+            logger.info(f"Updating GitHub token in runtime {self.sid} (length: {len(raw_token)})")
+            self.prev_token = SecretStr(raw_token)
 
         try:
-            await self.provider_handler.set_event_stream_secrets(
-                self.event_stream, env_vars=env_vars
-            )
+            # Secrets should be associated with the specific stream that triggered this action, if applicable,
+            # or all streams if secrets are global to the runtime session.
+            # For now, updating all, but this could be refined.
+            for stream in self.event_streams:
+                 await self.provider_handler.set_event_stream_secrets(stream, env_vars=env_vars)
             self.add_env_vars(self.provider_handler.expose_env_vars(env_vars))
         except Exception as e:
-            logger.warning(
-                f'Failed export latest github token to runtime: {self.sid}, {e}'
-            )
+            logger.warning(f'Failed to export latest git provider tokens to runtime: {self.sid}, {e}')
 
-    async def _handle_action(self, event: Action) -> None:
+    # Modified signature to include originating_stream
+    async def _handle_action(self, event: Action, originating_stream: "EventStreamType") -> None:
         if event.timeout is None:
             # We don't block the command if this is a default timeout action
             event.set_hard_timeout(self.config.sandbox.timeout, blocking=False)
         assert event.timeout is not None
         try:
-            await self._export_latest_git_provider_tokens(event)
+            # Pass originating_stream to _export_latest_git_provider_tokens
+            await self._export_latest_git_provider_tokens(event, originating_stream)
             observation: Observation = await call_sync_from_async(
                 self.run_action, event
-            )
+            ) # run_action itself doesn't need originating_stream as it's synchronous and returns obs
         except Exception as e:
             err_id = ''
             if isinstance(e, httpx.NetworkError) or isinstance(
@@ -306,20 +321,24 @@ class Runtime(FileEditRuntimeMixin):
             ):
                 err_id = 'STATUS$ERROR_RUNTIME_DISCONNECTED'
             error_message = f'{type(e).__name__}: {str(e)}'
-            self.log('error', f'Unexpected error while running action: {error_message}')
+            self.log('error', f'Unexpected error while running action: {error_message} on stream {originating_stream.agent_name}')
             self.log('error', f'Problematic action: {str(event)}')
             self.send_error_message(err_id, error_message)
+            # Potentially add error to originating_stream as an ErrorObservation if appropriate
+            # originating_stream.add_event(ErrorObservation(content=error_message, cause=event.id), EventSource.ENVIRONMENT)
             return
 
         observation._cause = event.id  # type: ignore[attr-defined]
         observation.tool_call_metadata = event.tool_call_metadata
 
-        # this might be unnecessary, since source should be set by the event stream when we're here
         source = event.source if event.source else EventSource.AGENT
         if isinstance(observation, NullObservation):
             # don't add null observations to the event stream
             return
-        self.event_stream.add_event(observation, source)  # type: ignore[arg-type]
+        
+        # Add the observation to the stream that originated the action
+        originating_stream.add_event(observation, source) # type: ignore[arg-type]
+        logger.debug(f"Runtime processed action from agent '{originating_stream.agent_name}', observation sent back to its stream.")
 
     def clone_repo(
         self,

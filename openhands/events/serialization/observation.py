@@ -28,6 +28,7 @@ from openhands.events.observation.files import (
 from openhands.events.observation.observation import Observation
 from openhands.events.observation.reject import UserRejectObservation
 from openhands.events.observation.success import SuccessObservation
+from openhands.events.observation.inter_agent import InterAgentDelegateObservation # New Import
 
 observations = (
     NullObservation,
@@ -37,7 +38,8 @@ observations = (
     FileReadObservation,
     FileWriteObservation,
     FileEditObservation,
-    AgentDelegateObservation,
+    AgentDelegateObservation, # Original for internal sub-tasking
+    InterAgentDelegateObservation, # New for delegation between top-level agents
     SuccessObservation,
     ErrorObservation,
     AgentStateChangedObservation,
@@ -61,7 +63,7 @@ def _update_cmd_output_metadata(
     If metadata is None, create a new CmdOutputMetadata instance.
     If metadata is a dict, update the dict.
     If metadata is a CmdOutputMetadata instance, update the instance.
-    """
+    """ # noqa: D402
     if metadata is None:
         return CmdOutputMetadata(**kwargs)
 
@@ -91,29 +93,33 @@ def handle_observation_deprecated_extras(extras: dict) -> dict:
 
 
 def observation_from_dict(observation: dict) -> Observation:
-    observation = observation.copy()
-    if 'observation' not in observation:
-        raise KeyError(f"'observation' key is not found in {observation=}")
-    observation_class = OBSERVATION_TYPE_TO_CLASS.get(observation['observation'])
+    observation_dict = observation.copy()
+    if 'observation' not in observation_dict:
+        raise KeyError(f"'observation' key is not found in {observation_dict=}")
+    
+    observation_type_str = observation_dict['observation']
+    observation_class = OBSERVATION_TYPE_TO_CLASS.get(observation_type_str)
+    
     if observation_class is None:
         raise KeyError(
-            f"'{observation['observation']=}' is not defined. Available observations: {OBSERVATION_TYPE_TO_CLASS.keys()}"
+            f"'{observation_type_str=}' is not defined. Available observations: {OBSERVATION_TYPE_TO_CLASS.keys()}"
         )
-    observation.pop('observation')
-    observation.pop('message', None)
-    content = observation.pop('content', '')
-    extras = copy.deepcopy(observation.pop('extras', {}))
+        
+    observation_dict.pop('observation')
+    observation_dict.pop('message', None) # Pop message as it's a property
+    content = observation_dict.pop('content', '')
+    extras = copy.deepcopy(observation_dict.pop('extras', {}))
 
     extras = handle_observation_deprecated_extras(extras)
 
     # convert metadata to CmdOutputMetadata if it is a dict
     if observation_class is CmdOutputObservation:
         if 'metadata' in extras and isinstance(extras['metadata'], dict):
-            extras['metadata'] = CmdOutputMetadata(**extras['metadata'])
+            extras['metadata'] = CmdOutputMetadata(**extras['metadata']) # type: ignore
         elif 'metadata' in extras and isinstance(extras['metadata'], CmdOutputMetadata):
-            pass
+            pass # Already an instance
         else:
-            extras['metadata'] = CmdOutputMetadata()
+            extras['metadata'] = CmdOutputMetadata() # type: ignore
 
     if observation_class is RecallObservation:
         # handle the Enum conversion
@@ -129,6 +135,15 @@ def observation_from_dict(observation: dict) -> Observation:
                 for item in extras['microagent_knowledge']
             ]
     
+    # For InterAgentDelegateObservation, ensure its specific fields are in extras.
+    # Since both AgentDelegateObservation and InterAgentDelegateObservation might use ObservationType.DELEGATE,
+    # the deserializer might pick AgentDelegateObservation first if it appears earlier in the `observations` tuple
+    # and has compatible args. A more robust way is to have unique observation type strings.
+    # For now, we rely on the `extras` dict containing the right fields for the intended class.
+    # The current `event_from_dict` and `observation_from_dict` logic will try to instantiate the class
+    # found via `OBSERVATION_TYPE_TO_CLASS[observation_type_str]` with `content` and `**extras`.
+    # If `InterAgentDelegateObservation` is chosen, fields like `original_delegator_agent_name` must be in `extras`.
+
     obs = observation_class(content=content, **extras)
     assert isinstance(obs, Observation)
     return obs

@@ -12,6 +12,7 @@ from openhands.events.action import (
     BrowseInteractiveAction,
     BrowseURLAction,
     CmdRunAction,
+    DelegateToExistingAgentAction,
     FileEditAction,
     FileReadAction,
     IPythonRunCellAction,
@@ -34,6 +35,7 @@ from openhands.events.observation.agent import (
     RecallObservation,
 )
 from openhands.events.observation.error import ErrorObservation
+from openhands.events.observation.inter_agent import InterAgentDelegateObservation
 from openhands.events.observation.observation import Observation
 from openhands.events.serialization.event import truncate_content
 from openhands.utils.prompt import PromptManager, RepositoryInfo, RuntimeInfo
@@ -219,6 +221,7 @@ class ConversationMemory:
         elif isinstance(action, AgentFinishAction):
             role = 'user' if action.source == 'user' else 'assistant'
             logger.info('inside conversation memory file and AgentFinishAction')
+            logger.info(f"AgentFinishAction details: thought='{action.thought}', outputs='{action.outputs}'")
             # when agent finishes, it has tool_metadata
             # which has already been executed, and it doesn't have a response
             # when the user finishes (/exit), we don't have tool_metadata
@@ -258,6 +261,13 @@ class ConversationMemory:
                 Message(
                     role=role,  # type: ignore[arg-type]
                     content=content,
+                )
+            ]
+        elif isinstance(action, DelegateToExistingAgentAction):
+            return [
+                Message(
+                    role='assistant',
+                    content=[TextContent(text=action.thought or action.message)],
                 )
             ]
         elif isinstance(action, CmdRunAction) and action.source == 'user':
@@ -381,6 +391,9 @@ class ConversationMemory:
                 obs.outputs['content'] if 'content' in obs.outputs else '',
                 max_message_chars,
             )
+            message = Message(role='user', content=[TextContent(text=text)])
+        elif isinstance(obs, InterAgentDelegateObservation):
+            text = truncate_content(obs.content, max_message_chars)
             message = Message(role='user', content=[TextContent(text=text)])
         elif isinstance(obs, AgentThinkObservation):
             text = truncate_content(obs.content, max_message_chars)

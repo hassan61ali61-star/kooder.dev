@@ -3,7 +3,7 @@ import tempfile
 import threading
 from abc import abstractmethod
 from pathlib import Path
-from typing import Any
+from typing import Any, List, TYPE_CHECKING 
 from zipfile import ZipFile
 
 import httpcore
@@ -44,6 +44,8 @@ from openhands.runtime.utils.request import send_request
 from openhands.utils.http_session import HttpSession
 from openhands.utils.tenacity_stop import stop_if_should_exit
 
+if TYPE_CHECKING:
+    from openhands.events.stream import EventStream as EventStreamType
 
 def _is_retryable_check_alive_error(exception):
     return isinstance(
@@ -61,7 +63,7 @@ class ActionExecutionClient(Runtime):
     def __init__(
         self,
         config: AppConfig,
-        event_stream: EventStream,
+        event_streams: List["EventStreamType"],
         user_id: str,        
         sid: str = 'default',
         plugins: list[PluginRequirement] | None = None,
@@ -78,7 +80,7 @@ class ActionExecutionClient(Runtime):
         self._vscode_token: str | None = None  # initial dummy value
         super().__init__(
             config,
-            event_stream,
+            event_streams,
             user_id,
             sid,
             plugins,

@@ -17,13 +17,14 @@ from openhands.events.action.files import (
     FileWriteAction,
 )
 from openhands.events.action.message import MessageAction
-
+from openhands.events.action.inter_agent import DelegateToExistingAgentAction
 __all__ = [
     'Action',
     'NullAction',
     'CmdRunAction',
     'BrowseURLAction',
     'BrowseInteractiveAction',
+    'DelegateToExistingAgentAction',
     'FileReadAction',
     'FileWriteAction',
     'FileEditAction',

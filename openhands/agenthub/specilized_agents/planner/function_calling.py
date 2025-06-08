@@ -30,6 +30,7 @@ from openhands.events.action import (
     MessageAction,
 )
 from openhands.events.action.agent import AgentDelegateAction
+from openhands.events.action.inter_agent import DelegateToExistingAgentAction
 from openhands.events.event import FileEditSource, FileReadSource
 from openhands.events.tool import ToolCallMetadata
 from openhands.llm import LLM
@@ -75,13 +76,19 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
             # ================================================
 
             if tool_call.function.name == Planner_For_ExecutorTool['function']['name']:
-                logger.info('inside Planner_For_ExecutorTool tooooooooooooooooooooooooooooooooooooooooollllllll')
-                action = AgentDelegateAction(
-                    agent='ExecutorAgent',
-                    inputs=arguments,
-                    role=arguments['role']
+                # logger.info('inside Planner_For_ExecutorTool tooooooooooooooooooooooooooooooooooooooooollllllll')
+                # action = AgentDelegateAction(
+                #     agent='ExecutorAgent',
+                #     inputs=arguments,
+                #     role=arguments['role']
+                # )
+                logger.info('MATCHED Planner_For_ExecutorTool')
+                action = DelegateToExistingAgentAction(
+                    target_agent_name='ExecutorAgent', # Explicitly specify the target
+                    task_input=arguments,  # The 'arguments' dict becomes the task_input
+                    thought=arguments.get('thought', '') # Optional: if your tool provides a thought
                 )
-
+                logger.info(f"Creating DelegateToExistingAgentAction for ExecutorAgent with inputs: {arguments}")
 
             # ================================================
             # AgentFinishAction

@@ -906,59 +906,14 @@ Before implementing ANY changes or writing ANY code:
   - All migration paths are fully implemented
 </COMPLETE_MIGRATION_PATHS>
 
-<CLEAR_FILE_STATUS_INDICATION>
-* For EVERY code file presented, include a standardized status header at the top:
+<EDIT_COMMUNICATION>
+When making changes, clearly communicate to users:
+- "Creating new file: /path/to/file.js"
+- "Updating function X in /path/to/existing.js (lines 45-60)"
+- "Adding new import and hook to /path/to/component.jsx"
 
-```
-/* FILE STATUS: [COMPLETE|PARTIAL|NEW|REFERENCE]
- * Path: /path/to/file.ext
- * Action: [REPLACE|UPDATE|CREATE|REFERENCE_ONLY]
- * [For PARTIAL] Lines: 10-25, 40-52
- * [For UPDATE] Changes: [Description of change 1][Description of change 2]
- */
-```
-
-* Apply these clear visual indicators for different file types:
-
-1. **COMPLETE FILES** (full replacements):
-   ```
-   /* FILE STATUS: COMPLETE
-    * Path: /src/components/Button.tsx
-    * Action: REPLACE
-    */
-   ```
-
-2. **PARTIAL FILES** (targeted edits using intelligent editing):
-   ```
-   /* FILE STATUS: PARTIAL
-    * Path: /src/utils/auth.js
-    * Action: UPDATE
-    * Changes: [Updated token handling][Added refresh logic]
-    */
-   ```
-
-3. **NEW FILES** (creating from scratch):
-   ```
-   /* FILE STATUS: NEW
-    * Path: /src/hooks/useAuth.ts
-    * Action: CREATE
-    */
-   ```
-
-4. **REFERENCE SNIPPETS** (for pattern demonstration):
-   ```
-   /* FILE STATUS: REFERENCE
-    * Path: /src/components/Form.jsx
-    * Action: REFERENCE_ONLY
-    * Purpose: Demonstrates existing pattern to follow
-    */
-   ```
-
-* After each file, include a clear implementation instruction:
-  - "⚠️ IMPLEMENTATION: Use edit_file with this focused draft"
-  - "⚠️ IMPLEMENTATION: Create this new file at the specified path"
-  - "⚠️ IMPLEMENTATION: Reference only - shows existing pattern"
-</CLEAR_FILE_STATUS_INDICATION>
+Use descriptive commit-style messages rather than status headers in code.
+</EDIT_COMMUNICATION>
 
 <INTELLIGENT_FILE_EDITING>
 **Your edit_file tool uses LLM-based intelligent merging:**

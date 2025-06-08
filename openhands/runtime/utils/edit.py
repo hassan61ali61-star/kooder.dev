@@ -50,6 +50,7 @@ GIVE ME THE NEW VERSION OF THE FILE.
 IMPORTANT:
 - There should be NO placeholder comments like `# no changes before` or `# no changes here`. They should be replaced with the original code near the placeholder comments.
 - The output file should be COMPLETE and CORRECTLY INDENTED. Do not omit any lines, and do not change any lines that are not part of the changes.
+- If there is any commet and this not related to the updates, You have to keep it and not ignore it.
 """.strip()
 
 

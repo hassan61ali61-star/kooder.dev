@@ -40,7 +40,7 @@ class ExecutorAgent(Agent):
         self,
         llm: LLM,
         config: AgentConfig,
-        role: str,
+        role: str = 'Frontend_Executor'
     ) -> None:
         """Initializes a new instance of the ExecutorAgent class.
 
@@ -89,11 +89,13 @@ class ExecutorAgent(Agent):
         - MessageAction(content) - Message action to run (e.g. ask for clarification)
         - AgentFinishAction() - end the interaction
         """
+        import json
         # Continue with pending actions if any
         if self.pending_actions:
-            logger.info('pending_actionssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss Executor Agent')
+            logger.info('Executor Agent: Returning a pending action.')
             return self.pending_actions.popleft()
-
+        
+        logger.info('Executor Agent: Starting new step.')
         # if we're done, go back
         latest_user_message = state.get_last_user_message()
         if latest_user_message and latest_user_message.content.strip() == '/exit':
@@ -101,14 +103,24 @@ class ExecutorAgent(Agent):
 
         # prepare what we want to send to the LLM
         messages = self._get_messages(state)
+        messages_for_log = [msg.model_dump() for msg in messages]
+
         params: dict = {
             'messages': self.llm.format_messages_for_llm(messages),
         }
         params['tools'] = self.tools
         # log to litellm proxy if possible
         params['extra_body'] = {'metadata': state.to_llm_metadata(agent_name=self.name)}
+        
         response = self.llm.completion(**params)
+
         actions = executor_function_calling.response_to_actions(response)
+        # logger.info(f"ExecutorAgent: PARSED ACTIONS from LLM response: {[type(a).__name__ for a in actions]}")
+
+        if not actions:
+            logger.error("ExecutorAgent: No actions were parsed from the LLM response. Returning AgentFinishAction.")
+            return AgentFinishAction()
+
         for action in actions:
             self.pending_actions.append(action)
         return self.pending_actions.popleft()

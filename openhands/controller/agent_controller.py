@@ -2,7 +2,8 @@ import asyncio
 import copy
 import os
 import traceback
-from typing import Callable, ClassVar, Type
+from typing import Callable, ClassVar, Type, TYPE_CHECKING, Dict
+import json
 
 import litellm  # noqa
 from litellm.exceptions import (  # noqa
@@ -38,14 +39,13 @@ from openhands.core.logger import openhands_logger as logger
 from openhands.core.schema import AgentState
 from openhands.events import (
     EventSource,
-    EventStream,
     EventStreamSubscriber,
     RecallType,
 )
 from openhands.events.action import (
     Action,
     ActionConfirmationStatus,
-    AgentDelegateAction,
+    AgentDelegateAction, 
     AgentFinishAction,
     AgentRejectAction,
     ChangeAgentStateAction,
@@ -54,37 +54,57 @@ from openhands.events.action import (
     MessageAction,
     NullAction,
 )
-from openhands.events.action.agent import RecallAction
+from openhands.events.action.agent import RecallAction, AgentThinkAction
+# New import for inter-agent delegation
+from openhands.events.action.inter_agent import DelegateToExistingAgentAction
 from openhands.events.event import Event
 from openhands.events.observation import (
     AgentCondensationObservation,
-    AgentDelegateObservation,
+    AgentDelegateObservation, 
     AgentStateChangedObservation,
     ErrorObservation,
     NullObservation,
     Observation,
+    AgentThinkObservation
 )
+# New import for inter-agent delegation results
+from openhands.events.observation.inter_agent import InterAgentDelegateObservation
 from openhands.events.serialization.event import event_to_trajectory, truncate_content
 from openhands.llm.llm import LLM
 from openhands.llm.metrics import Metrics, TokenUsage
+
+if TYPE_CHECKING:
+    from openhands.events.stream import EventStream as EventStreamType
 
 # note: RESUME is only available on web GUI
 TRAFFIC_CONTROL_REMINDER = (
     "Please click on resume button if you'd like to continue, or start a new task."
 )
 
+# Define a prefix for inter-agent task messages
+INTER_AGENT_TASK_PREFIX = "INTER_AGENT_TASK::"
+
 
 class AgentController:
-    id: str
+    id: str # Unique ID for this controller instance, e.g., session_id-AgentName
     agent: Agent
     max_iterations: int
-    event_stream: EventStream
+    event_stream: "EventStreamType" # The specific event stream this controller is bound to
     state: State
     confirmation_mode: bool
     agent_to_llm_config: dict[str, LLMConfig]
     agent_configs: dict[str, AgentConfig]
-    parent: 'AgentController | None' = None
-    delegate: 'AgentController | None' = None
+    parent_controller: 'AgentController | None' = None # For original AgentDelegateAction
+    delegate_controller: 'AgentController | None' = None # For original AgentDelegateAction
+
+    # For the new inter-agent delegation (Phase 2)
+    # This AgentController might need a way to access other top-level AgentControllers
+    # This could be passed in during __init__ from AgentSession, or retrieved via a shared registry.
+    # For now, we'll assume AgentSession will inject this if needed, or AgentController will have a method
+    # to request another controller's stream from a central place (AgentSession being the likely candidate).
+    # Let's call this `other_agent_streams` for now, to be populated by AgentSession.
+    other_agent_streams: Dict[str, "EventStreamType"]
+
     _pending_action: Action | None = None
     _closed: bool = False
     filter_out: ClassVar[tuple[type[Event], ...]] = (
@@ -94,55 +114,44 @@ class AgentController:
         AgentStateChangedObservation,
     )
     _cached_first_user_message: MessageAction | None = None
-        
+
     def __init__(
         self,
         agent: Agent,
-        event_stream: EventStream,
+        event_stream: "EventStreamType", # Controller gets its own specific stream
         max_iterations: int,
         max_budget_per_task: float | None = None,
         agent_to_llm_config: dict[str, LLMConfig] | None = None,
         agent_configs: dict[str, AgentConfig] | None = None,
-        sid: str | None = None,
+        sid: str | None = None, # This sid is now the unique controller ID
         confirmation_mode: bool = False,
         initial_state: State | None = None,
-        is_delegate: bool = False,
+        is_delegate: bool = False, # For original AgentDelegateAction sub-delegates
         headless_mode: bool = True,
         status_callback: Callable | None = None,
         replay_events: list[Event] | None = None,
+        # For Phase 2: to allow this controller to send tasks to other top-level agents
+        other_agent_streams: Dict[str, "EventStreamType"] | None = None
     ):
-        """Initializes a new instance of the AgentController class.
-
-        Args:
-            agent: The agent instance to control.
-            event_stream: The event stream to publish events to.
-            max_iterations: The maximum number of iterations the agent can run.
-            max_budget_per_task: The maximum budget (in USD) allowed per task, beyond which the agent will stop.
-            agent_to_llm_config: A dictionary mapping agent names to LLM configurations in the case that
-                we delegate to a different agent.
-            agent_configs: A dictionary mapping agent names to agent configurations in the case that
-                we delegate to a different agent.
-            sid: The session ID of the agent.
-            confirmation_mode: Whether to enable confirmation mode for agent actions.
-            initial_state: The initial state of the controller.
-            is_delegate: Whether this controller is a delegate.
-            headless_mode: Whether the agent is run in headless mode.
-            status_callback: Optional callback function to handle status updates.
-            replay_events: A list of logs to replay.
-        """
-        self.id = sid or event_stream.sid
+        self.id = sid or event_stream.sid # sid should be unique controller ID
         self.agent = agent
         self.headless_mode = headless_mode
-        self.is_delegate = is_delegate
+        self.is_delegate = is_delegate # True if this is a sub-delegate of another controller
 
-        # the event stream must be set before maybe subscribing to it
-        self.event_stream = event_stream
+        self.event_stream = event_stream # This controller's dedicated event stream
+        self.other_agent_streams = other_agent_streams if other_agent_streams is not None else {} # For sending tasks to other agents
 
-        # subscribe to the event stream if this is not a delegate
-        if not self.is_delegate:
+        # An AgentController only subscribes to its OWN event stream.
+        # The is_delegate flag is for the *original* delegation mechanism where a sub-delegate
+        # doesn't re-subscribe because its events are part of the parent's stream.
+        # Top-level controllers (Planner, Executor) are NOT delegates in that sense.
+        if not self.is_delegate: # Only non-sub-delegates subscribe
+            # Callback_id should be unique for this controller's subscription to its own stream
+            # Using the controller's unique id (self.id) is appropriate here.
             self.event_stream.subscribe(
                 EventStreamSubscriber.AGENT_CONTROLLER, self.on_event, self.id
             )
+            logger.info(f"AgentController {self.id} for agent {self.agent.name} subscribed to its event stream {self.event_stream.agent_name}")
 
         # state from the previous session, state from a parent agent, or a fresh state
         self.set_initial_state(
@@ -162,17 +171,19 @@ class AgentController:
 
         # replay-related
         self._replay_manager = ReplayManager(replay_events)
-        
-        #logger.info(f'[AgentController {self.id}] Initialized with agent: {agent.name}, is_delegate: {is_delegate}')
-        #logger.info(f'[AgentController {self.id}] Available agent_configs: {list(self.agent_configs.keys()) if self.agent_configs else "None"}')
-        #logger.info(f'[AgentController {self.id}] Available llm_configs: {list(self.agent_to_llm_config.keys()) if self.agent_to_llm_config else "None"}')
+
 
     async def close(self, set_stop_state=True) -> None:
-        """Closes the agent controller, canceling any ongoing tasks and unsubscribing from the event stream.
+        if self._closed: return # Avoid double-closing
 
-        Note that it's fairly important that this closes properly, otherwise the state is incomplete.
-        """
-        if set_stop_state:
+        logger.info(f"Closing AgentController {self.id} for agent {self.agent.name}...")
+
+        # Handle original delegate type closing
+        if self.delegate_controller is not None:
+            await self.delegate_controller.close(set_stop_state=set_stop_state) # Pass down set_stop_state
+            self.delegate_controller = None # Clear reference
+        elif set_stop_state and self.get_agent_state() not in [AgentState.STOPPED, AgentState.ERROR, AgentState.FINISHED, AgentState.REJECTED]:
+            # Only set to stopped if not already in a terminal state by its own accord
             await self.set_agent_state_to(AgentState.STOPPED)
 
         # we made history, now is the time to rewrite it!
@@ -185,10 +196,14 @@ class AgentController:
         end_id = (
             self.state.end_id
             if self.state.end_id >= 0
-            else self.event_stream.get_latest_event_id()
+            else self.event_stream.get_latest_event_id() # Use its own stream
         )
+        # Ensure history is loaded before trying to access it, especially if it wasn't fully initialized
+        if not self.state.history and end_id >= start_id : # Only load if history is empty and there are events
+             self._init_history() #This ensures state.history is populated
+
         self.state.history = list(
-            self.event_stream.get_events(
+            self.event_stream.get_events( # Get events from its own stream
                 start_id=start_id,
                 end_id=end_id,
                 reverse=False,
@@ -199,24 +214,24 @@ class AgentController:
 
         # unsubscribe from the event stream
         # only the root parent controller subscribes to the event stream
-        if not self.is_delegate:
-            self.event_stream.unsubscribe(
-                EventStreamSubscriber.AGENT_CONTROLLER, self.id
-            )
+        if not self.is_delegate: # Only non-sub-delegates unsubscribe
+            try:
+                if not self.event_stream._closed:
+                    self.event_stream.unsubscribe(EventStreamSubscriber.AGENT_CONTROLLER, self.id)
+                    logger.info(f"AgentController {self.id} for agent {self.agent.name} unsubscribed from its event stream.")
+                else:
+                    logger.warning(f"AgentController {self.id}: Did not unsubscribe because event stream was already closed.")
+            except Exception as e:
+                logger.error(f"Error unsubscribing controller {self.id} from stream {self.event_stream.agent_name}: {e}")
+
         self._closed = True
+        logger.info(f"AgentController {self.id} for agent {self.agent.name} closed.")
+
 
     def log(self, level: str, message: str, extra: dict | None = None) -> None:
-        """Logs a message to the agent controller's logger.
-
-        Args:
-            level (str): The logging level to use (e.g., 'info', 'debug', 'error').
-            message (str): The message to log.
-            extra (dict | None, optional): Additional fields to log. Includes session_id by default.
-        """
-        message = f'[Agent Controller {self.id}] {message}'
-        if extra is None:
-            extra = {}
-        extra_merged = {'session_id': self.id, **extra}
+        message = f'[Agent Controller {self.id} ({self.agent.name})] {message}'
+        if extra is None: extra = {}
+        extra_merged = {'session_id': self.id, 'agent_name': self.agent.name, **extra}
         getattr(logger, level)(message, extra=extra_merged, stacklevel=2)
 
     def update_state_before_step(self):
@@ -227,44 +242,26 @@ class AgentController:
         # update metrics especially for cost. Use deepcopy to avoid it being modified by agent._reset()
         self.state.local_metrics = copy.deepcopy(self.agent.llm.metrics)
 
-    async def _react_to_exception(
-        self,
-        e: Exception,
-    ):
-        """React to an exception by setting the agent state to error and sending a status message."""
+    async def _react_to_exception(self, e: Exception):
         # Store the error reason before setting the agent state
         self.state.last_error = f'{type(e).__name__}: {str(e)}'
-        
+        logger.error(f"AgentController {self.id} ({self.agent.name}) reacting to exception: {self.state.last_error}", exc_info=True)
+
         if self.status_callback is not None:
             err_id = ''
-            if isinstance(e, AuthenticationError):
-                err_id = 'STATUS$ERROR_LLM_AUTHENTICATION'
-                self.state.last_error = err_id
-            elif isinstance(
-                e,
-                (
-                    ServiceUnavailableError,
-                    APIConnectionError,
-                    APIError,
-                ),
-            ):
-                err_id = 'STATUS$ERROR_LLM_SERVICE_UNAVAILABLE'
-                self.state.last_error = err_id
-            elif isinstance(e, InternalServerError):
-                err_id = 'STATUS$ERROR_LLM_INTERNAL_SERVER_ERROR'
-                self.state.last_error = err_id
-            elif isinstance(e, BadRequestError) and 'ExceededBudget' in str(e):
-                err_id = 'STATUS$ERROR_LLM_OUT_OF_CREDITS'
-                # Set error reason for budget exceeded
-                self.state.last_error = err_id
+            if isinstance(e, AuthenticationError): err_id = 'STATUS$ERROR_LLM_AUTHENTICATION'
+            elif isinstance(e, (ServiceUnavailableError, APIConnectionError, APIError)): err_id = 'STATUS$ERROR_LLM_SERVICE_UNAVAILABLE'
+            elif isinstance(e, InternalServerError): err_id = 'STATUS$ERROR_LLM_INTERNAL_SERVER_ERROR'
+            elif isinstance(e, BadRequestError) and 'ExceededBudget' in str(e): err_id = 'STATUS$ERROR_LLM_OUT_OF_CREDITS'
             elif isinstance(e, RateLimitError):
                 await self.set_agent_state_to(AgentState.RATE_LIMITED)
                 return
-            self.status_callback('error', err_id, self.state.last_error)
+            if err_id: self.state.last_error = err_id # Overwrite generic error with specific ID for status message
+            self.status_callback('error', err_id or f"AGENT_ERROR_{type(e).__name__.upper()[:20]}", self.state.last_error)
 
         # Set the agent state to ERROR after storing the reason
         await self.set_agent_state_to(AgentState.ERROR)
-        
+
     def step(self):
         asyncio.create_task(self._step_with_exception_handling())
 
@@ -272,109 +269,65 @@ class AgentController:
         try:
             await self._step()
         except Exception as e:
-            self.log(
-                'error',
-                f'Error while running the agent (session ID: {self.id}): {e}. '
-                f'Traceback: {traceback.format_exc()}',
-            )
-            reported = RuntimeError(
-                f'There was an unexpected error while running the agent: {e.__class__.__name__}. You can refresh the page or ask the agent to try again.'
-            )
-            if (
-                isinstance(e, Timeout)
-                or isinstance(e, APIError)
-                or isinstance(e, BadRequestError)
-                or isinstance(e, NotFoundError)
-                or isinstance(e, InternalServerError)
-                or isinstance(e, AuthenticationError)
-                or isinstance(e, RateLimitError)
-                or isinstance(e, LLMContextWindowExceedError)
-            ):
-                reported = e
-            else:
-                self.log(
-                    'warning',
-                    f'Unknown exception type while running the agent: {type(e).__name__}.',
-                )
-            await self._react_to_exception(reported)
+            self.log('error', f'Error while running agent ({self.agent.name}): {e}. Traceback: {traceback.format_exc()}')
+            reported_error = e
+            if not isinstance(e, (Timeout, APIError, BadRequestError, NotFoundError, InternalServerError, AuthenticationError, RateLimitError, LLMContextWindowExceedError)):
+                reported_error = RuntimeError(f'There was an unexpected error in {self.agent.name}: {e.__class__.__name__}.')
+            await self._react_to_exception(reported_error)
 
-    def should_step(self, event: Event) -> bool:
-        """Whether the agent should take a step based on an event.
+    def should_step(self, event: Event, originating_stream: "EventStreamType") -> bool: # Added originating_stream
+        # This controller should only care about events from ITS OWN stream for stepping.
+        if originating_stream != self.event_stream:
+            # This event is from another agent's stream, this controller instance should ignore it for stepping decision.
+            # It might still process it if it's a direct message (e.g., InterAgentDelegateObservation in Phase 2).
+            return False
 
-        In general, the agent should take a step if it receives a message from the user,
-        or observes something in the environment (after acting).
-        """
         # it might be the delegate's day in the sun
-        if self.delegate is not None:
+        if self.delegate_controller is not None: # Original sub-delegate active
             return False
 
         if isinstance(event, Action):
-            if isinstance(event, MessageAction) and event.source == EventSource.USER:
-                return True
-            # elif isinstance(event, AgentFinishAction) and event.for_agent == True:
-            #     logger.info('Inside should_step meothe in AgentFinishAction')
-            #     return True
-            if (
-                isinstance(event, MessageAction)
-                and self.get_agent_state() != AgentState.AWAITING_USER_INPUT
-            ):
-                # TODO: this is fragile, but how else to check if eligible?
-                return True
-            if isinstance(event, AgentDelegateAction):
-                return True
+            if isinstance(event, MessageAction) and event.source == EventSource.USER: return True
+            if isinstance(event, MessageAction) and self.get_agent_state() != AgentState.AWAITING_USER_INPUT: return True
+            if isinstance(event, AgentDelegateAction): return True # Original delegate action
+            # For Phase 2: If DelegateToExistingAgentAction is meant to trigger a step in *this* controller (e.g. to note it down)
+            # if isinstance(event, DelegateToExistingAgentAction) and event.target_agent_name != self.agent.name: return True
             return False
         if isinstance(event, Observation):
-            if isinstance(event, AgentDelegateObservation):
-                #logger.info('Inside should_step meothe in AgentDelegateObservation')                
-                return True
-            elif (
-                isinstance(event, NullObservation)
-                and event.cause is not None
-                and event.cause
-                > 0  # NullObservation has cause > 0 (RecallAction), not 0 (user message)
-            ):
-                return True
-            
-            if isinstance(event, AgentStateChangedObservation) or isinstance(
-                event, NullObservation
-            ):
-                return False
-            
+            if isinstance(event, AgentDelegateObservation): return True # Result from original sub-delegate
+            # For Phase 2: InterAgentDelegateObservation would trigger a step in the original delegator
+            if isinstance(event, InterAgentDelegateObservation) and event.original_delegator_agent_name == self.agent.name: return True
+            if isinstance(event, NullObservation) and event.cause is not None and event.cause > 0: return True
+            if isinstance(event, (AgentStateChangedObservation, NullObservation)): return False
             return True
         return False
 
-    def on_event(self, event: Event) -> None:
-        """Callback from the event stream. Notifies the controller of incoming events."""
-        #logger.info(f'[AgentController {self.id}] Received event: {type(event).__name__} (id={event.id})')
+    # Modified signature
+    def on_event(self, event: Event, originating_stream: "EventStreamType") -> None:
+        # This is the callback for this controller's OWN event stream.
+        # originating_stream will be self.event_stream here.
+        # logger.debug(f"Controller {self.id} ({self.agent.name}) received event (id={event.id}, type={type(event).__name__}) from its stream {originating_stream.agent_name}")
 
-        # If we have a delegate that is not finished or errored, forward events to it
-        if self.delegate is not None:
-            delegate_state = self.delegate.get_agent_state()
-            #logger.info(f'[AgentController {self.id}] Delegate exists with state: {delegate_state}')
-            if delegate_state not in (
-                AgentState.FINISHED,
-                AgentState.ERROR,
-                AgentState.REJECTED,
-            ):
-                #logger.info(f'[AgentController {self.id}] Forwarding event to delegate: {self.delegate.id}')
-                asyncio.get_event_loop().run_until_complete(
-                    self.delegate._on_event(event)
-                )
+        # Handle original sub-delegation first
+        if self.delegate_controller is not None:
+            delegate_state = self.delegate_controller.get_agent_state()
+            if delegate_state not in (AgentState.FINISHED, AgentState.ERROR, AgentState.REJECTED):
+                # Pass this controller's stream as the originating_stream for the delegate, as its events are part of this flow
+                asyncio.get_event_loop().run_until_complete(self.delegate_controller._on_event(event, self.event_stream))
                 return
             else:
-                # delegate is done or errored, so end it
-                #logger.info(f'[AgentController {self.id}] Delegate is done with state {delegate_state}, ending delegation')
-                asyncio.get_event_loop().run_until_complete(self.end_delegate())  # ← CHANGED
-                return
+                asyncio.get_event_loop().run_until_complete(self.end_delegate())
+                # After ending a delegate, the parent might need to react to the AgentDelegateObservation.
+                # The _on_event call below will handle this if `event` was that observation.
 
-        # continue parent processing only if there's no active delegate
-        asyncio.get_event_loop().run_until_complete(self._on_event(event))
+        # Process event for this controller
+        asyncio.get_event_loop().run_until_complete(self._on_event(event, originating_stream))
 
-    async def _on_event(self, event: Event) -> None:
-        if hasattr(event, 'hidden') and event.hidden:
-            return
-
-        # Give others a little chance
+    # Modified signature
+    async def _on_event(self, event: Event, originating_stream: "EventStreamType") -> None:
+        # Here, originating_stream is expected to be self.event_stream because this controller
+        # is only subscribed to its own stream.
+        if hasattr(event, 'hidden') and event.hidden: return
         await asyncio.sleep(0.01)
 
         # if the event is not filtered out, add it to the history
@@ -382,482 +335,431 @@ class AgentController:
             self.state.history.append(event)
 
         if isinstance(event, Action):
-            await self._handle_action(event)
+            await self._handle_action(event, originating_stream) # Pass originating_stream
         elif isinstance(event, Observation):
-            await self._handle_observation(event)
+            await self._handle_observation(event, originating_stream) # Pass originating_stream
 
-        should_step = self.should_step(event)
-        #logger.info(f'[AgentController {self.id}] Should step? {should_step} for event type {type(event).__name__}')
-        if should_step:
+        # should_step also needs originating_stream for context
+        if self.should_step(event, originating_stream):
             self.step()
 
-    async def _handle_action(self, action: Action) -> None:
-        """Handles an Action from the agent or delegate."""
-        #logger.info(f'[AgentController {self.id}] Handling action of type: {type(action).__name__}')
-        
-        if isinstance(action, ChangeAgentStateAction):
-            await self.set_agent_state_to(action.agent_state)  # type: ignore
-        elif isinstance(action, MessageAction):
-            await self._handle_message_action(action)
-        elif isinstance(action, AgentDelegateAction):
-            # CRITICAL PATH FOR DEBUGGING: Add detailed inspection of the AgentDelegateAction
-            #logger.info(f'[AgentController {self.id}] *** DELEGATE ACTION DETECTED ***')
-            #logger.info(f'[AgentController {self.id}] Delegate Action details: agent={action.agent}, inputs={action.inputs}')
-            
-            try:
-                # Check if the agent class exists BEFORE calling start_delegat
-                await self.start_delegate(action)
+    # Modified signature
+    async def _handle_action(self, action: Action, originating_stream: "EventStreamType") -> None:
+        # originating_stream is this controller's own stream.
+        # logger.debug(f"Controller {self.id} ({self.agent.name}) handling action: {type(action).__name__} from stream {originating_stream.agent_name}")
+
+        if isinstance(action, ChangeAgentStateAction): await self.set_agent_state_to(action.agent_state)
+        elif isinstance(action, MessageAction): await self._handle_message_action(action, originating_stream)
+        elif isinstance(action, AgentDelegateAction): # Original sub-delegation
+            await self.start_delegate(action) # This uses self.event_stream for the sub-delegate
+            # If the sub-delegate needs to send a task, it should be to self.event_stream (parent's stream)
+            if self.delegate_controller and 'task' in action.inputs:
+                 self.event_stream.add_event(MessageAction(content='TASK: ' + action.inputs['task']), EventSource.USER)
+                 await self.delegate_controller.set_agent_state_to(AgentState.RUNNING)
+            # (Similar for 'command' input if needed)
+            return # Stop further processing by this controller for this tick
+
+        # PHASE 2: Handle DelegateToExistingAgentAction
+        elif isinstance(action, DelegateToExistingAgentAction):
+            target_agent_name = action.target_agent_name
+            task_input_for_target = action.task_input or {} # Ensure it's a dict
+            self.log('info', f"Attempting to delegate task to existing agent: {target_agent_name} with input: {task_input_for_target}")
+
+            target_stream = self.other_agent_streams.get(target_agent_name)
+            if target_stream:
+                # Construct a message for the target agent
+                # Include original delegator name and a clear task description
+                # Using a structured approach like JSON within the content might be more robust
+                # For now, prefix and simple concatenation.
+                task_description = task_input_for_target.get('task', str(task_input_for_target))
                 
-                if self.delegate is not None:
-                    #logger.info(f'[AgentController {self.id}] Delegation successful, delegate controller created: {self.delegate.id}')
-                    # Post a MessageAction with the task for the delegate
-                    if 'task' in action.inputs:
-                        #logger.info(f'[AgentController {self.id}] Posting task to delegate: {action.inputs["task"]}')
-                        self.event_stream.add_event(
-                            MessageAction(content='TASK: ' + action.inputs['task']),
-                            EventSource.USER,
-                        )
-                        await self.delegate.set_agent_state_to(AgentState.RUNNING)
-                    elif 'command' in action.inputs:
-                        #logger.info(f'[AgentController {self.id}] Posting task to delegate: {action.inputs["command"]}')
-                        self.event_stream.add_event(
-                            CmdRunAction(command=action.inputs.get("command"), is_input='false'),
-                            EventSource.AGENT,
-                        )
-                        await self.delegate.set_agent_state_to(AgentState.RUNNING)
-                        
-                    else:
-                        logger.error(f'[AgentController {self.id}] No task found in delegate action inputs: {action.inputs}')
-                else:
-                    logger.error(f'[AgentController {self.id}] Delegation failed, no delegate controller created after start_delegate')
-            except Exception as e:
-                logger.error(f'[AgentController {self.id}] Error during delegate action handling: {str(e)}')
-                logger.error(f'[AgentController {self.id}] Traceback: {traceback.format_exc()}')
-                # Create error observation
-                self.event_stream.add_event(
-                    ErrorObservation(content=f'Failed to delegate to agent {action.agent}: {str(e)}'),
-                    EventSource.AGENT
-                )
+                # Create the payload for the inter-agent task message
+                inter_agent_task_payload = {
+                    "original_delegator_agent_name": self.agent.name,
+                    "task_details": task_input_for_target # Pass the whole dict
+                }
+                # Serialize the payload to a string (e.g., JSON) to embed in MessageAction content
+                try:
+                    content_for_target = f"{INTER_AGENT_TASK_PREFIX}{json.dumps(inter_agent_task_payload)}"
+                except TypeError as e:
+                    self.log('error', f"Failed to serialize task_input for delegation: {e}. Input: {task_input_for_target}")
+                    self.event_stream.add_event(ErrorObservation(content=f"Failed to serialize task for {target_agent_name}: {e}"), EventSource.AGENT)
+                    return
+
+                delegated_task_action = MessageAction(content=content_for_target)
+                
+                target_stream.add_event(delegated_task_action, EventSource.USER) # Source is AGENT as this controller initiates it
+                self.log('info', f"Task message sent to {target_agent_name}'s stream ({target_stream.agent_name}).")
+                
+                # Log a thought or observation in the current agent's (Planner's) stream
+                think_content = f"Delegated task to {target_agent_name}. Details: {task_description[:100]}{'...' if len(task_description)>100 else ''}"
+                self.log('info', f"Think_content")                
+                think_obs = AgentThinkObservation(content=think_content)
+                think_obs._cause = action.id
+                self.event_stream.add_event(think_obs, EventSource.AGENT)
+                # Optionally, change state to AWAITING_DELEGATE_RESPONSE or similar
+                # await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT) # Or a new custom state
+            else:
+                error_msg = f"Target agent '{target_agent_name}' not found or its event stream is not available for delegation."
+                self.log('error', error_msg)
+                self.event_stream.add_event(ErrorObservation(content=error_msg, cause=action.id), EventSource.AGENT)
             return
 
         elif isinstance(action, AgentFinishAction):
+            # Check if this agent was working on a task delegated by another top-level agent
+            if self.state.delegated_by_agent_name:
+                self.log('info', f"Agent {self.agent.name} finishing an inter-agent delegated task from {self.state.delegated_by_agent_name}.")
+                original_delegator_stream = self.other_agent_streams.get(self.state.delegated_by_agent_name)
+                if original_delegator_stream:
+                    inter_agent_obs = InterAgentDelegateObservation(
+                        original_delegator_agent_name=self.state.delegated_by_agent_name,
+                        delegated_agent_name=self.agent.name,
+                        outputs=action.outputs or {},
+                        content=f"Task completed by {self.agent.name}. Outputs: {action.outputs}"
+                    )
+                    inter_agent_obs._cause = action.id # Link to the FinishAction
+                    original_delegator_stream.add_event(inter_agent_obs, EventSource.AGENT)
+                    self.log('info', f"Sent InterAgentDelegateObservation to {self.state.delegated_by_agent_name}'s stream.")
+                else:
+                    self.log('error', f"Could not find stream for original delegator {self.state.delegated_by_agent_name} to send results.")
+                
+                # Reset the delegation marker for this agent's state
+                self.state.delegated_by_agent_name = None 
+            
+            # Proceed with normal finish for this agent's controller
             self.state.outputs = action.outputs
             self.state.metrics.merge(self.state.local_metrics)
-            # if action.for_agent == False:
             await self.set_agent_state_to(AgentState.FINISHED)
-            # else:
-            #     await self.set_agent_state_to(AgentState.RUNNING)
         elif isinstance(action, AgentRejectAction):
+            # Similar logic for rejection if it was an inter-agent task
+            if self.state.delegated_by_agent_name:
+                self.log('info', f"Agent {self.agent.name} rejecting an inter-agent delegated task from {self.state.delegated_by_agent_name}.")
+                original_delegator_stream = self.other_agent_streams.get(self.state.delegated_by_agent_name)
+                if original_delegator_stream:
+                    # Create a specific observation or use ErrorObservation for rejection feedback
+                    rejection_obs = InterAgentDelegateObservation(
+                        original_delegator_agent_name=self.state.delegated_by_agent_name,
+                        delegated_agent_name=self.agent.name,
+                        outputs=action.outputs or {"error": "Task rejected by delegate"},
+                        content=f"Task rejected by {self.agent.name}. Reason: {action.outputs.get('reason', 'No specific reason given.')}"
+                    )
+                    rejection_obs._cause = action.id
+                    original_delegator_stream.add_event(rejection_obs, EventSource.AGENT)
+                    self.log('info', f"Sent rejection (as InterAgentDelegateObservation) to {self.state.delegated_by_agent_name}'s stream.")
+                self.state.delegated_by_agent_name = None
+
             self.state.outputs = action.outputs
             self.state.metrics.merge(self.state.local_metrics)
             await self.set_agent_state_to(AgentState.REJECTED)
 
-    async def _handle_observation(self, observation: Observation) -> None:
-        """Handles observation from the event stream.
-
-        Args:
-            observation (observation): The observation to handle.
-        """
-        observation_to_print = copy.deepcopy(observation)
-        if len(observation_to_print.content) > self.agent.llm.config.max_message_chars:
-            observation_to_print.content = truncate_content(
-                observation_to_print.content, self.agent.llm.config.max_message_chars
-            )
+    # Modified signature
+    async def _handle_observation(self, observation: Observation, originating_stream: "EventStreamType") -> None:
+        # originating_stream is this controller's own stream.
+        obs_to_print = copy.deepcopy(observation)
+        # Ensure agent and llm config are available before trying to access max_message_chars
+        if self.agent and self.agent.llm and self.agent.llm.config and \
+           len(obs_to_print.content) > self.agent.llm.config.max_message_chars:
+            obs_to_print.content = truncate_content(obs_to_print.content, self.agent.llm.config.max_message_chars)
         # Use info level if LOG_ALL_EVENTS is set
         log_level = 'info' if os.getenv('LOG_ALL_EVENTS') in ('true', '1') else 'debug'
-        self.log(
-            log_level, str(observation_to_print), extra={'msg_type': 'OBSERVATION'}
-        )
+        self.log(log_level, str(obs_to_print), extra={'msg_type': 'OBSERVATION'})
 
-        if observation.llm_metrics is not None:
-            self.agent.llm.metrics.merge(observation.llm_metrics)
+        if observation.llm_metrics: self.agent.llm.metrics.merge(observation.llm_metrics)
 
         # this happens for runnable actions and microagent actions
         if self._pending_action and self._pending_action.id == observation.cause:
-            if self.state.agent_state == AgentState.AWAITING_USER_CONFIRMATION:
-                return
+            if self.state.agent_state == AgentState.AWAITING_USER_CONFIRMATION: return
             self._pending_action = None
-            if self.state.agent_state == AgentState.USER_CONFIRMED:
-                await self.set_agent_state_to(AgentState.RUNNING)
-            if self.state.agent_state == AgentState.USER_REJECTED:
-                await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)
+            if self.state.agent_state == AgentState.USER_CONFIRMED: await self.set_agent_state_to(AgentState.RUNNING)
+            if self.state.agent_state == AgentState.USER_REJECTED: await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)
             return
         elif isinstance(observation, ErrorObservation):
-            if self.state.agent_state == AgentState.ERROR:
-                self.state.metrics.merge(self.state.local_metrics)
+            if self.state.agent_state == AgentState.ERROR: self.state.metrics.merge(self.state.local_metrics)
 
-    async def _handle_message_action(self, action: MessageAction) -> None:
-        """Handles message actions from the event stream.
+        # PHASE 2: Handle InterAgentDelegateObservation if this controller was the original delegator
+        elif isinstance(observation, InterAgentDelegateObservation):
+            # This controller (e.g., Planner) is receiving a result from an agent it delegated to (e.g., Executor)
+            if observation.original_delegator_agent_name == self.agent.name:
+                self.log('info', f"Received InterAgentDelegateObservation from {observation.delegated_agent_name}. Outputs: {observation.outputs}")
+                # The observation is already in history via _on_event.
+                # The Planner agent will see this in its next step.
+                # Ensure Planner is in a state to process this.
+                if self.get_agent_state() != AgentState.RUNNING:
+                    await self.set_agent_state_to(AgentState.RUNNING) 
+            # else: This observation is for some other delegator, this controller instance ignores it.
+            # This should not happen if events are correctly routed only to the relevant controller's on_event.
 
-        Args:
-            action (MessageAction): The message action to handle.
-        """
+    # Modified signature
+    async def _handle_message_action(self, action: MessageAction, originating_stream: "EventStreamType") -> None:
+        # First, check if this is an inter-agent task, regardless of source
+        is_delegated_task = action.content and action.content.startswith(INTER_AGENT_TASK_PREFIX)
+        recall_query = action.content
+
+        if is_delegated_task:
+            self.log('info', f"Received an inter-agent task: {action.content}")
+            try:
+                payload_str = action.content[len(INTER_AGENT_TASK_PREFIX):]
+                payload = json.loads(payload_str)
+                original_delegator = payload.get("original_delegator_agent_name")
+                task_details = payload.get("task_details")
+
+                if original_delegator and task_details:
+                    self.state.delegated_by_agent_name = original_delegator
+                    # Extract a better query for the recall action
+                    recall_query = task_details.get("task", action.content)
+                    self.log('info', f"Task delegated from {original_delegator}. Details: {task_details}. Setting agent to RUNNING.")
+                    self.event_stream.add_event(AgentThinkObservation(content=f"Received delegated task from {original_delegator}. Task: {str(task_details)[:100]}..."), EventSource.AGENT)
+                    if self.get_agent_state() != AgentState.RUNNING:
+                        await self.set_agent_state_to(AgentState.RUNNING)
+                else:
+                    self.log('error', f"Malformed inter-agent task payload: {payload_str}")
+                    self.event_stream.add_event(ErrorObservation(content="Malformed inter-agent task received."), EventSource.AGENT)
+
+            except (json.JSONDecodeError, TypeError) as e:
+                self.log('error', f"Failed to decode or process JSON from inter-agent task: {action.content}. Error: {e}")
+                self.event_stream.add_event(ErrorObservation(content="Failed to decode or process inter-agent task message."), EventSource.AGENT)
+
+        # Second, decide if a recall is needed based on the source
         if action.source == EventSource.USER:
-            # Use info level if LOG_ALL_EVENTS is set
-            log_level = (
-                'info' if os.getenv('LOG_ALL_EVENTS') in ('true', '1') else 'debug'
-            )
-            self.log(
-                log_level,
-                str(action),
-                extra={'msg_type': 'ACTION', 'event_source': EventSource.USER},
-            )
+            log_level = 'info' if os.getenv('LOG_ALL_EVENTS') in ('true', '1') else 'debug'
+            self.log(log_level, str(action), extra={'msg_type': 'ACTION', 'event_source': EventSource.USER})
+            
             # Extend max iterations when the user sends a message (only in non-headless mode)
             if self._initial_max_iterations is not None and not self.headless_mode:
                 self.state.max_iterations = (
                     self.state.iteration + self._initial_max_iterations
                 )
-                if (
-                    self.state.traffic_control_state == TrafficControlState.THROTTLING
-                    or self.state.traffic_control_state == TrafficControlState.PAUSED
-                ):
+                if self.state.traffic_control_state in (TrafficControlState.THROTTLING, TrafficControlState.PAUSED):
                     self.state.traffic_control_state = TrafficControlState.NORMAL
-                self.log(
-                    'debug',
-                    f'Extended max iterations to {self.state.max_iterations} after user message',
-                )
-            # try to retrieve microagents relevant to the user message
-            # set pending_action while we search for information
+                self.log('debug', f'Extended max iterations to {self.state.max_iterations}')
 
-            # if this is the first user message for this agent, matters for the microagent info type
-            first_user_message = self._first_user_message()
-            is_first_user_message = (
-                action.id == first_user_message.id if first_user_message else False
-            )
+            # Determine recall type
+            first_user_msg = self._first_user_message(originating_stream)
+            is_first = action.id == first_user_msg.id if first_user_msg else False
             recall_type = (
                 RecallType.WORKSPACE_CONTEXT
-                if is_first_user_message
+                if is_first
                 else RecallType.KNOWLEDGE
             )
 
-            recall_action = RecallAction(query=action.content, recall_type=recall_type)
+            # Trigger recall
+            recall_action = RecallAction(query=recall_query, recall_type=recall_type)
             self._pending_action = recall_action
-            # this is source=USER because the user message is the trigger for the microagent retrieval
             self.event_stream.add_event(recall_action, EventSource.USER)
 
             if self.get_agent_state() != AgentState.RUNNING:
                 await self.set_agent_state_to(AgentState.RUNNING)
-        elif action.source == EventSource.AGENT:
-            # Check if we need to trigger microagents based on agent message content
-            recall_action = RecallAction(
-                query=action.content, recall_type=RecallType.KNOWLEDGE
-            )
-            self._pending_action = recall_action
-            # This is source=AGENT because the agent message is the trigger for the microagent retrieval
-            self.event_stream.add_event(recall_action, EventSource.AGENT)
 
-            # If the agent is waiting for a response, set the appropriate state
+        elif action.source == EventSource.AGENT:
+            # If it was a delegated task, we already handled it.
+            # Now handle regular agent-to-self messages that are NOT delegated tasks.
+            if not is_delegated_task:
+                recall_action = RecallAction(query=action.content, recall_type=RecallType.KNOWLEDGE)
+                self._pending_action = recall_action
+                self.event_stream.add_event(recall_action, EventSource.AGENT)
+
+            # Handle wait_for_response for all agent messages
             if action.wait_for_response:
                 await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)
 
     def _reset(self) -> None:
-        """Resets the agent controller."""
         # Runnable actions need an Observation
         # make sure there is an Observation with the tool call metadata to be recognized by the agent
         # otherwise the pending action is found in history, but it's incomplete without an obs with tool result
         if self._pending_action and hasattr(self._pending_action, 'tool_call_metadata'):
             # find out if there already is an observation with the same tool call metadata
             found_observation = False
-            for event in self.state.history:
+            for event_item in self.state.history:
                 if (
-                    isinstance(event, Observation)
-                    and event.tool_call_metadata
+                    isinstance(event_item, Observation)
+                    and event_item.tool_call_metadata
                     == self._pending_action.tool_call_metadata
                 ):
-                    found_observation = True
-                    break
-
+                    found_observation = True; break
             # make a new ErrorObservation with the tool call metadata
             if not found_observation:
                 obs = ErrorObservation(content='The action has not been executed.')
                 obs.tool_call_metadata = self._pending_action.tool_call_metadata
-                obs._cause = self._pending_action.id  # type: ignore[attr-defined]
-                self.event_stream.add_event(obs, EventSource.AGENT)
+                obs._cause = self._pending_action.id # type: ignore[attr-defined]
+                self.event_stream.add_event(obs, EventSource.AGENT) # Add to its own stream
 
         # NOTE: RecallActions don't need an ErrorObservation upon reset, as long as they have no tool calls
 
         # reset the pending action, this will be called when the agent is STOPPED or ERROR
         self._pending_action = None
         self.agent.reset()
+        # Reset inter-agent delegation state upon a full reset for this controller
+        self.state.delegated_by_agent_name = None
+
 
     async def set_agent_state_to(self, new_state: AgentState) -> None:
-        """Updates the agent's state and handles side effects. Can emit events to the event stream.
-
-        Args:
-            new_state (AgentState): The new state to set for the agent.
-        """
-        self.log(
-            'info',
-            f'Setting agent({self.agent.name}) state from {self.state.agent_state} to {new_state}',
-        )
-
-        if new_state == self.state.agent_state:
-            return
+        if new_state == self.state.agent_state: return
+        self.log('info', f'Setting agent({self.agent.name}) state from {self.state.agent_state} to {new_state}')
 
         if new_state in (AgentState.STOPPED, AgentState.ERROR):
             # sync existing metrics BEFORE resetting the agent
             await self.update_state_after_step()
             self.state.metrics.merge(self.state.local_metrics)
             self._reset()
-        elif (
-            new_state == AgentState.RUNNING
-            and self.state.agent_state == AgentState.PAUSED
-            # TODO: do we really need both THROTTLING and PAUSED states, or can we clean up one of them completely?
-            and self.state.traffic_control_state == TrafficControlState.THROTTLING
-        ):
+        elif new_state == AgentState.RUNNING and self.state.agent_state == AgentState.PAUSED and \
+                 self.state.traffic_control_state == TrafficControlState.THROTTLING:
             # user intends to interrupt traffic control and let the task resume temporarily
             self.state.traffic_control_state = TrafficControlState.PAUSED
             # User has chosen to deliberately continue - lets double the max iterations
-            if (
-                self.state.iteration is not None
-                and self.state.max_iterations is not None
-                and self._initial_max_iterations is not None
-                and not self.headless_mode
-            ):
-                if self.state.iteration >= self.state.max_iterations:
-                    self.state.max_iterations += self._initial_max_iterations
+            if self.state.iteration is not None and self.state.max_iterations is not None and \
+               self._initial_max_iterations is not None and not self.headless_mode:
+                if self.state.iteration >= self.state.max_iterations: self.state.max_iterations += self._initial_max_iterations
 
-            if (
-                self.state.metrics.accumulated_cost is not None
-                and self.max_budget_per_task is not None
-                and self._initial_max_budget_per_task is not None
-            ):
-                if self.state.metrics.accumulated_cost >= self.max_budget_per_task:
-                    self.max_budget_per_task += self._initial_max_budget_per_task
-        elif self._pending_action is not None and (
-            new_state in (AgentState.USER_CONFIRMED, AgentState.USER_REJECTED)
-        ):
-            if hasattr(self._pending_action, 'thought'):
-                self._pending_action.thought = ''  # type: ignore[union-attr]
-            if new_state == AgentState.USER_CONFIRMED:
-                confirmation_state = ActionConfirmationStatus.CONFIRMED
-            else:
-                confirmation_state = ActionConfirmationStatus.REJECTED
-            self._pending_action.confirmation_state = confirmation_state  # type: ignore[attr-defined]
-            self._pending_action._id = None  # type: ignore[attr-defined]
-            self.event_stream.add_event(self._pending_action, EventSource.AGENT)
+            if self.state.metrics.accumulated_cost is not None and self.max_budget_per_task is not None and \
+               self._initial_max_budget_per_task is not None:
+                if self.state.metrics.accumulated_cost >= self.max_budget_per_task: self.max_budget_per_task += self._initial_max_budget_per_task
+        elif self._pending_action is not None and new_state in (AgentState.USER_CONFIRMED, AgentState.USER_REJECTED):
+            if hasattr(self._pending_action, 'thought'): self._pending_action.thought = '' 
+            confirmation_status = ActionConfirmationStatus.CONFIRMED if new_state == AgentState.USER_CONFIRMED else ActionConfirmationStatus.REJECTED
+            # Ensure confirmation_state attribute exists or handle potential AttributeError
+            if hasattr(self._pending_action, 'confirmation_state'):
+                self._pending_action.confirmation_state = confirmation_status 
+            # Ensure _id attribute exists or handle potential AttributeError
+            if hasattr(self._pending_action, '_id'):
+                 self._pending_action._id = None 
+            self.event_stream.add_event(self._pending_action, EventSource.AGENT) # Add to its own stream
 
         self.state.agent_state = new_state
 
-        # Create observation with reason field if it's an error state        
-        reason = ''
-        if new_state == AgentState.ERROR:
-            reason = self.state.last_error
-            
-        self.event_stream.add_event(
-            AgentStateChangedObservation('', self.state.agent_state, reason),
-            EventSource.ENVIRONMENT,
-        )
+        # Create observation with reason field if it's an error state
+        reason = self.state.last_error if new_state == AgentState.ERROR else ''
+        # Add AgentStateChangedObservation to its own stream
+        self.event_stream.add_event(AgentStateChangedObservation('', self.state.agent_state, reason), EventSource.ENVIRONMENT)
 
     def get_agent_state(self) -> AgentState:
-        """Returns the current state of the agent.
-
-        Returns:
-            AgentState: The current state of the agent.
-        """
         return self.state.agent_state
 
+    # This is for the original AgentDelegateAction (sub-tasking within the same controller context conceptually)
     async def start_delegate(self, action: AgentDelegateAction) -> None:
-        """Start a delegate agent to handle a subtask.
-
-        OpenHands is a multi-agentic system. A `task` is a conversation between
-        OpenHands (the whole system) and the user, which might involve one or more inputs
-        from the user. It starts with an initial input (typically a task statement) from
-        the user, and ends with either an `AgentFinishAction` initiated by the agent, a
-        stop initiated by the user, or an error.
-
-        A `subtask` is a conversation between an agent and the user, or another agent. If a `task`
-        is conducted by a single agent, then it's also a `subtask`. Otherwise, a `task` consists of
-        multiple `subtasks`, each executed by one agent.
-
-        Args:
-            action (AgentDelegateAction): The action containing information about the delegate agent to start.
-        """
-        #logger.info(f'[AgentController {self.id}] Starting delegate with action: {action.__dict__}')
-        #logger.info(f'[AgentController {self.id}] Delegate agent name: {action.agent}')
-        # logger.info(f'[AgentController {self.id}] All registered agent types: {Agent.get_available_agent_types()}')
-        
-        try:    
+        logger.info(f"Controller {self.id} ({self.agent.name}) starting SUB-delegate for agent type: {action.agent}")
+        try:
             agent_cls: Type[Agent] = Agent.get_cls(action.agent)
-            #logger.info(f'[AgentController {self.id}] Successfully got agent class: {agent_cls.__name__}')
         except Exception as e:
-            logger.error(f'[AgentController {self.id}] Failed to get agent class for {action.agent}: {str(e)}')
-            # logger.error(f'[AgentController {self.id}] Available agent types: {Agent.get_available_agent_types()}')
-            # Create error observation
-            self.event_stream.add_event(
-                ErrorObservation(content=f'Failed to delegate to agent {action.agent}: {str(e)}'),
-                EventSource.AGENT
-            )
+            logger.error(f'Failed to get agent class for sub-delegate {action.agent}: {e}')
+            self.event_stream.add_event(ErrorObservation(content=f'Failed to sub-delegate to agent {action.agent}: {e}'), EventSource.AGENT)
             return
-            
+
         try:
             agent_config = self.agent_configs.get(action.agent, self.agent.config)
-            #logger.info(f'[AgentController {self.id}] Using agent config: {agent_config.__dict__ if hasattr(agent_config, "__dict__") else "default config"}')
-            
             llm_config = self.agent_to_llm_config.get(action.agent, self.agent.llm.config)
-            #logger.info(f'[AgentController {self.id}] Using LLM config: {llm_config.__dict__ if hasattr(llm_config, "__dict__") else "default config"}')
-            
             llm = LLM(config=llm_config, retry_listener=self._notify_on_llm_retry)
-            #logger.info(f'[AgentController {self.id}] Created LLM instance: {llm}')
-            
-            if action.role is not None:
-                # First try to pass the role – not every agent supports it
-                try:
-                    delegate_agent = agent_cls(
-                        llm=llm,
-                        config=agent_config,
-                        role=action.role           # NEW
-                    )
+
+            delegate_agent_instance_args = {'llm': llm, 'config': agent_config}
+            if action.role:
+                try: delegate_agent_instance = agent_cls(**delegate_agent_instance_args, role=action.role)
                 except TypeError:
-                    # Fallback: constructor doesn’t accept role
-                    logger.warning(
-                        f"[AgentController {self.id}] "
-                        f"Agent class {agent_cls.__name__} does not accept 'role'. "
-                        "Creating without it."
-                    )
-                    delegate_agent = agent_cls(llm=llm, config=agent_config)
+                    logger.warning(f"Agent class {agent_cls.__name__} does not accept 'role'. Creating without it for sub-delegation.")
+                    delegate_agent_instance = agent_cls(**delegate_agent_instance_args)
             else:
-                # No role specified – behave exactly as before
-                delegate_agent = agent_cls(llm=llm, config=agent_config)
-            #logger.info(f'[AgentController {self.id}] Created delegate agent: {delegate_agent.name}')
-            
-            state = State(
-                session_id=self.id.removesuffix('-delegate'),            
+                delegate_agent_instance = agent_cls(**delegate_agent_instance_args)
+
+            # Sub-delegate state
+            delegate_state = State(
+                session_id=self.id, # Sub-delegate shares session_id concept for state file, but operates on parent's stream
+                agent_name=delegate_agent_instance.name, # Set agent name for sub-delegate's state
                 inputs=action.inputs or {},
                 local_iteration=0,
-                iteration=self.state.iteration,
+                iteration=self.state.iteration, # Global iteration continues
                 max_iterations=self.state.max_iterations,
                 delegate_level=self.state.delegate_level + 1,
-                # global metrics should be shared between parent and child
-                metrics=self.state.metrics,
-                # start on top of the stream
+                metrics=self.state.metrics, # Shared global metrics
+                # Sub-delegate starts from the current tip of the PARENT'S stream
                 start_id=self.event_stream.get_latest_event_id() + 1,
             )
-            #logger.info(f'[AgentController {self.id}] Created delegate state with inputs: {action.inputs or {}}')
-            
-            # Create the delegate with is_delegate=True so it does NOT subscribe directly
-            self.delegate = AgentController(
-                sid=self.id + '-delegate',
-                agent=delegate_agent,
-                event_stream=self.event_stream,
+
+            # Create the sub-delegate controller. It uses the PARENT'S event stream.
+            # Its is_delegate=True flag prevents it from re-subscribing.
+            self.delegate_controller = AgentController(
+                sid=f"{self.id}-subdelegate-{action.agent.replace('Agent','')}-{delegate_state.delegate_level}", # Unique ID for sub-delegate controller
+                agent=delegate_agent_instance,
+                event_stream=self.event_stream, # IMPORTANT: Sub-delegate uses parent's stream
                 max_iterations=self.state.max_iterations,
                 max_budget_per_task=self.max_budget_per_task,
                 agent_to_llm_config=self.agent_to_llm_config,
                 agent_configs=self.agent_configs,
-                initial_state=state,
-                is_delegate=True,
+                initial_state=delegate_state,
+                is_delegate=True, # Mark as a sub-delegate
                 headless_mode=self.headless_mode,
+                status_callback=self.status_callback,
+                other_agent_streams=self.other_agent_streams # Pass along for consistency, though sub-delegate might not use it
             )
-            #logger.info(f'[AgentController {self.id}] Successfully created delegate controller with ID: {self.delegate.id}')
-            
-        except Exception as e:
-            logger.error(f'[AgentController {self.id}] Failed to create delegate agent: {str(e)}')
-            logger.error(f'[AgentController {self.id}] Traceback: {traceback.format_exc()}')
-            # Create error observation
-            self.event_stream.add_event(
-                ErrorObservation(content=f'Failed to create delegate agent {action.agent}: {str(e)}'),
-                EventSource.AGENT
-            )
+            self.delegate_controller.parent_controller = self # Link back to parent
+            logger.info(f"Controller {self.id} successfully created sub-delegate controller: {self.delegate_controller.id} for agent {delegate_agent_instance.name}")
 
+        except Exception as e:
+            logger.error(f'Failed to create sub-delegate agent controller for {action.agent}: {e}', exc_info=True)
+            self.event_stream.add_event(ErrorObservation(content=f'Failed to create sub-delegate for {action.agent}: {e}'), EventSource.AGENT)
+            self.delegate_controller = None # Ensure it's None on failure
+
+    # For original AgentDelegateAction (sub-tasking)
     async def end_delegate(self) -> None:
-        """Ends the currently active delegate (e.g., if it is finished or errored)."""
-        if self.delegate is None:
-            logger.warning(f'[AgentController {self.id}] Attempted to end delegate, but no delegate exists')
+        if self.delegate_controller is None:
+            logger.warning(f"Controller {self.id} ({self.agent.name}) attempted to end sub-delegate, but no sub-delegate exists.")
             return
 
-        delegate_state = self.delegate.get_agent_state()
-        #logger.info(f'[AgentController {self.id}] Ending delegate with state: {delegate_state}')
-
+        delegate_agent_name = self.delegate_controller.agent.name if self.delegate_controller.agent else "UnknownSubDelegate"
+        delegate_final_state = self.delegate_controller.get_agent_state()
+        logger.info(f"Controller {self.id} ({self.agent.name}) ending sub-delegate ({delegate_agent_name}) with state: {delegate_final_state}")
         # sync iteration counter
-        self.state.iteration = self.delegate.state.iteration
-
+        self.state.iteration = self.delegate_controller.state.iteration
         # graceful close of delegate controller
         try:
-            await self.delegate.close(set_stop_state=False)
-            #logger.info(f'[AgentController {self.id}] Successfully closed delegate controller')
-        except Exception as e:
-            logger.error(f'[AgentController {self.id}] Error closing delegate: {str(e)}')
+            await self.delegate_controller.close(set_stop_state=False) # Don't let delegate set its own final STOPPED state, parent controls flow
+        except Exception as e: logger.error(f'Error closing sub-delegate: {e}')
 
-        if delegate_state in (AgentState.FINISHED, AgentState.REJECTED):
-            delegate_outputs = self.delegate.state.outputs if self.delegate.state else {}
-            #logger.info(f'delegate_outputssssssssssssssssssssssssss:- {delegate_outputs}')
+        obs_content = f"Sub-delegate {delegate_agent_name} finished."
+        delegate_outputs = {}
+        if self.delegate_controller.state: # Check if state exists
+            delegate_outputs = self.delegate_controller.state.outputs or {}
+            if delegate_outputs:
+                obs_content += f" Outputs: {delegate_outputs}"
 
-            formatted_output = ', '.join(f'{k}: {v}' for k, v in delegate_outputs.items())
-            content = f'{self.delegate.agent.name} finishes task with {formatted_output}'
-            obs = AgentDelegateObservation(outputs=delegate_outputs, content=content)
-            
-            self.delegate = None
-            self.delegateAction = None
-            await self._on_event(obs)
-            #logger.info(f'[AgentController {self.id}] Added delegate observation for successful completion')
-        else:
-            delegate_outputs = self.delegate.state.outputs if self.delegate.state else {}
-            content = f'{self.delegate.agent.name} encountered an error during execution.'
-            obs = AgentDelegateObservation(outputs=delegate_outputs, content=content)
-            self.event_stream.add_event(obs, EventSource.AGENT)
-            #logger.info(f'[AgentController {self.id}] Added delegate observation for error state')
+        # Observation goes to the parent's (this controller's) stream
+        obs = AgentDelegateObservation(outputs=delegate_outputs, content=obs_content)
+        obs._cause = self.delegate_controller.state.history[-1].id if self.delegate_controller.state.history else None # Link to last action of delegate
 
-        # reset delegate refs
-        self.delegate = None
-        self.delegateAction = None
-        #logger.info(f'[AgentController {self.id}] Delegate reference cleared, parent can resume')
+        # Reset sub-delegate refs *before* processing the observation that might trigger a new step
+        self.delegate_controller = None
+        # Parent controller processes the observation from the sub-delegate
+        await self._on_event(obs, self.event_stream)
+        logger.info(f"Controller {self.id} ({self.agent.name}) processed sub-delegate completion. Parent can resume.")
 
     async def _step(self) -> None:
-        """Executes a single step of the parent or delegate agent. Detects stuck agents and limits on the number of iterations and the task budget."""
-        #logger.info(f'[AgentController {self.id}] Starting step with agent state: {self.get_agent_state()}')
-        
-        if self.get_agent_state() != AgentState.RUNNING:
-            #logger.info(f'[AgentController {self.id}] Not running, skipping step')
-            return
+        if self.get_agent_state() != AgentState.RUNNING: return
+        if self._pending_action: return
 
-        if self._pending_action:
-            #logger.info(f'[AgentController {self.id}] Pending action exists, skipping step: {type(self._pending_action).__name__}')
-            return
-
-        self.log(
-            'info',
-            f'LEVEL {self.state.delegate_level} LOCAL STEP {self.state.local_iteration} GLOBAL STEP {self.state.iteration}',
-            extra={'msg_type': 'STEP'},
-        )
+        self.log('info', f'LEVEL {self.state.delegate_level} LOCAL_STEP {self.state.local_iteration} GLOBAL_STEP {self.state.iteration}', extra={'msg_type': 'STEP'})
 
         stop_step = False
         if self.state.iteration >= self.state.max_iterations:
-            stop_step = await self._handle_traffic_control(
-                'iteration', self.state.iteration, self.state.max_iterations
-            )
-        if self.max_budget_per_task is not None:
-            current_cost = self.state.metrics.accumulated_cost
-            if current_cost > self.max_budget_per_task:
-                stop_step = await self._handle_traffic_control(
-                    'budget', current_cost, self.max_budget_per_task
-                )
+            stop_step = await self._handle_traffic_control('iteration', self.state.iteration, self.state.max_iterations)
+        if self.max_budget_per_task is not None and self.state.metrics.accumulated_cost > self.max_budget_per_task:
+            stop_step = await self._handle_traffic_control('budget', self.state.metrics.accumulated_cost, self.max_budget_per_task)
         if stop_step:
-            logger.warning('Stopping agent due to traffic control')
+            logger.warning(f"Agent {self.agent.name} stopping due to traffic control.")
             return
 
         if self._is_stuck():
-            await self._react_to_exception(
-                AgentStuckInLoopError('Agent got stuck in a loop')
-            )
+            await self._react_to_exception(AgentStuckInLoopError(f'Agent {self.agent.name} got stuck in a loop'))
             return
 
         self.update_state_before_step()
-        action: Action = NullAction()
+        action_from_agent: Action = NullAction()
 
         if self._replay_manager.should_replay():
             # in replay mode, we don't let the agent to proceed
             # instead, we replay the action from the replay trajectory
-            action = self._replay_manager.step()
+            action_from_agent = self._replay_manager.step()
         else:
             try:
-                #logger.info(f'[AgentController {self.id}] Getting agent step with agent: {self.agent.name}')
-                action = self.agent.step(self.state)
-                if action is None:
-                    logger.error(f'[AgentController {self.id}] Agent returned None instead of an action')
-                    raise LLMNoActionError('No action was returned')
-                #logger.info(f'[AgentController {self.id}] Agent returned action: {type(action).__name__}')
-            
-                action._source = EventSource.AGENT  # type: ignore [attr-defined]
+                action_from_agent = self.agent.step(self.state)
+                if action_from_agent is None: raise LLMNoActionError('No action was returned by agent.step')
+                setattr(action_from_agent, '_source', EventSource.AGENT) # Ensure source is set
             except (
                 LLMMalformedActionError,
                 LLMNoActionError,
@@ -865,11 +767,8 @@ class AgentController:
                 FunctionCallValidationError,
                 FunctionCallNotExistsError,
             ) as e:
-                logger.error(f'[AgentController {self.id}] Agent error during step: {type(e).__name__}: {str(e)}')
                 self.event_stream.add_event(
-                    ErrorObservation(
-                        content=str(e),
-                    ),
+                    ErrorObservation(content=str(e)),
                     EventSource.AGENT,
                 )
                 return
@@ -885,52 +784,36 @@ class AgentController:
                     or 'input length and `max_tokens` exceed context limit' in error_str
                     or isinstance(e, ContextWindowExceededError)
                 ):
-                    if self.agent.config.enable_history_truncation:
+                    if self.agent.config and self.agent.config.enable_history_truncation:
                         self._handle_long_context_error()
                         return
-                    else:
-                        raise LLMContextWindowExceedError()
-                else:
-                    raise e
+                    else: raise LLMContextWindowExceedError(message=str(e)) # Raise with original message
+                else: raise e
 
-        if action.runnable:
-            if self.state.confirmation_mode and (
-                type(action) is CmdRunAction or type(action) is IPythonRunCellAction
-            ):
-                action.confirmation_state = (
-                    ActionConfirmationStatus.AWAITING_CONFIRMATION
-                )
-            self._pending_action = action
+        if hasattr(action_from_agent, 'runnable') and action_from_agent.runnable:
+            if self.state.confirmation_mode and type(action_from_agent) in (CmdRunAction, IPythonRunCellAction):
+                if hasattr(action_from_agent, 'confirmation_state'):
+                    action_from_agent.confirmation_state = ActionConfirmationStatus.AWAITING_CONFIRMATION
+            self._pending_action = action_from_agent
 
-        if not isinstance(action, NullAction):
-            if (
-                hasattr(action, 'confirmation_state')
-                and action.confirmation_state
-                == ActionConfirmationStatus.AWAITING_CONFIRMATION
-            ):
+        if not isinstance(action_from_agent, NullAction):
+            if hasattr(action_from_agent, 'confirmation_state') and action_from_agent.confirmation_state == ActionConfirmationStatus.AWAITING_CONFIRMATION:
                 await self.set_agent_state_to(AgentState.AWAITING_USER_CONFIRMATION)
 
             # Create and log metrics for frontend display
-            self._prepare_metrics_for_frontend(action)
+            self._prepare_metrics_for_frontend(action_from_agent)
 
-            #logger.info(f'[AgentController {self.id}] Adding action to event stream: {type(action).__name__}')
-            self.event_stream.add_event(action, action._source)  # type: ignore [attr-defined]
+            self.event_stream.add_event(action_from_agent, getattr(action_from_agent, '_source', EventSource.AGENT))
 
         await self.update_state_after_step()
 
         log_level = 'info' if LOG_ALL_EVENTS else 'debug'
-        self.log(log_level, str(action), extra={'msg_type': 'ACTION'})
+        self.log(log_level, str(action_from_agent), extra={'msg_type': 'ACTION'})
 
-    def _notify_on_llm_retry(self, retries: int, max: int) -> None:
-        if self.status_callback is not None:
-            msg_id = 'STATUS$LLM_RETRY'
-            self.status_callback(
-                'info', msg_id, f'Retrying LLM request, {retries} / {max}'
-            )
+    def _notify_on_llm_retry(self, retries: int, max_retries: int) -> None:
+        if self.status_callback: self.status_callback('info', 'STATUS$LLM_RETRY', f'Retrying LLM request, {retries} / {max_retries}')
 
-    async def _handle_traffic_control(
-        self, limit_type: str, current_value: float, max_value: float
-    ) -> bool:
+    async def _handle_traffic_control(self, limit_type: str, current_value: float, max_value: float) -> bool:
         """Handles agent state after hitting the traffic control limit.
 
         Args:
@@ -940,33 +823,14 @@ class AgentController:
         """
         stop_step = False
         if self.state.traffic_control_state == TrafficControlState.PAUSED:
-            self.log(
-                'debug', 'Hitting traffic control, temporarily resume upon user request'
-            )
+            self.log('debug', 'Hitting traffic control, temporarily resume upon user request')
             self.state.traffic_control_state = TrafficControlState.NORMAL
         else:
             self.state.traffic_control_state = TrafficControlState.THROTTLING
-            # Format values as integers for iterations, keep decimals for budget
-            if limit_type == 'iteration':
-                current_str = str(int(current_value))
-                max_str = str(int(max_value))
-            else:
-                current_str = f'{current_value:.2f}'
-                max_str = f'{max_value:.2f}'
-
-            if self.headless_mode:
-                e = RuntimeError(
-                    f'Agent reached maximum {limit_type} in headless mode. '
-                    f'Current {limit_type}: {current_str}, max {limit_type}: {max_str}'
-                )
-                await self._react_to_exception(e)
-            else:
-                e = RuntimeError(
-                    f'Agent reached maximum {limit_type}. '
-                    f'Current {limit_type}: {current_str}, max {limit_type}: {max_str}. '
-                )
-                # FIXME: this isn't really an exception--we should have a different path
-                await self._react_to_exception(e)
+            current_str, max_str = (str(int(current_value)), str(int(max_value))) if limit_type == 'iteration' else (f'{current_value:.2f}', f'{max_value:.2f}')
+            error_message = f'Agent {self.agent.name} reached maximum {limit_type}. Current: {current_str}, Max: {max_str}.'
+            if self.headless_mode: error_message += ' (headless mode)'
+            await self._react_to_exception(RuntimeError(error_message))
             stop_step = True
         return stop_step
 
@@ -978,12 +842,7 @@ class AgentController:
         """
         return self.state
 
-    def set_initial_state(
-        self,
-        state: State | None,
-        max_iterations: int,
-        confirmation_mode: bool = False,
-    ) -> None:
+    def set_initial_state(self, state: State | None, max_iterations: int, confirmation_mode: bool = False) -> None:
         """Sets the initial state for the agent, either from the previous session, or from a parent agent, or by creating a new one.
 
         Args:
@@ -999,38 +858,32 @@ class AgentController:
         # If state is None, we create a brand new state and still load the event stream so we can restore the history
         if state is None:
             self.state = State(
-                session_id=self.id.removesuffix('-delegate'),                
+                session_id=self.id, # Use controller's unique ID as session_id for its state
+                agent_name=self.agent.name, # Set agent_name here
                 inputs={},
                 max_iterations=max_iterations,
                 confirmation_mode=confirmation_mode,
             )
             self.state.start_id = 0
-
-            self.log(
-                'debug',
-                f'AgentController {self.id} - created new state. start_id: {self.state.start_id}',
-            )
+            self.log('debug', f'Created new state for {self.agent.name}. start_id: {self.state.start_id}')
         else:
             self.state = state
-
-            if self.state.start_id <= -1:
-                self.state.start_id = 0
-
-            self.log(
-                'debug',
-                f'AgentController {self.id} initializing history from event {self.state.start_id}',
-            )
+            # Ensure agent_name is set, especially if restoring a state from an older version
+            if not hasattr(self.state, 'agent_name') or not self.state.agent_name:
+                 self.state.agent_name = self.agent.name 
+            if self.state.start_id <= -1: self.state.start_id = 0
+            self.log('debug', f'Restored state for {self.agent.name}. Initializing history from event {self.state.start_id}')
+        
+        # Ensure new fields from State are present if loading older pickled state
+        if not hasattr(self.state, 'delegated_by_agent_name'):
+            self.state.delegated_by_agent_name = None
 
         # Always load from the event stream to avoid losing history
         self._init_history()
 
     def get_trajectory(self, include_screenshots: bool = False) -> list[dict]:
-        # state history could be partially hidden/truncated before controller is closed
-        assert self._closed
-        return [
-            event_to_trajectory(event, include_screenshots)
-            for event in self.state.history
-        ]
+        if not self._closed: logger.warning(f"Getting trajectory for controller {self.id} ({self.agent.name}) that isn't closed. History might be incomplete.")
+        return [event_to_trajectory(event, include_screenshots) for event in self.state.history]
 
     def _init_history(self) -> None:
         """Initializes the agent's history from the event stream.
@@ -1052,18 +905,17 @@ class AgentController:
         # delegates start with a start_id and initially won't find any events
         # otherwise we're restoring a previous session
         start_id = self.state.start_id if self.state.start_id >= 0 else 0
-        end_id = (
-            self.state.end_id
-            if self.state.end_id >= 0
-            else self.event_stream.get_latest_event_id()
-        )
+        # Use this controller's specific event_stream
+        latest_event_id_on_stream = self.event_stream.get_latest_event_id()
+        end_id = self.state.end_id if self.state.end_id >= 0 else latest_event_id_on_stream
+        
+        # Additional check: if latest_event_id_on_stream is -1 (empty stream), end_id should reflect that.
+        if latest_event_id_on_stream == -1 : # Event.INVALID_ID is -1
+            end_id = -1 # Ensure end_id is also -1 for an empty stream
 
         # sanity check
-        if start_id > end_id + 1:
-            self.log(
-                'warning',
-                f'start_id {start_id} is greater than end_id + 1 ({end_id + 1}). History will be empty.',
-            )
+        if start_id > end_id + 1 and end_id != -1 : # Allow start_id=0, end_id=-1 for empty stream
+            self.log('warning', f'start_id {start_id} > end_id+1 ({end_id+1}). History will be empty for {self.agent.name}.')
             self.state.history = []
             return
 
@@ -1072,100 +924,72 @@ class AgentController:
         # If we have a truncation point, get first user message and then rest of history
         if hasattr(self.state, 'truncation_id') and self.state.truncation_id > 0:
             # Find first user message from stream
-            first_user_msg = next(
-                (
-                    e
-                    for e in self.event_stream.get_events(
-                        start_id=start_id,
-                        end_id=end_id,
-                        reverse=False,
-                        filter_out_type=self.filter_out,
-                        filter_hidden=True,
-                    )
-                    if isinstance(e, MessageAction) and e.source == EventSource.USER
-                ),
-                None,
-            )
-            if first_user_msg:
-                events.append(first_user_msg)
+            first_user_msg = self._first_user_message(self.event_stream) # Use its own stream
+            if first_user_msg: events.append(first_user_msg)
 
             # the rest of the events are from the truncation point
             start_id = self.state.truncation_id
 
-        # Get rest of history
-        events_to_add = list(
-            self.event_stream.get_events(
-                start_id=start_id,
-                end_id=end_id,
-                reverse=False,
-                filter_out_type=self.filter_out,
-                filter_hidden=True,
-            )
-        )
-        events.extend(events_to_add)
+        # Only attempt to get events if there are any to get
+        if end_id >= start_id:
+            events.extend(list(self.event_stream.get_events(
+                start_id=start_id, end_id=end_id, reverse=False,
+                filter_out_type=self.filter_out, filter_hidden=True
+            )))
 
-        # Find all delegate action/observation pairs
+        # Filter out events between original AgentDelegateAction/Observation pairs
+        # This logic applies to sub-delegation history within this controller's context.
         delegate_ranges: list[tuple[int, int]] = []
         delegate_action_ids: list[int] = []  # stack of unmatched delegate action IDs
 
-        for event in events:
-            if isinstance(event, AgentDelegateAction):
-                delegate_action_ids.append(event.id)
-                # Note: we can get agent=event.agent and task=event.inputs.get('task','')
-                # if we need to track these in the future
-
-            elif isinstance(event, AgentDelegateObservation):
+        for evt in events:
+            if isinstance(evt, AgentDelegateAction): delegate_action_ids.append(evt.id)
+            elif isinstance(evt, AgentDelegateObservation) and delegate_action_ids:
                 # Match with most recent unmatched delegate action
-                if not delegate_action_ids:
-                    self.log(
-                        'warning',
-                        f'Found AgentDelegateObservation without matching action at id={event.id}',
-                    )
-                    continue
+                delegate_ranges.append((delegate_action_ids.pop(), evt.id))
 
-                action_id = delegate_action_ids.pop()
-                delegate_ranges.append((action_id, event.id))
-
-        # Filter out events between delegate action/observation pairs
         if delegate_ranges:
-            filtered_events: list[Event] = []
-            current_idx = 0
-
-            for start_id, end_id in sorted(delegate_ranges):
+            processed_events: list[Event] = []
+            event_idx = 0
+            for delegate_start_id, delegate_end_id in sorted(delegate_ranges):
                 # Add events before delegate range
-                filtered_events.extend(
-                    event for event in events[current_idx:] if event.id < start_id
-                )
-
-                # Add delegate action and observation
-                filtered_events.extend(
-                    event for event in events if event.id in (start_id, end_id)
-                )
-
-                # Update index to after delegate range
-                current_idx = next(
-                    (i for i, e in enumerate(events) if e.id > end_id), len(events)
-                )
-
+                while event_idx < len(events) and events[event_idx].id < delegate_start_id:
+                    processed_events.append(events[event_idx]); event_idx += 1
+                # Add the delegate action itself
+                if event_idx < len(events) and events[event_idx].id == delegate_start_id:
+                    processed_events.append(events[event_idx]); event_idx += 1
+                # Skip events within the delegate range until the observation
+                while event_idx < len(events) and events[event_idx].id < delegate_end_id:
+                    event_idx += 1
+                # Add the delegate observation itself
+                if event_idx < len(events) and events[event_idx].id == delegate_end_id:
+                    processed_events.append(events[event_idx]); event_idx += 1
             # Add any remaining events after last delegate range
-            filtered_events.extend(events[current_idx:])
-
-            self.state.history = filtered_events
+            processed_events.extend(events[event_idx:])
+            self.state.history = processed_events
         else:
             self.state.history = events
 
-        # make sure history is in sync
-        self.state.start_id = start_id
+        # If history is not empty, ensure start_id is consistent with the first event in history.
+        # This is crucial if truncation or filtering changed the effective start.
+        if self.state.history:
+            self.state.start_id = self.state.history[0].id
+        elif start_id == 0 and end_id == -1: # Empty stream originally
+             self.state.start_id = 0
+        # else: start_id remains as is if history is empty due to filtering or non-zero start on empty section
+
+        logger.debug(f"History initialized for {self.agent.name} with {len(self.state.history)} events. Effective start_id: {self.state.start_id}")
+
 
     def _handle_long_context_error(self) -> None:
         # When context window is exceeded, keep roughly half of agent interactions
         self.state.history = self._apply_conversation_window(self.state.history)
 
         # Save the ID of the first event in our truncated history for future reloading
-        if self.state.history:
-            self.state.start_id = self.state.history[0].id
+        if self.state.history: self.state.start_id = self.state.history[0].id
 
         # Add an error event to trigger another step by the agent
+        # Add to this controller's own stream
         self.event_stream.add_event(
             AgentCondensationObservation(
                 content='Trimming prompt to meet context window limitations'
@@ -1191,18 +1015,11 @@ class AgentController:
         Returns:
             Filtered list of events keeping newest half while preserving pairs
         """
-        if not events:
-            return events
+        if not events: return events
 
         # Find first user message - we'll need to ensure it's included
-        first_user_msg = next(
-            (
-                e
-                for e in events
-                if isinstance(e, MessageAction) and e.source == EventSource.USER
-            ),
-            None,
-        )
+        # Use this controller's own stream
+        first_user_msg = self._first_user_message(self.event_stream)
 
         # cut in half
         mid_point = max(1, len(events) // 2)
@@ -1215,48 +1032,28 @@ class AgentController:
                 first_event = kept_events[i]
                 if isinstance(first_event, Observation) and first_event.cause:
                     # Find its action and include it
-                    matching_action = next(
-                        (
-                            e
-                            for e in reversed(events[:mid_point])
-                            if isinstance(e, Action) and e.id == first_event.cause
-                        ),
-                        None,
-                    )
-                    if matching_action:
-                        kept_events = [matching_action] + kept_events
+                    matching_action = next((e for e in reversed(events[:mid_point]) if isinstance(e, Action) and e.id == first_event.cause), None)
+                    if matching_action: kept_events = [matching_action] + kept_events
                     else:
-                        self.log(
-                            'warning',
-                            f'Found Observation without matching Action at id={first_event.id}',
-                        )
+                        self.log('warning', f'Found Observation without matching Action at id={first_event.id} during truncation for {self.agent.name}.')
                         # drop this observation
                         kept_events = kept_events[1:]
                     break
 
-                elif isinstance(first_event, MessageAction) or (
-                    isinstance(first_event, Action)
-                    and first_event.source == EventSource.USER
-                ):
+                elif isinstance(first_event, MessageAction) or (isinstance(first_event, Action) and first_event.source == EventSource.USER):
                     # if it's a message action or a user action, keep it and continue to find the next event
-                    i += 1
-                    continue
+                    i += 1; continue
 
-                else:
-                    # if it's an action with source == EventSource.AGENT, we're good
-                    break
+                else: break # AGENT action, good starting point
 
         # Save where to continue from in next reload
-        if kept_events:
-            self.state.truncation_id = kept_events[0].id
+        if kept_events: self.state.truncation_id = kept_events[0].id
 
         # Ensure first user message is included
-        if first_user_msg and first_user_msg not in kept_events:
-            kept_events = [first_user_msg] + kept_events
+        if first_user_msg and first_user_msg not in kept_events: kept_events = [first_user_msg] + kept_events
 
         # start_id points to first user message
-        if first_user_msg:
-            self.state.start_id = first_user_msg.id
+        if first_user_msg: self.state.start_id = first_user_msg.id
 
         return kept_events
 
@@ -1267,8 +1064,7 @@ class AgentController:
             bool: True if the agent is stuck, False otherwise.
         """
         # check if delegate stuck
-        if self.delegate and self.delegate._is_stuck():
-            return True
+        if self.delegate_controller and self.delegate_controller._is_stuck(): return True # Original sub-delegate
 
         return self._stuck_detector.is_stuck(self.headless_mode)
 
@@ -1287,11 +1083,9 @@ class AgentController:
         if self.agent.llm.metrics.token_usages:
             latest_usage = self.agent.llm.metrics.token_usages[-1]
             metrics.add_token_usage(
-                prompt_tokens=latest_usage.prompt_tokens,
-                completion_tokens=latest_usage.completion_tokens,
-                cache_read_tokens=latest_usage.cache_read_tokens,
-                cache_write_tokens=latest_usage.cache_write_tokens,
-                response_id=latest_usage.response_id,
+                prompt_tokens=latest_usage.prompt_tokens, completion_tokens=latest_usage.completion_tokens,
+                cache_read_tokens=latest_usage.cache_read_tokens, cache_write_tokens=latest_usage.cache_write_tokens,
+                response_id=latest_usage.response_id
             )
         action.llm_metrics = metrics
 
@@ -1299,36 +1093,23 @@ class AgentController:
         log_usage: TokenUsage | None = (
             metrics.token_usages[-1] if metrics.token_usages else None
         )
-        self.log(
-            'debug',
-            f'Action metrics - accumulated_cost: {metrics.accumulated_cost}, '
-            f'tokens (prompt/completion/cache_read/cache_write): '
-            f'{log_usage.prompt_tokens if log_usage else 0}/'
-            f'{log_usage.completion_tokens if log_usage else 0}/'
-            f'{log_usage.cache_read_tokens if log_usage else 0}/'
-            f'{log_usage.cache_write_tokens if log_usage else 0}',
-            extra={'msg_type': 'METRICS'},
-        )
+        self.log('debug', f'Action metrics - cost: {metrics.accumulated_cost}, tokens (p/c/cr/cw): '
+                       f'{log_usage.prompt_tokens if log_usage else 0}/{log_usage.completion_tokens if log_usage else 0}/'
+                       f'{log_usage.cache_read_tokens if log_usage else 0}/{log_usage.cache_write_tokens if log_usage else 0}',
+                       extra={'msg_type': 'METRICS'})
 
     def __repr__(self):
-        return (
-            f'AgentController(id={getattr(self, "id", "<uninitialized>")}, '
-            f'agent={getattr(self, "agent", "<uninitialized>")!r}, '
-            f'event_stream={getattr(self, "event_stream", "<uninitialized>")!r}, '
-            f'state={getattr(self, "state", "<uninitialized>")!r}, '
-            f'delegate={getattr(self, "delegate", "<uninitialized>")!r}, '
-            f'_pending_action={getattr(self, "_pending_action", "<uninitialized>")!r})'
-        )
+        return f'AgentController(id={self.id}, agent={self.agent.name}, event_stream_agent={self.event_stream.agent_name})'
 
     def _is_awaiting_observation(self):
-        events = self.event_stream.get_events(reverse=True)
-        for event in events:
-            if isinstance(event, AgentStateChangedObservation):
-                result = event.agent_state == AgentState.RUNNING
-                return result
+        # This logic might need refinement for multi-agent if it looks at global stream state
+        # For now, assumes it checks its own stream context
+        for event_item in self.event_stream.get_events(reverse=True, end_id=self.event_stream.get_latest_event_id()): # Check its own stream
+            if isinstance(event_item, AgentStateChangedObservation): return event_item.agent_state == AgentState.RUNNING
         return False
 
-    def _first_user_message(self) -> MessageAction | None:
+    # Modified to accept stream for context
+    def _first_user_message(self, stream_to_check: "EventStreamType") -> MessageAction | None:
         """Get the first user message for this agent.
 
         For regular agents, this is the first user message from the beginning (start_id=0).
@@ -1337,19 +1118,10 @@ class AgentController:
         Returns:
             MessageAction | None: The first user message, or None if no user message found
         """
-        # Return cached message if any
-        if self._cached_first_user_message is not None:
-            return self._cached_first_user_message
-
-        # Find the first user message
-        self._cached_first_user_message = next(
-            (
-                e
-                for e in self.event_stream.get_events(
-                    start_id=self.state.start_id,
-                )
-                if isinstance(e, MessageAction) and e.source == EventSource.USER
-            ),
-            None,
-        )
-        return self._cached_first_user_message
+        # This method should ideally check the specific stream associated with this controller
+        # The cached message should also be invalidated if the stream context changes, though here it won't.
+        # For simplicity, we don't cache here to always get fresh from the given stream.
+        # Ensure state.start_id is valid before using it
+        current_start_id = self.state.start_id if self.state.start_id >=0 else 0
+        return next((e for e in stream_to_check.get_events(start_id=current_start_id) \
+                       if isinstance(e, MessageAction) and e.source == EventSource.USER), None)

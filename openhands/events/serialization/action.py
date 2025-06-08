@@ -23,6 +23,7 @@ from openhands.events.action.files import (
     FileWriteAction,
 )
 from openhands.events.action.message import MessageAction
+from openhands.events.action.inter_agent import DelegateToExistingAgentAction # New Import
 
 actions = (
     NullAction,
@@ -36,7 +37,8 @@ actions = (
     AgentThinkAction,
     AgentFinishAction,
     AgentRejectAction,
-    AgentDelegateAction,
+    AgentDelegateAction, # This is the original one for sub-tasking within the same controller context
+    DelegateToExistingAgentAction, # This is the new one for delegating to a separate top-level agent
     # AgentOneTask,
     RecallAction,    
     ChangeAgentStateAction,
@@ -96,9 +98,18 @@ def action_from_dict(action: dict) -> Action:
         )
     action_class = ACTION_TYPE_TO_CLASS.get(action['action'])
     if action_class is None:
+        # Fallback for classes that might not use the `action` field as key (like DelegateToExistingAgentAction if it had a unique type)
+        # However, since DelegateToExistingAgentAction reuses ActionType.DELEGATE, this direct check is okay.
+        # If it had its own action type string, we'd rely purely on ACTION_TYPE_TO_CLASS.
+        # For now, the current logic will correctly pick it up if its .action attribute matches an existing key.
+        # If DelegateToExistingAgentAction had a *unique* ActionType string, this block would be more relevant.
+        pass # Current ACTION_TYPE_TO_CLASS handles it if .action strings are distinct or reused correctly
+
+    if action_class is None: # Re-check after any potential fallback logic if added
         raise LLMMalformedActionError(
             f"'{action['action']=}' is not defined. Available actions: {ACTION_TYPE_TO_CLASS.keys()}"
         )
+        
     args = action.get('args', {})
     # Remove timestamp from args if present
     timestamp = args.pop('timestamp', None)
@@ -117,6 +128,14 @@ def action_from_dict(action: dict) -> Action:
     args = handle_action_deprecated_args(args)
 
     try:
+        # Special handling if the class is DelegateToExistingAgentAction to ensure correct arg parsing
+        # This is only strictly necessary if its __init__ signature differs significantly from other
+        # actions that might share the same ActionType string and can't be solely distinguished by it.
+        # Given it's a distinct class, direct instantiation is generally fine.
+        if action_class == DelegateToExistingAgentAction:
+            # Assuming args like target_agent_name, task_input are directly in `args` from the dict
+            pass # Standard **args will pick them up if keys match constructor params
+
         decoded_action = action_class(**args)
         if 'timeout' in action:
             blocking = args.get('blocking', False)
@@ -124,11 +143,11 @@ def action_from_dict(action: dict) -> Action:
 
         # Set timestamp if it was provided
         if timestamp:
-            decoded_action._timestamp = timestamp
+            decoded_action._timestamp = timestamp # type: ignore [attr-defined]
 
     except TypeError as e:
         raise LLMMalformedActionError(
-            f'action={action} has the wrong arguments: {str(e)}'
+            f'action={action} has the wrong arguments for class {action_class.__name__}: {str(e)}'
         )
     assert isinstance(decoded_action, Action)        
     return decoded_action

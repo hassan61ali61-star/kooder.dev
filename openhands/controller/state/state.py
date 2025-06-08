@@ -73,7 +73,8 @@ class State:
     """
 
     root_task: RootTask = field(default_factory=RootTask)
-    session_id: str = ''
+    session_id: str = '' # This will be the unique controller_id (e.g. session_id-AgentName)
+    agent_name: str = "" # Name of the agent this state belongs to
     # global iteration for the current task
     iteration: int = 0
     # local iteration for the current subtask
@@ -99,35 +100,34 @@ class State:
     # truncation_id tracks where to load history after context window truncation
     truncation_id: int = -1
 
-    delegates: dict[tuple[int, int], tuple[str, str]] = field(default_factory=dict)
+    delegates: dict[tuple[int, int], tuple[str, str]] = field(default_factory=dict) # For original sub-delegation
+    delegated_by_agent_name: str | None = None # For new inter-agent delegation: stores name of agent who delegated TO this agent
     # NOTE: This will never be used by the controller, but it can be used by different
     # evaluation tasks to store extra data needed to track the progress/state of the task.
     extra_data: dict[str, Any] = field(default_factory=dict)
     last_error: str = ''
 
-    def save_to_session(self, sid: str, file_store: FileStore, user_id: str):
+    def save_to_session(self, sid: str, file_store: FileStore, user_id: str | None):
+        # For Phase 2, state is still saved per-session (sid), not per-agent-controller yet.
+        # If agent-specific state files are needed, sid here would need to be the unique controller_id
+        # or a new function like get_controller_specific_state_filename(controller_id, user_id)
         pickled = pickle.dumps(self)
-        logger.debug(f'Saving state to session {sid}:{self.agent_state}')
+        logger.debug(f'Saving state for agent {self.agent_name} in session {sid}, state: {self.agent_state}')
         encoded = base64.b64encode(pickled).decode('utf-8')
         try:
+            # Currently uses session_id (original sid) for path. If state becomes controller-specific,
+            # this pathing (and restore) needs to use the controller's unique ID.
+            # For now, assumes one state file per session, primarily for the Planner.
             file_store.write(
                 get_conversation_agent_state_filename(sid, user_id), encoded
             )
-
-            # see if state is in the old directory on saas/remote use cases and delete it.
-            if user_id:
-                filename = get_conversation_agent_state_filename(sid, user_id)
-                try:
-                    file_store.delete(filename)
-                except Exception:
-                    pass
         except Exception as e:
-            logger.error(f'Failed to save state to session: {e}')
+            logger.error(f'Failed to save state for agent {self.agent_name} in session {sid}: {e}')
             raise e
 
     @staticmethod
     def restore_from_session(
-        sid: str, file_store: FileStore, user_id: str
+        sid: str, file_store: FileStore, user_id: str | None
     ) -> 'State':
         """
         Restores the state from the previously saved session.
@@ -135,25 +135,20 @@ class State:
 
         state: State
         try:
+            # Pathing currently uses session_id. See note in save_to_session.
             encoded = file_store.read(
                 get_conversation_agent_state_filename(sid, user_id)
             )
             pickled = base64.b64decode(encoded)
             state = pickle.loads(pickled)
+            logger.info(f"State restored for session {sid}. Agent name in state: {state.agent_name if hasattr(state, 'agent_name') else 'N/A'}")
         except FileNotFoundError:
-            # if user_id is provided, we are in a saas/remote use case
-            # and we need to check if the state is in the old directory.
-            if user_id:
-                filename = get_conversation_agent_state_filename(sid, user_id)
-                encoded = file_store.read(filename)
-                pickled = base64.b64decode(encoded)
-                state = pickle.loads(pickled)
-            else:
-                raise FileNotFoundError(
-                    f'Could not restore state from session file for sid: {sid}'
-                )
+            logger.info(f'No state file found for session {sid}. A new state will be created.')
+            # This should not re-raise FileNotFoundError if it's okay for state to be missing.
+            # The caller (AgentSession._maybe_restore_state) handles this gracefully.
+            raise # Re-raise so caller knows it wasn't found
         except Exception as e:
-            logger.debug(f'Could not restore state from session: {e}')
+            logger.error(f'Could not restore state from session {sid}: {e}', exc_info=True)
             raise e
 
         # update state
@@ -178,6 +173,9 @@ class State:
         # make sure we always have the attribute history
         if not hasattr(self, 'history'):
             self.history = []
+        if not hasattr(self, 'agent_name'): self.agent_name = "" # ensure new field exists
+        if not hasattr(self, 'delegated_by_agent_name'): self.delegated_by_agent_name = None # ensure new field exists
+
 
     def get_current_user_intent(self) -> tuple[str | None, list[str] | None]:
         """Returns the latest user message and image(if provided) that appears after a FinishAction, or the first (the task) if nothing was finished yet."""
@@ -186,10 +184,10 @@ class State:
         for event in reversed(self.history):
             if isinstance(event, MessageAction) and event.source == 'user':
                 last_user_message = event.content
-                last_user_message_image_urls = event.image_urls
+                last_user_message_image_urls = event.image_urls # May be None
             elif isinstance(event, AgentFinishAction):
                 if last_user_message is not None:
-                    return last_user_message, None
+                    return last_user_message, last_user_message_image_urls
 
         return last_user_message, last_user_message_image_urls
 
@@ -205,13 +203,9 @@ class State:
                 return event
         return None
     
-    def to_llm_metadata(self, agent_name: str) -> dict:
+    def to_llm_metadata(self, agent_name: str | None = None) -> dict[str, Any]:
+        """Returns the LLM metadata for the current state."""
         return {
             'session_id': self.session_id,
-            'trace_version': openhands.__version__,
-            'tags': [
-                f'agent:{agent_name}',
-                f'web_host:{os.environ.get("WEB_HOST", "unspecified")}',
-                f'openhands_version:{openhands.__version__}',
-            ],
+            'agent_name': agent_name,
         }

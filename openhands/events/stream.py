@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from enum import Enum
 from functools import partial
-from typing import Any, AsyncIterator, Callable, Iterable
+from typing import Any, AsyncIterator, Callable, Iterable, TYPE_CHECKING
 
 from openhands.core.logger import openhands_logger as logger
 from openhands.events.event import Event, EventSource
@@ -14,12 +14,18 @@ from openhands.events.serialization.event import event_from_dict, event_to_dict
 from openhands.io import json
 from openhands.storage import FileStore
 from openhands.storage.locations import (
-    get_conversation_dir, # Unchanged
-    get_conversation_event_filename, # Will be changed
-    get_conversation_events_dir, # Will be changed
+    get_conversation_dir,
+    get_conversation_event_filename,
+    get_conversation_events_dir,
 )
 from openhands.utils.async_utils import call_sync_from_async
 from openhands.utils.shutdown_listener import should_continue
+
+if TYPE_CHECKING:
+    # This is to avoid circular import, EventStream is used in type hints for callbacks
+    _EventStreamSelf = Any
+else:
+    _EventStreamSelf = 'EventStream'
 
 
 class EventStreamSubscriber(str, Enum):
@@ -78,7 +84,7 @@ class EventStream:
     secrets: dict[str, str]
     # For each subscriber ID, there is a map of callback functions - useful
     # when there are multiple listeners
-    _subscribers: dict[str, dict[str, Callable]]
+    _subscribers: dict[str, dict[str, Callable[[Event, _EventStreamSelf], None]]] # Callback now takes Event and EventStream
     _cur_id: int = 0
     _lock: threading.Lock
     _queue: queue.Queue[Event]
@@ -95,11 +101,12 @@ class EventStream:
         self.user_id = user_id
         self.agent_name = agent_name
         self._stop_flag = threading.Event()
+        self._closed = False
         self._queue: queue.Queue[Event] = queue.Queue()
         self._thread_pools = {}
         self._thread_loops = {}
         self._queue_loop = None
-        self._queue_thread = threading.Thread(target=self._run_queue_loop)
+        self._queue_thread = threading.Thread(target=self._run_queue_loop, name=f"EventStreamQueue-{sid}-{agent_name or 'shared'}")
         self._queue_thread.daemon = True
         self._queue_thread.start()
         self._subscribers = {}
@@ -109,6 +116,7 @@ class EventStream:
 
         # load the stream
         self.__post_init__()
+        
 
     def __post_init__(self) -> None:
         # Log retrieval of stored events
@@ -162,7 +170,7 @@ class EventStream:
             id_val = self._get_id_from_filename(event_str)
             if id_val >= self._cur_id:
                 self._cur_id = id_val + 1
-        logger.debug(f"Event stream initialized. Next event ID will be: {self._cur_id}")
+        logger.debug(f"Event stream for agent '{self.agent_name}' initialized. Next event ID will be: {self._cur_id}")
 
 
     def _init_thread_loop(self, subscriber_id: str, callback_id: str) -> None:
@@ -173,12 +181,20 @@ class EventStream:
         self._thread_loops[subscriber_id][callback_id] = loop
 
     def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        logger.warning(
+            f"==> EventStream.close() called for sid={self.sid}, agent={self.agent_name}"
+        )
+        logger.debug(f"Closing EventStream for sid={self.sid}, agent={self.agent_name}")
         self._stop_flag.set()
         if self._queue_thread.is_alive():
-            self._queue_thread.join(timeout=5.0) # Add timeout to join
+            self._queue_thread.join(timeout=5.0)  # Add timeout to join
             if self._queue_thread.is_alive():
-                logger.warning(f"EventStream queue thread for sid={self.sid}, agent={self.agent_name} did not terminate gracefully.")
-
+                logger.warning(
+                    f"EventStream queue thread for sid={self.sid}, agent={self.agent_name} did not terminate gracefully."
+                )
 
         subscriber_ids = list(self._subscribers.keys())
         for subscriber_id in subscriber_ids:
@@ -192,9 +208,10 @@ class EventStream:
                 self._queue.get_nowait()
             except queue.Empty:
                 break
-        logger.debug(f"EventStream closed for sid={self.sid}, agent={self.agent_name}")
+        logger.info(f"EventStream closed for sid={self.sid}, agent={self.agent_name}")
 
     def _clean_up_subscriber(self, subscriber_id: str, callback_id: str) -> None:
+        logger.debug(f"Cleaning up subscriber {subscriber_id}/{callback_id} for agent {self.agent_name}")
         if subscriber_id not in self._subscribers:
             logger.warning(f'Subscriber not found during cleanup: {subscriber_id}')
             return
@@ -214,13 +231,15 @@ class EventStream:
             # Note: Direct loop.close() can be problematic if tasks are pending.
             # Consider a more robust shutdown if issues arise.
             try:
-                # Attempt to run remaining tasks until completion
-                # This is a simplification; a full robust shutdown is complex.
+                # Ensure all tasks are given a chance to complete or cancel
+                # This is a simplified shutdown. For robust handling, might need to gather all tasks and await/cancel them.
+                # loop.run_until_complete(loop.shutdown_asyncgens()) # If using async generators
+                # loop.run_until_complete(loop.shutdown_default_executor()) # If using default executor
                 if not loop.is_closed():
                     loop.close()
             except Exception as e:
                 logger.warning(
-                    f'Error closing loop for {subscriber_id}/{callback_id}: {e}'
+                    f'Error closing loop for {subscriber_id}/{callback_id} on agent {self.agent_name}: {e}'
                 )
             del self._thread_loops[subscriber_id][callback_id]
 
@@ -234,6 +253,7 @@ class EventStream:
             del self._thread_pools[subscriber_id][callback_id]
 
         del self._subscribers[subscriber_id][callback_id]
+        logger.debug(f"Finished cleaning up subscriber {subscriber_id}/{callback_id} for agent {self.agent_name}")
 
     @staticmethod
     def _get_id_from_filename(filename: str) -> int:
@@ -277,30 +297,28 @@ class EventStream:
             return False
 
         if reverse:
-            if end_id is None:
-                end_id = self._cur_id - 1
-            event_id = end_id
-            while event_id >= start_id:
+            current_event_id = (self._cur_id - 1) if end_id is None else end_id
+            while current_event_id >= start_id and should_continue():
                 try:
-                    event = self.get_event(event_id)
+                    event = self.get_event(current_event_id)
                     if not should_filter(event):
                         yield event
                 except FileNotFoundError:
-                    logger.debug(f'No event found for ID {event_id} (reverse iteration)')
-                event_id -= 1
+                    logger.debug(f'No event found for ID {current_event_id} (reverse iteration) on agent {self.agent_name}')
+                current_event_id -= 1
         else:
-            event_id = start_id
+            current_event_id = start_id
             while should_continue():
-                if end_id is not None and event_id > end_id:
+                if end_id is not None and current_event_id > end_id:
                     break
                 try:
-                    event = self.get_event(event_id)
+                    event = self.get_event(current_event_id)
                     if not should_filter(event):
                         yield event
                 except FileNotFoundError:
-                    logger.debug(f'No event found for ID {event_id} (forward iteration), stopping.')
+                    logger.debug(f"No event found for ID {current_event_id} (forward iteration) on agent {self.agent_name}, stopping.")
                     break # Stop if an event ID is missing in sequential order
-                event_id += 1
+                current_event_id += 1
 
     def get_event(self, id: int) -> Event:
         # Path 1: Try with current agent_name and user_id
@@ -310,7 +328,7 @@ class EventStream:
             data = json.loads(content)
             return event_from_dict(data)
         except FileNotFoundError:
-            logger.debug(f"Event id={id} not found at agent-specific path: {filename_agent_specific}")
+            logger.debug(f"Event id={id} not found at agent-specific path for agent '{self.agent_name}': {filename_agent_specific}")
 
             # Path 2: Fallback to shared path (agent_name=None) if an agent_name was originally specified
             if self.agent_name is not None:
@@ -318,10 +336,10 @@ class EventStream:
                 try:
                     content = self.file_store.read(filename_shared)
                     data = json.loads(content)
-                    logger.debug(f"Found event id={id} in shared path (fallback 1): {filename_shared}")
+                    logger.debug(f"Found event id={id} in shared path (fallback 1) for agent '{self.agent_name}': {filename_shared}")
                     return event_from_dict(data)
                 except FileNotFoundError:
-                    logger.debug(f"Event id={id} not found at shared path: {filename_shared}")
+                    logger.debug(f"Event id={id} not found at shared path for agent '{self.agent_name}': {filename_shared}")
             
             # Path 3: Legacy fallback (user_id/sid swap, shared events)
             # This is tried if user_id was present, as the original fallback logic implied.
@@ -331,17 +349,17 @@ class EventStream:
                 try:
                     content = self.file_store.read(filename_legacy_shared)
                     data = json.loads(content)
-                    logger.debug(f"Found event id={id} in legacy shared path (fallback 2): {filename_legacy_shared}")
+                    logger.debug(f"Found event id={id} in legacy shared path (fallback 2) for agent '{self.agent_name}': {filename_legacy_shared}")
                     return event_from_dict(data)
                 except FileNotFoundError:
-                    logger.debug(f"Event id={id} not found at legacy shared path: {filename_legacy_shared}")
+                    logger.debug(f"Event id={id} not found at legacy shared path for agent '{self.agent_name}': {filename_legacy_shared}")
 
             # If all fallbacks fail, raise the error for the primary (agent-specific) path
-            raise FileNotFoundError(f"Event file not found for id {id} at primary path {filename_agent_specific} or any fallback paths.")
+            raise FileNotFoundError(f"Event file not found for id {id} for agent '{self.agent_name}' at primary path {filename_agent_specific} or any fallback paths.")
 
     def get_latest_event(self) -> Event:
         if self._cur_id == 0:
-            raise FileNotFoundError("No events in the stream to get the latest event.")
+            raise FileNotFoundError(f"No events in the stream for agent '{self.agent_name}' to get the latest event.")
         return self.get_event(self._cur_id - 1)
 
     def get_latest_event_id(self) -> int:
@@ -350,20 +368,22 @@ class EventStream:
     def subscribe(
         self,
         subscriber_id: EventStreamSubscriber,
-        callback: Callable[[Event], None],
+        callback: Callable[[Event, _EventStreamSelf], None], # Callback now takes Event and EventStream
         callback_id: str,
     ) -> None:
-        initializer = partial(self._init_thread_loop, subscriber_id.value, callback_id) # Use .value for Enum
-        pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix=f"EventStream-{self.sid}-{subscriber_id.value}-{callback_id}", initializer=initializer)
-        
         sub_id_val = subscriber_id.value
+        initializer = partial(self._init_thread_loop, sub_id_val, callback_id) # Use .value for Enum
+        # Using a more descriptive thread name prefix
+        thread_name = f"EventStream-{self.sid}-{self.agent_name or 'shared'}-{sub_id_val}-{callback_id}"
+        pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix=thread_name, initializer=initializer)
+        
         if sub_id_val not in self._subscribers:
             self._subscribers[sub_id_val] = {}
             self._thread_pools[sub_id_val] = {}
 
         if callback_id in self._subscribers[sub_id_val]:
             # Clean up existing before re-subscribing to avoid resource leaks
-            logger.warning(f'Callback ID {callback_id} on subscriber {sub_id_val} already exists. Cleaning up old one first.')
+            logger.warning(f'Callback ID {callback_id} on subscriber {sub_id_val} for agent {self.agent_name} already exists. Cleaning up old one first.')
             self._clean_up_subscriber(sub_id_val, callback_id)
             # raise ValueError(
             #     f'Callback ID on subscriber {subscriber_id.value} already exists: {callback_id}'
@@ -371,7 +391,7 @@ class EventStream:
 
         self._subscribers[sub_id_val][callback_id] = callback
         self._thread_pools[sub_id_val][callback_id] = pool
-        logger.info(f"Subscribed {sub_id_val}/{callback_id} to event stream for sid={self.sid}, agent={self.agent_name}")
+        logger.info(f"Subscribed {sub_id_val}/{callback_id} to event stream for sid={self.sid}, agent={self.agent_name or 'shared'}")
 
 
     def unsubscribe(
@@ -379,28 +399,28 @@ class EventStream:
     ) -> None:
         sub_id_val = subscriber_id.value
         if sub_id_val not in self._subscribers:
-            logger.warning(f'Subscriber not found during unsubscribe: {sub_id_val}')
+            logger.warning(f'Subscriber not found during unsubscribe: {sub_id_val} for agent {self.agent_name}')
             return
 
         if callback_id not in self._subscribers[sub_id_val]:
-            logger.warning(f'Callback not found during unsubscribe for {sub_id_val}: {callback_id}')
+            logger.warning(f'Callback not found during unsubscribe for {sub_id_val}: {callback_id} for agent {self.agent_name}')
             return
 
         self._clean_up_subscriber(sub_id_val, callback_id)
-        logger.info(f"Unsubscribed {sub_id_val}/{callback_id} from event stream for sid={self.sid}, agent={self.agent_name}")
+        logger.info(f"Unsubscribed {sub_id_val}/{callback_id} from event stream for sid={self.sid}, agent={self.agent_name or 'shared'}")
 
 
     def add_event(self, event: Event, source: EventSource) -> None:
         if event.id != Event.INVALID_ID:
             raise ValueError(
-                f'Event already has an ID:{event.id}. It was probably added back to the EventStream from inside a handler, triggering a loop.'
+                f'Event already has an ID:{event.id}. It was probably added back to the EventStream for agent {self.agent_name} from inside a handler, triggering a loop.'
             )
         with self._lock:
             event._id = self._cur_id  # type: ignore [attr-defined]
             self._cur_id += 1
         
         event_type_name = type(event).__name__
-        logger.debug(f'Adding {event_type_name} id={event.id} from {source.name} to stream for agent {self.agent_name}')
+        logger.debug(f'Adding {event_type_name} id={event.id} from {source.name} to stream for agent {self.agent_name or "shared"}')
         
         event._timestamp = datetime.now().isoformat()
         event._source = source  # type: ignore [attr-defined]
@@ -417,7 +437,7 @@ class EventStream:
             self.file_store.write(
                 filename_to_write, json.dumps(data)
             )
-            logger.debug(f"Event id={event.id} written to {filename_to_write}")
+            logger.debug(f"Event id={event.id} for agent {self.agent_name or 'shared'} written to {filename_to_write}")
         
         self._queue.put(event) # Put the original, in-memory event object
 
@@ -450,7 +470,7 @@ class EventStream:
             elif isinstance(current_data, str):
                 temp_val = current_data
                 for secret_val in self.secrets.values():
-                    if secret_val and secret_val in temp_val: # Ensure secret_val is not empty
+                    if secret_val and isinstance(secret_val, str) and secret_val in temp_val: # Ensure secret_val is not empty and is a string
                         temp_val = temp_val.replace(secret_val, '<secret_hidden>')
                 return temp_val
             return current_data
@@ -462,56 +482,76 @@ class EventStream:
         self._queue_loop = asyncio.new_event_loop()
         asyncio.set_event_loop(self._queue_loop)
         try:
-            logger.debug(f"Starting event processing queue loop for sid={self.sid}, agent={self.agent_name}")
+            logger.debug(f"Starting event processing queue loop for sid={self.sid}, agent={self.agent_name or 'shared'}")
             self._queue_loop.run_until_complete(self._process_queue())
         except Exception as e:
-            logger.error(f"Exception in _run_queue_loop for sid={self.sid}, agent={self.agent_name}: {e}", exc_info=True)
+            logger.error(f"Exception in _run_queue_loop for sid={self.sid}, agent={self.agent_name or 'shared'}: {e}", exc_info=True)
         finally:
-            if not self._queue_loop.is_closed():
+            if self._queue_loop and not self._queue_loop.is_closed():
                 self._queue_loop.close()
-            logger.debug(f"Event processing queue loop stopped for sid={self.sid}, agent={self.agent_name}")
+            logger.debug(f"Event processing queue loop stopped for sid={self.sid}, agent={self.agent_name or 'shared'}")
 
 
     async def _process_queue(self) -> None:
         while should_continue() and not self._stop_flag.is_set():
-            event = None
+            event_to_process: Event | None = None
             try:
-                event = self._queue.get(timeout=0.1) # Non-blocking get with timeout
+                event_to_process = self._queue.get(timeout=0.1) # Non-blocking get with timeout
             except queue.Empty:
                 await asyncio.sleep(0.01) # Brief sleep to prevent busy-waiting if queue is often empty
                 continue
             
-            if event is None: # Should not happen with timeout, but as a safeguard
+            if event_to_process is None: # Should not happen with timeout, but as a safeguard
                 continue
 
             # pass each event to each callback in order
             # Make a copy of subscriber keys for safe iteration if _subscribers can change during iteration
-            subscriber_keys = list(self._subscribers.keys()) 
-            for key in subscriber_keys: # Iterate over sorted keys if order matters, e.g. sorted(subscriber_keys)
-                if key not in self._subscribers: # Check if subscriber was removed
+            subscriber_keys = list(self._subscribers.keys())
+            for (
+                key_sub_id_val
+            ) in subscriber_keys:  # Iterate over sorted keys if order matters, e.g. sorted(subscriber_keys)
+                if key_sub_id_val not in self._subscribers:  # Check if subscriber was removed
                     continue
-                callbacks = self._subscribers[key]
-                callback_ids = list(callbacks.keys()) # Copy for safe iteration
-                for callback_id in callback_ids:
-                    if callback_id not in callbacks: # Check if callback was removed
+                callbacks_for_sub = self._subscribers[key_sub_id_val]
+                callback_ids = list(callbacks_for_sub.keys())  # Copy for safe iteration
+                for cb_id in callback_ids:
+                    if cb_id not in callbacks_for_sub:  # Check if callback was removed
                         continue
-                        
-                    callback = callbacks[callback_id]
-                    pool = self._thread_pools.get(key, {}).get(callback_id) # Safely get pool
 
-                    if pool and not pool._shutdown: # Check if pool exists and is not shut down
+                    actual_callback = callbacks_for_sub[cb_id]
+                    thread_pool = self._thread_pools.get(key_sub_id_val, {}).get(
+                        cb_id
+                    )  # Safely get pool
+
+                    if thread_pool and not getattr(
+                        thread_pool, '_shutdown', True
+                    ):  # Check if pool exists and is not shut down
                         try:
-                            future = pool.submit(callback, event)
+                            # Pass self (the current EventStream instance) as the second argument
+                            future = thread_pool.submit(
+                                actual_callback, event_to_process, self
+                            )
                             # Consider adding timeout to future.result() if callbacks can hang
-                            future.add_done_callback(self._make_error_handler(callback_id, key))
-                        except RuntimeError as e: # Catch if pool is shutting down
-                             logger.error(f"RuntimeError submitting task to pool for {key}/{callback_id} (likely pool shutdown): {e}")
-                        except Exception as e: # Catch other submission errors
-                             logger.error(f"Error submitting task to pool for {key}/{callback_id}: {e}", exc_info=True)
-                    elif pool and pool._shutdown:
-                        logger.warning(f"ThreadPoolExecutor for {key}/{callback_id} is shutdown. Cannot submit event.")
+                            future.add_done_callback(
+                                self._make_error_handler(cb_id, key_sub_id_val)
+                            )
+                        except RuntimeError as e:  # Catch if pool is shutting down
+                            logger.error(
+                                f"RuntimeError submitting task to pool for {key_sub_id_val}/{cb_id} (agent {self.agent_name}): {e}"
+                            )
+                        except Exception as e:  # Catch other submission errors
+                            logger.error(
+                                f"Error submitting task to pool for {key_sub_id_val}/{cb_id} (agent {self.agent_name}): {e}",
+                                exc_info=True,
+                            )
+                    elif thread_pool and getattr(thread_pool, '_shutdown', False):
+                        logger.warning(
+                            f"ThreadPoolExecutor for {key_sub_id_val}/{cb_id} (agent {self.agent_name}) is shutdown. Cannot submit event."
+                        )
                     else:
-                         logger.warning(f"ThreadPoolExecutor not found or already shutdown for {key}/{callback_id}.")
+                        logger.warning(
+                            f"ThreadPoolExecutor not found or already shutdown for {key_sub_id_val}/{cb_id} (agent {self.agent_name})."
+                        )
 
 
     def _make_error_handler(
@@ -520,12 +560,12 @@ class EventStream:
         def _handle_callback_error(fut: Any) -> None:
             try:
                 # This will raise any exception that occurred during callback execution
-                fut.result(timeout=5.0) # Add timeout to result
+                fut.result(timeout=10.0) # Increased timeout for callbacks
             except asyncio.TimeoutError:
-                logger.error(f'Timeout in event callback {callback_id} for subscriber {subscriber_id}')
+                logger.error(f'Timeout in event callback {callback_id} for subscriber {subscriber_id} on agent {self.agent_name}')
             except Exception as e:
                 logger.error(
-                    f'Error in event callback {callback_id} for subscriber {subscriber_id}: {str(e)}',
+                    f'Error in event callback {callback_id} for subscriber {subscriber_id} on agent {self.agent_name}: {str(e)}',
                     exc_info=True # Log full traceback
                 )
                 # Depending on severity, you might want to re-raise or handle differently
@@ -610,7 +650,7 @@ class EventStream:
         Raises:
             ValueError: If limit is less than 1 or greater than 100
         """
-        if limit < 1 or limit > 100:
+        if not 1 <= limit <= 100:
             raise ValueError('Limit must be between 1 and 100')
 
         matching_events: list = []

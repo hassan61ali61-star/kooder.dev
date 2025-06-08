@@ -1,5 +1,5 @@
 from functools import lru_cache
-from typing import Callable
+from typing import Callable, List, TYPE_CHECKING # Add List and TYPE_CHECKING
 from uuid import UUID
 
 import docker
@@ -14,7 +14,6 @@ from openhands.core.exceptions import (
 )
 from openhands.core.logger import DEBUG, DEBUG_RUNTIME
 from openhands.core.logger import openhands_logger as logger
-from openhands.events import EventStream
 from openhands.runtime.builder import DockerRuntimeBuilder
 from openhands.runtime.impl.action_execution.action_execution_client import (
     ActionExecutionClient,
@@ -28,7 +27,9 @@ from openhands.runtime.utils.runtime_build import build_runtime_image
 from openhands.utils.async_utils import call_sync_from_async
 from openhands.utils.shutdown_listener import add_shutdown_listener
 from openhands.utils.tenacity_stop import stop_if_should_exit
-
+if TYPE_CHECKING:
+    from openhands.events.stream import EventStream as EventStreamType
+    
 CONTAINER_NAME_PREFIX = 'openhands-runtime-'
 
 EXECUTION_SERVER_PORT_RANGE = (30000, 39999)
@@ -65,7 +66,7 @@ class DockerRuntime(ActionExecutionClient):
     def __init__(
         self,
         config: AppConfig,
-        event_stream: EventStream,
+        event_streams: List["EventStreamType"],
         user_id: str,
         sid: str = 'default',
         plugins: list[PluginRequirement] | None = None,
@@ -103,7 +104,7 @@ class DockerRuntime(ActionExecutionClient):
 
         super().__init__(
             config,
-            event_stream,
+            event_streams,
             user_id,
             sid,
             plugins,

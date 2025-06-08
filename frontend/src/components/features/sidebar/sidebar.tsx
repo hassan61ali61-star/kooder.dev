@@ -12,7 +12,6 @@ import { NavLink, useLocation, useNavigate } from "react-router-dom"; // Use rea
 import { useAuth } from "#/context/auth-context"; // Use new auth hook
 import { UserActions } from "./user-actions";
 import { KooderLogoButton } from "#/components/shared/buttons/kooder-logo-button";
-import { DocsButton } from "#/components/shared/buttons/docs-button";
 import { ExitProjectButton } from "#/components/shared/buttons/exit-project-button";
 import { SettingsButton } from "#/components/shared/buttons/settings-button";
 // REMOVE: import { SettingsModal } from "#/components/shared/modals/settings/settings-modal"; // Settings modal might be triggered differently now
@@ -118,7 +117,6 @@ export function Sidebar() {
             </TooltipButton>
           </div>
           <div className="flex flex-col items-center gap-[26px]">
-            <DocsButton />
             <NavLink
               to="/settings"
               className={({ isActive }) =>
