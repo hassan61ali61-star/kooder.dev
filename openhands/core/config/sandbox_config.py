@@ -49,9 +49,10 @@ class SandboxConfig(BaseModel):
     base_container_image: str = Field(
         default='nikolaik/python-nodejs:python3.12-nodejs22'
     )
-    runtime_container_image: str | None = Field(default='ghcr.io/all-hands-ai/runtime:oh_v0.30.1_p7ghavw5sgat5ref_yxgkgbm39c0hpa8z')
+    runtime_container_image: str | None = Field(default='ghcr.io/all-hands-ai/runtime:oh_v0.30.1_p7ghavw5sgat5ref_mrquqhwa8ej2q4c8')
+    # runtime_container_image: str | None = Field(default=None)
     user_id: int = Field(default=os.getuid() if hasattr(os, 'getuid') else 1000)
-    timeout: int = Field(default=120)
+    timeout: int = Field(default=30)
     remote_runtime_init_timeout: int = Field(default=180)
     remote_runtime_api_timeout: int = Field(default=10)
     remote_runtime_enable_retries: bool = Field(default=True)
@@ -70,7 +71,10 @@ class SandboxConfig(BaseModel):
     runtime_startup_env_vars: dict[str, str] = Field(default_factory=dict)
     browsergym_eval_env: str | None = Field(default=None)
     platform: str | None = Field(default=None)
-    close_delay: int = Field(default=15)
+    close_delay: int = Field(
+        default=3600,
+        description='The delay in seconds before closing the sandbox after the agent is done.',
+    )
     remote_runtime_resource_factor: int = Field(default=1)
     enable_gpu: bool = Field(default=False)
     docker_runtime_kwargs: dict | None = Field(default=None)

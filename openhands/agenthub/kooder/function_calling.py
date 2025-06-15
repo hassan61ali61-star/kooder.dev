@@ -12,11 +12,14 @@ from litellm import ( # type: ignore
 from openhands.core.logger import openhands_logger as logger
 
 from openhands.agenthub.kooder.tools import (
-    ForClarificationsTool,
-    ForPlannerTool,
     ForMediaDescriberTool,
     ForCodeRetrivalTool,
-    ExecutorGeneralAgentTool,
+    FinishTool,
+    Planner_For_ExecutorTool,
+    For_UserTool,
+    CmdRunTool,
+    LLMBasedFileEditTool,
+    Create_str_replace_editor_tool,
 )
 from openhands.core.exceptions import (
     FunctionCallNotExistsError,
@@ -26,8 +29,12 @@ from openhands.events.action import (
     Action,
     MessageAction,
     AgentOneTask,
+    AgentDelegateAction,
+    AgentFinishAction,
+    DelegateToExistingAgentAction,
+    CmdRunAction,
 )
-from openhands.events.action.agent import AgentDelegateAction
+from openhands.events.action.files import FileEditAction, FileReadAction
 from openhands.events.event import FileEditSource, FileReadSource
 from openhands.events.tool import ToolCallMetadata
 from openhands.core.schema import OT_Agent
@@ -67,35 +74,127 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                     f'Failed to parse tool call arguments: {tool_call.function.arguments}'
                 ) from e
 
-            # # ================================================
-            # # ForClarificationsTool (User)
-            # # ================================================
-            # elif tool_call.function.name == ForClarificationsTool['function']['name']:
-            #     if 'code' not in arguments:
-            #         raise FunctionCallValidationError(
-            #             f'Missing required argument "code" in tool call {tool_call.function.name}'
-            #         )
-            #     action = IPythonRunCellAction(code=arguments['code'])
-            # elif tool_call.function.name == 'delegate_to_browsing_agent':
-            #     action = AgentDelegateAction(
-            #         agent='BrowsingAgent',
-            #         inputs=arguments,
-            #     )
+            # ================================================
+            # ForClarificationsTool (User)
+            # ================================================
+            if tool_call.function.name == For_UserTool['function']['name']:
+                # Combine all phases into one string
+                phases = arguments['phases']
+                content = "\n\n".join(
+                    f"**{phase['phase_title']}**\n{phase['phase_details']}"
+                    for phase in phases
+                )
+                action = MessageAction(
+                    content=content,
+                    wait_for_response=True,
+                )
+                
+            elif tool_call.function.name == Planner_For_ExecutorTool['function']['name']:
+                # logger.info('inside Planner_For_ExecutorTool tooooooooooooooooooooooooooooooooooooooooollllllll')
+                # action = AgentDelegateAction(
+                #     agent='ExecutorAgent',
+                #     inputs=arguments,
+                #     role=arguments['role']
+                # )
+                if arguments['role'] != 'General_Executor':                
+                    action = DelegateToExistingAgentAction(
+                        target_agent_name='ExecutorAgent', # Explicitly specify the target
+                        task_input=arguments,  # The 'arguments' dict becomes the task_input
+                        thought=arguments.get('thought', '') # Optional: if your tool provides a thought
+                    )
+                    logger.info(f"Creating DelegateToExistingAgentAction for ExecutorAgent with inputs: {arguments}")
+                
+                else:
+                    action = AgentDelegateAction(
+                        agent='ExecutorAgent',
+                        inputs=arguments,
+                        role='General_Executor'
+                    )
+            
+            # ================================================
+            # CmdRunTool (Bash)
+            # ================================================
 
-            # # ================================================
-            # # AgentFinishAction
-            # # ================================================
-            # elif tool_call.function.name == FinishTool['function']['name']:
-            #     action = AgentFinishAction(
-            #         final_thought=arguments.get('message', ''),
-            #         task_completed=arguments.get('task_completed', None),
-            #     )
+            elif tool_call.function.name == CmdRunTool['function']['name']:
+                if 'command' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "command" in tool call {tool_call.function.name}'
+                    )
+                # convert is_input to boolean
+                is_input = arguments.get('is_input', 'false') == 'true'
+                action = CmdRunAction(command=arguments['command'], is_input=is_input)
+            
+            # ================================================
+            # LLMBasedFileEditTool (LLM-based file editor, deprecated)
+            # ================================================
+            elif tool_call.function.name == LLMBasedFileEditTool['function']['name']:
+                if 'path' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "path" in tool call {tool_call.function.name}'
+                    )
+                if 'content' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "content" in tool call {tool_call.function.name}'
+                    )
+                action = FileEditAction(
+                    path=arguments['path'],
+                    content=arguments['content'],
+                    start=arguments.get('start', 1),
+                    end=arguments.get('end', -1),
+                    impl_source=FileEditSource.LLM_BASED_EDIT
+                )
+                
+            # ================================================
+            # create_str_replace_editor_tool
+            # ================================================
+            elif (
+                tool_call.function.name
+                == Create_str_replace_editor_tool['function']['name']
+            ):
+                if 'command' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "command" in tool call {tool_call.function.name}'
+                    )
+                if 'path' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "path" in tool call {tool_call.function.name}'
+                    )
+                path = arguments['path']
+                command = arguments['command']
+                other_kwargs = {
+                    k: v for k, v in arguments.items() if k not in ['command', 'path']
+                }
+
+                if command == 'view':
+                    action = FileReadAction(
+                        path=path,
+                        impl_source=FileReadSource.OH_ACI,
+                        view_range=other_kwargs.get('view_range', None),
+                    )
+                else:
+                    if 'view_range' in other_kwargs:
+                        # Remove view_range from other_kwargs since it is not needed for FileEditAction
+                        other_kwargs.pop('view_range')
+                    action = FileEditAction(
+                        path=path,
+                        command=command,
+                        impl_source=FileEditSource.OH_ACI,
+                        **other_kwargs,
+                    )
+                    
+            # ================================================
+            # AgentFinishAction
+            # ================================================
+            elif tool_call.function.name == FinishTool['function']['name']:
+                action = AgentFinishAction(
+                    final_thought=arguments.get('message', ''),
+                    task_completed=arguments.get('task_completed', None),
+                )
 
             # ================================================
             # AgentThinkAction
             # ================================================
-            if tool_call.function.name == ForMediaDescriberTool['function']['name']:
-                logger.info('inside One Taskkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk')
+            elif tool_call.function.name == ForMediaDescriberTool['function']['name']:
                 if 'media_type' not in arguments:
                     raise FunctionCallValidationError(
                         f'Missing required argument "code" in tool call {tool_call.function.name}'
@@ -109,32 +208,23 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
             # CodeRetrivalTool
             # ================================================
             elif tool_call.function.name == ForCodeRetrivalTool['function']['name']:
-                logger.info('inside the tooooooooooooooooooooooooooooooooooooooooollllllll')
                 action = AgentDelegateAction(
                     agent='CodeSeekerAgent',
                     inputs=arguments,
                 )
 
-            # ================================================
-            # ForPlannerTool
-            # ================================================
-            elif tool_call.function.name == ForPlannerTool['function']['name']:
-                logger.info('inside the ExecutorAgent')
-                action = AgentDelegateAction(
-                    agent='PlannerAgent',
-                    inputs=arguments,
-                )
+            # # ================================================
+            # # ForPlannerTool
+            # # ================================================
+            # elif tool_call.function.name == ForPlannerTool['function']['name']:
+            #     logger.info('inside the ExecutorAgent')
+            #     action = AgentDelegateAction(
+            #         agent='PlannerAgent',
+            #         inputs=arguments,
+            #     )
 
-            # ================================================
-            # CodeRetrivalTool
-            # ================================================
-            elif tool_call.function.name == ExecutorGeneralAgentTool['function']['name']:
-                logger.info('inside the ExecutorAgent')
-                action = AgentDelegateAction(
-                    agent='ExecutorAgent',
-                    inputs=arguments,
-                    role='General_Executor'
-                )
+
+
             
             else:
                 raise FunctionCallNotExistsError(
@@ -161,7 +251,7 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
         )
     # Add response id to actions
     # This will ensure we can match both actions without tool calls (e.g. MessageAction)
-    # and actions with tool calls (e.g. CmdRunAction, IPythonRunCellAction, etc.)
+    # and actions with tool calls (e.g. CmdRunAction,  IPythonRunCellAction, etc.)
     # with the token usage data
     for action in actions:
         action.response_id = response.id
@@ -175,9 +265,11 @@ def get_tools(
 
     tools = [
         ForMediaDescriberTool,
-        # ForClarificationsTool,
-        ForPlannerTool,
-        ForCodeRetrivalTool,
-        ExecutorGeneralAgentTool,
-    ]
+        # ForCodeRetrivalTool,
+        Planner_For_ExecutorTool,
+        For_UserTool,
+        # CmdRunTool,
+        FinishTool,
+        # Create_str_replace_editor_tool,
+    ]    
     return tools

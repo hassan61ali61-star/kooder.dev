@@ -117,7 +117,7 @@ class Runtime(FileEditRuntimeMixin):
         self.sid = sid
         self.event_streams = event_streams # Store the list of event streams
         for i, stream in enumerate(self.event_streams):
-            # Create a unique callback_id for each stream subscription, e.g., runtime-PlannerAgent
+            # Create a unique callback_id for each stream subscription, e.g., runtime-KooderAgent
             # Ensure agent_name is not None for this to be fully unique, or use index as fallback.
             agent_id_suffix = stream.agent_name if stream.agent_name else f"stream_{i}"
             callback_id = f"{EventStreamSubscriber.RUNTIME.value}-{agent_id_suffix}"
@@ -302,43 +302,120 @@ class Runtime(FileEditRuntimeMixin):
         except Exception as e:
             logger.warning(f'Failed to export latest git provider tokens to runtime: {self.sid}, {e}')
 
-    # Modified signature to include originating_stream
+    # Enhanced error handling with comprehensive logging and proper observation flow
+
     async def _handle_action(self, event: Action, originating_stream: "EventStreamType") -> None:
+        logger.info(f"🔍 RUNTIME_DEBUG: Starting _handle_action for {event.action} on stream {originating_stream.agent_name}")
+        
         if event.timeout is None:
-            # We don't block the command if this is a default timeout action
             event.set_hard_timeout(self.config.sandbox.timeout, blocking=False)
         assert event.timeout is not None
+        
         try:
-            # Pass originating_stream to _export_latest_git_provider_tokens
+            logger.info(f"🔍 RUNTIME_DEBUG: About to export git tokens for action {event.id}")
             await self._export_latest_git_provider_tokens(event, originating_stream)
+            
+            logger.info(f"🔍 RUNTIME_DEBUG: About to call run_action for {event.action}")
             observation: Observation = await call_sync_from_async(
                 self.run_action, event
-            ) # run_action itself doesn't need originating_stream as it's synchronous and returns obs
+            )
+            logger.info(f"🔍 RUNTIME_DEBUG: run_action completed successfully, got observation type: {type(observation).__name__}")
+            
         except Exception as e:
-            err_id = ''
-            if isinstance(e, httpx.NetworkError) or isinstance(
-                e, AgentRuntimeDisconnectedError
-            ):
-                err_id = 'STATUS$ERROR_RUNTIME_DISCONNECTED'
             error_message = f'{type(e).__name__}: {str(e)}'
-            self.log('error', f'Unexpected error while running action: {error_message} on stream {originating_stream.agent_name}')
-            self.log('error', f'Problematic action: {str(event)}')
-            self.send_error_message(err_id, error_message)
-            # Potentially add error to originating_stream as an ErrorObservation if appropriate
-            # originating_stream.add_event(ErrorObservation(content=error_message, cause=event.id), EventSource.ENVIRONMENT)
-            return
+            logger.info(f"🔍 RUNTIME_DEBUG: Exception caught in _handle_action: {error_message}")
+            logger.info(f"🔍 RUNTIME_DEBUG: Exception type: {type(e)}")
+            logger.info(f"🔍 RUNTIME_DEBUG: Full exception: {repr(e)}")
+            
+            # Check if this is a recoverable error that should just be sent to LLM
+            if self._is_recoverable_error(e):
+                logger.info(f"🔍 RUNTIME_DEBUG: Error classified as RECOVERABLE, creating ErrorObservation")
+                # Return ErrorObservation through normal flow instead of directly adding to stream
+                observation = ErrorObservation(
+                    content=f"Action failed: {error_message}. Please try a different approach."
+                )
+                observation._cause = event.id
+                observation.tool_call_metadata = event.tool_call_metadata
+                logger.info(f"🔍 RUNTIME_DEBUG: Created ErrorObservation, will process normally")
+            else:
+                logger.info(f"🔍 RUNTIME_DEBUG: Error classified as CRITICAL, using system error handling")
+                # Critical errors - use existing error handling
+                err_id = self._get_error_id(e)
+                self.log('error', f'CRITICAL error while running action: {error_message} on stream {originating_stream.agent_name}')
+                self.log('error', f'Problematic action: {str(event)}')
+                self.send_error_message(err_id, error_message)
+                return
 
-        observation._cause = event.id  # type: ignore[attr-defined]
+        # Normal observation processing flow
+        logger.info(f"🔍 RUNTIME_DEBUG: Processing observation normally, setting cause and metadata")
+        observation._cause = event.id
         observation.tool_call_metadata = event.tool_call_metadata
 
         source = event.source if event.source else EventSource.AGENT
         if isinstance(observation, NullObservation):
-            # don't add null observations to the event stream
+            logger.info(f"🔍 RUNTIME_DEBUG: Got NullObservation, returning without adding to stream")
             return
         
-        # Add the observation to the stream that originated the action
-        originating_stream.add_event(observation, source) # type: ignore[arg-type]
-        logger.debug(f"Runtime processed action from agent '{originating_stream.agent_name}', observation sent back to its stream.")
+        logger.info(f"🔍 RUNTIME_DEBUG: Adding observation to stream for agent {originating_stream.agent_name}")
+        originating_stream.add_event(observation, source)
+        logger.info(f"🔍 RUNTIME_DEBUG: Successfully added observation to stream")
+
+    def _is_recoverable_error(self, error: Exception) -> bool:
+        """Check if error should be silently sent to LLM instead of stopping system."""
+        
+        error_msg_lower = str(error).lower()
+        
+        # Recoverable errors - send to LLM silently
+        recoverable_patterns = [
+            'tree_sitter',           # Missing syntax highlighting packages
+            'language not supported',
+            'language css is not supported',
+            'module not found',      # Missing optional modules  
+            'import error',          # Import issues for optional features
+            'no module named',
+            'syntax error',          # Code syntax issues
+            'invalid syntax',
+            'indentation error',
+        ]
+        
+        if any(pattern in error_msg_lower for pattern in recoverable_patterns):
+            return True
+            
+        # Critical errors that should stop system
+        critical_patterns = [
+            'permission denied',
+            'connection refused', 
+            'no space left on device',
+            'out of memory',
+            'cannot allocate memory',
+        ]
+        
+        if any(pattern in error_msg_lower for pattern in critical_patterns):
+            return False
+            
+        # Check error types
+        critical_error_types = (
+            httpx.NetworkError,
+            AgentRuntimeDisconnectedError, 
+            ConnectionError,
+        )
+        
+        if isinstance(error, critical_error_types):
+            return False
+            
+        # Default to recoverable - let LLM handle unknown errors
+        return True
+
+    def _get_error_id(self, error: Exception) -> str:
+        """Get appropriate error ID for critical errors."""
+        if isinstance(error, (httpx.NetworkError, AgentRuntimeDisconnectedError)):
+            return 'STATUS$ERROR_RUNTIME_DISCONNECTED'
+        elif isinstance(error, (OSError, PermissionError)):
+            return 'STATUS$ERROR_FILESYSTEM'
+        elif 'memory' in str(error).lower():
+            return 'STATUS$ERROR_OUT_OF_MEMORY'
+        else:
+            return 'STATUS$ERROR_CRITICAL'
 
     def clone_repo(
         self,
@@ -483,37 +560,70 @@ class Runtime(FileEditRuntimeMixin):
 
         return loaded_microagents
 
+    # Enhanced run_action with logging
     def run_action(self, action: Action) -> Observation:
         """Run an action and return the resulting observation.
         If the action is not runnable in any runtime, a NullObservation is returned.
         If the action is not supported by the current runtime, an ErrorObservation is returned.
         """
+        logger.info(f"🔍 RUNTIME_DEBUG: run_action called for {action.action}")
+        
         if not action.runnable:
+            logger.info(f"🔍 RUNTIME_DEBUG: Action not runnable, returning appropriate observation")
             if isinstance(action, AgentThinkAction):
                 return AgentThinkObservation('Your thought has been logged.')
             return NullObservation('')
+            
         if (
             hasattr(action, 'confirmation_state')
             and action.confirmation_state
             == ActionConfirmationStatus.AWAITING_CONFIRMATION
         ):
+            logger.info(f"🔍 RUNTIME_DEBUG: Action awaiting confirmation, returning NullObservation")
             return NullObservation('')
+            
         action_type = action.action  # type: ignore[attr-defined]
         if action_type not in ACTION_TYPE_TO_CLASS:
+            logger.info(f"🔍 RUNTIME_DEBUG: Unknown action type {action_type}")
             return ErrorObservation(f'Action {action_type} does not exist.')
+            
         if not hasattr(self, action_type):
+            logger.info(f"🔍 RUNTIME_DEBUG: Action {action_type} not supported in current runtime")
             return ErrorObservation(
                 f'Action {action_type} is not supported in the current runtime.'
             )
+            
         if (
             getattr(action, 'confirmation_state', None)
             == ActionConfirmationStatus.REJECTED
         ):
+            logger.info(f"🔍 RUNTIME_DEBUG: Action rejected by user")
             return UserRejectObservation(
                 'Action has been rejected by the user! Waiting for further user input.'
             )
-        observation = getattr(self, action_type)(action)
-        return observation
+        
+        logger.info(f"🔍 RUNTIME_DEBUG: Calling specific action method: {action_type}")
+        
+        # Add try-catch here to catch any exceptions from the specific action methods
+        try:
+            observation = getattr(self, action_type)(action)
+            logger.info(f"🔍 RUNTIME_DEBUG: Action method completed, got observation: {type(observation).__name__}")
+            return observation
+        except Exception as e:
+            logger.info(f"🔍 RUNTIME_DEBUG: Exception in action method {action_type}: {type(e).__name__}: {str(e)}")
+            
+            # Check if it's a recoverable error at this level too
+            if self._is_recoverable_error(e):
+                logger.info(f"🔍 RUNTIME_DEBUG: Creating ErrorObservation for recoverable error in action method")
+                error_obs = ErrorObservation(
+                    content=f"Action {action_type} failed: {str(e)}. Please try a different approach."
+                )
+                error_obs._cause = action.id
+                return error_obs
+            else:
+                logger.info(f"🔍 RUNTIME_DEBUG: Re-raising critical error from action method")
+                raise  # Re-raise critical errors to be handled at higher level
+
 
     # ====================================================================
     # Context manager

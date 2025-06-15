@@ -42,6 +42,8 @@ class ActionType(str, Enum):
     """Delegates a task to another agent.
     """
 
+    DELEGATE_TO_EXISTING_AGENT = 'delegate_to_existing_agent'
+
     THINK = 'think'
     """Logs a thought.
     """

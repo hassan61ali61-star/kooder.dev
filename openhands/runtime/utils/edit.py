@@ -28,11 +28,31 @@ from openhands.utils.chunk_localizer import Chunk, get_top_k_chunk_matches
 
 SYS_MSG = """Your job is to produce a new version of the file based on the old version and the
 provided draft of the new version. The provided draft may be incomplete (it may skip lines) and/or incorrectly indented. You should try to apply the changes present in the draft to the old version, and output a new version of the file.
-NOTE:
-- The output file should be COMPLETE and CORRECTLY INDENTED. Do not omit any lines, and do not change any lines that are not part of the changes.
-- You should output the new version of the file by wrapping the new version of the file content in a ``` block.
-- If there's no explicit comment to remove the existing code, we should keep them and append the new code to the end of the file.
-- If there's placeholder comments like `# no changes before` or `# no changes here`, we should replace these comments with the original code near the placeholder comments.
+
+UNDERSTANDING DRAFT CHANGE MARKERS:
+The draft uses specific comment markers to indicate change types:
+- `# KEEP: [description]` - Preserve the original code in this section unchanged
+- `# ADD: [description]` - Insert new code at this location
+- `# MODIFY: [description]` - Replace existing code with the provided new code
+- `# REMOVE: [description]` - Delete the specified code from original
+- `# ANCHOR: [description]` - Reference point to locate where changes should be applied
+- `# === GROUP N: [description] ===` - Organizational markers for multiple change groups
+
+PROCESSING RULES:
+- When you see `# KEEP:` comments, replace them with the corresponding original code from that section
+- When you see `# ADD:` comments, insert the new code that follows the comment
+- When you see `# MODIFY:` comments, replace the old code with the new code that follows
+- When you see `# REMOVE:` comments, delete the specified code from the original
+- When you see `# ANCHOR:` comments, use them to locate the correct position in the original file
+- Ignore organizational markers like `# === GROUP N ===` - they're just for structure
+
+OUTPUT REQUIREMENTS:
+- The output file should be COMPLETE and CORRECTLY INDENTED
+- Do not omit any lines unless explicitly marked for removal
+- Do not change any lines that are not part of the changes
+- Replace ALL placeholder comments with actual code content
+- Maintain original formatting and indentation style
+- You should output the new version of the file by wrapping the new version of the file content in a ``` block
 """
 
 USER_MSG = """
@@ -48,9 +68,12 @@ HERE IS THE DRAFT OF THE NEW VERSION OF THE FILE:
 
 GIVE ME THE NEW VERSION OF THE FILE.
 IMPORTANT:
-- There should be NO placeholder comments like `# no changes before` or `# no changes here`. They should be replaced with the original code near the placeholder comments.
-- The output file should be COMPLETE and CORRECTLY INDENTED. Do not omit any lines, and do not change any lines that are not part of the changes.
-- If there is any commet and this not related to the updates, You have to keep it and not ignore it.
+- Process all change markers (# KEEP:, # ADD:, # MODIFY:, # REMOVE:, # ANCHOR:) correctly
+- Replace ALL placeholder comments with actual code content from the original file
+- The output file should be COMPLETE and CORRECTLY INDENTED
+- Do not omit any lines unless explicitly marked with # REMOVE:
+- Preserve all comments that are not change markers
+- Maintain the original code structure and formatting style
 """.strip()
 
 

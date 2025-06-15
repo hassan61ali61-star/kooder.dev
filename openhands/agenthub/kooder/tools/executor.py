@@ -4,8 +4,7 @@ from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChun
 _PLANNER_FOR_EXECUTOR_DESCRIPTION = """Delegates a specific task to the appropriate executor agent for implementation.
 
 - Use 'General_Executor' for project setup, infrastructure, or basic operations.
-- Use 'FullStack_Executor' for frontend/backend implementation.
-- Use 'Frontend_Executor' for specialized frontend component development and UI implementation.
+- Use 'FullStack_Executor/Executor' for frontend/backend implementation.
 """
 
 Planner_For_ExecutorTool = ChatCompletionToolParam(
@@ -33,7 +32,7 @@ Planner_For_ExecutorTool = ChatCompletionToolParam(
                 'role': {
                     'type': 'string',
                     'description': 'The type of executor agent to delegate the task to.',
-                    'enum': ['General_Executor', 'FullStack_Executor', 'Frontend_Executor'],
+                    'enum': ['General_Executor', 'FullStack_Executor'],
                 },
                 # Other parameters remain unchanged
                 'task_type': {

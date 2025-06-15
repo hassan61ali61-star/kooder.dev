@@ -9,6 +9,7 @@ from openhands.llm.metrics import Metrics
 class EventSource(str, Enum):
     AGENT = 'agent'
     USER = 'user'
+    AGENT_TO_AGENT = 'agent_to_agent'
     ENVIRONMENT = 'environment'
 
 

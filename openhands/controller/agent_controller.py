@@ -429,7 +429,7 @@ class AgentController:
             # Proceed with normal finish for this agent's controller
             self.state.outputs = action.outputs
             self.state.metrics.merge(self.state.local_metrics)
-            await self.set_agent_state_to(AgentState.FINISHED)
+            # await self.set_agent_state_to(AgentState.FINISHED)
         elif isinstance(action, AgentRejectAction):
             # Similar logic for rejection if it was an inter-agent task
             if self.state.delegated_by_agent_name:

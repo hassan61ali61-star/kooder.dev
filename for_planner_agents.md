@@ -1,1144 +1,1758 @@
+Task:- I want to solve the authantication problem in my app, because after time like 30 minutes or hour(I'm not sure exactly but it show user as he isn't authatnicated and user has to reload to page to continue). I want to solve this problem. Now I'm running this app in production and users use it and I want to solve this problem to not casue any problems with user by getting a bad experience. And I want you to solve the localhost usage in the files because now we work in production.
+
+Instructions:-
+
+I just give you some files and you must if you need any files to inspect them to detect the source of the problem tell me.
+
+Console logs:-
+'''
+[Axios Interceptor] Attaching X-GitHub-Token header.
+hook.js:608 [Axios Response Interceptor Error] 401 /api/conversations/accd1c99636a415ea9a853c519f72cbf
+overrideMethod @ hook.js:608Understand this error
+hook.js:608 [Axios] Received 401 Unauthorized. Potential session expiry.
+overrideMethod @ hook.js:608Understand this warning
+2open-hands-axios-AipIzE55.js:13 [Axios Interceptor] Attaching X-GitHub-Token header.
+hook.js:608 [Axios Response Interceptor Error] 401 /api/settings
+overrideMethod @ hook.js:608Understand this error
+hook.js:608 [Axios] Received 401 Unauthorized. Potential session expiry.
+overrideMethod @ hook.js:608Understand this warning
+auth-context-kQSXzEJu.js:1 [AuthProvider] onAuthStateChange Event: TOKEN_REFRESHED Object
+open-hands-axios-AipIzE55.js:13 [Axios] Setting Authorization header.
+auth-context-kQSXzEJu.js:1 [AuthProvider] Axios token header SET.
+auth-context-kQSXzEJu.js:1 [AuthProvider] Provider token not in session, but found in localStorage. Using stored token.
+hook.js:608 [Axios Response Interceptor Error] 401 /api/conversations/accd1c99636a415ea9a853c519f72cbf
+'''
+
+Backend logs
+
+
+Some Frontend files:-
+
+'''
+
+frontend\src\lib\supabaseClient.ts:-
+
+'''
+/* FILE STATUS: UPDATE
+ * Path: frontend/src/lib/supabaseClient.ts
+ * Action: UPDATE
+ * Changes: [Added explicit auth options to createClient for clarity and robustness]
+ */
+
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+
+// Get Supabase URL and anon key from environment variables
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+
+// Log error if any credentials are missing
+if (!supabaseUrl || !supabaseAnonKey) {
+  console.error('[Supabase Init] ❌ Missing Supabase credentials. Check your environment variables.');
+}
+
+// Create Supabase client
+export const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey, {
+  auth: {
+    autoRefreshToken: true,
+    persistSession: true,
+    detectSessionInUrl: true, // Important for OAuth callbacks and session recovery
+  },
+});
+
+// Log client initialization status
+if (supabase) {
+  console.log('[Supabase Init] ✅ Supabase client initialized successfully with explicit auth options.');
+} else {
+  console.error('[Supabase Init] ❌ Failed to initialize Supabase client.');
+}
+'''
+
+frontend\src\routes\auth-callback.tsx:-
+
+'''
+
+/* eslint-disable react/function-component-definition */
+/* eslint-disable @typescript-eslint/no-unused-vars */
+/* eslint-disable prettier/prettier */
+/* eslint-disable react/self-closing-comp */
+/* FILE STATUS: UPDATE
+ * Path: frontend/src/routes/auth-callback.tsx
+ * Action: UPDATE
+ * Changes: [Greatly simplified: relies on AuthProvider and Supabase SDK to handle hash.]
+ *          [Shows loading and redirects after a short delay, assuming session is established by then.]
+ */
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { LoadingSpinner } from '#/components/shared/loading-spinner';
+import { useAuth } from '#/context/auth-context'; // Import useAuth
+
+const AuthCallback: React.FC = () => {
+  const navigate = useNavigate();
+  const { isLoading: authIsLoading, session, githubProviderToken } = useAuth(); // Use auth context
+  const [message, setMessage] = useState<string>('Finalizing authentication...');
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    console.log('[AuthCallback] Mounted. Waiting for authentication to complete...');
+    console.log(`[AuthCallback] Current auth state: isLoading=${authIsLoading}, session=${session ? 'exists' : 'null'}, providerToken=${githubProviderToken ? 'exists' : 'null'}`);
+
+    // The Supabase SDK's `detectSessionInUrl:true` and `AuthProvider`'s `onAuthStateChange`
+    // should handle processing the tokens from the URL hash automatically.
+    // We wait for the auth state to settle.
+
+    const timeoutDuration = 5000; // Max wait time: 5 seconds
+    let navigationTimer: NodeJS.Timeout | null = null;
+
+    const checkAuthStateAndRedirect = () => {
+        // If auth is still loading after a delay, something might be slow or stuck.
+        // If session is established, we can redirect.
+        // Provider token check is secondary here, main session is key.
+        if (!authIsLoading) { // AuthProvider has finished its initial loading
+            if (session) {
+                console.log('[AuthCallback] Session established. Provider token status:', githubProviderToken ? 'Available' : 'Not available in AuthContext');
+                setMessage('Authentication successful! Redirecting...');
+                const redirectPath = sessionStorage.getItem('authRedirectPath') || '/';
+                sessionStorage.removeItem('authRedirectPath');
+                console.log(`[AuthCallback] Navigating to: ${redirectPath}`);
+                navigate(redirectPath, { replace: true });
+            } else {
+                console.error('[AuthCallback] Authentication process completed, but no session established.');
+                setError('Failed to establish a session. Please try logging in again.');
+                setMessage('Authentication failed.');
+                // Optional: Redirect to login after showing error
+                setTimeout(() => navigate('/login?error=session_not_established', { replace: true }), 3000);
+            }
+        } else {
+            // Auth is still loading, wait or timeout
+            console.log('[AuthCallback] Auth is still loading. Will check again or timeout.');
+        }
+    };
+
+    // Give AuthProvider some time to process the session from the URL
+    const initialDelayTimer = setTimeout(() => {
+        console.log('[AuthCallback] Initial delay over. Checking auth state.');
+        checkAuthStateAndRedirect(); // Check immediately after delay
+
+        // If still loading, set a longer timeout for navigation or error
+        if (authIsLoading && !session) {
+            setMessage('Still finalizing... this might take a moment.');
+            navigationTimer = setTimeout(() => {
+                console.warn('[AuthCallback] Timeout waiting for authentication. Current state:', { authIsLoading, session });
+                if (!session) { // If still no session after timeout
+                    setError('Authentication timed out. Please try logging in again.');
+                    setMessage('Authentication timed out.');
+                    setTimeout(() => navigate('/login?error=callback_timeout_long', { replace: true }), 3000);
+                } else { // Session established just in time
+                    checkAuthStateAndRedirect();
+                }
+            }, timeoutDuration - 500); // Subtract initial delay
+        }
+    }, 500); // Initial short delay (e.g., 500ms) for SDK to process hash
+
+    return () => {
+      clearTimeout(initialDelayTimer);
+      if (navigationTimer) {
+        clearTimeout(navigationTimer);
+      }
+      console.log('[AuthCallback] Unmounted.');
+    };
+  // Depend on authIsLoading, session, githubProviderToken to re-evaluate if they change.
+  // navigate is stable.
+  }, [authIsLoading, session, githubProviderToken, navigate]);
+
+  return (
+    <div className="flex flex-col items-center justify-center min-h-screen bg-black text-white">
+      <LoadingSpinner size="large" />
+      <p className="mt-4 text-lg">{message}</p>
+      {error && (
+         <p className="mt-2 text-red-500 bg-red-900/20 border border-red-800 px-4 py-2 rounded">
+             Error: {error}
+         </p>
+      )}
+    </div>
+  );
+};
+
+export default AuthCallback;
+'''
+
+frontend\src\context\auth-context.tsx:-
+
+'''
+/* FILE STATUS: UPDATE
+ * Path: frontend/src/context/auth-context.tsx
+ * Action: UPDATE
+ * Changes: [Added 'read:org' to GitHub scopes to potentially help with listing installations]
+ */
+import React, { createContext, useContext, useEffect, useState, useMemo, useRef, useCallback } from 'react';
+import { Session, User, Provider } from '@supabase/supabase-js';
+import { supabase } from '#/lib/supabaseClient';
+import { setAuthTokenHeader, removeAuthTokenHeader } from '#/api/open-hands-axios';
+
+const GITHUB_TOKEN_STORAGE_KEY = 'github_provider_token_test';
+
+interface AuthContextType {
+  user: User | null;
+  session: Session | null;
+  githubProviderToken: string | null;
+  isLoading: boolean;
+  signIn: (provider: Provider, options?: { redirectTo?: string; scopes?: string }) => Promise<void>;
+  signOut: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [user, setUser] = useState<User | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
+  const [githubProviderToken, setGithubProviderToken] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const isMounted = useRef(true);
+
+  useEffect(() => {
+    const storedToken = localStorage.getItem(GITHUB_TOKEN_STORAGE_KEY);
+    if (storedToken) {
+      console.log("[AuthProvider] Loaded GitHub provider token from localStorage on mount.");
+      setGithubProviderToken(storedToken);
+    }
+  }, []);
+
+  useEffect(() => {
+    isMounted.current = true;
+    console.log("[AuthProvider] useEffect for onAuthStateChange mounting.");
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, currentSession) => {
+      if (!isMounted.current) {
+        console.log("[AuthProvider] onAuthStateChange: Unmounted, skipping update.");
+        return;
+      }
+      console.log(`[AuthProvider] onAuthStateChange Event: ${event}`, currentSession);
+      setSession(currentSession);
+      setUser(currentSession?.user ?? null);
+
+      if (currentSession?.access_token) {
+        setAuthTokenHeader(currentSession.access_token);
+        console.log("[AuthProvider] Axios token header SET.");
+        const sessionProviderToken = currentSession.provider_token;
+        if (sessionProviderToken) {
+          console.log("[AuthProvider] Provider token FOUND in session object:", sessionProviderToken.substring(0,10) + "...");
+          setGithubProviderToken(sessionProviderToken);
+          try {
+            localStorage.setItem(GITHUB_TOKEN_STORAGE_KEY, sessionProviderToken);
+            console.log("[AuthProvider] Provider token from session stored in localStorage.");
+          } catch (e) {
+            console.warn("[AuthProvider] Failed to store provider token from session into localStorage:", e);
+          }
+        } else {
+          const storedToken = localStorage.getItem(GITHUB_TOKEN_STORAGE_KEY);
+          if (storedToken) {
+             console.log("[AuthProvider] Provider token not in session, but found in localStorage. Using stored token.");
+             setGithubProviderToken(storedToken);
+          } else {
+             console.warn("[AuthProvider] Provider token NOT found in session object or localStorage after SIGNED_IN/TOKEN_REFRESHED.");
+             setGithubProviderToken(prevToken => {
+                if (prevToken) {
+                    console.log("[AuthProvider] Clearing stale GitHub provider token from state as it's not in new session.");
+                    return null;
+                }
+                return prevToken;
+             });
+          }
+        }
+      } else { 
+        removeAuthTokenHeader();
+        console.log("[AuthProvider] Axios token header REMOVED.");
+        setGithubProviderToken(prevToken => {
+          if (prevToken) {
+            console.log("[AuthProvider] Session lost, clearing GitHub provider token from state and localStorage.");
+            try {
+              localStorage.removeItem(GITHUB_TOKEN_STORAGE_KEY);
+            } catch (e) { console.warn("[AuthProvider] Failed to clear token from localStorage on session loss", e); }
+            return null;
+          }
+          return prevToken;
+        });
+      }
+      if (isLoading) {
+           console.log("[AuthProvider] Initial auth state processed by listener. Setting isLoading to false.");
+           setIsLoading(false);
+      }
+    });
+    
+    return () => {
+      isMounted.current = false;
+      console.log("[AuthProvider] Cleanup: Unsubscribing auth listener.");
+      if (authListener?.subscription) {
+        authListener.subscription.unsubscribe();
+      }
+    };
+  }, [isLoading]);
+
+  const signIn = useCallback(async (provider: Provider, options?: { redirectTo?: string; scopes?: string }): Promise<void> => {
+    console.log(`[AuthProvider] signIn called for provider: ${provider}`);
+    setIsLoading(true);
+
+    const defaultScopes: Record<string, string> = {
+        // Added read:org here
+        github: 'repo admin:repo_hook workflow read:user user:email read:org',
+        gitlab: 'api read_user read_api read_repository write_repository'
+    };
+    const redirectUrl = options?.redirectTo || `${window.location.origin}/auth/callback`;
+    console.log(`[AuthProvider] Using redirect URL: ${redirectUrl}`);
+
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo: redirectUrl,
+          scopes: options?.scopes || defaultScopes[provider as keyof typeof defaultScopes] || '',
+        },
+      });
+      if (error) {
+        console.error(`[AuthProvider] Supabase signInWithOAuth error for ${provider}:`, error);
+        setIsLoading(false);
+        throw error;
+      }
+    } catch(err) {
+        setIsLoading(false);
+        console.error("[AuthProvider] Unexpected error during signIn initiation:", err);
+        throw err;
+    }
+  }, []);
+
+  const signOut = useCallback(async (): Promise<void> => {
+    console.log("[AuthProvider] signOut called.");
+    setIsLoading(true);
+    removeAuthTokenHeader();
+    setGithubProviderToken(null);
+    try {
+      localStorage.removeItem(GITHUB_TOKEN_STORAGE_KEY);
+      console.log("[AuthProvider] Cleared GitHub provider token from localStorage on signout.");
+    } catch (e) {
+      console.warn("[AuthProvider] Failed to clear GitHub token from localStorage on signout:", e);
+    }
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        console.error("[AuthProvider] Supabase signOut error:", error);
+        setIsLoading(false);
+        throw error;
+      }
+      console.log("[AuthProvider] Supabase signOut successful. Listener will update state.");
+    } catch (error) {
+      console.error("[AuthProvider] Unexpected Sign-out Error:", error);
+      setIsLoading(false);
+      throw error;
+    }
+  }, []);
+
+  const value = useMemo<AuthContextType>(() => ({
+    user,
+    session,
+    githubProviderToken,
+    isLoading,
+    signIn,
+    signOut
+  }), [user, session, githubProviderToken, isLoading, signIn, signOut]);
+
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+export const useAuth = (): AuthContextType => {
+  const context = useContext(AuthContext);
+  if (context === undefined) throw new Error('useAuth must be used within an AuthProvider');
+  return context;
+};
+'''
+
+frontend\src\api\open-hands-axios.ts:-
+
+'''
+/* eslint-disable no-console */
+/* eslint-disable no-param-reassign */
+/* eslint-disable prettier/prettier */
+/* FILE STATUS: COMPLETE
+ * Path: frontend/src/api/open-hands-axios.ts
+ * Action: REPLACE
+ * Changes: [Added interceptor to inject X-GitHub-Token from localStorage]
+ */
+import axios from 'axios';
+import { supabase } from '#/lib/supabaseClient'; // Import supabase client
+
+const GITHUB_TOKEN_STORAGE_KEY = 'github_provider_token_test';
+
+export const openHands = axios.create({
+  baseURL: `${window.location.protocol}//${import.meta.env.VITE_BACKEND_BASE_URL || window?.location.host}`,
+});
+// Function to set Supabase JWT (used by AuthProvider)
+export const setAuthTokenHeader = (token: string | null) => {
+  if (token) {
+    console.log("[Axios] Setting Authorization header.");
+    openHands.defaults.headers.common.Authorization = `Bearer ${token}`;
+  } else {
+    console.log("[Axios] Removing Authorization header.");
+    delete openHands.defaults.headers.common.Authorization;
+  }
+};
+
+// Function to remove Supabase JWT (used by AuthProvider)
+export const removeAuthTokenHeader = () => {
+  console.log("[Axios] Removing Authorization header (explicit call).");
+  delete openHands.defaults.headers.common.Authorization;
+};
+
+// --- Axios Request Interceptor ---
+openHands.interceptors.request.use(
+  async (config) => {
+    // 1. Ensure Supabase JWT is attached (if available)
+    // This part is usually handled by the AuthProvider calling setAuthTokenHeader,
+    // but we can add a check here as a fallback or for robustness.
+    if (!config.headers.Authorization) {
+        const { data } = await supabase.auth.getSession();
+        const token = data.session?.access_token;
+        if (token) {
+            console.log("[Axios Interceptor] Attaching Supabase JWT.");
+            config.headers.Authorization = `Bearer ${token}`;
+        }
+    }
+
+    // 2. Attach GitHub Provider Token from localStorage (FOR TEST)
+    try {
+      const githubToken = localStorage.getItem(GITHUB_TOKEN_STORAGE_KEY);
+      if (githubToken) {
+        console.log("[Axios Interceptor] Attaching X-GitHub-Token header.");
+        // Ensure you are not overwriting existing headers unintentionally
+        config.headers['X-GitHub-Token'] = githubToken;
+      } else {
+          // Optionally remove the header if token doesn't exist to prevent sending old ones
+          delete config.headers['X-GitHub-Token'];
+      }
+    } catch (e) {
+      console.warn("[Axios Interceptor] Failed to read GitHub token from localStorage:", e);
+    }
+
+    // Log headers before sending (optional, for debugging)
+    // console.log('[Axios Request Headers]', config.headers);
+
+    return config;
+  },
+  (error) => {
+    console.error("[Axios Request Interceptor Error]", error);
+    return Promise.reject(error);
+  }
+);
+
+// --- Axios Response Interceptor (Optional: For handling 401s etc.) ---
+openHands.interceptors.response.use(
+  (response) => response, // Pass through successful responses
+  async (error) => {
+    console.error("[Axios Response Interceptor Error]", error.response?.status, error.config?.url);
+    if (error.response?.status === 401) {
+      console.warn("[Axios] Received 401 Unauthorized. Potential session expiry.");
+      // Attempt to refresh token? Supabase client might handle this automatically.
+      // Or trigger logout?
+      // Example: await supabase.auth.signOut(); window.location.href = '/login';
+    }
+    return Promise.reject(error);
+  }
+);
+
+'''
+
+frontend\src\api\open-hands.ts:-
+'''
+/* FILE STATUS: COMPLETE
+ * Path: frontend/src/api/open-hands.ts
+ * Action: UPDATE
+ * Changes: [Removed old auth/user API methods, Imported SuggestedTask type]
+ */
+import {
+  SaveFileSuccessResponse,
+  FileUploadSuccessResponse,
+  Feedback,
+  FeedbackResponse,
+  ErrorResponse,
+  GetConfigResponse,
+  GetVSCodeUrlResponse,
+  Conversation,
+  ResultSet,
+  GetTrajectoryResponse,
+  GitHubRepository,
+  SuggestedTask, // <-- Added this import
+} from "./open-hands.types"; // Ensure types exist or are adjusted
+import { openHands } from "./open-hands-axios";
+// Ensure types match updated backend models (no tokens)
+import { ApiSettings, PostApiSettings } from "#/types/settings";
+
+class OpenHands {
+  // === Options ===
+  static async getModels(): Promise<string[]> {
+    const { data } = await openHands.get<string[]>("/api/options/models");
+    return data;
+  }
+
+  static async getAgents(): Promise<string[]> {
+    const { data } = await openHands.get<string[]>("/api/options/agents");
+    return data;
+  }
+
+  static async getSecurityAnalyzers(): Promise<string[]> {
+    const { data } = await openHands.get<string[]>(
+      "/api/options/security-analyzers",
+    );
+    return data;
+  }
+
+  static async getConfig(): Promise<GetConfigResponse> {
+    const { data } = await openHands.get<GetConfigResponse>(
+      "/api/options/config",
+    );
+    return data;
+  }
+
+  // === Conversation Files ===
+  static async getFiles(
+    conversationId: string,
+    path?: string,
+  ): Promise<string[]> {
+    const url = `/api/conversations/${conversationId}/list-files`;
+    const { data } = await openHands.get<string[]>(url, { params: { path } });
+    return data;
+  }
+
+  static async getFile(conversationId: string, path: string): Promise<string> {
+    const url = `/api/conversations/${conversationId}/select-file`;
+    const { data } = await openHands.get<{ code: string }>(url, {
+      params: { file: path },
+    });
+    return data.code;
+  }
+
+  static async saveFile(
+    conversationId: string,
+    path: string,
+    content: string,
+  ): Promise<SaveFileSuccessResponse> {
+    const url = `/api/conversations/${conversationId}/save-file`;
+    const { data } = await openHands.post<
+      SaveFileSuccessResponse | ErrorResponse
+    >(url, { filePath: path, content });
+    if ("error" in data) throw new Error(data.error);
+    return data;
+  }
+
+  static async uploadFiles(
+    conversationId: string,
+    files: File[],
+  ): Promise<FileUploadSuccessResponse> {
+    const url = `/api/conversations/${conversationId}/upload-files`;
+    const formData = new FormData();
+    files.forEach((file) => formData.append("files", file));
+    const { data } = await openHands.post<
+      FileUploadSuccessResponse | ErrorResponse
+    >(url, formData);
+    if ("error" in data) throw new Error(data.error);
+    return data;
+  }
+
+  // === Feedback ===
+  static async submitFeedback(
+    conversationId: string,
+    feedback: Feedback,
+  ): Promise<FeedbackResponse> {
+    const url = `/api/conversations/${conversationId}/submit-feedback`;
+    const { data } = await openHands.post<FeedbackResponse>(url, feedback);
+    return data;
+  }
+
+  // REMOVED OLD AUTH METHODS
+
+  // === Workspace / Runtime ===
+  static async getWorkspaceZip(conversationId: string): Promise<Blob> {
+    const url = `/api/conversations/${conversationId}/zip-directory`;
+    const response = await openHands.get(url, { responseType: "blob" });
+    return response.data;
+  }
+
+  static async getVSCodeUrl(
+    conversationId: string,
+  ): Promise<GetVSCodeUrlResponse> {
+    const { data } = await openHands.get<GetVSCodeUrlResponse>(
+      `/api/conversations/${conversationId}/vscode-url`,
+    );
+    return data;
+  }
+
+  static async getRuntimeId(
+    conversationId: string,
+  ): Promise<{ runtime_id: string }> {
+    const { data } = await openHands.get<{ runtime_id: string }>(
+      `/api/conversations/${conversationId}/config`,
+    );
+    return data;
+  }
+
+  static async getTrajectory(
+    conversationId: string,
+  ): Promise<GetTrajectoryResponse> {
+    const { data } = await openHands.get<GetTrajectoryResponse>(
+      `/api/conversations/${conversationId}/trajectory`,
+    );
+    return data;
+  }
+
+  // === Conversation Management ===
+  static async getUserConversations(): Promise<Conversation[]> {
+    const { data } = await openHands.get<ResultSet<Conversation>>(
+      "/api/conversations?limit=9",
+    );
+    return data.results;
+  }
+
+  static async deleteUserConversation(conversationId: string): Promise<void> {
+    await openHands.delete(`/api/conversations/${conversationId}`);
+  }
+
+  static async updateUserConversation(
+    conversationId: string,
+    conversation: Partial<Omit<Conversation, "conversation_id">>,
+  ): Promise<void> {
+    await openHands.patch(`/api/conversations/${conversationId}`, conversation);
+  }
+
+  static async createConversation(
+    selectedRepository?: string,
+    initialUserMsg?: string,
+    imageUrls?: string[],
+    replayJson?: string,
+  ): Promise<Conversation> {
+    const body = {
+      selected_repository: selectedRepository,
+      selected_branch: undefined, // Assuming branch selection happens later or differently
+      initial_user_msg: initialUserMsg,
+      image_urls: imageUrls,
+      replay_json: replayJson,
+    };
+    const { data } = await openHands.post<Conversation>(
+      "/api/conversations",
+      body,
+    );
+    return data;
+  }
+
+  static async getConversation(
+    conversationId: string,
+  ): Promise<Conversation | null> {
+    const { data } = await openHands.get<Conversation | null>(
+      `/api/conversations/${conversationId}`,
+    );
+    return data;
+  }
+
+  // === Settings ===
+  static async getSettings(): Promise<ApiSettings> {
+    const { data } = await openHands.get<ApiSettings>("/api/settings");
+    return data;
+  }
+
+  static async saveSettings(
+    settings: Partial<PostApiSettings>,
+  ): Promise<boolean> {
+    const response = await openHands.post("/api/settings", settings);
+    return response.status === 200; // Or check response body if needed
+  }
+
+  // === Billing (Keep if needed) ===
+  static async createCheckoutSession(amount: number): Promise<string> {
+    const { data } = await openHands.post(
+      "/api/billing/create-checkout-session",
+      { amount },
+    );
+    return data.redirect_url;
+  }
+
+  static async createBillingSessionResponse(): Promise<string> {
+    const { data } = await openHands.post(
+      "/api/billing/create-customer-setup-session",
+    );
+    return data.redirect_url;
+  }
+
+  static async getBalance(): Promise<string> {
+    const { data } = await openHands.get<{ credits: string }>(
+      "/api/billing/credits",
+    );
+    return data.credits;
+  }
+
+  // === GitHub API (Keep, relies on backend using provider tokens) ===
+  static async getGitHubUserInstallationIds(): Promise<number[]> {
+    const response = await openHands.get<number[]>("/api/github/installations");
+    return response.data;
+  }
+
+  static async searchGitHubRepositories(
+    query: string,
+    per_page = 5,
+  ): Promise<GitHubRepository[]> {
+    const response = await openHands.get<GitHubRepository[]>(
+      "/api/github/search/repositories",
+      {
+        params: { query, per_page },
+      },
+    );
+    return response.data;
+  }
+
+  static async getGitHubRepositories(
+    page = 1,
+    per_page = 10,
+    sort = "pushed",
+    installation_id?: number,
+  ): Promise<GitHubRepository[]> {
+    const response = await openHands.get<GitHubRepository[]>(
+      "/api/github/repositories",
+      {
+        params: { page, per_page, sort, installation_id },
+      },
+    );
+    return response.data;
+  }
+
+  static async getSuggestedGitHubTasks(): Promise<SuggestedTask[]> {
+    const response = await openHands.get<SuggestedTask[]>(
+      "/api/github/suggested-tasks",
+    );
+    return response.data;
+  }
+
+  // === GitLab API (Add similar methods if needed) ===
+  // static async getGitLabRepositories(...) { ... }
+  // static async searchGitLabRepositories(...) { ... }
+}
+
+export default OpenHands;
+
+'''
+
+frontend\src\context\ModalContext.tsx:-
+'''
+/* FILE STATUS: NEW
+ * Path: frontend/src/context/ModalContext.tsx
+ * Action: CREATE
+ */
+
+import React, { createContext, useContext, useState } from "react";
+
+interface ModalContextType {
+  isAuthModalOpen: boolean;
+  openAuthModal: () => void;
+  closeAuthModal: () => void;
+}
+
+const ModalContext = createContext<ModalContextType | undefined>(undefined);
+
+export function ModalProvider({ children }: { children: React.ReactNode }) {
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+
+  const openAuthModal = () => setIsAuthModalOpen(true);
+  const closeAuthModal = () => setIsAuthModalOpen(false);
+
+  const value = {
+    isAuthModalOpen,
+    openAuthModal,
+    closeAuthModal,
+  };
+
+  return (
+    <ModalContext.Provider value={value}>{children}</ModalContext.Provider>
+  );
+}
+
+export function useModal() {
+  const context = useContext(ModalContext);
+  if (context === undefined) {
+    throw new Error("useModal must be used within a ModalProvider");
+  }
+  return context;
+}
+
+'''
+
+frontend\src\context\ws-client-provider.tsx:-
+'''
+/* eslint-disable @typescript-eslint/no-explicit-any */
+/* eslint-disable prefer-template */
+/* eslint-disable object-shorthand */
+/* eslint-disable consistent-return */
+/* eslint-disable no-console */
+// Path: frontend/src/context/ws-client-provider.tsx
+import React from "react";
+import { io, Socket } from "socket.io-client";
+import EventLogger from "#/utils/event-logger";
+import { handleAssistantMessage } from "#/services/actions";
+import { showChatError } from "#/utils/error-handler";
+import { useRate } from "#/hooks/use-rate";
+import { OpenHandsParsedEvent } from "#/types/core";
+import {
+  AssistantMessageAction,
+  UserMessageAction,
+} from "#/types/core/actions";
+
+// Type guards for event handling
+const isOpenHandsEvent = (event: unknown): event is OpenHandsParsedEvent =>
+  typeof event === "object" &&
+  event !== null &&
+  "id" in event &&
+  "source" in event &&
+  "message" in event &&
+  "timestamp" in event;
+
+const isUserMessage = (
+  event: OpenHandsParsedEvent,
+): event is UserMessageAction =>
+  "source" in event &&
+  "type" in event &&
+  event.source === "user" &&
+  event.type === "message";
+
+const isAssistantMessage = (
+  event: OpenHandsParsedEvent,
+): event is AssistantMessageAction =>
+  "source" in event &&
+  "type" in event &&
+  event.source === "agent" &&
+  event.type === "message";
+
+const isMessageAction = (
+  event: OpenHandsParsedEvent,
+): event is UserMessageAction | AssistantMessageAction =>
+  isUserMessage(event) || isAssistantMessage(event);
+
+export enum WsClientProviderStatus {
+  CONNECTING,
+  CONNECTED,
+  DISCONNECTED,
+}
+
+interface UseWsClient {
+  status: WsClientProviderStatus;
+  isLoadingMessages: boolean;
+  events: Record<string, unknown>[];
+  send: (event: Record<string, unknown>) => void;
+}
+
+const WsClientContext = React.createContext<UseWsClient>({
+  status: WsClientProviderStatus.DISCONNECTED,
+  isLoadingMessages: true,
+  events: [],
+  send: () => {
+    throw new Error("not connected");
+  },
+});
+
+interface ErrorArg {
+  message?: string;
+  data?: ErrorArgData | unknown;
+}
+
+interface ErrorArgData {
+  msg_id: string;
+}
+
+export function updateStatusWhenErrorMessagePresent(data: ErrorArg | unknown) {
+  const isObject = (val: unknown): val is object =>
+    !!val && typeof val === "object";
+  const isString = (val: unknown): val is string => typeof val === "string";
+  if (isObject(data) && "message" in data && isString(data.message)) {
+    if (data.message === "websocket error" || data.message === "timeout") {
+      return;
+    }
+    let msgId: string | undefined;
+    let metadata: Record<string, unknown> = {};
+
+    if ("data" in data && isObject(data.data)) {
+      if ("msg_id" in data.data && isString(data.data.msg_id)) {
+        msgId = data.data.msg_id;
+      }
+      metadata = data.data as Record<string, unknown>;
+    }
+
+    showChatError({
+      message: data.message,
+      source: "websocket",
+      metadata,
+      msgId,
+    });
+  }
+}
+
+interface WsClientProviderProps {
+  conversationId: string;
+  userId?: string; // Add userId prop
+}
+
+export function WsClientProvider({
+  conversationId,
+  userId,
+  children,
+}: React.PropsWithChildren<WsClientProviderProps>) {
+  const sioRef = React.useRef<Socket | null>(null);
+  const [status, setStatus] = React.useState(
+    WsClientProviderStatus.DISCONNECTED,
+  );
+  const [events, setEvents] = React.useState<Record<string, unknown>[]>([]);
+  const lastEventRef = React.useRef<Record<string, unknown> | null>(null);
+  const messageRateHandler = useRate({ threshold: 250 });
+
+  function send(event: Record<string, unknown>) {
+    if (!sioRef.current) {
+      EventLogger.error("WebSocket is not connected.");
+      return;
+    }
+    sioRef.current.emit("oh_user_action", event);
+  }
+
+  function handleConnect() {
+    console.info("WebSocket connected successfully.");
+    setStatus(WsClientProviderStatus.CONNECTED);
+  }
+
+  function handleMessage(event: Record<string, unknown>) {
+    if (isOpenHandsEvent(event) && isMessageAction(event)) {
+      messageRateHandler.record(new Date().getTime());
+    }
+    setEvents((prevEvents) => [...prevEvents, event]);
+    if (
+      typeof event.id === "number" ||
+      (typeof event.id === "string" && !Number.isNaN(parseInt(event.id, 10)))
+    ) {
+      lastEventRef.current = event;
+    }
+
+    handleAssistantMessage(event);
+  }
+
+  function handleDisconnect(reason: string) {
+    console.warn(`WebSocket disconnected. Reason: ${reason}`);
+    setStatus(WsClientProviderStatus.DISCONNECTED);
+    const sio = sioRef.current;
+    if (!sio) {
+      return;
+    }
+    if (lastEventRef.current?.id) {
+      sio.io.opts.query = sio.io.opts.query || {};
+      sio.io.opts.query.latest_event_id = lastEventRef.current.id;
+    }
+  }
+
+  function handleError(error: unknown) {
+    console.error("WebSocket connection error:", error);
+    console.error(
+      "WS: Connection URL:",
+      window.location.protocol + "//" + window.location.host,
+    );
+    console.error("WS: Origin:", window.location.origin);
+    setStatus(WsClientProviderStatus.DISCONNECTED);
+    updateStatusWhenErrorMessagePresent(error);
+  }
+
+  // Reset last event when conversation changes
+  React.useEffect(() => {
+    lastEventRef.current = null;
+  }, [conversationId]);
+
+  // WebSocket connection effect
+  React.useEffect(() => {
+    if (!conversationId) {
+      console.warn("WS: No conversation ID provided, cannot connect.");
+      return;
+    }
+
+    // Check if userId is available - if not, log a warning
+    if (!userId) {
+      console.warn("WS: No user ID provided, connection may fail.");
+    } else {
+      console.info(
+        `WS: Setting up WebSocket connection for user ${userId} and conversation ${conversationId}`,
+      );
+    }
+
+    setStatus(WsClientProviderStatus.CONNECTING);
+
+    const lastEvent = lastEventRef.current;
+    const query: Record<string, any> = {
+      latest_event_id: lastEvent?.id ?? -1,
+      conversation_id: conversationId,
+    };
+
+    // Add user_id to query parameters if available
+    if (userId) {
+      query.user_id = userId;
+    }
+
+    const baseUrl = window.location.protocol + "//" + window.location.host;
+    console.info(`WS: Connecting to ${baseUrl} with query:`, query);
+
+    // Disconnect previous socket if exists
+    if (sioRef.current) {
+      console.info("WS: Disconnecting previous socket instance.");
+      sioRef.current.disconnect();
+    }
+
+    // Create new Socket.IO instance
+    const newSio = io(baseUrl, {
+      transports: ["websocket"],
+      path: "/socket.io",
+      query: query,
+      reconnection: true,
+      reconnectionAttempts: 5,
+      reconnectionDelay: 1000,
+      timeout: 20000,
+    });
+
+    // Attach event listeners
+    newSio.on("connect", handleConnect);
+    newSio.on("oh_event", handleMessage);
+    newSio.on("connect_error", handleError);
+    newSio.on("disconnect", handleDisconnect);
+
+    sioRef.current = newSio;
+
+    return () => {
+      // Clean up on unmount or when dependencies change
+      if (newSio) {
+        newSio.off("connect", handleConnect);
+        newSio.off("oh_event", handleMessage);
+        newSio.off("connect_error", handleError);
+        newSio.off("disconnect", handleDisconnect);
+
+        newSio.disconnect();
+      }
+      sioRef.current = null;
+    };
+  }, [conversationId, userId]); // Add userId to dependency array
+
+  const value = React.useMemo<UseWsClient>(
+    () => ({
+      status,
+      isLoadingMessages: messageRateHandler.isUnderThreshold,
+      events,
+      send,
+    }),
+    [status, messageRateHandler.isUnderThreshold, events],
+  );
+
+  return (
+    <WsClientContext.Provider value={value}>
+      {children}
+    </WsClientContext.Provider>
+  );
+}
+
+export function useWsClient() {
+  const context = React.useContext(WsClientContext);
+  return context;
+}
+
+'''
+
+Some Backend files:-
+
+'''
+
+openhands\server\app.py:-
+
+'''
 # /* FILE STATUS: COMPLETE
-#  * Path: openhands/controller/agent_controller.py
+#  * Path: openhands/server/app.py
 #  * Action: REPLACE
+#  * Changes: [Added billing router import and include]
 #  */
-import asyncio
-import copy
-import os
-import traceback
-from typing import TYPE_CHECKING, Callable, ClassVar, Type
 
-import litellm  # noqa F401, ensure litellm is available
-from litellm.exceptions import (  # noqa F401
-    APIConnectionError,
-    APIError,
-    AuthenticationError,
-    BadRequestError,
-    ContextWindowExceededError,
-    InternalServerError,
-    NotFoundError,
-    OpenAIError, # Base for some litellm errors
-    RateLimitError,
-    ServiceUnavailableError,
-    Timeout,
+import warnings
+from contextlib import asynccontextmanager
+
+from openhands.server import shared
+
+with warnings.catch_warnings():
+    warnings.simplefilter('ignore')
+
+from fastapi import FastAPI
+
+import openhands.agenthub  # noqa F401 (registers agents)
+from openhands import __version__
+
+# Import individual routers
+from openhands.server.routes.conversation import app as conversation_api_router
+from openhands.server.routes.feedback import app as feedback_api_router
+from openhands.server.routes.files import app as files_api_router
+from openhands.server.routes.github import app as github_api_router
+from openhands.server.routes.manage_conversations import app as manage_conversation_api_router
+from openhands.server.routes.public import app as public_api_router
+from openhands.server.routes.security import app as security_api_router
+from openhands.server.routes.settings import app as settings_router
+from openhands.server.routes.trajectory import app as trajectory_router
+from openhands.server.routes.billing import app as billing_api_router
+
+
+from openhands.server.shared import conversation_manager # Assuming conversation_manager needs lifespan
+
+# Lifespan manager (no changes needed here assuming conversation_manager is correct)
+@asynccontextmanager
+async def _lifespan(app: FastAPI):
+    # Use getattr to safely access __aenter__ if conversation_manager exists
+    cm = getattr(shared, 'conversation_manager', None)
+    if cm and hasattr(cm, '__aenter__'):
+         async with cm: # Use async with if available
+             yield
+    else:
+        yield # Proceed without manager context if not applicable
+
+# Create FastAPI app instance
+app = FastAPI(
+    title='OpenHands',
+    description='OpenHands: Code Less, Make More',
+    version=__version__,
+    lifespan=_lifespan,
 )
 
-from openhands.controller.agent import Agent
-from openhands.controller.replay import ReplayManager
-from openhands.controller.state.state import State, TrafficControlState
-from openhands.controller.stuck import StuckDetector
-from openhands.core.config import AgentConfig, LLMConfig
-from openhands.core.exceptions import (
-    AgentStuckInLoopError,
-    FunctionCallNotExistsError,
-    FunctionCallValidationError,
-    LLMContextWindowExceedError,
-    LLMMalformedActionError,
-    LLMNoActionError,
-    LLMResponseError,
+# Health check endpoint
+@app.get('/health')
+async def health():
+    return {'status': 'OK'} # Return JSON for health checks usually
+
+# Include all the necessary routers
+app.include_router(public_api_router)
+app.include_router(files_api_router)
+app.include_router(security_api_router)
+app.include_router(feedback_api_router)
+app.include_router(conversation_api_router)
+app.include_router(manage_conversation_api_router)
+app.include_router(settings_router)
+app.include_router(github_api_router)
+app.include_router(trajectory_router)
+app.include_router(billing_api_router)
+
+'''
+
+openhands\server\listen.py:-
+
+'''
+
+# FILE STATUS: COMPLETE
+# Path: openhands/server/listen.py
+# Action: REPLACE
+# Changes: [Updated Socket.IO initialization and import order]
+
+import socketio # type: ignore
+
+from openhands.server.app import app as base_app
+from openhands.server.middleware import (
+    AttachConversationMiddleware,
+    CacheControlMiddleware,
+    SupabaseAuthMiddleware,
+    InMemoryRateLimiter,
+    RateLimitMiddleware,
 )
-from openhands.core.logger import LOG_ALL_EVENTS
+from openhands.server.static import SPAStaticFiles
 from openhands.core.logger import openhands_logger as logger
-from openhands.core.schema import AgentState # AgentState enum
-from openhands.events import (
-    EventSource,
-    EventStream,
-    EventStreamSubscriber,
-    RecallType, # For RecallAction
-)
-from openhands.events.action import (
-    Action,
-    ActionConfirmationStatus,
-    AgentDelegateAction,
-    AgentEngageAction, # New action
-    AgentFinishAction,
-    AgentRejectAction,
-    ChangeAgentStateAction,
-    CmdRunAction,
-    IPythonRunCellAction,
-    MessageAction,
-    NullAction,
-)
-from openhands.events.action.agent import RecallAction
-from openhands.events.event import Event
-from openhands.events.observation import (
-    AgentCondensationObservation,
-    AgentDelegateObservation,
-    AgentEngageObservation, # New observation
-    AgentStateChangedObservation,
-    ErrorObservation,
-    NullObservation,
-    Observation,
-)
-from openhands.events.serialization.event import event_to_trajectory, truncate_content
-from openhands.llm.llm import LLM
-from openhands.llm.metrics import Metrics, TokenUsage
 
-if TYPE_CHECKING:
-    from openhands.server.session.agent_session import AgentSession
+# Import Socket.IO server instance from shared module
+# This is critical - we now use the pre-initialized sio from shared.py 
+# instead of creating a new one here
+from openhands.server.shared import sio
 
+# Add debug ping handler
+@sio.event
+async def debug_ping(sid, data):
+    """Simple ping handler to test Socket.IO connection."""
+    # logger.info(f"Received ping from {sid}")
+    return {"status": "ok", "message": "pong", "sid": sid}
 
-TRAFFIC_CONTROL_REMINDER = (
-    "Please click on resume button if you'd like to continue, or start a new task."
-)
-
-
-class AgentController:
-    id: str # Unique ID for this controller instance (e.g., sid-AgentName)
-    agent: Agent
-    event_stream: EventStream # The specific event stream this controller writes to and reads primary events from
-    state: State
-    
-    # Configuration for this agent and its potential sub-delegates
-    max_iterations: int
-    confirmation_mode: bool
-    agent_to_llm_config: dict[str, LLMConfig]
-    agent_configs: dict[str, AgentConfig]
-    max_budget_per_task: float | None = None
-    
-    # For delegation to other initialized agents (Phase 2)
-    agent_session_ref: 'AgentSession | None' = None 
-    active_engagement_action_id: int | None = None # ID of AgentEngageAction this controller initiated
-
-    # For sub-task delegation (original mechanism)
-    parent: 'AgentController | None' = None
-    delegate: 'AgentController | None' = None # Controller for a dynamically spawned sub-agent
-    
-    _pending_action: Action | None = None # Action awaiting execution or confirmation
-    _closed: bool = False
-    filter_out: ClassVar[tuple[type[Event], ...]] = ( # Events not typically shown in main history logs
-        NullAction,
-        NullObservation,
-        ChangeAgentStateAction, # Handled internally by set_agent_state_to
-        AgentStateChangedObservation, # Result of set_agent_state_to
+# Mount static files
+try:
+    base_app.mount(
+        '/', SPAStaticFiles(directory='./frontend/build', html=True), name='dist'
     )
-    _cached_first_user_message: MessageAction | None = None # Cache for performance
-    _initial_max_iterations: int # To restore max_iterations on user interaction
-    _initial_max_budget_per_task: float | None # To restore budget on user interaction
-    
-    # Utilities
-    _stuck_detector: StuckDetector
-    status_callback: Callable | None # For UI status updates
-    _replay_manager: ReplayManager
-    headless_mode: bool # If true, certain UI-related behaviors are disabled
-    is_delegate: bool # If this controller itself is for a sub-delegate
+    # logger.info("Mounted static files from './frontend/build'")
+except Exception as e:
+    logger.error(f"Error mounting static files: {e}")
 
-        
-    def __init__(
-        self,
-        agent: Agent,
-        event_stream: EventStream,
-        max_iterations: int,
-        sid: str | None = None, # Now represents the controller's unique ID
-        agent_session_ref: 'AgentSession | None' = None, # Added for Phase 2
-        max_budget_per_task: float | None = None,
-        agent_to_llm_config: dict[str, LLMConfig] | None = None,
-        agent_configs: dict[str, AgentConfig] | None = None,
-        confirmation_mode: bool = False,
-        initial_state: State | None = None,
-        is_delegate: bool = False, # Is THIS controller a sub-delegate?
-        headless_mode: bool = True,
-        status_callback: Callable | None = None,
-        replay_events: list[Event] | None = None,
-    ):
-        self.id = sid or f"{event_stream.sid}-{agent.name}" # Ensure unique ID
-        self.agent = agent
-        self.event_stream = event_stream # This agent's dedicated stream
-        self.headless_mode = headless_mode
-        self.is_delegate = is_delegate
-        self.agent_session_ref = agent_session_ref # For inter-agent communication
+# Add middleware
+base_app.add_middleware(CacheControlMiddleware)
+base_app.add_middleware(
+    RateLimitMiddleware,
+    rate_limiter=InMemoryRateLimiter(requests=50, seconds=5, sleep_seconds=0),
+)
+base_app.add_middleware(SupabaseAuthMiddleware)
+base_app.add_middleware(AttachConversationMiddleware)
 
-        # Subscribe to own event stream if not a sub-delegate
-        # Sub-delegates are fed events by their parent controller directly or via AgentSession routing
-        if not self.is_delegate:
-            # The callback_id for subscription should be unique for this controller instance
-            # Using self.id ensures this, as self.id is now sid-AgentName
-            self.event_stream.subscribe(
-                EventStreamSubscriber.AGENT_CONTROLLER, self.on_event, self.id 
-            )
+# Import socket event handlers AFTER all setup is complete
+from openhands.server import listen_socket  # noqa
 
-        self.set_initial_state(
-            state=initial_state,
-            max_iterations=max_iterations,
-            confirmation_mode=confirmation_mode,
+# Create the ASGI application with Socket.IO
+app = socketio.ASGIApp(
+    sio, 
+    other_asgi_app=base_app,
+    socketio_path='/socket.io'
+)
+
+# logger.info("ASGI application created with Socket.IO server mounted at /socket.io path")
+'''
+
+openhands\server\middleware.py:-
+'''
+# FILE STATUS: COMPLETE
+# Path: openhands/server/middleware.py
+# Action: UPDATE
+# Changes:
+#   1) In AttachConversationMiddleware.dispatch, call call_next(request) first (provided _should_attach is true),
+#      then attempt _attach_conversation afterward, skipping the previous early‑return on 404.
+#   2) In _attach_conversation, remove returning a JSONResponse(404); simply log the failure and return None,
+#      letting the endpoint or logs handle it gracefully.
+#   3) In _should_attach, add logging to read and report request.state.user_id before setting attach_user_id.
+#   4) In _attach_conversation, read 'user_id' directly from request.state.user_id instead of attach_user_id
+#   5) Added comprehensive structured logging across all middleware to match the Strategic Logging Framework.
+
+import asyncio
+import traceback
+import json  # For logging JWT payload
+from collections import defaultdict
+from datetime import datetime, timedelta
+from types import MappingProxyType
+from typing import Callable, Mapping, Any
+from urllib.parse import urlparse
+
+from fastapi import Request, status, HTTPException  # type: ignore
+from fastapi.middleware.cors import CORSMiddleware  # type: ignore
+from fastapi.responses import JSONResponse  # type: ignore
+from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint  # type: ignore
+from starlette.requests import Request as StarletteRequest  # type: ignore
+from starlette.responses import Response  # type: ignore
+from starlette.types import ASGIApp, Receive, Scope, Send  # type: ignore
+from pydantic import SecretStr, BaseModel  # type: ignore
+
+from supabase import AsyncClient  # type: ignore
+from gotrue.errors import AuthApiError  # type: ignore
+
+from openhands.core.logger import openhands_logger as logger
+from openhands.server import shared
+from openhands.server.types import SessionMiddlewareInterface
+from openhands.integrations.provider import ProviderToken, ProviderType, PROVIDER_TOKEN_TYPE
+
+
+# ---------------------------------------------------------------------------
+#  Supabase client helper
+# ---------------------------------------------------------------------------
+async def _get_supabase() -> AsyncClient:
+    """Gets the globally initialized Supabase client."""
+    # logger.debug("_get_supabase (middleware): Attempting to retrieve global Supabase client.")
+    from openhands.server.shared import get_supabase as get_global_supabase
+
+    client = await get_global_supabase()
+    if client is None:
+        logger.error("_get_supabase (middleware): Global Supabase client is None.")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication service unavailable.",
         )
-        self.max_budget_per_task = max_budget_per_task
-        self.agent_to_llm_config = agent_to_llm_config or {}
-        self.agent_configs = agent_configs or {}
-        self._initial_max_iterations = max_iterations
-        self._initial_max_budget_per_task = max_budget_per_task
-
-        self._stuck_detector = StuckDetector(self.state)
-        self.status_callback = status_callback
-        self._replay_manager = ReplayManager(replay_events)
-        
-        self.active_engagement_action_id = None # Initialize for Phase 2
-        
-        logger.info(f"[Controller {self.id}] Initialized for agent: {agent.name} (is_delegate: {is_delegate}) "
-                    f"using event stream for agent: {event_stream.agent_name or 'unknown'}")
-
-    async def close(self, set_stop_state=True) -> None:
-        if self._closed:
-            logger.info(f"[Controller {self.id}] Already closed.")
-            return
-        logger.info(f"[Controller {self.id}] Closing controller for agent: {self.agent.name}")
-
-        if self.delegate is not None: # If this controller has a sub-delegate
-            logger.info(f"[Controller {self.id}] Closing its active sub-delegate: {self.delegate.id}")
-            await self.delegate.close(set_stop_state=set_stop_state) 
-            # No, don't set self.delegate = None here, it's needed for history merging.
-            # It will be cleared if end_delegate is called.
-        elif set_stop_state and self.state.agent_state not in [AgentState.FINISHED, AgentState.REJECTED, AgentState.ERROR, AgentState.STOPPED]:
-            # Only set to STOPPED if not already in a terminal state.
-            await self.set_agent_state_to(AgentState.STOPPED)
-
-        # Finalize history for this controller's perspective
-        start_id = self.state.start_id if self.state.start_id >= 0 else 0
-        # Use current latest event ID from this controller's stream
-        end_id = self.state.end_id if self.state.end_id >=0 else self.event_stream.get_latest_event_id()
-
-        # Get events from this controller's specific event stream
-        self.state.history = list(
-            self.event_stream.get_events(
-                start_id=start_id,
-                end_id=end_id,
-                reverse=False,
-                filter_out_type=self.filter_out,
-                filter_hidden=True,
-            )
+    if not isinstance(client, AsyncClient):
+        logger.error(
+            f"_get_supabase (middleware): Incorrect global client type: {type(client)}. Expected AsyncClient."
         )
-        logger.debug(f"[Controller {self.id}] Finalized history with {len(self.state.history)} events from stream {self.event_stream.agent_name or 'unknown'}.")
+        raise HTTPException(status_code=500, detail="Internal auth config error.")
+    # logger.debug("_get_supabase (middleware): Retrieved valid global Supabase client.")
+    return client
 
 
-        # Unsubscribe from its own event stream if it was a primary subscriber
-        if not self.is_delegate:
+# ---------------------------------------------------------------------------
+#  CORS middleware
+# ---------------------------------------------------------------------------
+class LocalhostCORSMiddleware(CORSMiddleware):
+    """Allows localhost/127.0.0.1 origins."""
+
+    def __init__(self, app: ASGIApp, **kwargs) -> None:
+        origins = kwargs.pop("allow_origins", [])
+        super().__init__(app, allow_origins=origins, **kwargs)
+        self._allow_origins = origins
+
+    def is_allowed_origin(self, origin: str) -> bool:
+        if origin:
             try:
-                self.event_stream.unsubscribe(EventStreamSubscriber.AGENT_CONTROLLER, self.id)
-                logger.info(f"[Controller {self.id}] Unsubscribed from its event stream.")
-            except Exception as e:
-                logger.error(f"[Controller {self.id}] Error unsubscribing from event stream: {e}", exc_info=True)
-
-        self._closed = True
-        logger.info(f"[Controller {self.id}] Controller for {self.agent.name} closed.")
-
-
-    def log(self, level: str, message: str, extra: dict | None = None) -> None:
-        # Prepend controller ID and agent name for clarity
-        log_message = f"[Controller {self.id} | Agent {self.agent.name}] {message}"
-        merged_extra = {'session_id': self.state.session_id, 'controller_id': self.id, 'agent_name': self.agent.name}
-        if extra:
-            merged_extra.update(extra)
-        getattr(logger, level)(log_message, extra=merged_extra, stacklevel=2)
-
-    def update_state_before_step(self):
-        self.state.iteration += 1 # Global iteration for the session/task
-        self.state.local_iteration += 1 # Iteration for this specific agent/controller instance
-        self.log('debug', f"Before step: Global iter {self.state.iteration}, Local iter {self.state.local_iteration}")
+                parsed = urlparse(origin)
+                hostname = parsed.hostname or ""
+                if hostname in ["localhost", "127.0.0.1"]:
+                    # logger.debug(f"LocalhostCORSMiddleware: Allowing localhost origin: {origin}")
+                    return True
+            except ValueError:
+                # logger.debug(f"LocalhostCORSMiddleware: Ignoring invalid origin format: {origin}")
+                pass
+        return super().is_allowed_origin(origin)
 
 
-    async def update_state_after_step(self):
-        # Metrics are per-LLM call, specific to self.agent.llm
-        self.state.local_metrics = copy.deepcopy(self.agent.llm.metrics)
-        # self.state.metrics is the global/session metric, updated when sub-tasks finish or agent finishes.
-        # For now, local_metrics are copied. If self.state.metrics should accumulate per step, merge here.
-        # self.state.metrics.merge(self.state.local_metrics) # Uncomment if session metrics should update each step
+# ---------------------------------------------------------------------------
+#  Cache‑control middleware
+# ---------------------------------------------------------------------------
+class CacheControlMiddleware(BaseHTTPMiddleware):
+    """Sets Cache‑Control headers."""
 
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        response = await call_next(request)
+        path = request.url.path
 
-    async def _react_to_exception(self, e: Exception):
-        self.state.last_error = f'{type(e).__name__}: {str(e)}'
-        self.log('error', f"Reacting to exception: {self.state.last_error}", {'traceback': traceback.format_exc()})
-        
-        err_id_for_status = ''
-        if isinstance(e, AuthenticationError): err_id_for_status = 'STATUS$ERROR_LLM_AUTHENTICATION'
-        elif isinstance(e, (ServiceUnavailableError, APIConnectionError, APIError)): err_id_for_status = 'STATUS$ERROR_LLM_SERVICE_UNAVAILABLE'
-        elif isinstance(e, InternalServerError): err_id_for_status = 'STATUS$ERROR_LLM_INTERNAL_SERVER_ERROR'
-        elif isinstance(e, BadRequestError) and 'ExceededBudget' in str(e): err_id_for_status = 'STATUS$ERROR_LLM_OUT_OF_CREDITS'
-        elif isinstance(e, RateLimitError):
-            await self.set_agent_state_to(AgentState.RATE_LIMITED)
-            # RateLimitError might have specific retry-after info; could be passed to UI
-            if self.status_callback: self.status_callback('error', 'STATUS$ERROR_LLM_RATE_LIMIT', f"Rate limited: {str(e)}")
-            return
-
-        if self.status_callback and err_id_for_status:
-            self.status_callback('error', err_id_for_status, self.state.last_error)
-        elif self.status_callback: # Generic error for UI
-             self.status_callback('error', 'STATUS$ERROR_AGENT_STEP', f"Agent error: {self.state.last_error}")
-
-
-        await self.set_agent_state_to(AgentState.ERROR)
-        
-    def step(self): # Public method to initiate a step
-        # This ensures _step_with_exception_handling runs in the controller's event loop
-        # If AgentController is managed by AgentSession, AgentSession's loop should be used.
-        # For now, assumes a suitable loop is available or created by create_task.
-        loop = asyncio.get_event_loop()
-        loop.create_task(self._step_with_exception_handling())
-
-
-    async def _step_with_exception_handling(self):
-        try:
-            await self._step()
-        except Exception as e:
-            # Log detailed error including traceback
-            self.log('error', f"Unhandled exception in _step: {e}", {'traceback': traceback.format_exc()})
-            
-            # Determine if it's a known, potentially user-facing error type
-            reported_exception = e
-            if not isinstance(e, (Timeout, APIError, BadRequestError, NotFoundError, InternalServerError, AuthenticationError, RateLimitError, LLMContextWindowExceedError)):
-                # For unknown errors, wrap it to provide a generic message to user
-                self.log('warning', f"Unknown exception type during agent step: {type(e).__name__}. Reporting generic error.")
-                reported_exception = RuntimeError(f'An unexpected error occurred: {e.__class__.__name__}. Please check logs or try again.')
-            
-            await self._react_to_exception(reported_exception)
-
-
-    def should_step(self, event: Event) -> bool:
-        # This controller should step if:
-        # 1. It's not currently managing an active sub-delegate (self.delegate is None or delegate is finished)
-        # 2. It's not waiting for a response from an engaged agent (self.state.agent_state != AWAITING_ENGAGEMENT_RESPONSE)
-        # 3. The event is a trigger for this agent (e.g., User Message, or relevant Observation for this agent)
-
-        if self.delegate is not None:
-            delegate_state = self.delegate.get_agent_state()
-            if delegate_state not in (AgentState.FINISHED, AgentState.ERROR, AgentState.REJECTED, AgentState.STOPPED):
-                self.log('debug', f"Delegate {self.delegate.id} is active ({delegate_state}). Parent {self.id} should not step.")
-                return False # Active sub-delegate, parent should wait.
-
-        if self.state.agent_state == AgentState.AWAITING_ENGAGEMENT_RESPONSE:
-            self.log('debug', f"Agent {self.agent.name} is AWAITING_ENGAGEMENT_RESPONSE. Should not step based on this event type: {type(event).__name__}.")
-            return False # Waiting for another initialized agent.
-
-        # Standard event-based triggers
-        if isinstance(event, MessageAction) and event.source == EventSource.USER:
-            return True # User message always triggers a step if agent is able
-        
-        if isinstance(event, Observation):
-            # Relevant observations for this agent (i.e., not internal state changes or nulls from other sources)
-            if isinstance(event, (AgentStateChangedObservation, NullObservation)): # Already filtered by self.filter_out usually
-                return False 
-            if isinstance(event, AgentDelegateObservation) and event.cause == (self.delegate.state.start_id -1 if self.delegate else -100): # Kludgy check, means result of sub-delegate for THIS controller
-                 return True
-            if isinstance(event, AgentEngageObservation) and event.original_engage_action_id == self.active_engagement_action_id:
-                 return True # This is the response we were waiting for (handled by _handle_observation, which then allows step)
-            
-            # For other observations, assume they are relevant if this controller is in a runnable state.
-            # This relies on the event stream being specific to this agent or events being correctly routed.
-            return True 
-        
-        # AgentDelegateAction is handled by _handle_action to spawn a delegate; parent then waits.
-        # AgentEngageAction is handled by _handle_action to engage another agent; parent then waits.
-        # So, these actions themselves don't mean the *current* agent should take another LLM step immediately.
-        return False
-
-
-    def on_event(self, event: Event, source_stream: EventStream | None = None) -> None:
-        # This method is the entry point for events from this controller's *own* event stream.
-        # source_stream here will be self.event_stream.
-        # If this controller also needs to listen to other streams (e.g. a global one), that's a different pattern.
-        
-        # If this controller has an active sub-delegate, forward the event if it's relevant to the delegate.
-        # This logic is complex because events on the *parent's stream* might be for the sub-delegate
-        # if the sub-delegate's actions/observations are being mirrored or if it's a user message for the sub-delegate.
-        # The current model: sub-delegate has its own controller and stream. Parent gets AgentDelegateObservation.
-        # So, events on *this* stream are for *this* agent, unless it's an AgentDelegateObservation that concludes a sub-delegate task.
-
-        if self.delegate is not None:
-            delegate_controller_state = self.delegate.get_agent_state()
-            if delegate_controller_state not in (AgentState.FINISHED, AgentState.ERROR, AgentState.REJECTED, AgentState.STOPPED):
-                # If the event is specifically for the delegate (e.g. an observation caused by delegate's action on ITS stream,
-                # but somehow also appearing on parent's stream - unlikely with current setup)
-                # OR if it's a user message that should be routed to delegate.
-                # This path is less likely with agent-specific streams.
-                # The main interaction point is AgentDelegateObservation.
-                self.log('debug', f"Event {type(event).__name__} (id={event.id}) received by parent {self.id} "
-                                  f"while sub-delegate {self.delegate.id} is active ({delegate_controller_state}). "
-                                  "Normally, parent waits for AgentDelegateObservation.")
-                # For now, assume events on this stream are for this controller unless explicitly AgentDelegateObservation.
-                # If sub-delegate needs external events, they should go to its stream.
-                # So, no direct forwarding here. Parent waits for AgentDelegateObservation.
-                pass # Pass, will be handled by _on_event logic below
-            elif isinstance(event, AgentDelegateObservation): # Result from sub-delegate
-                 pass # Will be handled by _on_event
-            else: # Sub-delegate is finished/errored, but parent got some other event.
-                 self.log('debug', f"Sub-delegate {self.delegate.id} is in terminal state {delegate_controller_state}. "
-                                   f"Parent {self.id} processing event {type(event).__name__} (id={event.id}).")
-                 # Fall through to normal processing for the parent.
-                 # Parent should call self.end_delegate() if it hasn't already upon receiving AgentDelegateObservation.
-
-        # Standard processing for events on this controller's stream
-        # Run in the controller's designated event loop
-        loop = asyncio.get_event_loop()
-        loop.create_task(self._on_event(event))
-
-
-    async def _on_event(self, event: Event) -> None:
-        if hasattr(event, 'hidden') and event.hidden:
-            return
-
-        await asyncio.sleep(0.01) # Give other tasks a chance
-
-        # Add to this controller's history if not filtered out
-        # This history is specific to this agent's actions and observations on its stream.
-        if not any(isinstance(event, ft) for ft in self.filter_out):
-            self.state.history.append(event)
-            self.log('debug', f"Appended event {type(event).__name__} (id={event.id}, src={event.source}) to history for {self.agent.name}. History len: {len(self.state.history)}.")
-
-        if isinstance(event, Action):
-            await self._handle_action(event)
-        elif isinstance(event, Observation):
-            await self._handle_observation(event)
-
-        if self.should_step(event):
-            self.log('info', f"Event {type(event).__name__} (id={event.id}) triggered step for agent {self.agent.name}.")
-            await self._step_with_exception_handling() # Make it async if step can be long
+        if path.startswith("/assets"):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+            # logger.debug(f"CacheControlMiddleware: Applied immutable cache policy for asset path: {path}")
         else:
-            self.log('debug', f"Event {type(event).__name__} (id={event.id}) did not trigger step for agent {self.agent.name}. Current state: {self.state.agent_state}")
+            response.headers.setdefault("Cache-Control", "no-cache, no-store, must-revalidate, max-age=0")
+            response.headers.setdefault("Pragma", "no-cache")
+            response.headers.setdefault("Expires", "0")
+            # logger.debug(f"CacheControlMiddleware: Applied no-cache policy for path: {path}")
+        return response
 
 
-    async def _handle_action(self, action: Action) -> None:
-        self.log('debug', f"Handling action: {type(action).__name__} (id={action.id}, src={action.source})")
-        
-        if isinstance(action, ChangeAgentStateAction):
-            await self.set_agent_state_to(action.agent_state)
-        elif isinstance(action, MessageAction):
-            await self._handle_message_action(action) # Handles recall for user/agent messages
-        
-        elif isinstance(action, AgentDelegateAction): # Current agent wants to spawn a sub-delegate
-            self.log('info', f"Received AgentDelegateAction to agent type '{action.agent}'. Spawning sub-delegate.")
-            await self.start_delegate(action) # This will create self.delegate
-            # Parent controller now waits for AgentDelegateObservation from this sub-delegate.
-            # It does not step until sub-delegate finishes. AgentState remains RUNNING or similar.
+# ---------------------------------------------------------------------------
+#  Simple in‑memory rate‑limiter
+# ---------------------------------------------------------------------------
+class InMemoryRateLimiter:
+    """Basic in‑memory rate limiter."""
 
-        elif isinstance(action, AgentEngageAction): # Current agent wants to engage another initialized agent
-            self.log('info', f"Received AgentEngageAction for target '{action.target_agent_name}'. Routing via AgentSession.")
-            if not self.agent_session_ref:
-                self.log('error', "AgentSession reference not available. Cannot route AgentEngageAction.")
-                err_obs = ErrorObservation(content="Cannot engage other agents: session communication error.")
-                err_obs._cause = action.id
-                self.event_stream.add_event(err_obs, EventSource.AGENT)
-                return
+    def __init__(self, requests: int = 50, seconds: int = 5, sleep_seconds: int = 0):
+        self.requests = requests
+        self.seconds = seconds
+        self.sleep_seconds = sleep_seconds
+        self.history = defaultdict(list)
 
-            self.active_engagement_action_id = action.id # Mark that we're waiting for this
-            try:
-                # AgentSession will find the target controller and send it the task message.
-                # Originating controller (self) transitions to AWAITING_ENGAGEMENT_RESPONSE.
-                await self.agent_session_ref.route_engagement(self, action) 
-                await self.set_agent_state_to(AgentState.AWAITING_ENGAGEMENT_RESPONSE)
-                self.log('info', f"Agent {self.agent.name} now AWAITING_ENGAGEMENT_RESPONSE for action {action.id}.")
-            except Exception as e:
-                self.log('error', f"Error routing engagement action {action.id}: {e}", {'traceback': traceback.format_exc()})
-                err_obs = ErrorObservation(content=f"Failed to engage {action.target_agent_name}: {str(e)}")
-                err_obs._cause = action.id
-                self.event_stream.add_event(err_obs, EventSource.AGENT)
-                self.active_engagement_action_id = None # Clear pending engagement on error
-                await self.set_agent_state_to(AgentState.RUNNING) # Or ERROR, depending on policy
-            return # Return after initiating engagement or handling error
+    def _clean_old_requests(self, key: str) -> None:
+        now = datetime.now()
+        cutoff = now - timedelta(seconds=self.seconds)
+        initial_count = len(self.history[key])
+        self.history[key] = [ts for ts in self.history[key] if ts > cutoff]
+        cleaned_count = len(self.history[key])
+        if initial_count != cleaned_count:
+            logger.debug(
+                f"InMemoryRateLimiter: Cleaned {initial_count-cleaned_count} old requests for key: {key}"
+            )
 
-        elif isinstance(action, AgentFinishAction):
-            self.log('info', f"Agent {self.agent.name} produced AgentFinishAction.")
-            self.state.outputs = action.outputs
-            self.state.metrics.merge(self.state.local_metrics) # Merge local LLM costs into session global
-            await self.set_agent_state_to(AgentState.FINISHED)
-        
-        elif isinstance(action, AgentRejectAction):
-            self.log('info', f"Agent {self.agent.name} produced AgentRejectAction.")
-            self.state.outputs = action.outputs
-            self.state.metrics.merge(self.state.local_metrics)
-            await self.set_agent_state_to(AgentState.REJECTED)
-        
-        # For other actions (CmdRun, FileWrite etc.), if they are runnable (self._pending_action is set in _step),
-        # they are added to the event stream. The Runtime will pick them up from this stream, execute,
-        # and put an Observation back onto this same stream. _handle_observation will then process it.
+    async def __call__(self, request: Request) -> bool:
+        key = request.client.host if request.client else "unknown_client"
+        now = datetime.now()
+        self._clean_old_requests(key)
+        self.history[key].append(now)
 
-
-    async def _handle_observation(self, observation: Observation) -> None:
-        obs_to_print = copy.deepcopy(observation)
-        if hasattr(obs_to_print, 'content') and len(obs_to_print.content) > (self.agent.llm.config.max_message_chars or 500): # Fallback max_message_chars
-            obs_to_print.content = truncate_content(obs_to_print.content, self.agent.llm.config.max_message_chars)
-        
-        log_level = 'info' if os.getenv('LOG_ALL_EVENTS') in ('true', '1') else 'debug'
-        self.log(log_level, f"Handling observation: {str(obs_to_print)} (cause: {observation.cause})", {'msg_type': 'OBSERVATION'})
-
-        if observation.llm_metrics: # If observation carries LLM metrics (e.g. from a tool call via LLM)
-            self.agent.llm.metrics.merge(observation.llm_metrics)
-
-        # Standard runnable action completion (CmdOutputObservation, FileReadObservation etc.)
-        if self._pending_action and self._pending_action.id == observation.cause:
-            if self.state.agent_state == AgentState.AWAITING_USER_CONFIRMATION:
-                self.log('debug', "Observation received while AWAITING_USER_CONFIRMATION. Action remains pending.")
-                return # Don't clear pending action or change state yet
-            
-            self.log('debug', f"Observation {type(observation).__name__} matches pending action {type(self._pending_action).__name__} (id={self._pending_action.id}).")
-            self._pending_action = None # Action has been executed and observed
-            
-            if self.state.agent_state == AgentState.USER_CONFIRMED: # Action was confirmed and now observed
-                await self.set_agent_state_to(AgentState.RUNNING)
-            elif self.state.agent_state == AgentState.USER_REJECTED: # Action was rejected
-                await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT) # Or whatever state follows rejection
-            # If RUNNING, it remains RUNNING, agent will process this observation in next step.
-            return # End processing for this observation type
-
-        elif isinstance(observation, AgentDelegateObservation): # Result from a sub-delegate
-            self.log('info', f"Received AgentDelegateObservation from sub-delegate. Outputs: {observation.outputs}")
-            # Parent agent (this controller) should now process this observation.
-            # end_delegate() should have been called by the parent controller that spawned the delegate,
-            # or it will be called now if this observation is the trigger.
-            # For now, assume the observation itself is the data for the parent agent to continue.
-            # The parent's state should already be RUNNING or ready to become RUNNING.
-            # If self.delegate is still set, we might need to call end_delegate here.
-            if self.delegate and self.delegate.id.endswith("-delegate"): # Check if it's the sub-delegate an instance of this controller is managing
-                 # Check if delegate is truly finished based on the observation's content or status
-                 # This observation comes from event_stream via _on_event, not directly from end_delegate.
-                 # It means the *sub-delegate's controller* produced this.
-                 # The parent (this controller) now gets to react to it.
-                 self.log('debug', f"AgentDelegateObservation received. Current controller state: {self.state.agent_state}. Sub-delegate {self.delegate.id} state: {self.delegate.get_agent_state()}")
-                 # No specific state change needed here by parent based *only* on receiving this,
-                 # unless it implies the parent was waiting. Parent's next step() will use this observation.
-                 # Parent calls end_delegate AFTER its agent processes this observation and decides what to do next, or if delegate errored.
-                 # However, if the observation implies terminal state for delegate, can call end_delegate.
-                 # For now, let delegate's controller handle its lifecycle via its own events.
-                 # This AgentDelegateObservation is for the PARENT agent to consume.
-                 pass
-
-
-        elif isinstance(observation, AgentEngageObservation): # Result from an engaged pre-initialized agent
-            self.log('info', f"Received AgentEngageObservation. Original action ID: {observation.original_engage_action_id}, Status: {observation.status}")
-            if self.active_engagement_action_id == observation.original_engage_action_id:
-                self.log('info', f"This AgentEngageObservation matches active engagement for agent {self.agent.name}.")
-                # The agent was AWAITING_ENGAGEMENT_RESPONSE. Now it gets this observation.
-                # Its next step() will process this observation.
-                # State transition back to RUNNING will allow agent.step() to be called.
-                await self.set_agent_state_to(AgentState.RUNNING)
-                # active_engagement_action_id is cleared by set_agent_state_to
+        request_count = len(self.history[key])
+        # logger.debug(
+        #     f"InMemoryRateLimiter: Request count for key {key}: {request_count}/{self.requests} (window: {self.seconds}s)"
+        # )
+        if request_count > self.requests * 2:
+            logger.warning(f"Rate limit exceeded (block): {key}, count: {request_count}/{self.requests*2}")
+            return False
+        elif request_count > self.requests:
+            if self.sleep_seconds > 0:
+                logger.warning(
+                    f"Rate limit exceeded (sleep): {key}, count: {request_count}/{self.requests}. "
+                    f"Sleeping for {self.sleep_seconds}s."
+                )
+                await asyncio.sleep(self.sleep_seconds)
+                return True
             else:
-                self.log('warning', f"Received AgentEngageObservation for action ID {observation.original_engage_action_id}, "
-                                   f"but agent {self.agent.name} was expecting {self.active_engagement_action_id} or none. Ignoring.")
-            return
-
-        elif isinstance(observation, ErrorObservation):
-            self.log('warning', f"ErrorObservation received: {observation.content}")
-            # If an ErrorObservation is not tied to a pending_action, it might be a general error.
-            # Agent might need to react to this in its step().
-            # Current state might transition to ERROR or RUNNING depending on agent logic.
-            # For now, if not from a pending action, let agent's next step handle it.
-            # If it *was* from a pending action, _pending_action would be cleared above.
-            if self.state.agent_state != AgentState.ERROR: # Avoid error loop if already in error
-                 # This ErrorObservation becomes input to the agent's next LLM call
-                 pass 
-            return
-            
-        # For other observations not tied to a pending action, they become input for the agent's next step.
+                logger.warning(f"Rate limit exceeded (block - no sleep): {key}, count: {request_count}")
+                return False
+        return True
 
 
-    async def _handle_message_action(self, action: MessageAction) -> None:
-        log_level = 'info' if os.getenv('LOG_ALL_EVENTS') in ('true', '1') else 'debug'
-        self.log(log_level, str(action), {'msg_type': 'ACTION', 'event_source': action.source.value})
+class RateLimitMiddleware(BaseHTTPMiddleware):
+    """Applies rate limiting."""
 
-        if action.source == EventSource.USER:
-            # Extend max iterations for user interaction (if not headless)
-            if self._initial_max_iterations is not None and not self.headless_mode:
-                if self.state.iteration >= self.state.max_iterations: # Only extend if actually at limit
-                    self.state.max_iterations = self.state.iteration + self._initial_max_iterations
-                    self.log('debug', f'Extended max iterations to {self.state.max_iterations} after user message.')
-                if self.state.traffic_control_state != TrafficControlState.NORMAL: # Resume if paused/throttling
-                    self.state.traffic_control_state = TrafficControlState.NORMAL
-                    self.log('info', "Traffic control reset to NORMAL due to user message.")
-            
-            # Trigger recall for workspace context or knowledge based on message
-            first_user_msg_for_this_agent = self._first_user_message() # Specific to this agent's history segment
-            is_first_for_agent = (action.id == first_user_msg_for_this_agent.id) if first_user_msg_for_this_agent else (self.state.local_iteration == 0)
+    def __init__(self, app: ASGIApp, rate_limiter: InMemoryRateLimiter):
+        super().__init__(app)
+        self.rate_limiter = rate_limiter
 
-            recall_type = RecallType.WORKSPACE_CONTEXT if is_first_for_agent else RecallType.KNOWLEDGE
-            recall_action = RecallAction(query=action.content, recall_type=recall_type)
-            self._pending_action = recall_action # Memory will respond to this
-            # Add recall action to this agent's stream. Memory is listening.
-            self.event_stream.add_event(recall_action, EventSource.USER) # USER initiated this recall chain
-            
-            if self.get_agent_state() != AgentState.RUNNING:
-                await self.set_agent_state_to(AgentState.RUNNING)
-        
-        elif action.source == EventSource.AGENT: # An agent sending a message (e.g., to user or for logging)
-            # Agent messages can also trigger knowledge recall
-            recall_action = RecallAction(query=action.content, recall_type=RecallType.KNOWLEDGE)
-            self._pending_action = recall_action
-            self.event_stream.add_event(recall_action, EventSource.AGENT) # AGENT initiated this recall
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        if not self.is_rate_limited_request(request):
+            # logger.debug(f"RateLimitMiddleware: Skipping rate limit check for path: {request.url.path}")
+            return await call_next(request)
 
-            if action.wait_for_response: # If agent explicitly states it's waiting for user
-                await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)
-        
-
-    def _reset(self) -> None:
-        self.log('info', f"Resetting controller state for agent {self.agent.name}.")
-        # Handle pending runnable actions that were not observed (e.g., due to stop/error)
-        if self._pending_action and hasattr(self._pending_action, 'tool_call_metadata'):
-            found_obs = any(
-                isinstance(e, Observation) and e.tool_call_metadata == self._pending_action.tool_call_metadata
-                for e in self.state.history # Check this agent's history
+        # logger.debug(f"RateLimitMiddleware: Applying rate limit check for path: {request.url.path}")
+        ok = await self.rate_limiter(request)
+        if not ok:
+            retry_after = (
+                str(max(1, self.rate_limiter.sleep_seconds)) if self.rate_limiter.sleep_seconds > 0 else "1"
             )
-            if not found_obs:
-                err_obs = ErrorObservation(content='The action was interrupted before execution completed.')
-                err_obs.tool_call_metadata = self._pending_action.tool_call_metadata
-                err_obs._cause = self._pending_action.id
-                self.event_stream.add_event(err_obs, EventSource.AGENT) # Error on this agent's stream
-        
-        self._pending_action = None
-        self.active_engagement_action_id = None # Clear pending engagement
-        self.agent.reset() # Reset the underlying agent (e.g., LLM state)
-        # Don't reset self.state.history here, it's managed by event stream loading.
+            # logger.debug(
+            #     f"RateLimitMiddleware: Blocking request due to rate limit exceeded for client: "
+            #     f"{request.client.host if request.client else 'unknown'}"
+            # )
+            return JSONResponse(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                content={"message": "Too many requests"},
+                headers={"Retry-After": retry_after},
+            )
+        # logger.debug(
+        #     f"RateLimitMiddleware: Request passed rate limit check for client: "
+        #     f"{request.client.host if request.client else 'unknown'}"
+        # )
+        return await call_next(request)
 
-
-    async def set_agent_state_to(self, new_state: AgentState) -> None:
-        if new_state == self.state.agent_state:
-            return
-        
-        old_state = self.state.agent_state
-        self.log('info', f'Transitioning agent state from {old_state} to {new_state}')
-        self.state.agent_state = new_state
-
-        if new_state in (AgentState.STOPPED, AgentState.ERROR):
-            await self.update_state_after_step() # Sync metrics
-            self.state.metrics.merge(self.state.local_metrics) # Merge local into global/session metrics
-            self._reset() # Full reset of agent and pending actions
-        
-        elif old_state == AgentState.AWAITING_ENGAGEMENT_RESPONSE and new_state == AgentState.RUNNING:
-            # Coming out of waiting for an engaged agent
-            self.active_engagement_action_id = None 
-            self.log('debug', "Cleared active_engagement_action_id.")
-
-        elif new_state == AgentState.RUNNING and old_state == AgentState.PAUSED:
-            if self.state.traffic_control_state == TrafficControlState.THROTTLING:
-                self.state.traffic_control_state = TrafficControlState.PAUSED # User override
-                if not self.headless_mode: # Extend limits if user resumes
-                    if self.state.iteration >= self.state.max_iterations and self._initial_max_iterations is not None:
-                        self.state.max_iterations += self._initial_max_iterations
-                    if self.max_budget_per_task is not None and self._initial_max_budget_per_task is not None and \
-                       self.state.metrics.accumulated_cost >= self.max_budget_per_task:
-                        self.max_budget_per_task += self._initial_max_budget_per_task
-                self.log('info', "Resumed from throttling by user request. Limits potentially extended.")
-        
-        elif self._pending_action and new_state in (AgentState.USER_CONFIRMED, AgentState.USER_REJECTED):
-            # Update and re-post pending action with confirmation status
-            # This is for actions that require user confirmation (CmdRun, IPythonRunCell)
-            current_pending_action = self._pending_action # Capture before it might be reset
-            if hasattr(current_pending_action, 'thought'): current_pending_action.thought = ''
-            current_pending_action.confirmation_state = ActionConfirmationStatus.CONFIRMED if new_state == AgentState.USER_CONFIRMED else ActionConfirmationStatus.REJECTED
-            current_pending_action._id = None # Reset ID to make it a new event
-            self.event_stream.add_event(current_pending_action, EventSource.AGENT)
-            # self._pending_action may or may not be cleared here depending on whether an obs is expected immediately.
-            # For confirmed actions, an observation is expected. For rejected, usually not.
-            # It's cleared when the corresponding observation comes or if agent moves to AWAITING_USER_INPUT.
-
-        # Emit AgentStateChangedObservation to this agent's stream
-        reason = self.state.last_error if new_state == AgentState.ERROR else ''
-        self.event_stream.add_event(
-            AgentStateChangedObservation(content='', agent_state=new_state.value, reason=reason), # Ensure agent_state is string value
-            EventSource.ENVIRONMENT, # State changes are from environment perspective
+    def is_rate_limited_request(self, request: Request) -> bool:
+        path = request.url.path
+        return not (
+            path.startswith(("/assets", "/favicon.ico")) or request.method == "OPTIONS"
         )
 
 
-    def get_agent_state(self) -> AgentState:
-        return self.state.agent_state
+# ---------------------------------------------------------------------------
+#  Supabase authentication middleware (extended logging)
+# ---------------------------------------------------------------------------
+class SupabaseAuthMiddleware(BaseHTTPMiddleware):
+    """Verifies Supabase JWT and logs info. Relies on frontend sending provider tokens."""
 
-    # start_delegate and end_delegate manage sub-delegates (original mechanism)
-    async def start_delegate(self, action: AgentDelegateAction) -> None:
-        self.log('info', f"Starting sub-delegate of type '{action.agent}' for task: {action.inputs.get('task', 'N/A')}")
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        path = request.url.path
+        method = request.method
+        client_host = request.client.host if request.client else "unknown"
+        log_prefix = f"[{method} {path}] [Client: {client_host}]"
+
+        # logger.debug(f"{log_prefix} SupabaseAuthMiddleware dispatch ENTRY")
+
+        received_headers = dict(request.headers)
+        # logger.debug(f"{log_prefix} Received Headers: {received_headers}")  # CORE LOG 1
+        auth_header_present = "authorization" in received_headers
+        # logger.debug(f"{log_prefix} 'authorization' header present: {auth_header_present}")  # CORE LOG 2
+        if auth_header_present:
+            logger.debug(
+                f"{log_prefix} Authorization Header Value: {received_headers.get('authorization')}"
+            )  # CORE LOG 3
+        else:
+            logger.warning(f"{log_prefix} Authorization header IS MISSING!")  # CORE LOG 4
+
+        public_paths = ["/api/options/config"]
+
+        # Allow public paths and OPTIONS
+        if request.method == "OPTIONS" or path in public_paths or path.startswith(("/assets", "/favicon.ico")):
+            if request.method == "OPTIONS":
+                logger.debug(f"{log_prefix} Allowing OPTIONS request, Origin: {request.headers.get('origin')}")
+            else:
+                logger.debug(f"{log_prefix} Allowing public path/asset request")
+            return await call_next(request)
+
+        # -------------------------------------------------------------------
+        #  Extract token
+        # -------------------------------------------------------------------
+        token = None
+        auth_header = received_headers.get("authorization")
+        if auth_header and auth_header.startswith("Bearer "):
+            token = auth_header.split(" ")[1]
+            # logger.debug(f"{log_prefix} Token found in Authorization header.")
+        elif path.startswith("/api/conversations/") and request.method == "GET":
+            token_from_query = request.query_params.get("token")
+            if token_from_query:
+                token = token_from_query
+                logger.warning(f"{log_prefix} Token NOT found in header, using fallback from query parameter!")
+            else:
+                logger.warning(f"{log_prefix} Token NOT found in header OR query parameter fallback.")
+        else:
+            logger.warning(f"{log_prefix} No valid Authorization header found.")
+
+        requires_auth = self._requires_auth(request)
+        if token is None:
+            if requires_auth:
+                logger.warning(f"{log_prefix} Auth required, but no token found. Returning 401.")
+                return JSONResponse(
+                    status_code=status.HTTP_401_UNAUTHORIZED, content={"error": "Authentication required"}
+                )
+            request.state.user_id = None
+            request.state.provider_tokens = MappingProxyType({})
+            return await call_next(request)
+
+        # logger.debug(f"{log_prefix} Token obtained. Proceeding to verification.")
         try:
-            agent_cls: Type[Agent] = Agent.get_cls(action.agent)
+            # ----------------------------------------------------------------
+            #  Verify token via Supabase
+            # ----------------------------------------------------------------
+            # logger.debug(f"{log_prefix} Attempting to get Supabase client for verification.")
+            supabase_client = await _get_supabase()
+            # logger.debug(f"{log_prefix} Verifying Supabase token...")
+            response = await supabase_client.auth.get_user(token)
+            user = response.user
+            # logger.debug(f"{log_prefix} Supabase get_user response: {'User found' if user else 'User not found'}")
+
+            if not user:
+                logger.warning(f"{log_prefix} Supabase token verification failed for token: {token[:10]}...")
+                if requires_auth:
+                    return JSONResponse(
+                        status_code=status.HTTP_401_UNAUTHORIZED,
+                        content={"error": "Invalid or expired token"},
+                    )
+                request.state.user_id = None
+                request.state.provider_tokens = MappingProxyType({})
+                return await call_next(request)
+
+            user_id = str(user.id)
+            # logger.debug(f"{log_prefix} Authenticated user_id: {user_id}. Attaching to request.state.")
+            request.state.user_id = user_id
+
+            # --------------------------------------------------------------
+            #  Provider tokens passed via custom headers
+            # --------------------------------------------------------------
+            provider_tokens_map: dict[ProviderType, ProviderToken] = {}
+            for header_name, ptype in [
+                ("x-github-token", ProviderType.GITHUB),
+                ("x-gitlab-token", ProviderType.GITLAB),
+            ]:
+                token_val = received_headers.get(header_name)
+                if token_val:
+                    if token_val.strip():
+                        provider_tokens_map[ptype] = ProviderToken(token=SecretStr(token_val), user_id=user_id)
+                        # logger.debug(f"{log_prefix} Added {ptype.value} token to request state for user {user_id}.")
+                    else:
+                        logger.warning(
+                            f"{log_prefix} {header_name} header was present but empty for user {user_id}."
+                        )
+
+            request.state.provider_tokens = MappingProxyType(provider_tokens_map)
+            log_token_presence = {p.value: (pt.token is not None) for p, pt in provider_tokens_map.items()}
+            # logger.debug(f"{log_prefix} provider_tokens: {log_token_presence}")
+
+        except AuthApiError as e:
+            logger.warning(f"{log_prefix} Supabase Auth API error: {e.message}")
+            if requires_auth:
+                return JSONResponse(
+                    status_code=status.HTTP_401_UNAUTHORIZED, content={"error": f"Auth error: {e.message}"}
+                )
+        except HTTPException as e:
+            logger.error(f"{log_prefix} HTTPException during auth: {e.status_code} - {e.detail}")
+            return JSONResponse(status_code=e.status_code, content={"error": e.detail})
         except Exception as e:
-            self.log('error', f"Failed to get class for sub-delegate '{action.agent}': {e}")
-            self.event_stream.add_event(ErrorObservation(content=f"Cannot create sub-delegate '{action.agent}': Not found."), EventSource.AGENT)
-            return
+            logger.error(
+                f"{log_prefix} Unexpected error during Supabase auth middleware: {e}", exc_info=True
+            )
+            return JSONResponse(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                content={"error": "Internal server error during authentication"},
+            )
 
-        # Configs for the sub-delegate
-        delegate_agent_config = self.agent_configs.get(action.agent, self.agent.config) # Fallback to parent's agent config type
-        delegate_llm_config = self.agent_to_llm_config.get(action.agent, self.agent.llm.config) # Fallback to parent's LLM config
+        # logger.debug(f"{log_prefix} Authentication successful, proceeding to next handler.")
+        return await call_next(request)
+
+    # --------------------------- helpers --------------------------- #
+    def _requires_auth(self, request: Request) -> bool:
+        path = request.url.path
+        method = request.method
+        log_prefix = f"[{method} {path}]"
+
+        # logger.debug(f"{log_prefix} SupabaseAuthMiddleware._requires_auth: Checking auth requirement.")
+        protected_paths = {
+            "/api/settings": ["GET", "POST"],
+            "/api/github": ["GET", "POST"],
+            "/api/gitlab": ["GET", "POST"],
+            "/api/billing": ["GET", "POST"],
+            "/api/conversations": ["POST"],
+        }
+        protected_prefixes = ["/api/conversations/"]
+
+        if any(path.startswith(p) for p in protected_prefixes):
+            return True
+        return path in protected_paths and method in protected_paths[path]
+
+
+# ---------------------------------------------------------------------------
+#  Conversation‑attachment middleware
+# ---------------------------------------------------------------------------
+class AttachConversationMiddleware(SessionMiddlewareInterface, BaseHTTPMiddleware):
+    """Attaches the conversation object to the request state if applicable."""
+
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        path = request.url.path
+        method = request.method
+        log_prefix = f"[{method} {path}]"
+        # logger.debug(f"{log_prefix} AttachConversationMiddleware: Processing request")
+
+        # ---------- decide if we should attach ----------
+        if not self._should_attach(request):
+            # logger.debug(f"{log_prefix} AttachConversationMiddleware: Attachment not required. Skipping.")
+            return await call_next(request)
+
+        sid = getattr(request.state, "sid", "N/A")
         
-        delegate_llm = LLM(config=delegate_llm_config, retry_listener=self._notify_on_llm_retry)
-        
+        # CRITICAL FIX: Changed flow to always continue to call_next, regardless of attachment success
+        # logger.debug(f"{log_prefix} AttachConversationMiddleware: Will attempt attachment for SID={sid}")
+
+        response: Response | None = None
         try:
-            delegate_agent_instance = agent_cls(llm=delegate_llm, config=delegate_agent_config, role=action.role) if action.role else agent_cls(llm=delegate_llm, config=delegate_agent_config)
-        except TypeError: # If role is not accepted
-             delegate_agent_instance = agent_cls(llm=delegate_llm, config=delegate_agent_config)
-
-
-        # State for the sub-delegate's controller
-        delegate_state = State(
-            session_id=self.state.session_id, # Same session
-            inputs=action.inputs or {},
-            iteration=self.state.iteration, # Inherits global iteration count
-            max_iterations=self.state.max_iterations, # Inherits max iterations
-            delegate_level=self.state.delegate_level + 1,
-            metrics=self.state.metrics, # Shares session-global metrics object
-            # Sub-delegate starts reading from the current end of PARENT's stream.
-            # This is because AgentDelegateObservation will be posted on PARENT's stream.
-            # If sub-delegates had their own streams, this would be different.
-            start_id=self.event_stream.get_latest_event_id() + 1,
-            confirmation_mode=self.confirmation_mode, # Inherit confirmation mode
-        )
-
-        # Create the sub-delegate controller. It's marked `is_delegate=True`.
-        # It uses the PARENT's event stream. This is key to the original delegation model.
-        self.delegate = AgentController(
-            sid=f"{self.id}-delegate-{self.state.local_iteration}", # Unique ID for the sub-delegate controller
-            agent=delegate_agent_instance,
-            event_stream=self.event_stream, # Uses PARENT'S stream
-            max_iterations=self.state.max_iterations,
-            max_budget_per_task=self.max_budget_per_task,
-            agent_to_llm_config=self.agent_to_llm_config, # Pass down for further nesting
-            agent_configs=self.agent_configs, # Pass down
-            initial_state=delegate_state,
-            is_delegate=True, # Critical: this controller is a sub-delegate
-            headless_mode=self.headless_mode,
-            status_callback=self.status_callback, # Can share status callback
-            agent_session_ref=self.agent_session_ref # Pass down session ref
-        )
-        self.delegate.parent = self # Link back to parent controller
-        self.log('info', f"Sub-delegate controller {self.delegate.id} created for {action.agent}.")
-
-        # Post the initial task to the sub-delegate by adding a MessageAction to the (parent's) stream.
-        # The sub-delegate's controller (self.delegate) will pick this up via its on_event subscription.
-        task_content_for_delegate = action.inputs.get('task') or action.inputs.get('command') or "No specific task content provided."
-        initial_task_msg = MessageAction(content=f"TASK_FOR_DELEGATE: {task_content_for_delegate}", source=EventSource.USER) # Simulate user giving task
-        
-        # This event is added to the PARENT's stream. The sub-delegate's controller is listening to this same stream.
-        self.event_stream.add_event(initial_task_msg, EventSource.USER) # USER source to trigger step in delegate
-        await self.delegate.set_agent_state_to(AgentState.RUNNING) # Start the delegate
-        self.log('info', f"Task posted to sub-delegate {self.delegate.id}. Parent {self.id} will now await AgentDelegateObservation.")
-
-
-    async def end_delegate(self) -> None: # Called by parent when sub-delegate finishes/errors
-        if self.delegate is None:
-            self.log('warning', "Attempted to end sub-delegate, but no active sub-delegate found.")
-            return
-
-        self.log('info', f"Ending sub-delegate: {self.delegate.id}")
-        delegate_final_state = self.delegate.get_agent_state()
-        delegate_outputs = self.delegate.state.outputs if self.delegate.state else {}
-        
-        # Sync iteration counter from sub-delegate back to parent
-        self.state.iteration = self.delegate.state.iteration 
-
-        await self.delegate.close(set_stop_state=False) # Close sub-delegate controller (don't let it set its own final state on stream)
-
-        # Create AgentDelegateObservation on the PARENT's stream
-        obs_content = f"Sub-delegate {self.delegate.agent.name} finished with state {delegate_final_state}."
-        if delegate_outputs: obs_content += f" Outputs: {delegate_outputs}"
-        
-        delegate_obs = AgentDelegateObservation(
-            outputs=delegate_outputs, 
-            content=obs_content,
-            # Cause should be the AgentDelegateAction ID that spawned this sub-delegate.
-            # This requires storing that action ID when delegate starts, or finding it in history.
-            # For now, this might be tricky. Assuming AgentDelegateAction was `self._pending_action` before spawning.
-            # This needs a robust way to link. For now, we'll assume the latest AgentDelegateAction in history.
-        )
-        # Find the original AgentDelegateAction from history to set the cause
-        # This is imperfect; a direct link would be better.
-        original_delegate_action = None
-        for event_in_history in reversed(self.state.history):
-            if isinstance(event_in_history, AgentDelegateAction) and event_in_history.agent == self.delegate.agent.name:
-                 # A better check would be if this action directly led to this delegate instance.
-                 # For now, using name and hoping it's the most recent.
-                 original_delegate_action = event_in_history
-                 break
-        if original_delegate_action:
-            delegate_obs._cause = original_delegate_action.id
-
-        self.event_stream.add_event(delegate_obs, EventSource.AGENT) # Observation for the PARENT agent
-        self.log('info', f"Posted AgentDelegateObservation to parent stream for sub-delegate {self.delegate.id} completion.")
-
-        self.delegate = None # Clear the sub-delegate reference
-        await self.set_agent_state_to(AgentState.RUNNING) # Parent agent can now continue
-
-
-    async def _step(self) -> None:
-        current_agent_state = self.get_agent_state()
-        if current_agent_state != AgentState.RUNNING:
-            self.log('debug', f"Not in RUNNING state (is {current_agent_state}). Skipping agent.step().")
-            return
-
-        if self._pending_action and self._pending_action.runnable and \
-           getattr(self._pending_action, 'confirmation_state', None) != ActionConfirmationStatus.AWAITING_CONFIRMATION:
-            # If a runnable action is pending (e.g. from recall) but not yet confirmed/executed, don't take another LLM step.
-            # Exception: if it's awaiting confirmation, it's fine, UI will handle it.
-            self.log('debug', f"Runnable action {type(self._pending_action).__name__} is pending. Skipping agent.step().")
-            return
+            # Try to attach the conversation
+            attachment_success = await self._attach_conversation(request)
             
-        if self.state.agent_state == AgentState.AWAITING_ENGAGEMENT_RESPONSE: # Double check
-            self.log('debug', f"Still AWAITING_ENGAGEMENT_RESPONSE. Skipping agent.step().")
-            return
+            if not attachment_success:
+                logger.warning(f"{log_prefix} AttachConversationMiddleware: Attach failed or conversation missing.")
+                # IMPORTANT: Do NOT return 404 here - allow downstream handlers to run
+                # This enables container creation/initialization to happen
+            else:
+                logger.debug(f"{log_prefix} AttachConversationMiddleware: Successfully attached conversation.")
+            
+            # ALWAYS call next handler - even if attachment failed
+            # This allows runtime handlers to potentially create missing containers
+            response = await call_next(request)
 
-        self.log('info', f"Executing LLM step. Delegate Lvl: {self.state.delegate_level}, Local Iter: {self.state.local_iteration}, Global Iter: {self.state.iteration}", 
-                   extra={'msg_type': 'STEP'})
+        except Exception as e:
+            logger.error(f"{log_prefix} AttachConversationMiddleware: Downstream exception: {e}", exc_info=True)
+            raise
+        finally:
+            # detach if attached
+            if getattr(request.state, "conversation", None):
+                # logger.debug(f"{log_prefix} AttachConversationMiddleware: Detaching conversation post‑response.")
+                await self._detach_session(request)
 
-        # Traffic control checks
-        stop_due_to_limit = False
-        if self.state.iteration >= self.state.max_iterations:
-            stop_due_to_limit = await self._handle_traffic_control('iteration', self.state.iteration, self.state.max_iterations)
-        if not stop_due_to_limit and self.max_budget_per_task is not None:
-            current_cost = self.state.metrics.accumulated_cost # Global session cost
-            if current_cost >= self.max_budget_per_task: # Use >=
-                stop_due_to_limit = await self._handle_traffic_control('budget', current_cost, self.max_budget_per_task)
-        if stop_due_to_limit:
-            self.log('warning', "Stopping agent step due to traffic control limit.")
-            return
+        # logger.debug(
+        #     f"{log_prefix} AttachConversationMiddleware: Finished. Response status: "
+        #     f"{response.status_code if response else 'N/A'}"
+        # )
+        return response
 
-        if self._is_stuck():
-            self.log('error', "Agent is stuck in a loop.")
-            await self._react_to_exception(AgentStuckInLoopError('Agent got stuck in a loop'))
-            return
+    # --------------------------- helpers --------------------------- #
+    def _should_attach(self, request: Request) -> bool:
+        path = request.url.path
+        method = request.method
+        log_prefix = f"[{method} {path}]"
 
-        self.update_state_before_step() # Increment counters
+        if method == "OPTIONS":
+            return False
+
+        if not path.startswith("/api/conversations/"):
+            return False
+
+        parts = path.split("/")
+        if len(parts) < 4 or parts[1:3] != ["api", "conversations"]:
+            return False
+
+        conversation_id = parts[3]
+        if not conversation_id or "/" in conversation_id or conversation_id == "zip-directory":
+            return False
+
+        # Try to get user_id from different sources, with fallbacks
+        user_id = None
         
-        action_from_agent: Action = NullAction() # Default to NullAction
-
-        if self._replay_manager.should_replay():
-            action_from_agent = self._replay_manager.step()
-            self.log('info', f"Replaying action: {type(action_from_agent).__name__}")
+        # 1. First try user_id from state (set by SupabaseAuthMiddleware)
+        user_id_from_state = getattr(request.state, "user_id", None)
+        if user_id_from_state:
+            user_id = user_id_from_state
+            # logger.debug(f"{log_prefix} _should_attach: Got user_id={user_id} from request.state")
+        
+        # 2. Try to get from query params (for GET requests)
+        elif method == "GET" and "user_id" in request.query_params:
+            user_id = request.query_params.get("user_id")
+            # logger.debug(f"{log_prefix} _should_attach: Got user_id={user_id} from query parameters")
+        
+        # 3. For WebSocket connections or other special cases, log what we have
         else:
+            logger.debug(f"{log_prefix} _should_attach: No user_id available from standard sources")
+        
+        # Store in request state for later use
+        request.state.sid = conversation_id
+        request.state.attach_user_id = user_id
+        
+        # logger.debug(
+        #     f"{log_prefix} _should_attach: Will attach SID={conversation_id}, UserID={user_id}"
+        # )
+        return True
+
+    async def _attach_conversation(self, request: Request) -> bool:
+        """Attach conversation using sid + user_id (with better fallback handling)."""
+        sid = getattr(request.state, "sid", None)
+        path = request.url.path
+        method = request.method
+        log_prefix = f"[{method} {path} SID={sid}]"
+
+        # Try to get user_id from multiple possible sources
+        # 1. Check attach_user_id first (set by _should_attach)
+        # 2. Fall back to user_id (set by SupabaseAuthMiddleware)
+        # 3. Try to extract from headers if available
+        user_id = getattr(request.state, "attach_user_id", None)
+        
+        if not user_id:
+            user_id = getattr(request.state, "user_id", None)
+            
+        # If we still don't have a user_id, check Authorization header
+        if not user_id and "authorization" in request.headers:
             try:
-                self.log('debug', f"Calling agent.step() for {self.agent.name}")
-                action_from_agent = self.agent.step(self.state) # LLM call happens here
-                if action_from_agent is None: # Agent should always return an action
-                    self.log('error', f"Agent {self.agent.name} returned None from step(). Defaulting to NullAction.")
-                    action_from_agent = NullAction() # Ensure action is never None
-                self.log('info', f"Agent {self.agent.name} proposed action: {type(action_from_agent).__name__}")
-                action_from_agent._source = EventSource.AGENT # Mark source
-            except (LLMMalformedActionError, LLMNoActionError, LLMResponseError,
-                    FunctionCallValidationError, FunctionCallNotExistsError) as e:
-                self.log('error', f"LLM or action validation error: {e}")
-                self.event_stream.add_event(ErrorObservation(content=str(e)), EventSource.AGENT)
-                return # Don't proceed with this malformed/missing action
-            except (ContextWindowExceededError, BadRequestError, OpenAIError) as e: # LiteLLM errors
-                error_str = str(e).lower()
-                is_context_window_error = ('contextwindowexceedederror' in error_str or 
-                                           'prompt is too long' in error_str or 
-                                           'input length and `max_tokens` exceed context limit' in error_str or
-                                           isinstance(e, ContextWindowExceededError))
-                
-                if is_context_window_error:
-                    self.log('warning', "Context window exceeded.")
-                    if self.agent.config.enable_history_truncation: # Check agent's config
-                        self._handle_long_context_error() # Truncates history, adds obs, agent will retry
-                        return
-                    else: # History truncation disabled, raise specific error
-                        await self._react_to_exception(LLMContextWindowExceedError(str(e)))
-                        return 
-                else: # Other LiteLLM/OpenAI error
-                    await self._react_to_exception(e) # Let _react_to_exception handle it
-                    return
-            except Exception as e: # Catch-all for unexpected errors in agent.step()
-                 self.log('error', f"Unexpected error in agent.step() for {self.agent.name}: {e}", {'traceback': traceback.format_exc()})
-                 await self._react_to_exception(e)
-                 return
+                # Try to get user from Supabase directly
+                auth_header = request.headers.get("authorization")
+                if auth_header and auth_header.startswith("Bearer "):
+                    token = auth_header.split(" ")[1]
+                    
+                    # Try to get Supabase client
+                    from openhands.server.shared import get_supabase
+                    supabase = await get_supabase()
+                    if supabase:
+                        response = await supabase.auth.get_user(token)
+                        if response and response.user:
+                            user_id = str(response.user.id)
+                            # Store it for future use
+                            request.state.user_id = user_id
+                            # logger.debug(
+                            #     f"{log_prefix} Extracted user_id={user_id} from Authorization header"
+                            # )
+            except Exception as e:
+                logger.warning(
+                    f"{log_prefix} Failed to extract user_id from token: {e}"
+                )
 
+        # logger.debug(
+        #     f"{log_prefix} AttachConversationMiddleware._attach_conversation: Using UserID={user_id}"
+        # )
 
-        # Post-processing the action from agent
-        if action_from_agent.runnable: # If action needs execution by Runtime (CmdRun, FileWrite, etc.)
-            if self.state.confirmation_mode and type(action_from_agent) in [CmdRunAction, IPythonRunCellAction]:
-                action_from_agent.confirmation_state = ActionConfirmationStatus.AWAITING_CONFIRMATION
-                await self.set_agent_state_to(AgentState.AWAITING_USER_CONFIRMATION)
-            
-            # This action will be executed by Runtime. Store it as pending.
-            # Runtime will pick it from this agent's event stream.
-            self._pending_action = action_from_agent
-            self.log('debug', f"Action {type(action_from_agent).__name__} is runnable and now pending execution.")
+        if not sid:
+            logger.error(f"{log_prefix} _attach_conversation called without SID.")
+            return False
 
-        elif isinstance(action_from_agent, AgentEngageAction):
-            # This is handled by _handle_action, which will set state to AWAITING_ENGAGEMENT_RESPONSE.
-            # No need to set _pending_action here as it's not "runnable" by Runtime in the same way.
-            # _handle_action takes care of routing it.
-            pass # _handle_action will be called when this action is added to stream.
+        try:
+            from openhands.server import shared
+            conversation_manager = getattr(shared, "conversation_manager")
+            if not conversation_manager:
+                logger.error(f"{log_prefix} Conversation Manager not initialized.")
+                return False
 
-        if not isinstance(action_from_agent, NullAction):
-            self._prepare_metrics_for_frontend(action_from_agent) # Attach LLM cost metrics to action
-            self.event_stream.add_event(action_from_agent, getattr(action_from_agent, '_source', EventSource.AGENT))
-            # _handle_action or _handle_observation will be called due to this event on stream.
-        
-        await self.update_state_after_step() # Update local metrics after step
+            conversation = await conversation_manager.attach_to_conversation(sid, user_id=user_id)
+            if not conversation:
+                logger.warning(f"{log_prefix} Conversation not found or access denied.")
+                return False
 
-        if not isinstance(action_from_agent, NullAction): # Log non-null actions
-            log_level_action = 'info' if LOG_ALL_EVENTS else 'debug'
-            action_log_str = str(action_from_agent)
-            if len(action_log_str) > 300 : action_log_str = action_log_str[:300] + "..." # Truncate long actions for logging
-            self.log(log_level_action, f"Logged action: {action_log_str}", {'msg_type': 'ACTION'})
+            request.state.conversation = conversation
+            # logger.debug(f"{log_prefix} Successfully attached conversation to request state.")
+            return True
 
+        except Exception as e:
+            logger.error(f"{log_prefix} Error attaching conversation: {e}", exc_info=True)
+            return False
 
-    def _notify_on_llm_retry(self, retries: int, max_retries_val: int) -> None: # max renamed
-        if self.status_callback:
-            self.status_callback('info', 'STATUS$LLM_RETRY', f'Retrying LLM request, {retries} / {max_retries_val}')
+    async def _detach_session(self, request: Request) -> None:
+        conversation = getattr(request.state, "conversation", None)
+        path = request.url.path
+        method = request.method
+        sid = getattr(request.state, "sid", "N/A")
+        log_prefix = f"[{method} {path} SID={sid}]"
 
-    async def _handle_traffic_control(self, limit_type: str, current_val: float, max_val: float) -> bool:
-        stop_step = False
-        if self.state.traffic_control_state == TrafficControlState.PAUSED: # Was paused by user, now allow one more cycle perhaps
-            self.log('info', f"Traffic control limit ({limit_type}) hit, but was PAUSED by user. Resetting to NORMAL and continuing step.")
-            self.state.traffic_control_state = TrafficControlState.NORMAL # Allow this step
-        else: # Normal hit, transition to THROTTLING
-            self.state.traffic_control_state = TrafficControlState.THROTTLING
-            limit_msg = f"Agent reached maximum {limit_type}. Current: {current_val:.0f if limit_type == 'iteration' else current_val:.2f}, Max: {max_val:.0f if limit_type == 'iteration' else max_val:.2f}."
-            
-            if self.headless_mode:
-                self.log('error', f"{limit_msg} Stopping in headless mode.")
-                await self._react_to_exception(RuntimeError(limit_msg)) # This sets state to ERROR
-            else: # In UI mode, set to PAUSED and inform user
-                self.log('warning', f"{limit_msg} Pausing. User can resume via UI.")
-                await self.set_agent_state_to(AgentState.PAUSED) # Agent is PAUSED, UI shows reminder
-                if self.status_callback: self.status_callback('info', f'STATUS$LIMIT_REACHED_{limit_type.upper()}', f"{limit_msg} {TRAFFIC_CONTROL_REMINDER}")
-            stop_step = True # Signal to stop current _step execution
-        return stop_step
-
-    def get_state(self) -> State: # Returns the entire State object for this controller
-        return self.state
-
-    def set_initial_state(self, state: State | None, max_iterations: int, confirmation_mode: bool = False) -> None:
-        if state is None: # Create a new state if none provided (e.g. fresh session for this agent)
-            self.state = State(
-                session_id=self.id.split('-')[0], # Base session ID part
-                max_iterations=max_iterations,
-                confirmation_mode=confirmation_mode,
-                # start_id for history will be 0 for a new state.
-            )
-            self.state.start_id = 0 # Explicitly set for new state
-            self.log('debug', f"Created new state. start_id: {self.state.start_id}")
-        else: # Use provided initial_state (e.g. from sub-delegate creation or session restoration)
-            self.state = state
-            if self.state.start_id < 0: self.state.start_id = 0 # Ensure start_id is non-negative
-            self.log('debug', f"Using provided initial state. start_id: {self.state.start_id}")
-        
-        # Initialize history from this controller's event stream
-        self._init_history()
-
-    def get_trajectory(self, include_screenshots: bool = False) -> list[dict]:
-        if not self._closed:
-             self.log('warning', "get_trajectory called on an open controller. History might be incomplete.")
-        # Uses self.state.history which should be finalized upon close or accurately reflect current loaded history.
-        return [event_to_trajectory(event, include_screenshots) for event in self.state.history]
-
-    def _init_history(self) -> None:
-        # Initializes self.state.history from self.event_stream
-        # This method should correctly handle loading events specific to this controller's context,
-        # especially considering self.state.start_id and self.state.end_id if set from a restored session.
-
-        # Define range of events to fetch for this specific agent controller
-        # For a new controller, start_id is 0. For a restored one, it's from the saved state.
-        start_id = self.state.start_id if self.state.start_id >= 0 else 0
-        # end_id is -1 for "up to latest" unless specified (e.g. restored state from a finished session)
-        latest_event_id_on_stream = self.event_stream.get_latest_event_id()
-        end_id = self.state.end_id if self.state.end_id >= 0 else latest_event_id_on_stream
-
-        self.log('debug', f"Initializing history from event stream '{self.event_stream.agent_name or 'unknown'}' events {start_id} to {end_id}. Current latest_id on stream: {latest_event_id_on_stream}")
-
-        # Safety check for IDs
-        if start_id > end_id +1 and end_id != -1 : # end_id can be -1 for "no events yet"
-            self.log('warning', f"start_id {start_id} is greater than end_id {end_id}. History will be empty.")
-            self.state.history = []
+        if not conversation:
+            # logger.debug(f"{log_prefix} No conversation to detach.")
             return
 
-        loaded_events: list[Event] = []
-        
-        # Handle truncation point if set (e.g., after context window exceeded)
-        # This logic might need adjustment based on how truncation_id is used with agent-specific streams.
-        # For now, assume it's relative to this controller's event history segment.
-        first_msg_event = None
-        effective_start_id = start_id
+        try:
+            conversation_manager = getattr(shared, "conversation_manager", None)
+            if conversation_manager:
+                await conversation_manager.detach_from_conversation(conversation)
+                # logger.debug(f"{log_prefix} Detached via manager.")
+            else:
+                logger.error(f"{log_prefix} Conversation Manager not found during detach.")
 
-        if hasattr(self.state, 'truncation_id') and self.state.truncation_id > start_id:
-            self.log('debug', f"History truncation active. truncation_id: {self.state.truncation_id}")
-            # Get first user message for THIS agent's context
-            first_msg_event = self._first_user_message(force_reload=True) # Reload from stream based on current start_id
-            if first_msg_event:
-                loaded_events.append(first_msg_event)
-                self.log('debug', f"Added first user message (id={first_msg_event.id}) due to truncation.")
-            effective_start_id = self.state.truncation_id # Start rest of history from truncation point
-
-        # Get events from this controller's specific event stream
-        events_from_stream = list(
-            self.event_stream.get_events(
-                start_id=effective_start_id, # Use effective_start_id
-                end_id=end_id,
-                reverse=False, # Load in chronological order
-                filter_out_type=self.filter_out, # Standard backend event filtering
-                filter_hidden=True, # Filter out hidden events
-            )
-        )
-        loaded_events.extend(events_from_stream)
-        
-        # Deduplicate if first_user_msg was already in events_from_stream
-        if first_msg_event and first_msg_event in events_from_stream:
-            # This is complex. If first_user_msg is already in events_from_stream (because truncation_id < first_user_msg.id),
-            # then it's duplicated. A simple set conversion won't preserve order.
-            # For now, this might lead to a duplicate. A cleaner way is to ensure events_from_stream starts *after* first_user_msg if it was added.
-            # Or, more simply, build a new list ensuring uniqueness by ID while trying to maintain order.
-            final_event_list = []
-            seen_ids = set()
-            for e in loaded_events:
-                if e.id not in seen_ids:
-                    final_event_list.append(e)
-                    seen_ids.add(e.id)
-            loaded_events = sorted(final_event_list, key=lambda ev: ev.id) # Re-sort by ID to ensure order
-
-
-        # Filter out events that occurred within a sub-delegate's lifecycle for *this* controller.
-        # This assumes sub-delegate events (AgentDelegateAction to AgentDelegateObservation)
-        # are on the *parent's* stream, which is the original model.
-        # If sub-delegates write to their own streams, this filtering logic might change or be unnecessary here.
-        # Current model: AgentDelegateAction and AgentDelegateObservation appear on parent's stream.
-        
-        delegate_lifecycle_events_to_exclude_ids: set[int] = set()
-        active_delegate_action_id = None
-        for event in loaded_events:
-            if isinstance(event, AgentDelegateAction):
-                active_delegate_action_id = event.id
-            elif active_delegate_action_id is not None:
-                if isinstance(event, AgentDelegateObservation) and event.cause == active_delegate_action_id:
-                    active_delegate_action_id = None # Delegate lifecycle ended
-                elif event.id != active_delegate_action_id : # Event is between start and end of delegate
-                    delegate_lifecycle_events_to_exclude_ids.add(event.id)
-        
-        if delegate_lifecycle_events_to_exclude_ids:
-            self.log('debug', f"Excluding {len(delegate_lifecycle_events_to_exclude_ids)} events from sub-delegate lifecycles.")
-            self.state.history = [e for e in loaded_events if e.id not in delegate_lifecycle_events_to_exclude_ids]
-        else:
-            self.state.history = loaded_events
-            
-        self.log('info', f"Initialized history with {len(self.state.history)} events for agent {self.agent.name}.")
-        if self.state.history:
-            self.log('debug', f"History for {self.agent.name}: First event ID {self.state.history[0].id}, Last event ID {self.state.history[-1].id}")
-        else:
-            self.log('debug', f"History for {self.agent.name} is empty after initialization.")
-
-
-    def _handle_long_context_error(self) -> None:
-        self.log('warning', "Handling long context error by truncating history.")
-        self.state.history = self._apply_conversation_window(self.state.history)
-
-        if self.state.history: # Update start_id to where the new history begins
-            self.state.start_id = self.state.history[0].id
-            # truncation_id should also be set by _apply_conversation_window if it modifies history
-            self.log('info', f"History truncated. New start_id: {self.state.start_id}, truncation_id: {getattr(self.state, 'truncation_id', 'N/A')}")
-        else:
-            self.log('warning', "History is empty after truncation attempt.")
-
-        self.event_stream.add_event(
-            AgentCondensationObservation(content='Chat history has been summarized to meet context window limitations.'),
-            EventSource.AGENT # This observation is for the agent itself
-        )
-
-
-    def _apply_conversation_window(self, events: list[Event]) -> list[Event]:
-        if not events: return []
-
-        first_user_msg_for_agent = self._first_user_message() # Specific to this agent's segment
-        
-        # Heuristic: keep roughly the latter half, but ensure Action/Observation pairs are not split.
-        # And always keep the first_user_msg_for_agent.
-        # This is a simplified version. More sophisticated truncation might be needed.
-        
-        num_to_keep = max(1, len(events) // 2) # Keep at least one event if list is not empty
-        truncated_history = events[-num_to_keep:]
-
-        # Ensure the first event is not an Observation without its preceding Action
-        if truncated_history and isinstance(truncated_history[0], Observation) and truncated_history[0].cause:
-            # Try to find the causative action in the part that was cut off
-            action_id_to_find = truncated_history[0].cause
-            original_action = next((e for e in events[:-num_to_keep] if e.id == action_id_to_find), None)
-            if original_action:
-                truncated_history.insert(0, original_action)
-                self.log('debug', f"Added causative action (id={action_id_to_find}) to start of truncated history.")
-
-        # Ensure first_user_msg_for_agent is present
-        if first_user_msg_for_agent:
-            if not any(e.id == first_user_msg_for_agent.id for e in truncated_history):
-                # If not present, add it to the beginning. This might make history longer than half.
-                truncated_history.insert(0, first_user_msg_for_agent)
-                self.log('debug', f"Re-added first user message (id={first_user_msg_for_agent.id}) to truncated history.")
-                # Deduplicate if it somehow got added twice (e.g. if it was already in the latter half)
-                final_list = []
-                seen_ids = set()
-                for e in truncated_history:
-                    if e.id not in seen_ids:
-                        final_list.append(e)
-                        seen_ids.add(e.id)
-                truncated_history = sorted(final_list, key=lambda ev: ev.id)
-
-
-        if truncated_history:
-            self.state.truncation_id = truncated_history[0].id # Mark where this truncated history begins
-            self.log('info', f"Conversation window applied. New history starts at event ID {self.state.truncation_id}, length {len(truncated_history)}.")
-        else:
-            self.log('warning', "Conversation window resulted in empty history.")
-            self.state.truncation_id = -1 # Reset if empty
-
-        return truncated_history
-
-
-    def _is_stuck(self) -> bool:
-        # Check this controller's stuck detector
-        if self._stuck_detector.is_stuck(self.headless_mode):
-            self.log('warning', f"StuckDetector for {self.agent.name} indicates agent is stuck.")
-            return True
-        
-        # If this controller has an active sub-delegate, check if IT is stuck
-        if self.delegate and self.delegate._is_stuck(): # Recursively check sub-delegate
-            self.log('warning', f"Sub-delegate {self.delegate.agent.name} is stuck.")
-            return True
-            
-        return False
-
-    def _prepare_metrics_for_frontend(self, action: Action) -> None:
-        # Metrics for this specific action, based on the LLM call that produced it
-        # self.agent.llm.metrics contains metrics from the *last* LLM call by this agent.
-        action_metrics = Metrics(model_name=self.agent.llm.metrics.model_name)
-        action_metrics.accumulated_cost = self.agent.llm.metrics.accumulated_cost # This is total cost by this LLM instance
-        
-        if self.agent.llm.metrics.token_usages: # Get the latest token usage
-            latest_usage = self.agent.llm.metrics.token_usages[-1]
-            action_metrics.add_token_usage(
-                prompt_tokens=latest_usage.prompt_tokens,
-                completion_tokens=latest_usage.completion_tokens,
-                cache_read_tokens=latest_usage.cache_read_tokens,
-                cache_write_tokens=latest_usage.cache_write_tokens,
-                response_id=latest_usage.response_id,
-            )
-        action.llm_metrics = action_metrics # Attach to the action for UI
-
-        # Log for debugging / frontend data stream
-        log_usage = action_metrics.token_usages[-1] if action_metrics.token_usages else None
-        self.log('debug', 
-                   f"Action metrics for {type(action).__name__} (Agent: {self.agent.name}): "
-                   f"Cost: {action_metrics.accumulated_cost:.4f}, "
-                   f"Tokens (P/C/CR/CW): "
-                   f"{log_usage.prompt_tokens if log_usage else 'N/A'}/"
-                   f"{log_usage.completion_tokens if log_usage else 'N/A'}/"
-                   f"{log_usage.cache_read_tokens if log_usage else 'N/A'}/"
-                   f"{log_usage.cache_write_tokens if log_usage else 'N/A'}",
-                   extra={'msg_type': 'METRICS'})
-
-
-    def __repr__(self):
-        return (f"AgentController(id='{self.id}', agent='{self.agent.name}', "
-                f"state='{self.state.agent_state.value if self.state else 'N/A'}', "
-                f"stream_agent='{self.event_stream.agent_name if self.event_stream else 'N/A'}', "
-                f"sub_delegate='{self.delegate.id if self.delegate else 'None'}', "
-                f"pending_engage_id={self.active_engagement_action_id}, "
-                f"pending_action='{type(self._pending_action).__name__ if self._pending_action else 'None'}')")
-
-
-    def _first_user_message(self, force_reload: bool = False) -> MessageAction | None:
-        """Get the first user message relevant to this agent's context/history segment."""
-        if not force_reload and self._cached_first_user_message is not None:
-            return self._cached_first_user_message
-
-        # Search from self.state.start_id on this controller's event_stream
-        # This ensures we get the first user message *for this agent's part of the conversation*
-        # especially important if state was restored or for sub-delegates.
-        first_msg = next(
-            (e for e in self.event_stream.get_events(start_id=self.state.start_id)
-             if isinstance(e, MessageAction) and e.source == EventSource.USER),
-            None,
-        )
-        if not force_reload: # Only cache if not forcing a reload
-            self._cached_first_user_message = first_msg
-        
-        self.log('debug', f"First user message for agent {self.agent.name} (from start_id {self.state.start_id}) is: {'Found (id=' + str(first_msg.id) + ')' if first_msg else 'Not found'}")
-        return first_msg
+        except Exception as e:
+            logger.error(f"{log_prefix} Error detaching conversation: {e}", exc_info=True)
+        finally:
+            if hasattr(request.state, "conversation"):
+                delattr(request.state, "conversation")
+                # logger.debug(f"{log_prefix} Conversation object removed from request state.")
+'''

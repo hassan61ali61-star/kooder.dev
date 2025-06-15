@@ -40,7 +40,7 @@ class ExecutorAgent(Agent):
         self,
         llm: LLM,
         config: AgentConfig,
-        role: str = 'Frontend_Executor'
+        role: str = 'FullStack_Executor'
     ) -> None:
         """Initializes a new instance of the ExecutorAgent class.
 
@@ -56,7 +56,7 @@ class ExecutorAgent(Agent):
         logger.info(
             f"TOOLS loaded for ExecutorAgent: {', '.join([tool.get('function').get('name') for tool in self.tools])}"
         )
-        logger.info(f'Role of the agent is {role}.')
+        logger.info(f'Rollllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllle of the agent is {role}.')
         self.prompt_manager = PromptManager(
             prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts'),
             agent_name=role,
@@ -164,7 +164,7 @@ class ExecutorAgent(Agent):
         messages = self.conversation_memory.process_initial_messages(
             with_caching=self.llm.is_caching_prompt_active()
         )
-
+        
         # Condense the events from the state.
         # events = self.condenser.condensed_history(state)
 

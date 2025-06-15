@@ -81,7 +81,7 @@ class AgentSession:
             extra={'session_id': sid, 'user_id': user_id or 'global'}
         )
 
-        self.planner_event_stream = EventStream(sid, file_store, user_id, agent_name="PlannerAgent")
+        self.planner_event_stream = EventStream(sid, file_store, user_id, agent_name="KooderAgent")
         self.executor_event_stream = EventStream(sid, file_store, user_id, agent_name="ExecutorAgent")
 
         # Alias primary stream/controller for convenience and minimal changes to some existing logic
@@ -113,24 +113,31 @@ class AgentSession:
         if self._closed:
             self.logger.warning('Session closed before starting')
             return
-            
+        
         self._starting = True
         started_at_wall = time.time()
         started_at_perf = time.perf_counter()
         self._started_at = started_at_wall
+        
+        self.logger.info(f"🔍kooder_debugging: AgentSession.start() initiated for sid={self.sid}")
+        
         finished_planner_setup = False
         finished_executor_setup = False
         runtime_connected = False
         
         # List of all event streams for shared components
         all_event_streams = [self.planner_event_stream, self.executor_event_stream]
+        self.logger.info(f"🔍kooder_debugging: Created {len(all_event_streams)} event streams")
 
         try:
             # Security Analyzer might need to subscribe to multiple streams or a combined one.
             # For now, let's assume it's tied to the primary (planner) stream if it's used.
             # self._create_security_analyzer(config.security.security_analyzer, self.planner_event_stream)
 
+            # Runtime creation timing
             t_runtime_start = time.perf_counter()
+            self.logger.info(f"🔍kooder_debugging: Starting runtime creation...")
+            
             # Runtime needs to listen to events from all agents that can issue commands.
             # The `agent` parameter here is for sandbox plugin configuration. Planner's plugins are used.
             runtime_connected = await self._create_runtime(
@@ -143,12 +150,17 @@ class AgentSession:
                 selected_branch=selected_branch,
             )
             runtime_init_duration = time.perf_counter() - t_runtime_start
+            self.logger.info(f"🔍kooder_debugging: Runtime creation finished in {runtime_init_duration:.3f}s, connected={runtime_connected}")
             self.logger.info(
                 '[Performance] Runtime initialization finished in %.3f seconds',
                 runtime_init_duration,
             )
 
             if runtime_connected and self.runtime:
+                # Memory creation timing
+                t_memory_start = time.perf_counter()
+                self.logger.info(f"🔍kooder_debugging: Starting memory creation...")
+                
                 # Memory needs to listen to recall actions from all agents.
                 memory_creation_task = self._create_memory(
                     event_streams=all_event_streams, # Pass all streams
@@ -156,12 +168,18 @@ class AgentSession:
                     repo_directory=selected_repository.split('/')[-1] if selected_repository else None,
                 )
                 
+                # Controller creation timing
+                t_controllers_start = time.perf_counter()
+                self.logger.info(f"🔍kooder_debugging: Starting controller creation...")
+                
                 # Create Planner Controller
                 # For Phase 1, state restoration is global and applies to Planner.
                 planner_initial_state = self._maybe_restore_state()
                 
                 # Define other_agent_streams for Planner
                 planner_other_streams = {"ExecutorAgent": self.executor_event_stream}
+                
+                t_planner_start = time.perf_counter()
                 planner_controller_task = call_sync_from_async(
                     self._create_controller,
                     agent=planner_agent,
@@ -172,14 +190,16 @@ class AgentSession:
                     agent_to_llm_config=agent_to_llm_config,
                     agent_configs=agent_configs,
                     initial_state=planner_initial_state, # Planner gets potentially restored state
-                    controller_id_suffix="PlannerAgent", # Use agent name for suffix
+                    controller_id_suffix="KooderAgent", # Use agent name for suffix
                     other_agent_streams=planner_other_streams # Pass other streams
                 )
 
                 # Create Executor Controller
                 # Executor starts with a fresh state in Phase 1.
                 # Define other_agent_streams for Executor
-                executor_other_streams = {"PlannerAgent": self.planner_event_stream}
+                executor_other_streams = {"KooderAgent": self.planner_event_stream}
+                
+                t_executor_start = time.perf_counter()
                 executor_controller_task = call_sync_from_async(
                     self._create_controller,
                     agent=executor_agent,
@@ -194,17 +214,31 @@ class AgentSession:
                     other_agent_streams=executor_other_streams # Pass other streams
                 )
                 
-                t_ctrl_mem_start = time.perf_counter()
+                self.logger.info(f"🔍kooder_debugging: Planner controller task created in {time.perf_counter() - t_planner_start:.3f}s")
+                self.logger.info(f"🔍kooder_debugging: Executor controller task created in {time.perf_counter() - t_executor_start:.3f}s")
+                
+                # Wait for all components
+                t_gather_start = time.perf_counter()
+                self.logger.info(f"🔍kooder_debugging: Waiting for memory and controllers to complete...")
+                
                 # Wait for memory and both controllers
                 created_memory, created_planner_controller, created_executor_controller = await asyncio.gather(
                     memory_creation_task,
                     planner_controller_task,
                     executor_controller_task,
                 )
-                ctrl_mem_init_duration = time.perf_counter() - t_ctrl_mem_start
+                
+                gather_duration = time.perf_counter() - t_gather_start
+                memory_duration = time.perf_counter() - t_memory_start
+                controllers_duration = time.perf_counter() - t_controllers_start
+                
+                self.logger.info(f"🔍kooder_debugging: Memory creation completed in {memory_duration:.3f}s")
+                self.logger.info(f"🔍kooder_debugging: Controllers creation completed in {controllers_duration:.3f}s")
+                self.logger.info(f"🔍kooder_debugging: Async gather completed in {gather_duration:.3f}s")
+                
                 self.logger.info(
                     '[Performance] Controllers & Memory ready in %.3f seconds',
-                    ctrl_mem_init_duration,
+                    controllers_duration,
                 )
 
                 self.memory = created_memory
@@ -215,6 +249,7 @@ class AgentSession:
                 self.controller = self.planner_controller 
                 finished_planner_setup = True
                 finished_executor_setup = True
+                self.logger.info(f"🔍kooder_debugging: All components initialized successfully")
 
             else: # Runtime not connected
                 self.memory = None
@@ -223,8 +258,11 @@ class AgentSession:
                 self.logger.warning(
                     'Runtime did not connect. Controllers and Memory will not be initialized.'
                 )
+                self.logger.info(f"🔍kooder_debugging: Runtime not connected - skipping memory and controller initialization")
 
             if not self._closed: # If session not closed during setup
+                # Initial message handling
+                t_initial_msg_start = time.perf_counter()
                 # Initial message and state change go to the primary agent (Planner)
                 if initial_message:
                     self.planner_event_stream.add_event(initial_message, EventSource.USER)
@@ -232,11 +270,16 @@ class AgentSession:
                         ChangeAgentStateAction(AgentState.RUNNING, ''),
                         EventSource.ENVIRONMENT,
                     )
+                    self.logger.info(f"🔍kooder_debugging: Added initial message to planner stream")
                 else:
                     self.planner_event_stream.add_event(
                         ChangeAgentStateAction(AgentState.AWAITING_USER_INPUT, ''),
                         EventSource.ENVIRONMENT,
                     )
+                    self.logger.info(f"🔍kooder_debugging: Set planner to awaiting user input")
+                
+                initial_msg_duration = time.perf_counter() - t_initial_msg_start
+                self.logger.info(f"🔍kooder_debugging: Initial message handling completed in {initial_msg_duration:.3f}s")
         finally:
             self._starting = False
             total_start_duration = time.perf_counter() - started_at_perf
@@ -246,6 +289,7 @@ class AgentSession:
                 and finished_executor_setup
                 and bool(self.memory)
             )
+            self.logger.info(f"🔍kooder_debugging: AgentSession.start() COMPLETE | success={success} | total={total_start_duration:.3f}s")
             self.logger.info(
                 '[Performance] AgentSession start complete | success=%s | total=%.3f seconds',
                 success,
@@ -376,7 +420,7 @@ class AgentSession:
         if not self.runtime: # Ensure runtime is up
             raise RuntimeError('Runtime must be initialized before agent controllers')
 
-        # Construct a unique ID for this controller instance, e.g., "session123-PlannerAgent"
+        # Construct a unique ID for this controller instance, e.g., "session123-KooderAgent"
         # This sid is passed to AgentController and can be used for its State's session_id if states are per-controller.
         controller_instance_id = f"{self.sid}-{controller_id_suffix}" 
 
@@ -433,9 +477,9 @@ class AgentSession:
             # would need to use a controller-specific ID.
             restored_state = State.restore_from_session(self.sid, self.file_store, self.user_id)
             if restored_state:
-                self.logger.info(f'Restored global state from session: {self.sid}. This will be used for PlannerAgent.')
+                self.logger.info(f'Restored global state from session: {self.sid}. This will be used for KooderAgent.')
         except FileNotFoundError:
-             self.logger.info(f'No global state file found for session {self.sid}. PlannerAgent will start with a fresh state.')
+             self.logger.info(f'No global state file found for session {self.sid}. KooderAgent will start with a fresh state.')
         except Exception as e:
             # It's normal for state to not be found on first run.
             # Check primary stream (Planner's) for existing events to decide if warning is needed.

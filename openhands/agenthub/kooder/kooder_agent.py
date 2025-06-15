@@ -28,7 +28,7 @@ from openhands.runtime.plugins import (
 )
 
 
-class Kooder(Agent):
+class KooderAgent(Agent):
     VERSION = '1.0'
     """
     The Kooder Agent is a minimalist agent.
@@ -40,7 +40,7 @@ class Kooder(Agent):
         # AgentSkillsRequirement provides a lot of Python functions,
         # and it needs to be initialized before Jupyter for Jupyter to use those functions.
         AgentSkillsRequirement(),
-        JupyterRequirement(),
+        # JupyterRequirement(),
     ]
 
     def __init__(
@@ -63,7 +63,8 @@ class Kooder(Agent):
             f"TOOLS loaded for KooderAgent: {', '.join([tool.get('function').get('name') for tool in self.tools])}"
         )
         self.prompt_manager = PromptManager(
-            prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts'),
+            prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts'), use_microagent_info=False,
+            
         )
 
         # Create a ConversationMemory instance

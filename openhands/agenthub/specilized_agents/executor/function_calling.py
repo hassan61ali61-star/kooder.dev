@@ -90,17 +90,17 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
             # ================================================
             # IPythonTool (Jupyter)
             # ================================================
-            elif tool_call.function.name == IPythonTool['function']['name']:
-                if 'code' not in arguments:
-                    raise FunctionCallValidationError(
-                        f'Missing required argument "code" in tool call {tool_call.function.name}'
-                    )
-                action = IPythonRunCellAction(code=arguments['code'])
-            elif tool_call.function.name == 'delegate_to_browsing_agent':
-                action = AgentDelegateAction(
-                    agent='BrowsingAgent',
-                    inputs=arguments,
-                )
+            # elif tool_call.function.name == IPythonTool['function']['name']:
+            #     if 'code' not in arguments:
+            #         raise FunctionCallValidationError(
+            #             f'Missing required argument "code" in tool call {tool_call.function.name}'
+            #         )
+            #     action = IPythonRunCellAction(code=arguments['code'])
+            # elif tool_call.function.name == 'delegate_to_browsing_agent':
+            #     action = AgentDelegateAction(
+            #         agent='BrowsingAgent',
+            #         inputs=arguments,
+            #     )
 
             # ================================================
             # AgentFinishAction
@@ -162,6 +162,7 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                         impl_source=FileEditSource.OH_ACI,
                         **other_kwargs,
                     )
+                    
             # ================================================
             # AgentThinkAction
             # ================================================
@@ -203,12 +204,7 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
     return actions
 
 
-def get_tools(
-    # codeact_enable_browsing: bool = False,
-    # codeact_enable_llm_editor: bool = False,
-    # codeact_enable_jupyter: bool = False,
-    # llm: LLM | None = None,
-) -> list[ChatCompletionToolParam]:
+def get_tools() -> list[ChatCompletionToolParam]:
 
     tools = [
         CmdRunTool,

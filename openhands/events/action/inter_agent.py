@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, ClassVar
 from openhands.core.schema.action import ActionType
 from openhands.events.action.action import Action
 
@@ -12,11 +12,12 @@ class DelegateToExistingAgentAction(Action):
     target_agent_name: str  # The name of the agent to delegate to (e.g., "ExecutorAgent")
     task_input: dict[str, Any] = field(default_factory=dict) # The input/details for the task
     thought: str = ''
-    action: str = ActionType.DELEGATE # Using existing ActionType.DELEGATE for now.
+    action: str = ActionType.DELEGATE_TO_EXISTING_AGENT # Using existing ActionType.DELEGATE for now.
                                        # The class type itself will be the primary differentiator in handlers.
                                        # A unique ActionType like 'DELEGATE_TO_EXISTING_AGENT' can be added later
                                        # if finer-grained type filtering is needed system-wide.
-
+    runnable: ClassVar[bool] = True
+    
     @property
     def message(self) -> str:
         task_summary = self.task_input.get('task', self.task_input.get('command', 'details undisclosed'))

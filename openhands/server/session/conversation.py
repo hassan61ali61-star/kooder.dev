@@ -26,7 +26,7 @@ class Conversation:
         self.user_id = user_id
         
         # Create streams for both agents
-        self.planner_event_stream = EventStream(sid, file_store, user_id, agent_name="PlannerAgent")
+        self.planner_event_stream = EventStream(sid, file_store, user_id, agent_name="KooderAgent")
         self.executor_event_stream = EventStream(sid, file_store, user_id, agent_name="ExecutorAgent")
         # For compatibility, alias event_stream to the primary stream
         self.event_stream = self.planner_event_stream

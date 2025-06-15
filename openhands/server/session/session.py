@@ -66,12 +66,12 @@ class Session:
         # Session subscribes to the primary agent's (Planner) event stream for UI updates
         # agent_session.event_stream is an alias for agent_session.planner_event_stream
         self.agent_session.event_stream.subscribe(
-            EventStreamSubscriber.SERVER, self.on_event, f"{EventStreamSubscriber.SERVER.value}-PlannerAgent"
+            EventStreamSubscriber.SERVER, self.on_event, f"{EventStreamSubscriber.SERVER.value}-KooderAgent"
         )
         # If server needs to react to Executor events for UI, subscribe here too:
-        # self.agent_session.executor_event_stream.subscribe(
-        #     EventStreamSubscriber.SERVER, self.on_event, f"{EventStreamSubscriber.SERVER.value}-ExecutorAgent"
-        # )
+        self.agent_session.executor_event_stream.subscribe(
+            EventStreamSubscriber.SERVER, self.on_event, f"{EventStreamSubscriber.SERVER.value}-ExecutorAgent"
+        )
 
         # Copying this means that when we update variables they are not applied to the shared global configuration!
         self.config = deepcopy(config)
@@ -150,10 +150,10 @@ class Session:
         )
         
         # Log the LLMs being used for transparency
-        self.logger.info(f'Using LLM {planner_executor_llm.config.model} for PlannerAgent and ExecutorAgent')
+        self.logger.info(f'Using LLM {planner_executor_llm.config.model} for KooderAgent and ExecutorAgent')
 
         # Agent configurations
-        planner_agent_config = self.config.get_agent_config("PlannerAgent")
+        planner_agent_config = self.config.get_agent_config("KooderAgent")
         executor_agent_config = self.config.get_agent_config("ExecutorAgent")
 
         # Create condensers if needed
@@ -167,11 +167,11 @@ class Session:
             executor_agent_config.condenser = default_condenser_config
 
         # Instantiate Agents
-        # The original code used Agent.get_cls("Kooder") and Agent.get_cls("PlannerAgent")
-        # We will assume "PlannerAgent" is the primary planner role.
+        # The original code used Agent.get_cls("KooderAgent") and Agent.get_cls("KooderAgent")
+        # We will assume "KooderAgent" is the primary planner role.
         # And "ExecutorAgent" is the new executor role.
         try:
-            planner_agent_instance = Agent.get_cls("PlannerAgent")(planner_executor_llm, planner_agent_config)
+            planner_agent_instance = Agent.get_cls("KooderAgent")(planner_executor_llm, planner_agent_config)
             executor_agent_instance = Agent.get_cls("ExecutorAgent")(planner_executor_llm, executor_agent_config)
         except Exception as e:
             self.logger.error(f"Failed to instantiate agents: {e}", exc_info=True)

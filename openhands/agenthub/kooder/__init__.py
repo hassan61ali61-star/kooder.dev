@@ -1,4 +1,4 @@
-from openhands.agenthub.kooder.kooder_agent import Kooder
+from openhands.agenthub.kooder.kooder_agent import KooderAgent
 from openhands.controller.agent import Agent
 
-Agent.register('Kooder', Kooder)
+Agent.register('KooderAgent', KooderAgent)

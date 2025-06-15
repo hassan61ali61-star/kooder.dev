@@ -29,7 +29,8 @@ class ObservationType(str, Enum):
     DELEGATE = 'delegate'
     """The result of a task delegated to another agent
     """
-
+    INTER_AGENT_DELEGATE_RESULT= 'INTER_AGENT_DELEGATE_RESULT'
+    
     MESSAGE = 'message'
 
     ERROR = 'error'

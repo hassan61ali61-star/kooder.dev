@@ -9,11 +9,11 @@ class InterAgentDelegateObservation(Observation):
     An observation received from a top-level, existing agent after it has processed
     a delegated task. The 'content' field will hold a summary.
     """
-    original_delegator_agent_name: str # The agent that initiated the delegation (e.g., "PlannerAgent")
+    original_delegator_agent_name: str # The agent that initiated the delegation (e.g., "KooderAgent")
     delegated_agent_name: str          # The agent that performed the task (e.g., "ExecutorAgent")
     outputs: dict[str, Any] = field(default_factory=dict)
     # `content` (from Observation base class) will be a summary string of the result.
-    observation: str = ObservationType.DELEGATE # Using existing ObservationType.DELEGATE for now.
+    observation: str = ObservationType.INTER_AGENT_DELEGATE_RESULT # Using existing ObservationType.DELEGATE for now.
                                                 # Class type is the main differentiator.
                                                 # A unique ObsType like 'INTER_AGENT_DELEGATE_RESULT' can be added later.
 
