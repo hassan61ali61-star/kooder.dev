@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import ArrowSendIcon from "#/icons/arrow-send.svg?react";
 import { I18nKey } from "#/i18n/declaration";
 import React from "react";
+import { cn } from "#/utils/utils";
 
 interface SubmitButtonProps {
   isDisabled?: boolean;
@@ -21,11 +22,16 @@ export function SubmitButton({
       disabled={isDisabled}
       onClick={onClick}
       type="submit"
-      className="border border-white rounded-lg w-6 h-6 hover:bg-neutral-500 focus:bg-neutral-500 flex items-center justify-center"
+      className={cn(
+        "inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+        "bg-gray-900 text-background hover:bg-gray-700",
+        "h-7 w-7",
+        buttonAttributes?.className
+      )}
       data-chat-send-button="true"
       {...buttonAttributes}
     >
-      <ArrowSendIcon />
+      <ArrowSendIcon className="h-4 w-4" />
     </button>
   );
 }

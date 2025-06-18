@@ -13,11 +13,11 @@ export function LoadingSpinner({ size }: LoadingSpinnerProps) {
     <div data-testid="loading-spinner" className={cn("relative", sizeStyle)}>
       <div
         className={cn(
-          "rounded-full border-4 border-[#525252] absolute",
+          "rounded-full border-4 border-secondary absolute",
           sizeStyle,
         )}
       />
-      <LoadingSpinnerOuter className={cn("absolute animate-spin", sizeStyle)} />
+      <LoadingSpinnerOuter className={cn("absolute animate-spin text-foreground", sizeStyle)} />
     </div>
   );
 }

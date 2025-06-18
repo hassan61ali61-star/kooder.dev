@@ -68,18 +68,20 @@ export function GitHubRepositoriesSuggestionBox({
             userRepositories={repositories}
           />
         ) : (
-          <BrandButton
-            testId="connect-to-github"
-            type="button"
-            variant="secondary"
-            className="w-full text-content border-content"
-            onClick={handleConnectToGitHub}
-            startContent={<GitHubLogo width={20} height={20} />}
-          >
-            {isLoggedIn
-              ? t(I18nKey.GITHUB$CONNECT)
-              : t(I18nKey.CONNECT_TO_GITHUB_MODAL$CONNECT)}
-          </BrandButton>
+          <div className="flex items-center h-full">
+            <BrandButton
+              testId="connect-to-github"
+              type="button"
+              variant="secondary"
+              className="w-full"
+              onClick={handleConnectToGitHub}
+              startContent={<GitHubLogo width={20} height={20} />}
+            >
+              {isLoggedIn
+                ? t(I18nKey.GITHUB$CONNECT)
+                : t(I18nKey.CONNECT_TO_GITHUB_MODAL$CONNECT)}
+            </BrandButton>
+          </div>
         )
       }
     />

@@ -10,6 +10,8 @@ import { ImageCarousel } from "../images/image-carousel";
 import { UploadImageInput } from "../images/upload-image-input";
 import { useAuth } from "#/context/auth-context"; // Import useAuth
 import { AuthPromptModal } from "#/components/features/auth/AuthPromptModal"; // Import the new modal
+import { SubmitButton } from "#/components/shared/buttons/submit-button";
+import { StopButton } from "#/components/shared/buttons/stop-button";
 
 interface InteractiveChatBoxProps {
   isDisabled?: boolean;
@@ -90,28 +92,34 @@ export function InteractiveChatBox({
         <div
           className={cn(
             "flex items-end gap-1",
-            "bg-tertiary border border-neutral-600 rounded-lg px-2",
+            "bg-background-subtle border border-border rounded-lg px-2",
             "transition-colors duration-200",
-            "hover:border-neutral-500 focus-within:border-neutral-500",
+            "focus-within:border-ring",
             effectiveDisabled && "opacity-50 cursor-not-allowed", // Visual indication when disabled
           )}
         >
           {/* Pass disabled state to UploadImageInput */}
-          <UploadImageInput
-            onUpload={handleUpload}
-            disabled={effectiveDisabled}
-          />
+          <div className="py-[10px]">
+            <UploadImageInput
+              onUpload={handleUpload}
+              disabled={effectiveDisabled}
+            />
+          </div>
           <ChatInput
             disabled={effectiveDisabled} // Pass effective disabled state
-            button={mode}
             onChange={onChange}
             onSubmit={handleSubmit} // Uses wrapped handleSubmit which checks auth
-            onStop={handleStop} // Uses direct onStop
             value={value}
             onImagePaste={handleUpload} // Checks auth via handleUpload
             className="py-[10px]"
-            buttonClassName="py-[10px]"
           />
+          <div className="py-[10px]">
+            {mode === "submit" ? (
+              <SubmitButton isDisabled={effectiveDisabled} onClick={() => handleSubmit(value || "")} />
+            ) : (
+              <StopButton isDisabled={effectiveDisabled} onClick={handleStop} />
+            )}
+          </div>
         </div>
       </div>
 

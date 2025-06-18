@@ -2094,19 +2094,19 @@
     "ja": "エージェントが一時停止中"
   },
   "LANDING$TITLE": {
-    "en": "Let's start building!",
-    "ja": "開発を始めましょう！",
-    "zh-CN": "让我们开始构建！",
-    "zh-TW": "讓我們開始建構！",
-    "ko-KR": "시작해봅시다!",
-    "fr": "Commençons à construire !",
-    "es": "¡Empecemos a construir!",
-    "de": "Lass uns anfangen zu bauen!",
-    "it": "Iniziamo a costruire!",
-    "pt": "Vamos começar a construir!",
-    "ar": "هيا نبدأ البناء!",
-    "no": "La oss begynne å bygge!",
-    "tr": "Hadi inşa etmeye başlayalım!"
+    "en": "What do you want to build?",
+    "ja": "何を作りたいですか？",
+    "zh-CN": "您想构建什么？",
+    "zh-TW": "您想構建什麼？",
+    "ko-KR": "무엇을 만들고 싶으신가요?",
+    "fr": "Que voulez-vous construire ?",
+    "es": "¿Qué quieres construir?",
+    "de": "Was möchten Sie bauen?",
+    "it": "Cosa vuoi costruire?",
+    "pt": "O que você quer construir?",
+    "ar": "ماذا تريد أن تبني؟",
+    "no": "Hva vil du bygge?",
+    "tr": "Ne inşa etmek istiyorsunuz?"
   },
   "LANDING$SUBTITLE": {
     "en": "OpenHands makes it easy to build and maintain software using a simple prompt.",

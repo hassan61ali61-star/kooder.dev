@@ -3,43 +3,31 @@ import TextareaAutosize from "react-textarea-autosize";
 import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
 import { cn } from "#/utils/utils";
-import { SubmitButton } from "#/components/shared/buttons/submit-button";
-import { StopButton } from "#/components/shared/buttons/stop-button";
 
 interface ChatInputProps {
   name?: string;
-  button?: "submit" | "stop";
   disabled?: boolean;
-  showButton?: boolean;
   value?: string;
   maxRows?: number;
   onSubmit: (message: string) => void;
-  onStop?: () => void;
   onChange?: (message: string) => void;
   onFocus?: () => void;
   onBlur?: () => void;
   onImagePaste?: (files: File[]) => void;
   className?: React.HTMLAttributes<HTMLDivElement>["className"];
-  buttonClassName?: React.HTMLAttributes<HTMLButtonElement>["className"];
-  buttonProps?: React.HTMLAttributes<HTMLButtonElement>;
 }
 
 export function ChatInput({
   name,
-  button = "submit",
   disabled,
-  showButton = true,
   value,
   maxRows = 4,
   onSubmit,
-  onStop,
   onChange,
   onFocus,
   onBlur,
   onImagePaste,
   className,
-  buttonClassName,
-  buttonProps,
 }: ChatInputProps) {
   const { t } = useTranslation();
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
@@ -85,17 +73,6 @@ export function ChatInput({
     }
   };
 
-  const handleSubmitMessage = () => {
-    const message = value || textareaRef.current?.value || "";
-    if (message.trim()) {
-      onSubmit(message);
-      onChange?.("");
-      if (textareaRef.current) {
-        textareaRef.current.value = "";
-      }
-    }
-  };
-
   const handleKeyPress = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (
       event.key === "Enter" &&
@@ -104,7 +81,7 @@ export function ChatInput({
       !event.nativeEvent.isComposing
     ) {
       event.preventDefault();
-      handleSubmitMessage();
+      onSubmit(value || "");
     }
   };
 
@@ -134,28 +111,14 @@ export function ChatInput({
         maxRows={maxRows}
         data-dragging-over={isDraggingOver}
         className={cn(
-          "grow text-sm self-center placeholder:text-neutral-400 text-white resize-none outline-none ring-0",
+          "w-full flex-1 bg-transparent p-3 text-base outline-none ring-0 placeholder:text-muted-foreground",
           "transition-all duration-200 ease-in-out",
           isDraggingOver
-            ? "bg-neutral-600/50 rounded-lg px-2"
+            ? "bg-accent rounded-lg"
             : "bg-transparent",
           className,
         )}
       />
-      {showButton && (
-        <div className={buttonClassName}>
-          {button === "submit" && (
-            <SubmitButton
-              isDisabled={disabled}
-              onClick={handleSubmitMessage}
-              buttonAttributes={buttonProps}
-            />
-          )}
-          {button === "stop" && (
-            <StopButton isDisabled={disabled} onClick={onStop} />
-          )}
-        </div>
-      )}
     </div>
   );
 }

@@ -38,6 +38,8 @@ class AgentState(str, Enum):
     """The agent is awaiting user confirmation.
     """
 
+    AWAITING_DELEGATE_RESPONSE = "awaiting_delegate_response"
+    
     USER_CONFIRMED = 'user_confirmed'
     """The user confirmed the agent's action.
     """
@@ -53,3 +55,4 @@ class AgentState(str, Enum):
 
 class OT_Agent(str,Enum):
     MEDIA_AGENT = 'medai_agent'
+    

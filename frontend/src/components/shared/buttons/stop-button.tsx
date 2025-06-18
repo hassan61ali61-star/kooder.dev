@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
+import { cn } from '#/utils/utils';
 
 interface StopButtonProps {
   isDisabled?: boolean;
@@ -15,9 +16,13 @@ export function StopButton({ isDisabled, onClick }: StopButtonProps) {
       disabled={isDisabled}
       onClick={onClick}
       type="button"
-      className="border border-white rounded-lg w-6 h-6 hover:bg-neutral-500 focus:bg-neutral-500 flex items-center justify-center"
+      className={cn(
+        "inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+        "border border-input bg-destructive hover:bg-destructive/90 text-destructive-foreground",
+        "h-7 w-7"
+      )}
     >
-      <div className="w-[10px] h-[10px] bg-white" />
+      <div className="w-[10px] h-[10px] bg-destructive-foreground rounded-sm" />
     </button>
   );
 }

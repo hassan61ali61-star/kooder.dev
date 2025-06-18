@@ -144,7 +144,7 @@ export default function MainAppLayout() {
   // Show loading indicator
   if (isAuthLoading || isConfigLoading) {
     return (
-      <div className="flex items-center justify-center h-screen bg-base">
+      <div className="flex items-center justify-center h-screen bg-muted">
         <LoadingSpinner size="large" />
       </div>
     );
@@ -153,22 +153,22 @@ export default function MainAppLayout() {
   return (
     <div
       data-testid="root-layout"
-      className="bg-base h-screen flex flex-col md:flex-row md:min-w-[1024px] overflow-hidden"
+      className="bg-background sm:bg-muted h-screen flex flex-col md:flex-row md:min-w-[1024px] overflow-hidden"
     >
       {isAuthenticated ? (
-        <div className="flex flex-row w-full h-full">
-          <div className="p-3 md:pr-0">
-            <Sidebar />
-          </div>
-          <div id="root-outlet" className="flex-grow h-full relative p-3 overflow-auto">
+        <div className="flex flex-row w-full h-full p-2 gap-2">
+          <Sidebar />
+          <main id="root-outlet" className="flex-1 h-full relative overflow-auto bg-background rounded-lg border border-border">
             <Outlet />
-          </div>
+          </main>
         </div>
       ) : (
         <div className="flex flex-col w-full h-full">
           <Header />
-          <div id="root-outlet" className="flex-grow relative overflow-auto p-3">
-            <Outlet />
+          <div className="p-2 pt-0 flex-grow h-full overflow-hidden">
+            <main id="root-outlet" className="h-full relative overflow-auto bg-background rounded-lg border border-border">
+              <Outlet />
+            </main>
           </div>
         </div>
       )}

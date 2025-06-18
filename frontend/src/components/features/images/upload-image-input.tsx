@@ -39,7 +39,6 @@ export function UploadImageInput({
     // Apply disabled styles to the label
     <label
       className={cn(
-        "py-[10px]", // Keep existing padding
         disabled
           ? "cursor-not-allowed opacity-50" // Styles for disabled state
           : "cursor-pointer hover:opacity-80", // Styles for enabled state

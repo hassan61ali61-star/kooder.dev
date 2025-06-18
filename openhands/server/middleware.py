@@ -61,30 +61,6 @@ async def _get_supabase() -> AsyncClient:
     return client
 
 
-# ---------------------------------------------------------------------------
-#  CORS middleware
-# ---------------------------------------------------------------------------
-class LocalhostCORSMiddleware(CORSMiddleware):
-    """Allows localhost/127.0.0.1 origins."""
-
-    def __init__(self, app: ASGIApp, **kwargs) -> None:
-        origins = kwargs.pop("allow_origins", [])
-        super().__init__(app, allow_origins=origins, **kwargs)
-        self._allow_origins = origins
-
-    def is_allowed_origin(self, origin: str) -> bool:
-        if origin:
-            try:
-                parsed = urlparse(origin)
-                hostname = parsed.hostname or ""
-                if hostname in ["localhost", "127.0.0.1"]:
-                    # logger.debug(f"LocalhostCORSMiddleware: Allowing localhost origin: {origin}")
-                    return True
-            except ValueError:
-                # logger.debug(f"LocalhostCORSMiddleware: Ignoring invalid origin format: {origin}")
-                pass
-        return super().is_allowed_origin(origin)
-
 
 # ---------------------------------------------------------------------------
 #  Cache‑control middleware

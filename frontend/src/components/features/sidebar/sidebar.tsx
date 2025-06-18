@@ -90,7 +90,7 @@ export function Sidebar() {
 
   return (
     <>
-      <aside className="h-full w-[68px] px-1 flex flex-col gap-1 bg-base-secondary rounded-lg">
+      <aside className="h-full w-[68px] flex flex-col gap-1 bg-background rounded-lg border border-border">
         {" "}
         {/* Ensure fixed width and full height */}
         <nav className="flex flex-col items-center justify-between h-full py-4">
@@ -110,7 +110,7 @@ export function Sidebar() {
               <FaListUl
                 size={22}
                 className={cn(
-                  conversationPanelIsOpen ? "text-white" : "text-[#9099AC]",
+                  conversationPanelIsOpen ? "text-white" : "text-muted-foreground",
                   "hover:text-white transition-colors",
                 )}
               />
@@ -121,7 +121,7 @@ export function Sidebar() {
               to="/settings"
               className={({ isActive }) =>
                 cn(
-                  isActive ? "text-white" : "text-[#9099AC]",
+                  isActive ? "text-white" : "text-muted-foreground",
                   "hover:text-white transition-colors",
                 )
               }

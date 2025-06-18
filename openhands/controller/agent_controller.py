@@ -140,7 +140,8 @@ class AgentController:
 
         self.event_stream = event_stream # This controller's dedicated event stream
         self.other_agent_streams = other_agent_streams if other_agent_streams is not None else {} # For sending tasks to other agents
-
+        self._waiting_on_delegate = False        # ← new flag
+        
         # An AgentController only subscribes to its OWN event stream.
         # The is_delegate flag is for the *original* delegation mechanism where a sub-delegate
         # doesn't re-subscribe because its events are part of the parent's stream.
@@ -364,7 +365,7 @@ class AgentController:
             target_agent_name = action.target_agent_name
             task_input_for_target = action.task_input or {} # Ensure it's a dict
             self.log('info', f"Attempting to delegate task to existing agent: {target_agent_name} with input: {task_input_for_target}")
-
+            self._waiting_on_delegate = True
             target_stream = self.other_agent_streams.get(target_agent_name)
             if target_stream:
                 # Construct a message for the target agent
@@ -484,6 +485,7 @@ class AgentController:
                 # The observation is already in history via _on_event.
                 # The Planner agent will see this in its next step.
                 # Ensure Planner is in a state to process this.
+                self._waiting_on_delegate = False
                 if self.get_agent_state() != AgentState.RUNNING:
                     await self.set_agent_state_to(AgentState.RUNNING) 
             # else: This observation is for some other delegator, this controller instance ignores it.
@@ -553,6 +555,9 @@ class AgentController:
         elif action.source == EventSource.AGENT:
             # If it was a delegated task, we already handled it.
             # Now handle regular agent-to-self messages that are NOT delegated tasks.
+            if self._waiting_on_delegate and action.wait_for_response:
+                action.wait_for_response = False    # ← neutralise the flag
+            
             if not is_delegated_task:
                 recall_action = RecallAction(query=action.content, recall_type=RecallType.KNOWLEDGE)
                 self._pending_action = recall_action
@@ -730,7 +735,8 @@ class AgentController:
         logger.info(f"Controller {self.id} ({self.agent.name}) processed sub-delegate completion. Parent can resume.")
 
     async def _step(self) -> None:
-        if self.get_agent_state() != AgentState.RUNNING: return
+        if self.get_agent_state() != AgentState.RUNNING or self._waiting_on_delegate: return
+        
         if self._pending_action: return
 
         self.log('info', f'LEVEL {self.state.delegate_level} LOCAL_STEP {self.state.local_iteration} GLOBAL_STEP {self.state.iteration}', extra={'msg_type': 'STEP'})

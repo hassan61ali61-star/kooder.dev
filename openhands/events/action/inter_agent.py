@@ -16,8 +16,7 @@ class DelegateToExistingAgentAction(Action):
                                        # The class type itself will be the primary differentiator in handlers.
                                        # A unique ActionType like 'DELEGATE_TO_EXISTING_AGENT' can be added later
                                        # if finer-grained type filtering is needed system-wide.
-    runnable: ClassVar[bool] = True
-    
+                                           
     @property
     def message(self) -> str:
         task_summary = self.task_input.get('task', self.task_input.get('command', 'details undisclosed'))

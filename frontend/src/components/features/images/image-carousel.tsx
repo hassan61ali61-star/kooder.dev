@@ -34,15 +34,15 @@ export function ImageCarousel({
     const scrollContainer = event.currentTarget;
     setIsAtStart(scrollContainer.scrollLeft === 0);
     setIsAtEnd(
-      scrollContainer.scrollLeft + scrollContainer.clientWidth ===
-        scrollContainer.scrollWidth,
+      scrollContainer.scrollLeft + scrollContainer.clientWidth >=
+        scrollContainer.scrollWidth - 1 // buffer for precision issues
     );
   };
 
   return (
     <div data-testid="image-carousel" className="relative">
       {isScrollable && (
-        <div className="absolute right-full transform top-1/2 -translate-y-1/2">
+        <div className="absolute right-full transform top-1/2 -translate-y-1/2 text-muted-foreground">
           <ChevronLeft active={!isAtStart} />
         </div>
       )}
@@ -65,7 +65,7 @@ export function ImageCarousel({
         ))}
       </div>
       {isScrollable && (
-        <div className="absolute left-full transform top-1/2 -translate-y-1/2">
+        <div className="absolute left-full transform top-1/2 -translate-y-1/2 text-muted-foreground">
           <ChevronRight active={!isAtEnd} />
         </div>
       )}

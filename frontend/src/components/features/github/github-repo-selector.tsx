@@ -64,8 +64,8 @@ export function GitHubRepositorySelector({
       selectedKey={selectedKey}
       inputProps={{
         classNames: {
-          inputWrapper:
-            "text-sm w-full rounded-[4px] px-3 py-[10px] bg-[#525252] text-[#A3A3A3]",
+          inputWrapper: "bg-secondary border-0 h-10 text-sm",
+          input: "text-foreground placeholder:text-muted-foreground",
         },
       }}
       onSelectionChange={(id) => handleRepoSelection(id?.toString() ?? null)}
@@ -99,7 +99,7 @@ export function GitHubRepositorySelector({
             <AutocompleteItem
               data-testid="github-repo-item"
               key={repo.id}
-              className="data-[selected=true]:bg-default-100"
+              className="data-[selected=true]:bg-accent"
               textValue={repo.full_name}
             >
               {repo.full_name}
@@ -113,11 +113,11 @@ export function GitHubRepositorySelector({
             <AutocompleteItem
               data-testid="github-repo-item"
               key={repo.id}
-              className="data-[selected=true]:bg-default-100"
+              className="data-[selected=true]:bg-accent"
               textValue={repo.full_name}
             >
               {repo.full_name}
-              <span className="ml-1 text-gray-400">
+              <span className="ml-1 text-muted-foreground">
                 ({repo.stargazers_count || 0}⭐)
               </span>
             </AutocompleteItem>
