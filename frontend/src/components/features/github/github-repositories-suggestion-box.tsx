@@ -1,9 +1,3 @@
-/* FILE STATUS: COMPLETE
- * Path: frontend/src/components/features/github/github-repositories-suggestion-box.tsx
- * Action: UPDATE
- * Changes: [Updated user prop type to accept Supabase User][Removed gitHubAuthUrl prop][Added navigation to login page]
- */
-
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { User } from "@supabase/supabase-js";
@@ -33,7 +27,6 @@ export function GitHubRepositoriesSuggestionBox({
   const [searchQuery, setSearchQuery] = React.useState<string>("");
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
 
-  // TODO: Use `useQueries` to fetch all repositories in parallel
   const { data: appRepositories } = useAppRepositories();
   const { data: userRepositories } = useUserRepositories();
   const { data: searchedRepos } = useSearchRepositories(
@@ -46,11 +39,9 @@ export function GitHubRepositoriesSuggestionBox({
     [];
 
   const handleConnectToGitHub = () => {
-    // Navigate to login page instead of using GitHub auth URL
     navigate("/login");
   };
 
-  // Check if user is authenticated with a GitHub connection
   const isLoggedIn = !!user;
   const hasGitHubConnection =
     !!user?.app_metadata?.providers?.github ||
@@ -68,12 +59,12 @@ export function GitHubRepositoriesSuggestionBox({
             userRepositories={repositories}
           />
         ) : (
-          <div className="flex items-center h-full">
+          <div className="flex items-center">
             <BrandButton
               testId="connect-to-github"
               type="button"
               variant="secondary"
-              className="w-full"
+              className="w-full h-8"
               onClick={handleConnectToGitHub}
               startContent={<GitHubLogo width={20} height={20} />}
             >

@@ -18,7 +18,7 @@ interface GitHubRepositorySelectorProps {
   userRepositories: GitHubRepository[];
   publicRepositories: GitHubRepository[];
 }
-
+ 
 export function GitHubRepositorySelector({
   onInputChange,
   onSelect,
@@ -60,12 +60,13 @@ export function GitHubRepositorySelector({
       name="repo"
       aria-label="GitHub Repository"
       placeholder={t(I18nKey.LANDING$SELECT_REPO)}
+      className="max-w-md" // Add this to limit width
       isVirtualized={false}
       selectedKey={selectedKey}
       inputProps={{
         classNames: {
-          inputWrapper: "bg-secondary border-0 h-10 text-sm",
-          input: "text-foreground placeholder:text-muted-foreground",
+          inputWrapper: "bg-secondary border-0 !h-8 text-sm rounded-full min-h-0 max-w-md",
+          input: "text-foreground placeholder:text-muted-foreground h-full",
         },
       }}
       onSelectionChange={(id) => handleRepoSelection(id?.toString() ?? null)}

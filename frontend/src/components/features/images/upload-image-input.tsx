@@ -12,12 +12,14 @@ interface UploadImageInputProps {
   onUpload: (files: File[]) => void;
   label?: React.ReactNode;
   disabled?: boolean; // Add the disabled prop
+  className?: string; // Add the className prop
 }
 
 export function UploadImageInput({
   onUpload,
   label,
   disabled,
+  className,
 }: UploadImageInputProps) {
   const handleUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     // Prevent upload if disabled
@@ -43,6 +45,7 @@ export function UploadImageInput({
           ? "cursor-not-allowed opacity-50" // Styles for disabled state
           : "cursor-pointer hover:opacity-80", // Styles for enabled state
         "transition-opacity",
+        className, // Apply the passed className
       )}
       // Prevent click event if disabled (though input[disabled] should handle it)
       onClick={disabled ? (e) => e.preventDefault() : undefined}
