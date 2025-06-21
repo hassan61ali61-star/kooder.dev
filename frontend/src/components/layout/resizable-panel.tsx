@@ -1,22 +1,9 @@
-import React, { CSSProperties, JSX, useEffect, useRef, useState } from "react";
-import {
-  VscChevronDown,
-  VscChevronLeft,
-  VscChevronRight,
-  VscChevronUp,
-} from "react-icons/vsc";
+import React, { CSSProperties, JSX, useEffect, useRef, useState } from 'react';
 import { twMerge } from "tailwind-merge";
-import { IconButton } from "../shared/buttons/icon-button";
 
 export enum Orientation {
   HORIZONTAL = "horizontal",
   VERTICAL = "vertical",
-}
-
-enum Collapse {
-  COLLAPSED = "collapsed",
-  SPLIT = "split",
-  FILLED = "filled",
 }
 
 type ResizablePanelProps = {
@@ -41,21 +28,19 @@ export function ResizablePanel({
   const [firstSize, setFirstSize] = useState<number>(initialSize);
   const [dividerPosition, setDividerPosition] = useState<number | null>(null);
   const firstRef = useRef<HTMLDivElement>(null);
-  const secondRef = useRef<HTMLDivElement>(null);
-  const [collapse, setCollapse] = useState<Collapse>(Collapse.SPLIT);
   const isHorizontal = orientation === Orientation.HORIZONTAL;
 
   useEffect(() => {
     if (dividerPosition == null || !firstRef.current) {
       return undefined;
     }
-    const getFirstSizeFromEvent = (e: MouseEvent) => {
+    const getNewSize = (e: MouseEvent) => {
       const position = isHorizontal ? e.clientX : e.clientY;
       return firstSize + position - dividerPosition;
     };
     const onMouseMove = (e: MouseEvent) => {
       e.preventDefault();
-      const newFirstSize = `${getFirstSizeFromEvent(e)}px`;
+      const newFirstSize = `${getNewSize(e)}px`;
       const { current } = firstRef;
       if (current) {
         if (isHorizontal) {
@@ -69,13 +54,7 @@ export function ResizablePanel({
     };
     const onMouseUp = (e: MouseEvent) => {
       e.preventDefault();
-      if (firstRef.current) {
-        firstRef.current.style.transition = "";
-      }
-      if (secondRef.current) {
-        secondRef.current.style.transition = "";
-      }
-      setFirstSize(getFirstSizeFromEvent(e));
+      setFirstSize(getNewSize(e));
       setDividerPosition(null);
       document.removeEventListener("mousemove", onMouseMove);
       document.removeEventListener("mouseup", onMouseUp);
@@ -90,99 +69,43 @@ export function ResizablePanel({
 
   const onMouseDown = (e: React.MouseEvent) => {
     e.preventDefault();
-    if (firstRef.current) {
-      firstRef.current.style.transition = "none";
-    }
-    if (secondRef.current) {
-      secondRef.current.style.transition = "none";
-    }
     const position = isHorizontal ? e.clientX : e.clientY;
     setDividerPosition(position);
   };
 
   const getStyleForFirst = () => {
-    const style: CSSProperties = { overflow: "hidden" };
-    if (collapse === Collapse.COLLAPSED) {
-      style.opacity = 0;
-      style.width = 0;
-      style.minWidth = 0;
-      style.height = 0;
-      style.minHeight = 0;
-    } else if (collapse === Collapse.SPLIT) {
-      const firstSizePx = `${firstSize}px`;
-      if (isHorizontal) {
-        style.width = firstSizePx;
-        style.minWidth = firstSizePx;
-      } else {
-        style.height = firstSizePx;
-        style.minHeight = firstSizePx;
-      }
+    const style: CSSProperties = { overflow: "hidden", flexShrink: 0 };
+    const size = `${firstSize}px`;
+    if (isHorizontal) {
+      style.width = size;
+      style.minWidth = size;
     } else {
-      style.flexGrow = 1;
+      style.height = size;
+      style.minHeight = size;
     }
     return style;
-  };
-
-  const getStyleForSecond = () => {
-    const style: CSSProperties = { overflow: "hidden" };
-    if (collapse === Collapse.FILLED) {
-      style.opacity = 0;
-      style.width = 0;
-      style.minWidth = 0;
-      style.height = 0;
-      style.minHeight = 0;
-    } else if (collapse === Collapse.SPLIT) {
-      style.flexGrow = 1;
-    } else {
-      style.flexGrow = 1;
-    }
-    return style;
-  };
-
-  const onCollapse = () => {
-    if (collapse === Collapse.SPLIT) {
-      setCollapse(Collapse.COLLAPSED);
-    } else {
-      setCollapse(Collapse.SPLIT);
-    }
-  };
-
-  const onExpand = () => {
-    if (collapse === Collapse.SPLIT) {
-      setCollapse(Collapse.FILLED);
-    } else {
-      setCollapse(Collapse.SPLIT);
-    }
   };
 
   return (
-    <div className={twMerge("flex", !isHorizontal && "flex-col", className)}>
+    <div className={twMerge("flex h-full w-full", !isHorizontal && "flex-col", className)}>
       <div
         ref={firstRef}
-        className={twMerge(firstClassName, "transition-all ease-soft-spring")}
+        className={twMerge("h-full overflow-hidden", firstClassName)}
         style={getStyleForFirst()}
       >
         {firstChild}
       </div>
-      <div
-        className={`${isHorizontal ? "cursor-ew-resize w-3 flex-col" : "cursor-ns-resize h-3 flex-row"} shrink-0 flex justify-center items-center`}
-        onMouseDown={collapse === Collapse.SPLIT ? onMouseDown : undefined}
-      >
-        <IconButton
-          icon={isHorizontal ? <VscChevronLeft /> : <VscChevronUp />}
-          ariaLabel="Collapse"
-          onClick={onCollapse}
-        />
-        <IconButton
-          icon={isHorizontal ? <VscChevronRight /> : <VscChevronDown />}
-          ariaLabel="Expand"
-          onClick={onExpand}
+      <div className="flex items-center justify-center w-2 shrink-0">
+        <div
+          className={twMerge(
+            isHorizontal ? "cursor-ew-resize w-1 h-full" : "cursor-ns-resize h-1 w-full",
+            "bg-transparent hover:bg-border/50 transition-colors",
+          )}
+          onMouseDown={onMouseDown}
         />
       </div>
       <div
-        ref={secondRef}
-        className={twMerge(secondClassName, "transition-all ease-soft-spring")}
-        style={getStyleForSecond()}
+        className={twMerge("flex-1 h-full overflow-hidden", secondClassName)}
       >
         {secondChild}
       </div>

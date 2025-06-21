@@ -24,7 +24,7 @@ function Home() {
   return (
     <div
       data-testid="home-screen"
-      className="flex flex-col items-center justify-between h-full px-4"
+      className="flex flex-col items-center justify-between h-full px-4 bg-background"
     >
       {/* Main content area */}
       <div className="flex-grow flex flex-col items-center justify-center w-full">

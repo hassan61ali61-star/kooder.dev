@@ -23,7 +23,7 @@ export function Container({
   return (
     <div
       className={clsx(
-        "bg-base-secondary border border-neutral-600 rounded-xl flex flex-col",
+        "bg-background border border-border rounded-xl flex flex-col",
         className,
       )}
     >
@@ -35,7 +35,7 @@ export function Container({
         </div>
       )}
       {!labels && label && (
-        <div className="px-2 h-[36px] border-b border-neutral-600 text-xs flex items-center">
+        <div className="px-2 h-[36px] border-b border-border text-xs flex items-center">
           {label}
         </div>
       )}

@@ -150,15 +150,24 @@ export default function MainAppLayout() {
     );
   }
 
+  // Check if current route needs styling (only home page should have styling)
+  const needsStyling = pathname === "/";
+  const isAppRoute = pathname.startsWith("/app");
+
   return (
     <div
       data-testid="root-layout"
-      className="bg-background sm:bg-muted h-screen flex flex-col md:flex-row md:min-w-[1024px] overflow-hidden"
+      className={`${isAppRoute ? "bg-black" : "bg-background sm:bg-muted"} h-screen flex flex-col md:flex-row md:min-w-[1024px] overflow-hidden`}
     >
       {isAuthenticated ? (
         <div className="flex flex-row w-full h-full p-2 gap-2">
           <Sidebar />
-          <main id="root-outlet" className="flex-1 h-full relative overflow-auto bg-background rounded-lg border border-border">
+          <main 
+            id="root-outlet" 
+            className={`flex-1 h-full relative overflow-auto ${
+              needsStyling ? "bg-background rounded-lg border border-border" : ""
+            }`}
+          >
             <Outlet />
           </main>
         </div>

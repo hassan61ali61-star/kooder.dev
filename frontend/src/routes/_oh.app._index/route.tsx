@@ -79,7 +79,7 @@ function FileViewer() {
       <FileExplorer isOpen={fileExplorerIsOpen} onToggle={toggleFileExplorer} />
       <div className="w-full h-full flex flex-col">
         {selectedPath && files[selectedPath] && (
-          <div className="h-full w-full overflow-auto">
+          <div className="h-full w-full overflow-auto bg-background">
             <SyntaxHighlighter
               language={getLanguageFromPath(selectedPath)}
               style={vscDarkPlus}
@@ -87,7 +87,7 @@ function FileViewer() {
                 margin: 0,
                 padding: "10px",
                 height: "100%",
-                background: "#171717",
+                background: "transparent",
                 fontSize: "0.875rem",
                 borderRadius: 0,
               }}

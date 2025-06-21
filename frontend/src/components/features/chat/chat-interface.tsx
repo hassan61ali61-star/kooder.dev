@@ -116,7 +116,7 @@ export function ChatInterface() {
     curAgentState === AgentState.FINISHED;
 
   return (
-    <div className="h-full flex flex-col justify-between">
+    <div className="h-full flex flex-col justify-between bg-background rounded-xl border border-border overflow-hidden">
       {messages.length === 0 && (
         <ChatSuggestions onSuggestionsClick={setMessageToSend} />
       )}
