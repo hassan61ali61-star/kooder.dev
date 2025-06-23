@@ -14,6 +14,7 @@ from openhands.events.action import (
     AgentOneTask,
 )
 from openhands.events.action.message import MessageAction
+from openhands.events.action.plan import PlanAction
 from openhands.events.event import EventSource
 from openhands.llm.llm import LLM
 from openhands.memory.condenser import Condenser
@@ -86,7 +87,9 @@ class KooderAgent(Agent):
         """
         # Continue with pending actions if any
         if self.pending_actions:
-            return self.pending_actions.popleft()
+            action_to_return = self.pending_actions.popleft()
+            logger.info(f"🔍plan_debugging: Returning pending action: {type(action_to_return).__name__}. Remaining pending: {len(self.pending_actions)}")
+            return action_to_return
 
         # if we're done, go back
         latest_user_message = state.get_last_user_message()
@@ -102,6 +105,7 @@ class KooderAgent(Agent):
         while micro_agent_count < max_micro_agent_calls:
             # prepare what we want to send to the LLM
             messages = self._get_messages(current_state)
+            logger.info(f"🔍plan_debugging: KooderAgent.step about to call LLM. Number of messages: {len(messages)}. Last message: {messages[-1] if messages else 'None'}")
             
             # If we have a result from a microagent, append it to messages
             if micro_agent_result:
@@ -122,7 +126,24 @@ class KooderAgent(Agent):
             
             response = self.llm.completion(**params)
             actions = kooder_function_calling.response_to_actions(response)
-            
+            logger.info(f"🔍plan_debugging: LLM response parsed into {len(actions)} actions: {[type(a).__name__ for a in actions]}")
+
+            # If the LLM returns a plan, we only take the FIRST plan and stop processing further actions from this response.
+            # This is a safeguard against the LLM returning multiple plans and causing a loop.
+            plan_actions = [action for action in actions if isinstance(action, PlanAction)]
+            if plan_actions:
+                if len(plan_actions) > 1:
+                    logger.warning(f"🔍plan_debugging: LLM returned {len(plan_actions)} plans. Using the first and discarding the rest.")
+                
+                # We only queue the first plan action
+                first_plan = plan_actions[0]
+                logger.info(f"🔍plan_debugging: Appending to pending_actions: {type(first_plan).__name__}")
+                self.pending_actions.append(first_plan)
+                
+                # Since we have a plan, we break out of the micro-agent loop.
+                # The plan will be returned in the next call to step().
+                break
+
             # Check if there's an AgentOneTask action
             agent_one_task = None
             for action in actions:
@@ -130,6 +151,7 @@ class KooderAgent(Agent):
                     agent_one_task = action
                     break
                 else:
+                    logger.info(f"🔍plan_debugging: Appending to pending_actions: {type(action).__name__}")
                     self.pending_actions.append(action)
             
             # If no AgentOneTask found, exit the loop

@@ -3,6 +3,7 @@ I want to adjust the worspce design or you can call it redesign it, I need to im
 Instructions:-
 I don't want you to add a new commponents but to redsign the exist similar to the v0 design, I mean if there is a component in my app don't remove it but just redesign it with v0 colors, etc.
 
+Note, I gave you two picture the first for my website and the secon for v0
 v0 html:-
 '''
 <div class="material-medium sticky top-0 h-full min-w-[420px] text-sm z-10" id="block-panel-right" data-panel="" data-panel-group-id="block-panel-group" data-panel-id="block-panel-right" data-panel-size="59.4" style="flex: 59.4 1 0px; overflow: clip;"><div class="border-alpha-200 absolute inset-y-0 h-full w-full right-0 border-l border-none !flex" style="will-change: auto; opacity: 1; width: 100%; transform: none; display: block;"><div class="flex-1 overflow-hidden"><div class="bg-background [&amp;_.loader-fade-top]:to-background [&amp;_.loader-fade-bot]:to-background [&amp;_.loader-fade-top]:via-background/90 flex size-full flex-col items-stretch" data-testid="desktop-block-panel"><div class="@container/block-header flex h-12 w-full shrink-0 items-center justify-between gap-2 px-2"><div class="flex min-w-0 flex-1 flex-row items-center gap-1.5"><div class="min-w-0 flex-1"><div class="@container/tabs flex-1"><div class="@[11rem]/tabs:hidden flex items-center gap-2"><div class="relative flex w-fit min-w-0 flex-1 items-center gap-2 overflow-x-auto"><button class="font-regular group h-7 max-w-56 select-none whitespace-nowrap rounded-md px-2 text-sm font-medium transition-all hover:bg-alpha-200 bg-transparent text-gray-500" data-testid="tab-file-button" data-active-tab="false" data-state="closed"><div class="truncate"><div class="flex items-center gap-2"><svg class="group-disabled:hidden" data-testid="geist-icon" height="16" stroke-linejoin="round" viewBox="0 0 16 16" width="16" style="color: currentcolor;"><path fill-rule="evenodd" clip-rule="evenodd" d="M1.5 2.5H14.5V12.5C14.5 13.0523 14.0523 13.5 13.5 13.5H2.5C1.94772 13.5 1.5 13.0523 1.5 12.5V2.5ZM0 1H1.5H14.5H16V2.5V12.5C16 13.8807 14.8807 15 13.5 15H2.5C1.11929 15 0 13.8807 0 12.5V2.5V1ZM3.75 5.5C4.16421 5.5 4.5 5.16421 4.5 4.75C4.5 4.33579 4.16421 4 3.75 4C3.33579 4 3 4.33579 3 4.75C3 5.16421 3.33579 5.5 3.75 5.5ZM7 4.75C7 5.16421 6.66421 5.5 6.25 5.5C5.83579 5.5 5.5 5.16421 5.5 4.75C5.5 4.33579 5.83579 4 6.25 4C6.66421 4 7 4.33579 7 4.75ZM8.75 5.5C9.16421 5.5 9.5 5.16421 9.5 4.75C9.5 4.33579 9.16421 4 8.75 4C8.33579 4 8 4.33579 8 4.75C8 5.16421 8.33579 5.5 8.75 5.5Z" fill="currentColor"></path></svg><div class="hidden group-disabled:block"><svg data-testid="geist-icon" height="16" stroke-linejoin="round" viewBox="0 0 16 16" width="16" style="color: currentcolor;"><path fill-rule="evenodd" clip-rule="evenodd" d="M0.191137 2.06228L0.751694 2.56055L14.2517 14.5605L14.8122 15.0588L15.8088 13.9377L15.2482 13.4394L13.4399 11.832L16.3183 8.48938V7.51059L13.1149 3.79053C10.6442 0.921301 6.36413 0.684726 3.59378 3.07992L1.74824 1.43943L1.18768 0.941162L0.191137 2.06228ZM14.7602 7.99998L12.3187 10.8354L10.6699 9.36978C11.249 8.24171 11.0661 6.82347 10.1213 5.87865C9.08954 4.8469 7.49326 4.72376 6.32676 5.50923L4.72751 4.08767C6.88288 2.36327 10.1023 2.59076 11.9783 4.76931L14.7602 7.99998ZM7.52702 6.57613L9.46929 8.30259C9.56713 7.82531 9.43091 7.30959 9.06063 6.93931C8.64578 6.52446 8.0484 6.4034 7.52702 6.57613ZM-0.318359 7.51059L1.40386 5.5106L2.54051 6.48938L1.23971 7.99998L4.02168 11.2307C5.52853 12.9805 7.90301 13.4734 9.89972 12.7017L10.4405 14.1008C7.88008 15.0904 4.82516 14.4625 2.88503 12.2094L-0.318359 8.48938V7.51059Z" fill="currentColor"></path></svg></div></div></div></button><button class="font-regular group h-7 max-w-56 select-none whitespace-nowrap rounded-md px-2 text-sm font-medium transition-all bg-alpha-200 text-gray-900" data-testid="tab-file-button" data-active-tab="true" data-state="closed"><div class="truncate"><div class="flex items-center gap-2"><svg data-testid="geist-icon" height="16" stroke-linejoin="round" viewBox="0 0 16 16" width="16" style="color: currentcolor;"><path fill-rule="evenodd" clip-rule="evenodd" d="M7.22763 14.1819L10.2276 2.18193L10.4095 1.45432L8.95432 1.09052L8.77242 1.81812L5.77242 13.8181L5.59051 14.5457L7.04573 14.9095L7.22763 14.1819ZM3.75002 12.0607L3.21969 11.5304L0.39647 8.70713C0.00594559 8.31661 0.00594559 7.68344 0.39647 7.29292L3.21969 4.46969L3.75002 3.93936L4.81068 5.00002L4.28035 5.53035L1.81068 8.00003L4.28035 10.4697L4.81068 11L3.75002 12.0607ZM12.25 12.0607L12.7804 11.5304L15.6036 8.70713C15.9941 8.31661 15.9941 7.68344 15.6036 7.29292L12.7804 4.46969L12.25 3.93936L11.1894 5.00002L11.7197 5.53035L14.1894 8.00003L11.7197 10.4697L11.1894 11L12.25 12.0607Z" fill="currentColor"></path></svg></div></div></button></div></div><div class="@[11rem]/tabs:flex hidden items-center gap-2"><div class="relative flex w-fit min-w-0 flex-1 items-center gap-2 overflow-x-auto"><button class="font-regular group h-7 max-w-56 select-none whitespace-nowrap rounded-md px-2 text-sm font-medium transition-all hover:bg-alpha-200 bg-transparent text-gray-500" data-testid="tab-file-button" data-active-tab="false"><div class="truncate"><div class="flex items-center gap-2"><span>Preview</span></div></div></button><button class="font-regular group h-7 max-w-56 select-none whitespace-nowrap rounded-md px-2 text-sm font-medium transition-all bg-alpha-200 text-gray-900" data-testid="tab-file-button" data-active-tab="true"><div class="truncate"><div class="flex items-center gap-2"><span>Code</span></div></div></button></div></div></div></div></div><div class="flex w-fit items-center justify-end gap-1"><div class="flex items-center gap-1.5 [&amp;_.show-lg]:hidden [&amp;_.hide-lg]:has-[.block-history]:@[28rem]/block-header:!hidden [&amp;_.show-lg]:has-[.block-history]:@[28rem]/block-header:flex [&amp;_.show-lg]:has-[.no-block-history]:@[21rem]/block-header:flex [&amp;_.hide-lg]:has-[.no-block-history]:@[21rem]/block-header:!hidden"><div class="flex items-center gap-3"><div class="flex items-center gap-1"><button class="focus-visible:ring-offset-background inline-flex shrink-0 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap text-nowrap border font-medium outline-none ring-blue-600 transition-[background,border-color,color,transform,opacity,box-shadow] focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:ring-0 has-[:focus-visible]:ring-2 aria-disabled:cursor-not-allowed aria-disabled:ring-0 [&amp;&gt;svg]:pointer-events-none [&amp;&gt;svg]:size-4 [&amp;_svg]:shrink-0 hover:bg-alpha-200 focus-visible:bg-alpha-200 border-transparent bg-transparent text-gray-900 hover:border-transparent focus:border-transparent focus-visible:border-transparent disabled:border-transparent disabled:bg-transparent disabled:text-gray-400 aria-disabled:border-transparent aria-disabled:bg-transparent aria-disabled:text-gray-400 px-3 text-sm has-[&gt;kbd]:gap-2 has-[&gt;svg]:px-2 has-[&gt;kbd]:pr-[6px] size-7 rounded-md" id="block-more-button" type="button" aria-haspopup="menu" aria-expanded="false" data-state="closed"><svg data-testid="geist-icon" height="16" stroke-linejoin="round" viewBox="0 0 16 16" width="16" style="color: currentcolor;"><path fill-rule="evenodd" clip-rule="evenodd" d="M8.75 1V1.75V8.68934L10.7197 6.71967L11.25 6.18934L12.3107 7.25L11.7803 7.78033L8.70711 10.8536C8.31658 11.2441 7.68342 11.2441 7.29289 10.8536L4.21967 7.78033L3.68934 7.25L4.75 6.18934L5.28033 6.71967L7.25 8.68934V1.75V1H8.75ZM13.5 9.25V13.5H2.5V9.25V8.5H1V9.25V14C1 14.5523 1.44771 15 2 15H14C14.5523 15 15 14.5523 15 14V9.25V8.5H13.5V9.25Z" fill="currentColor"></path></svg></button></div><div class="no-block-history hidden"></div></div></div></div></div><div class="h-full min-h-0 w-full min-w-0"><div class="relative flex size-full min-h-0 flex-1 flex-col"><div class="relative min-h-0 w-full flex-1 grow"><div class="relative size-full min-h-0 flex-1 border-alpha-200 border-t"><div class="size-full invisible h-0 overflow-hidden"><div class="flex h-full w-full flex-col"><div class="w-full flex-1 overflow-auto"><div data-testid="fullscreen-overlay" class="h-full w-full"><div class="size-full"><div class="bg-background size-full !overflow-clip"><div class="flex h-full w-full flex-col" data-slot="browser"><div class="flex w-full shrink-0 items-center text-[13px] font-medium text-gray-500 h-9 border-alpha-200 border-b bg-muted gap-1 px-2" data-slot="block-tab-header"><button class="focus-visible:ring-offset-background inline-flex shrink-0 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap text-nowrap border font-medium outline-none ring-blue-600 transition-[background,border-color,color,transform,opacity,box-shadow] focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:ring-0 has-[:focus-visible]:ring-2 aria-disabled:cursor-not-allowed aria-disabled:ring-0 [&amp;&gt;svg]:pointer-events-none [&amp;&gt;svg]:size-4 [&amp;_svg]:shrink-0 hover:bg-alpha-200 focus-visible:bg-alpha-200 border-transparent bg-transparent hover:border-transparent focus:border-transparent focus-visible:border-transparent disabled:border-transparent disabled:bg-transparent disabled:text-gray-400 aria-disabled:border-transparent aria-disabled:bg-transparent aria-disabled:text-gray-400 px-2 text-xs has-[&gt;kbd]:gap-2 has-[&gt;svg]:px-1 has-[&gt;kbd]:pr-1 size-6 rounded-md text-gray-500" disabled=""><svg data-testid="geist-icon" height="16" stroke-linejoin="round" viewBox="0 0 16 16" width="16" style="color: currentcolor;"><path fill-rule="evenodd" clip-rule="evenodd" d="M10.5 14.0607L9.96966 13.5303L5.14644 8.7071C4.75592 8.31658 4.75592 7.68341 5.14644 7.29289L9.96966 2.46966L10.5 1.93933L11.5607 2.99999L11.0303 3.53032L6.56065 7.99999L11.0303 12.4697L11.5607 13L10.5 14.0607Z" fill="currentColor"></path></svg></button><button class="focus-visible:ring-offset-background inline-flex shrink-0 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap text-nowrap border font-medium outline-none ring-blue-600 transition-[background,border-color,color,transform,opacity,box-shadow] focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:ring-0 has-[:focus-visible]:ring-2 aria-disabled:cursor-not-allowed aria-disabled:ring-0 [&amp;&gt;svg]:pointer-events-none [&amp;&gt;svg]:size-4 [&amp;_svg]:shrink-0 hover:bg-alpha-200 focus-visible:bg-alpha-200 border-transparent bg-transparent hover:border-transparent focus:border-transparent focus-visible:border-transparent disabled:border-transparent disabled:bg-transparent disabled:text-gray-400 aria-disabled:border-transparent aria-disabled:bg-transparent aria-disabled:text-gray-400 px-2 text-xs has-[&gt;kbd]:gap-2 has-[&gt;svg]:px-1 has-[&gt;kbd]:pr-1 size-6 rounded-md text-gray-500" disabled=""><svg data-testid="geist-icon" height="16" stroke-linejoin="round" viewBox="0 0 16 16" width="16" style="color: currentcolor;"><path fill-rule="evenodd" clip-rule="evenodd" d="M5.50001 1.93933L6.03034 2.46966L10.8536 7.29288C11.2441 7.68341 11.2441 8.31657 10.8536 8.7071L6.03034 13.5303L5.50001 14.0607L4.43935 13L4.96968 12.4697L9.43935 7.99999L4.96968 3.53032L4.43935 2.99999L5.50001 1.93933Z" fill="currentColor"></path></svg></button><button class="focus-visible:ring-offset-background inline-flex shrink-0 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap text-nowrap border font-medium outline-none ring-blue-600 transition-[background,border-color,color,transform,opacity,box-shadow] focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:ring-0 has-[:focus-visible]:ring-2 aria-disabled:cursor-not-allowed aria-disabled:ring-0 [&amp;&gt;svg]:pointer-events-none [&amp;&gt;svg]:size-4 [&amp;_svg]:shrink-0 hover:bg-alpha-200 focus-visible:bg-alpha-200 border-transparent bg-transparent hover:border-transparent focus:border-transparent focus-visible:border-transparent disabled:border-transparent disabled:bg-transparent disabled:text-gray-400 aria-disabled:border-transparent aria-disabled:bg-transparent aria-disabled:text-gray-400 px-2 text-xs has-[&gt;kbd]:gap-2 has-[&gt;svg]:px-1 has-[&gt;kbd]:pr-1 size-6 rounded-md text-gray-500"><svg data-testid="geist-icon" height="16" stroke-linejoin="round" viewBox="0 0 16 16" width="16" style="color: currentcolor;"><path fill-rule="evenodd" clip-rule="evenodd" d="M8.00002 1.25C5.33749 1.25 3.02334 2.73677 1.84047 4.92183L1.48342 5.58138L2.80253 6.29548L3.15958 5.63592C4.09084 3.91566 5.90986 2.75 8.00002 2.75C10.4897 2.75 12.5941 4.40488 13.2713 6.67462H11.8243H11.0743V8.17462H11.8243H15.2489C15.6631 8.17462 15.9989 7.83883 15.9989 7.42462V4V3.25H14.4989V4V5.64468C13.4653 3.06882 10.9456 1.25 8.00002 1.25ZM1.50122 10.8555V12.5V13.25H0.0012207V12.5V9.07538C0.0012207 8.66117 0.337007 8.32538 0.751221 8.32538H4.17584H4.92584V9.82538H4.17584H2.72876C3.40596 12.0951 5.51032 13.75 8.00002 13.75C10.0799 13.75 11.8912 12.5958 12.8266 10.8895L13.1871 10.2318L14.5025 10.9529L14.142 11.6105C12.9539 13.7779 10.6494 15.25 8.00002 15.25C5.05453 15.25 2.53485 13.4313 1.50122 10.8555Z" fill="currentColor"></path></svg></button><div class="relative mx-1 flex-1"><input class="focus:border-alpha-200 h-6 w-full min-w-0 rounded-full border border-transparent bg-gray-200 px-2.5 text-gray-900 outline-none hover:bg-gray-300/50" spellcheck="false" type="text" value="/"></div><button class="focus-visible:ring-offset-background inline-flex shrink-0 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap text-nowrap border font-medium outline-none ring-blue-600 transition-[background,border-color,color,transform,opacity,box-shadow] focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:ring-0 has-[:focus-visible]:ring-2 aria-disabled:cursor-not-allowed aria-disabled:ring-0 [&amp;&gt;svg]:pointer-events-none [&amp;&gt;svg]:size-4 [&amp;_svg]:shrink-0 hover:bg-alpha-200 focus-visible:bg-alpha-200 border-transparent bg-transparent hover:border-transparent focus:border-transparent focus-visible:border-transparent disabled:border-transparent disabled:bg-transparent disabled:text-gray-400 aria-disabled:border-transparent aria-disabled:bg-transparent aria-disabled:text-gray-400 px-2 text-xs has-[&gt;kbd]:gap-2 has-[&gt;svg]:px-1 has-[&gt;kbd]:pr-1 size-6 rounded-md text-gray-500 focus:bg-transparent" data-slot="button-select" data-state="closed"><svg data-testid="geist-icon" height="16" stroke-linejoin="round" viewBox="0 0 16 16" width="16" style="color: currentcolor;"><path fill-rule="evenodd" clip-rule="evenodd" d="M5.5 2V0H7V2H5.5ZM0.96967 2.03033L2.46967 3.53033L3.53033 2.46967L2.03033 0.96967L0.96967 2.03033ZM4.24592 4.24592L4.79515 5.75631L7.79516 14.0063L8.46663 15.8529L9.19636 14.0285L10.2739 11.3346L13.4697 14.5303L14.5303 13.4697L11.3346 10.2739L14.0285 9.19636L15.8529 8.46663L14.0063 7.79516L5.75631 4.79516L4.24592 4.24592ZM11.6471 8.53337L10.1194 9.14447C9.6747 9.32235 9.32235 9.6747 9.14447 10.1194L8.53337 11.6471L6.75408 6.75408L11.6471 8.53337ZM0 7H2V5.5H0V7Z" fill="currentColor"></path></svg></button><button class="focus-visible:ring-offset-background inline-flex shrink-0 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap text-nowrap border font-medium outline-none ring-blue-600 transition-[background,border-color,color,transform,opacity,box-shadow] focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:ring-0 has-[:focus-visible]:ring-2 aria-disabled:cursor-not-allowed aria-disabled:ring-0 [&amp;&gt;svg]:pointer-events-none [&amp;&gt;svg]:size-4 [&amp;_svg]:shrink-0 hover:bg-alpha-200 focus-visible:bg-alpha-200 border-transparent bg-transparent hover:border-transparent focus:border-transparent focus-visible:border-transparent disabled:border-transparent disabled:bg-transparent disabled:text-gray-400 aria-disabled:border-transparent aria-disabled:bg-transparent aria-disabled:text-gray-400 px-2 text-xs has-[&gt;kbd]:gap-2 has-[&gt;svg]:px-1 has-[&gt;kbd]:pr-1 size-6 rounded-md text-gray-500" data-slot="button-new-tab" data-state="closed"><svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg"><g id="Icon"><path fill="currentcolor" fill-rule="evenodd" clip-rule="evenodd" d="M13.7497 10.75L13.7497 11.5L13.7497 13.2494C13.7497 14.2159 12.9662 14.9994 11.9997 14.9994L2.75 14.9994C1.7835 14.9994 1 14.2159 1 13.2494L1 4C1 3.0335 1.7835 2.25 2.75 2.25L4.49966 2.25L5.24966 2.25L5.24966 3.75L4.49966 3.75L2.75 3.75C2.61193 3.75 2.5 3.86193 2.5 4L2.5 13.2494C2.5 13.3875 2.61193 13.4994 2.75 13.4994L11.9997 13.4994C12.1377 13.4994 12.2497 13.3875 12.2497 13.2494L12.2497 11.5L12.2497 10.75L13.7497 10.75Z"></path><path fill="none" stroke="currentcolor" d="M7 8V3C7 2.44772 7.44772 2 8 2H13C13.5523 2 14 2.44772 14 3V8C14 8.55228 13.5523 9 13 9H8C7.44772 9 7 8.55228 7 8Z" stroke-width="1.5"></path></g></svg></button><button class="focus-visible:ring-offset-background inline-flex shrink-0 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap text-nowrap border font-medium outline-none ring-blue-600 transition-[background,border-color,color,transform,opacity,box-shadow] focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:ring-0 has-[:focus-visible]:ring-2 aria-disabled:cursor-not-allowed aria-disabled:ring-0 [&amp;&gt;svg]:pointer-events-none [&amp;&gt;svg]:size-4 [&amp;_svg]:shrink-0 hover:bg-alpha-200 focus-visible:bg-alpha-200 border-transparent bg-transparent hover:border-transparent focus:border-transparent focus-visible:border-transparent disabled:border-transparent disabled:bg-transparent disabled:text-gray-400 aria-disabled:border-transparent aria-disabled:bg-transparent aria-disabled:text-gray-400 px-2 text-xs has-[&gt;kbd]:gap-2 has-[&gt;svg]:px-1 has-[&gt;kbd]:pr-1 size-6 rounded-md text-gray-500" data-slot="button-fullscreen" data-testid="fullscreen-button" data-state="closed"><svg data-testid="geist-icon" height="16" stroke-linejoin="round" viewBox="0 0 16 16" width="16" style="color: currentcolor;"><path fill-rule="evenodd" clip-rule="evenodd" d="M1 5.25V6H2.5V5.25V2.5H5.25H6V1H5.25H2C1.44772 1 1 1.44772 1 2V5.25ZM5.25 14.9994H6V13.4994H5.25H2.5V10.7494V9.99939H1V10.7494V13.9994C1 14.5517 1.44772 14.9994 2 14.9994H5.25ZM15 10V10.75V14C15 14.5523 14.5523 15 14 15H10.75H10V13.5H10.75H13.5V10.75V10H15ZM10.75 1H10V2.5H10.75H13.5V5.25V6H15V5.25V2C15 1.44772 14.5523 1 14 1H10.75Z" fill="currentColor"></path></svg></button></div><div class="relative flex w-full flex-1 shrink-0 flex-col" data-slot="browser-content"><div class="flex-1 shrink-0" data-slot="browser-content"><iframe allow="fullscreen; camera; microphone; gyroscope; accelerometer; geolocation; clipboard-write; autoplay" title="v0 block" class="h-full w-full select-none sr-only invisible" data-origin="https://kzmgysa7pulcq7rvydti.lite.vusercontent.net" data-v0="true" id="v0-preview-b_8ArNj8C1n5v" loading="eager" sandbox="allow-scripts allow-same-origin allow-forms allow-downloads allow-popups-to-escape-sandbox allow-pointer-lock allow-popups allow-modals allow-orientation-lock allow-presentation" src="https://kzmgysa7pulcq7rvydti.lite.vusercontent.net/?__v0_token=eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0..arc0aqBBOi5jOmKp.72qjcX7I49ldo8faMUSBXuqQc5v7A5a97PvAnL4_nc4UivFgp3h27rgfCeEVKZQxQXUkyXOPvgEckWa_BcCqjGz5XFNh-JLeDFLMJZvu2SOZdMlO7aYHf1v_IQnYkvz9fgzrnOsbKCmVeIYYZR0j5YvHkv4CARXeLAROtF2awjXFOsJLsyga0gl7L3zlZVeA7Y76XgkBN-d3e0XacXl63l2yvCxc_pwBleriHjBg7HX3cKLFC6th7bVcH8cSFrlXqxW_5jgUqBvWHdBk0B4GuPCJztDeo1WbFSI8xjqnUaAXNnbrVAcvdVk0mBhf78nRX_oO8tgegM0-wDap0V1t-JgxGG4v_ez7swzPPYnwAAKBOJXFo37e_NYlUkVeWjUfEGVyHzi3a88rvjflcq-AgSTU95Csuoi3OY6ycR4YD8wfPHAicEmqblrLi6zOY9s7yXAw49sVLrSKVAvYV7P0GJChHLp5sVApDPt9qVo52bi3rgmGaNFn3AS_ZVHrVYsGVyoPfnkIAol5juIUpp_kuNf7HGGGvKBDn2hbVGOue7x8F01PGw1ces6-1X3F3OF4HEZbtYYJRDbY2IIVo1QTV5Ce6kQs75XbH4L3ry8au_hIjkhfjGsxTD9ktmEcI8A376A1HqDzpXCSmXhpy2RNWpWOOkORjAjAGo-BWQHiO23k4zccUn197kGA3Lz__Z5kTY-kvK2vIILJBdcFSP4KtfGghK7o-sXAivuTrY2WpVAj8KSqGqBo9-XSVxt7AbvbDaKtihDFWdYvzw8G5tl3sBAa_Z5uc_t0xLZHNrug0oFzWNQaqnT6NgGqcw_v1vLkEQJNc4Xk3trWRVp3caFXmENvXg.OwpXAdPbVFjXbwgyiFKz7g" fetchpriority="high"></iframe></div></div></div></div></div></div></div></div></div><div class="size-full block"><div class="h-screen w-screen" id="file-tree-panel-group" data-panel-group="" data-panel-group-direction="horizontal" data-panel-group-id="file-tree-panel-group" style="display: flex; flex-direction: row; height: 100%; overflow: hidden; width: 100%;"><div class="" data-panel="" data-panel-group-id="file-tree-panel-group" data-panel-id="«r39»" data-panel-size="0.0" style="flex: 0 1 0px; overflow: hidden;"></div><div class="h-full min-w-[200px]" id="file-tree-panel-right" data-panel="" data-panel-group-id="file-tree-panel-group" data-panel-id="file-tree-panel-right" data-panel-size="100.0" style="flex: 100 1 0px; overflow: hidden;"><div class="flex h-full w-full flex-col"><div class="flex w-full shrink-0 items-center pl-3 pr-2 text-[13px] font-medium text-gray-500 h-[calc(2.25rem-1px)] justify-between gap-2" data-slot="block-tab-header"><div class="flex min-w-0 items-center gap-1 overflow-x-auto"><div class="whitespace-nowrap font-medium [&amp;:nth-last-child(2)]:text-gray-900">app</div><div class="last:hidden"><svg data-testid="geist-icon" height="16" stroke-linejoin="round" viewBox="0 0 16 16" width="16" style="color: currentcolor;"><path fill-rule="evenodd" clip-rule="evenodd" d="M6.74999 3.93933L7.28032 4.46966L10.1035 7.29288C10.4941 7.68341 10.4941 8.31657 10.1035 8.7071L7.28032 11.5303L6.74999 12.0607L5.68933 11L6.21966 10.4697L8.68933 7.99999L6.21966 5.53032L5.68933 4.99999L6.74999 3.93933Z" fill="currentColor"></path></svg></div><div class="whitespace-nowrap font-medium [&amp;:nth-last-child(2)]:text-gray-900">page.tsx</div><div class="last:hidden"><svg data-testid="geist-icon" height="16" stroke-linejoin="round" viewBox="0 0 16 16" width="16" style="color: currentcolor;"><path fill-rule="evenodd" clip-rule="evenodd" d="M6.74999 3.93933L7.28032 4.46966L10.1035 7.29288C10.4941 7.68341 10.4941 8.31657 10.1035 8.7071L7.28032 11.5303L6.74999 12.0607L5.68933 11L6.21966 10.4697L8.68933 7.99999L6.21966 5.53032L5.68933 4.99999L6.74999 3.93933Z" fill="currentColor"></path></svg></div></div><div class="flex items-center gap-1"><button class="focus-visible:ring-offset-background inline-flex shrink-0 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap text-nowrap border font-medium outline-none ring-blue-600 transition-[background,border-color,color,transform,opacity,box-shadow] focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:ring-0 has-[:focus-visible]:ring-2 aria-disabled:cursor-not-allowed aria-disabled:ring-0 [&amp;&gt;svg]:pointer-events-none [&amp;&gt;svg]:size-4 [&amp;_svg]:shrink-0 hover:bg-alpha-200 focus-visible:bg-alpha-200 border-transparent bg-transparent hover:border-transparent focus:border-transparent focus-visible:border-transparent disabled:border-transparent disabled:bg-transparent disabled:text-gray-400 aria-disabled:border-transparent aria-disabled:bg-transparent aria-disabled:text-gray-400 px-2 text-xs has-[&gt;kbd]:gap-2 has-[&gt;svg]:px-1 has-[&gt;kbd]:pr-1 size-6 rounded-md text-gray-500" aria-label="Copy" data-state="closed"><span aria-hidden="true"><span class="grid [&amp;&gt;*]:[grid-area:1/1] "><span style="opacity: 1; will-change: opacity;"><svg class="copy-icon overflow-visible" fill="currentColor" height="16" viewBox="0 0 16 16" width="16" xmlns="http://www.w3.org/2000/svg"><style>.copy-icon {
@@ -2055,54 +2056,943 @@ export function Workspace({ Terminal, secrets }: WorkspaceProps) {
 }
 '''
 
-### :-
+### frontend\src\components\features\terminal\terminal-status-label.tsx:-
 '''
+import { useSelector } from "react-redux";
+import { useTranslation } from "react-i18next";
+import { cn } from "#/utils/utils";
+import { AgentState } from "#/types/agent-state";
+import { RootState } from "#/store";
+import { I18nKey } from "#/i18n/declaration";
+
+export function TerminalStatusLabel() {
+  const { t } = useTranslation();
+  const { curAgentState } = useSelector((state: RootState) => state.agent);
+
+  return (
+    <div className="flex items-center gap-2">
+      <div
+        className={cn(
+          "w-2 h-2 rounded-full",
+          curAgentState === AgentState.LOADING ||
+            curAgentState === AgentState.STOPPED
+            ? "bg-red-500 animate-pulse"
+            : "bg-green-500",
+        )}
+      />
+      {t(I18nKey.WORKSPACE$TERMINAL_TAB_LABEL)}
+    </div>
+  );
+}
 
 '''
 
-### :-
+### frontend\src\components\features\terminal\terminal.tsx:-
 '''
+import { useSelector } from "react-redux";
+import { RootState } from "#/store";
+import { useTerminal } from "#/hooks/use-terminal";
+import "@xterm/xterm/css/xterm.css";
+import { RUNTIME_INACTIVE_STATES } from "#/types/agent-state";
+
+interface TerminalProps {
+  secrets: string[];
+}
+
+function Terminal({ secrets }: TerminalProps) {
+  const { commands } = useSelector((state: RootState) => state.cmd);
+  const { curAgentState } = useSelector((state: RootState) => state.agent);
+
+  const ref = useTerminal({
+    commands,
+    secrets,
+    disabled: RUNTIME_INACTIVE_STATES.includes(curAgentState),
+  });
+
+  return (
+    <div className="h-full p-2 min-h-0">
+      <div ref={ref} className="h-full w-full" />
+    </div>
+  );
+}
+
+export default Terminal;
 
 '''
 
-### :-
+### frontend\src\hooks\use-terminal.ts:-
 '''
+import { FitAddon } from "@xterm/addon-fit";
+import { Terminal } from "@xterm/xterm";
+import React from "react";
+import { Command } from "#/state/command-slice";
+import { getTerminalCommand } from "#/services/terminal-service";
+import { parseTerminalOutput } from "#/utils/parse-terminal-output";
+import { useWsClient } from "#/context/ws-client-provider";
+
+/*
+  NOTE: Tests for this hook are indirectly covered by the tests for the XTermTerminal component.
+  The reason for this is that the hook exposes a ref that requires a DOM element to be rendered.
+*/
+
+interface UseTerminalConfig {
+  commands: Command[];
+  secrets: string[];
+  disabled: boolean;
+}
+
+const DEFAULT_TERMINAL_CONFIG: UseTerminalConfig = {
+  commands: [],
+  secrets: [],
+  disabled: false,
+};
+
+export const useTerminal = ({
+  commands,
+  secrets,
+  disabled,
+}: UseTerminalConfig = DEFAULT_TERMINAL_CONFIG) => {
+  const { send } = useWsClient();
+  const terminal = React.useRef<Terminal | null>(null);
+  const fitAddon = React.useRef<FitAddon | null>(null);
+  const ref = React.useRef<HTMLDivElement>(null);
+  const lastCommandIndex = React.useRef(0);
+  const keyEventDisposable = React.useRef<{ dispose: () => void } | null>(null);
+
+  const createTerminal = () =>
+    new Terminal({
+      fontFamily: "Menlo, Monaco, 'Courier New', monospace",
+      fontSize: 14,
+      theme: {
+        background: "#24272E",
+      },
+    });
+
+  const initializeTerminal = () => {
+    if (terminal.current) {
+      if (fitAddon.current) terminal.current.loadAddon(fitAddon.current);
+      if (ref.current) terminal.current.open(ref.current);
+    }
+  };
+
+  const copySelection = (selection: string) => {
+    const clipboardItem = new ClipboardItem({
+      "text/plain": new Blob([selection], { type: "text/plain" }),
+    });
+
+    navigator.clipboard.write([clipboardItem]);
+  };
+
+  const pasteSelection = (callback: (text: string) => void) => {
+    navigator.clipboard.readText().then(callback);
+  };
+
+  const pasteHandler = (event: KeyboardEvent, cb: (text: string) => void) => {
+    const isControlOrMetaPressed =
+      event.type === "keydown" && (event.ctrlKey || event.metaKey);
+
+    if (isControlOrMetaPressed) {
+      if (event.code === "KeyV") {
+        pasteSelection((text: string) => {
+          terminal.current?.write(text);
+          cb(text);
+        });
+      }
+
+      if (event.code === "KeyC") {
+        const selection = terminal.current?.getSelection();
+        if (selection) copySelection(selection);
+      }
+    }
+
+    return true;
+  };
+
+  const handleEnter = (command: string) => {
+    terminal.current?.write("\r\n");
+    send(getTerminalCommand(command));
+  };
+
+  const handleBackspace = (command: string) => {
+    terminal.current?.write("\b \b");
+    return command.slice(0, -1);
+  };
+
+  React.useEffect(() => {
+    /* Create a new terminal instance */
+    terminal.current = createTerminal();
+    fitAddon.current = new FitAddon();
+
+    let resizeObserver: ResizeObserver | null = null;
+
+    if (ref.current) {
+      /* Initialize the terminal in the DOM */
+      initializeTerminal();
+      terminal.current.write("$ ");
+
+      /* Listen for resize events */
+      resizeObserver = new ResizeObserver(() => {
+        fitAddon.current?.fit();
+      });
+      resizeObserver.observe(ref.current);
+    }
+
+    return () => {
+      terminal.current?.dispose();
+      resizeObserver?.disconnect();
+    };
+  }, []);
+
+  React.useEffect(() => {
+    /* Write commands to the terminal */
+    if (terminal.current && commands.length > 0) {
+      // Start writing commands from the last command index
+      for (let i = lastCommandIndex.current; i < commands.length; i += 1) {
+        // eslint-disable-next-line prefer-const
+        let { content, type } = commands[i];
+
+        secrets.forEach((secret) => {
+          content = content.replaceAll(secret, "*".repeat(10));
+        });
+
+        terminal.current?.writeln(
+          parseTerminalOutput(content.replaceAll("\n", "\r\n").trim()),
+        );
+
+        if (type === "output") {
+          terminal.current.write(`\n$ `);
+        }
+      }
+
+      lastCommandIndex.current = commands.length; // Update the position of the last command
+    }
+  }, [commands]);
+
+  React.useEffect(() => {
+    if (terminal.current) {
+      // Dispose of existing listeners if they exist
+      if (keyEventDisposable.current) {
+        keyEventDisposable.current.dispose();
+        keyEventDisposable.current = null;
+      }
+
+      let commandBuffer = "";
+
+      if (!disabled) {
+        // Add new key event listener and store the disposable
+        keyEventDisposable.current = terminal.current.onKey(
+          ({ key, domEvent }) => {
+            if (domEvent.key === "Enter") {
+              handleEnter(commandBuffer);
+              commandBuffer = "";
+            } else if (domEvent.key === "Backspace") {
+              if (commandBuffer.length > 0) {
+                commandBuffer = handleBackspace(commandBuffer);
+              }
+            } else {
+              // Ignore paste event
+              if (key.charCodeAt(0) === 22) {
+                return;
+              }
+              commandBuffer += key;
+              terminal.current?.write(key);
+            }
+          },
+        );
+
+        // Add custom key handler and store the disposable
+        terminal.current.attachCustomKeyEventHandler((event) =>
+          pasteHandler(event, (text) => {
+            commandBuffer += text;
+          }),
+        );
+      } else {
+        // Add a noop handler when disabled
+        keyEventDisposable.current = terminal.current.onKey((e) => {
+          e.domEvent.preventDefault();
+          e.domEvent.stopPropagation();
+        });
+      }
+    }
+
+    return () => {
+      if (keyEventDisposable.current) {
+        keyEventDisposable.current.dispose();
+        keyEventDisposable.current = null;
+      }
+    };
+  }, [disabled]);
+
+  return ref;
+};
 
 '''
 
-### :-
+### frontend\src\routes\_oh.app._index\route.tsx:-
 '''
+import React from "react";
+import { useRouteError } from "react-router";
+import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
+import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism";
+import { FileExplorer } from "#/components/features/file-explorer/file-explorer";
+import { useFiles } from "#/context/files";
+
+export function ErrorBoundary() {
+  const error = useRouteError();
+
+  return (
+    <div className="w-full h-full border border-danger rounded-b-xl flex flex-col items-center justify-center gap-2 bg-red-500/5">
+      <h1 className="text-3xl font-bold">Oops! An error occurred!</h1>
+      {error instanceof Error && <pre>{error.message}</pre>}
+    </div>
+  );
+}
+
+function getLanguageFromPath(path: string): string {
+  const extension = path.split(".").pop()?.toLowerCase();
+  switch (extension) {
+    case "js":
+    case "jsx":
+      return "javascript";
+    case "ts":
+    case "tsx":
+      return "typescript";
+    case "py":
+      return "python";
+    case "html":
+      return "html";
+    case "css":
+      return "css";
+    case "json":
+      return "json";
+    case "md":
+      return "markdown";
+    case "yml":
+    case "yaml":
+      return "yaml";
+    case "sh":
+    case "bash":
+      return "bash";
+    case "dockerfile":
+      return "dockerfile";
+    case "rs":
+      return "rust";
+    case "go":
+      return "go";
+    case "java":
+      return "java";
+    case "cpp":
+    case "cc":
+    case "cxx":
+      return "cpp";
+    case "c":
+      return "c";
+    case "rb":
+      return "ruby";
+    case "php":
+      return "php";
+    case "sql":
+      return "sql";
+    default:
+      return "text";
+  }
+}
+
+function FileViewer() {
+  const [fileExplorerIsOpen, setFileExplorerIsOpen] = React.useState(true);
+  const { selectedPath, files } = useFiles();
+
+  const toggleFileExplorer = () => {
+    setFileExplorerIsOpen((prev) => !prev);
+  };
+
+  return (
+    <div className="flex h-full bg-base-secondary relative">
+      <FileExplorer isOpen={fileExplorerIsOpen} onToggle={toggleFileExplorer} />
+      <div className="w-full h-full flex flex-col">
+        {selectedPath && files[selectedPath] && (
+          <div className="h-full w-full overflow-auto bg-background">
+            <SyntaxHighlighter
+              language={getLanguageFromPath(selectedPath)}
+              style={vscDarkPlus}
+              customStyle={{
+                margin: 0,
+                padding: "10px",
+                height: "100%",
+                background: "transparent",
+                fontSize: "0.875rem",
+                borderRadius: 0,
+              }}
+            >
+              {files[selectedPath]}
+            </SyntaxHighlighter>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default FileViewer;
+'''
+
+### frontend\src\components\features\file-explorer\file-explorer.tsx:-
+'''
+import React from "react";
+import { useSelector } from "react-redux";
+import { useTranslation } from "react-i18next";
+import { RUNTIME_INACTIVE_STATES } from "#/types/agent-state";
+import { ExplorerTree } from "#/components/features/file-explorer/explorer-tree";
+import toast from "#/utils/toast";
+import { RootState } from "#/store";
+import { I18nKey } from "#/i18n/declaration";
+import { useListFiles } from "#/hooks/query/use-list-files";
+import { cn } from "#/utils/utils";
+import { FileExplorerHeader } from "./file-explorer-header";
+import { useVSCodeUrl } from "#/hooks/query/use-vscode-url";
+import { BrandButton } from "../settings/brand-button";
+import VSCodeIcon from "#/assets/vscode-alt.svg?react";
+
+interface FileExplorerProps {
+  isOpen: boolean;
+  onToggle: () => void;
+}
+
+export function FileExplorer({ isOpen, onToggle }: FileExplorerProps) {
+  const { t } = useTranslation();
+
+  const { curAgentState } = useSelector((state: RootState) => state.agent);
+
+  const { data: paths, refetch, error } = useListFiles();
+  const { data: vscodeUrl } = useVSCodeUrl({
+    enabled: !RUNTIME_INACTIVE_STATES.includes(curAgentState),
+  });
+
+  const handleOpenVSCode = () => {
+    if (vscodeUrl?.vscode_url) {
+      window.open(vscodeUrl.vscode_url, "_blank");
+    } else if (vscodeUrl?.error) {
+      toast.error(
+        `open-vscode-error-${new Date().getTime()}`,
+        t(I18nKey.EXPLORER$VSCODE_SWITCHING_ERROR_MESSAGE, {
+          error: vscodeUrl.error,
+        }),
+      );
+    }
+  };
+
+  const refreshWorkspace = () => {
+    if (!RUNTIME_INACTIVE_STATES.includes(curAgentState)) {
+      refetch();
+    }
+  };
+
+  React.useEffect(() => {
+    refreshWorkspace();
+  }, [curAgentState]);
+
+  return (
+    <div data-testid="file-explorer" className="relative h-full">
+      <div
+        className={cn(
+          "bg-base-secondary h-full border-r-1 border-r-neutral-600 flex flex-col",
+          !isOpen ? "w-12" : "w-60",
+        )}
+      >
+        <div className="flex flex-col relative h-full px-3 py-2 overflow-hidden">
+          <FileExplorerHeader
+            isOpen={isOpen}
+            onToggle={onToggle}
+            onRefreshWorkspace={refreshWorkspace}
+          />
+          {!error && (
+            <div className="overflow-auto flex-grow min-h-0">
+              <div style={{ display: !isOpen ? "none" : "block" }}>
+                <ExplorerTree files={paths || []} />
+              </div>
+            </div>
+          )}
+          {error && (
+            <div className="flex flex-col items-center justify-center h-full">
+              <p className="text-neutral-300 text-sm">{error.message}</p>
+            </div>
+          )}
+          {isOpen && (
+            <BrandButton
+              testId="open-vscode-button"
+              type="button"
+              variant="secondary"
+              className="w-full text-content border-content"
+              isDisabled={RUNTIME_INACTIVE_STATES.includes(curAgentState)}
+              onClick={handleOpenVSCode}
+              startContent={<VSCodeIcon width={20} height={20} />}
+            >
+              {t(I18nKey.VSCODE$OPEN)}
+            </BrandButton>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 '''
 
-### :-
+### frontend\src\components\features\file-explorer\explorer-tree.tsx:-
 '''
+import { useTranslation } from "react-i18next";
+import TreeNode from "./tree-node";
+import { I18nKey } from "#/i18n/declaration";
+
+interface ExplorerTreeProps {
+  files: string[] | null;
+  defaultOpen?: boolean;
+}
+
+export function ExplorerTree({
+  files,
+  defaultOpen = false,
+}: ExplorerTreeProps) {
+  const { t } = useTranslation();
+  if (!files?.length) {
+    const message = !files
+      ? I18nKey.EXPLORER$LOADING_WORKSPACE_MESSAGE
+      : I18nKey.EXPLORER$EMPTY_WORKSPACE_MESSAGE;
+    return <div className="text-sm text-gray-400 pt-4">{t(message)}</div>;
+  }
+  return (
+    <div className="w-full h-full pt-[4px]">
+      {files.map((file) => (
+        <TreeNode key={file} path={file} defaultOpen={defaultOpen} />
+      ))}
+    </div>
+  );
+}
 
 '''
 
-### :-
+### frontend\src\components\features\file-explorer\file-explorer-actions.tsx:-
 '''
+import { RefreshIconButton } from "#/components/shared/buttons/refresh-icon-button";
+import { ToggleWorkspaceIconButton } from "#/components/shared/buttons/toggle-workspace-icon-button";
+import { cn } from "#/utils/utils";
+
+interface ExplorerActionsProps {
+  onRefresh: () => void;
+  toggleHidden: () => void;
+  isHidden: boolean;
+}
+
+export function ExplorerActions({
+  toggleHidden,
+  onRefresh,
+  isHidden,
+}: ExplorerActionsProps) {
+  return (
+    <div
+      className={cn(
+        "flex h-[24px] items-center gap-1",
+        isHidden ? "right-3" : "right-2",
+      )}
+    >
+      {!isHidden && <RefreshIconButton onClick={onRefresh} />}
+
+      <ToggleWorkspaceIconButton isHidden={isHidden} onClick={toggleHidden} />
+    </div>
+  );
+}
 
 '''
 
-### :-
+### frontend\src\components\features\file-explorer\file-explorer-header.tsx:-
 '''
+import { useTranslation } from "react-i18next";
+import { I18nKey } from "#/i18n/declaration";
+import { cn } from "#/utils/utils";
+import { ExplorerActions } from "./file-explorer-actions";
+
+interface FileExplorerHeaderProps {
+  isOpen: boolean;
+  onToggle: () => void;
+  onRefreshWorkspace: () => void;
+}
+
+export function FileExplorerHeader({
+  isOpen,
+  onToggle,
+  onRefreshWorkspace,
+}: FileExplorerHeaderProps) {
+  const { t } = useTranslation();
+
+  return (
+    <div
+      className={cn(
+        "sticky top-0 bg-base-secondary",
+        "flex items-center",
+        !isOpen ? "justify-center" : "justify-between",
+      )}
+    >
+      {isOpen && (
+        <div className="text-neutral-300 font-bold text-sm">
+          {t(I18nKey.EXPLORER$LABEL_WORKSPACE)}
+        </div>
+      )}
+      <ExplorerActions
+        isHidden={!isOpen}
+        toggleHidden={onToggle}
+        onRefresh={onRefreshWorkspace}
+      />
+    </div>
+  );
+}
 
 '''
 
-### :-
+### frontend\src\components\features\file-explorer\file-icon.tsx:-
 '''
+import { FaFile } from "react-icons/fa";
+import { getExtension } from "#/utils/utils";
+import { EXTENSION_ICON_MAP } from "../../extension-icon-map.constant";
+
+interface FileIconProps {
+  filename: string;
+}
+
+export function FileIcon({ filename }: FileIconProps) {
+  const extension = getExtension(filename);
+  return EXTENSION_ICON_MAP[extension] || <FaFile />;
+}
 
 '''
 
-### :-
+### frontend\src\components\features\file-explorer\filename.tsx:-
 '''
+import { FolderIcon } from "./folder-icon";
+import { FileIcon } from "./file-icon";
+
+interface FilenameProps {
+  name: string;
+  type: "folder" | "file";
+  isOpen: boolean;
+}
+
+export function Filename({ name, type, isOpen }: FilenameProps) {
+  return (
+    <div className="cursor-pointer text-nowrap rounded-[5px] p-1 nowrap flex items-center gap-2 aria-selected:bg-neutral-600 aria-selected:text-white hover:text-white">
+      <div className="flex-shrink-0">
+        {type === "folder" && <FolderIcon isOpen={isOpen} />}
+        {type === "file" && <FileIcon filename={name} />}
+      </div>
+      <div className="flex-grow">{name}</div>
+    </div>
+  );
+}
+
+'''
+### frontend\src\components\features\file-explorer\folder-icon.tsx:-
+'''
+import { FaFolder, FaFolderOpen } from "react-icons/fa";
+
+interface FolderIconProps {
+  isOpen: boolean;
+}
+
+export function FolderIcon({ isOpen }: FolderIconProps) {
+  return isOpen ? (
+    <FaFolderOpen color="D9D3D0" className="icon" />
+  ) : (
+    <FaFolder color="D9D3D0" className="icon" />
+  );
+}
+
+'''
+### frontend\src\components\features\file-explorer\tree-node.tsx:-
+'''
+import React from "react";
+import { useSelector } from "react-redux";
+
+import { useFiles } from "#/context/files";
+import { cn } from "#/utils/utils";
+import { useListFiles } from "#/hooks/query/use-list-files";
+import { useListFile } from "#/hooks/query/use-list-file";
+import { Filename } from "./filename";
+import { RootState } from "#/store";
+
+interface TreeNodeProps {
+  path: string;
+  defaultOpen?: boolean;
+}
+
+function TreeNode({ path, defaultOpen = false }: TreeNodeProps) {
+  const { setFileContent, setSelectedPath, files, selectedPath } = useFiles();
+  const [isOpen, setIsOpen] = React.useState(defaultOpen);
+  const { curAgentState } = useSelector((state: RootState) => state.agent);
+
+  const isDirectory = path.endsWith("/");
+
+  const { data: paths } = useListFiles({
+    path,
+    enabled: isDirectory && isOpen,
+  });
+
+  const { data: fileContent, refetch } = useListFile({ path });
+
+  React.useEffect(() => {
+    if (fileContent) {
+      if (fileContent !== files[path]) {
+        setFileContent(path, fileContent);
+      }
+    }
+  }, [fileContent, path]);
+
+  React.useEffect(() => {
+    if (selectedPath === path && !isDirectory) {
+      refetch();
+    }
+  }, [curAgentState, selectedPath, path, isDirectory]);
+
+  const fileParts = path.split("/");
+  const filename =
+    fileParts[fileParts.length - 1] || fileParts[fileParts.length - 2];
+
+  const handleClick = async () => {
+    if (isDirectory) setIsOpen((prev) => !prev);
+    else {
+      setSelectedPath(path);
+      await refetch();
+    }
+  };
+
+  return (
+    <div
+      className={cn(
+        "text-sm text-neutral-400",
+        path === selectedPath && "bg-gray-700",
+      )}
+    >
+      <button
+        type={isDirectory ? "button" : "submit"}
+        name="file"
+        value={path}
+        onClick={handleClick}
+        className="flex items-center justify-between w-full px-1"
+      >
+        <Filename
+          name={filename}
+          type={isDirectory ? "folder" : "file"}
+          isOpen={isOpen}
+        />
+      </button>
+
+      {isOpen && paths && (
+        <div className="ml-5">
+          {paths.map((child, index) => (
+            <TreeNode key={index} path={child} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default React.memo(TreeNode);
 
 '''
 
-### :-
+### frontend\tailwind.config.js:-
+'''
+/** @type {import('tailwindcss').Config} */
+import { heroui } from "@heroui/react";
+import typography from "@tailwindcss/typography";
+export default {
+  content: [
+    "./src/**/*.{js,ts,jsx,tsx}",
+    "./node_modules/@heroui/theme/dist/**/*.{js,ts,jsx,tsx}",
+  ],
+  theme: {
+    extend: {
+      colors: {
+        border: 'hsl(var(--border))',
+        input: 'hsl(var(--input))',
+        ring: 'hsl(var(--ring))',
+        background: 'hsl(var(--background))',
+        'background-subtle': 'hsl(var(--background-subtle))',
+        foreground: 'hsl(var(--foreground))',
+        primary: {
+          DEFAULT: 'hsl(var(--primary))',
+          foreground: 'hsl(var(--primary-foreground))',
+        },
+        secondary: {
+          DEFAULT: 'hsl(var(--secondary))',
+          foreground: 'hsl(var(--secondary-foreground))',
+        },
+        destructive: {
+          DEFAULT: 'hsl(var(--destructive))',
+          foreground: 'hsl(var(--destructive-foreground))',
+        },
+        muted: {
+          DEFAULT: 'hsl(var(--muted))',
+          foreground: 'hsl(var(--muted-foreground))',
+        },
+        accent: {
+          DEFAULT: 'hsl(var(--accent))',
+          foreground: 'hsl(var(--accent-foreground))',
+        },
+        popover: {
+          DEFAULT: 'hsl(var(--popover))',
+          foreground: 'hsl(var(--popover-foreground))',
+        },
+        card: {
+          DEFAULT: 'hsl(var(--card))',
+          foreground: 'hsl(var(--card-foreground))',
+        },
+        gray: {
+          100: '#f7fafc',
+          200: '#edf2f7',
+          300: '#e2e8f0',
+          400: '#cbd5e0',
+          500: '#a0aec0',
+          600: '#718096',
+          700: '#4a5568',
+          800: '#2d3748',
+          900: '#1a202c',
+        },
+      },
+      borderRadius: {
+        lg: `var(--radius)`,
+        md: `calc(var(--radius) - 2px)`,
+        sm: 'calc(var(--radius) - 4px)',
+      },
+    },
+  },
+  darkMode: "class",
+  plugins: [
+    heroui(),
+    typography,
+  ],
+};
 '''
 
+### frontend\src\tailwind.css:-
+'''
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 240 10% 3.9%;
+    --card: 0 0% 100%;
+    --card-foreground: 240 10% 3.9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 10% 3.9%;
+    --primary: 240 5.9% 10%;
+    --primary-foreground: 0 0% 98%;
+    --secondary: 240 4.8% 95.9%;
+    --secondary-foreground: 240 5.9% 10%;
+    --muted: 240 4.8% 95.9%;
+    --muted-foreground: 240 3.8% 46.1%;
+    --accent: 240 4.8% 95.9%;
+    --accent-foreground: 240 5.9% 10%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 240 5.9% 90%;
+    --input: 240 5.9% 90%;
+    --ring: 240 10% 3.9%;
+    --radius: 0.5rem;
+  }
+
+  .dark {
+    --background: 240 3% 6%;
+    --foreground: 0 0% 98%;
+    --card: 240 10% 3.9%;
+    --card-foreground: 0 0% 98%;
+    --popover: 240 10% 3.9%;
+    --popover-foreground: 0 0% 98%;
+    --primary: 0 0% 98%;
+    --primary-foreground: 240 5.9% 10%;
+    --secondary: 240 3.7% 15.9%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 0 0% 0%;
+    --muted-foreground: 240 5% 64.9%;
+    --accent: 240 3.7% 15.9%;
+    --accent-foreground: 0 0% 98%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 240 3.7% 15.9%;
+    --input: 240 3.7% 15.9%;
+    --ring: 240 4.9% 83.9%;
+    --background-subtle: 240 3% 8%;
+  }
+}
 '''
 
+### frontend\src\index.css:-
+'''
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-muted text-foreground;
+    font-family: "Geist Sans", sans-serif;
+  }
+}
+
+/* Custom scrollbar to match V0 design */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 8px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: hsl(var(--border));
+  border-radius: 10px;
+  background-clip: content-box;
+  border: 3px solid transparent;
+}
+
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: hsl(var(--border)) transparent;
+}
+
+code {
+  font-family: "Geist Mono", Menlo, Monaco, Consolas, "Courier New", monospace;
+}
+
+.markdown-body code {
+  padding: 0.2em 0.4em;
+  margin: 0;
+  font-size: 85%;
+  white-space: break-spaces;
+  background-color: hsl(var(--secondary));
+  border-radius: 4px;
+  color: hsl(var(--secondary-foreground));
+  border: 1px solid hsl(var(--border));
+  letter-spacing: -0.2px;
+}
+
+.markdown-body pre code {
+  padding: 0;
+  background-color: inherit;
+}
+
+.markdown-body {
+  white-space: pre-wrap; /* Handles line breaks */
+}
+
+.markdown-body th {
+  text-align: left;
+}
+
+.markdown-body td {
+  padding: 0.1rem 1rem;
+}
+'''
 </my_files> 

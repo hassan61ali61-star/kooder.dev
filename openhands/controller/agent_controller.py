@@ -295,7 +295,9 @@ class AgentController:
             if isinstance(event, MessageAction) and self.get_agent_state() != AgentState.AWAITING_USER_INPUT: return True
             if isinstance(event, AgentDelegateAction): return True # Original delegate action
             # NEW: Handle plan response actions
-            if isinstance(event, PlanResponseAction): return True
+            if isinstance(event, PlanResponseAction):
+                logger.info("🔍plan_debugging: should_step is True due to PlanResponseAction.")
+                return True
             # For Phase 2: If DelegateToExistingAgentAction is meant to trigger a step in *this* controller (e.g. to note it down)
             # if isinstance(event, DelegateToExistingAgentAction) and event.target_agent_name != self.agent.name: return True
             return False
@@ -367,6 +369,7 @@ class AgentController:
 
         # NEW: Handle PlanAction
         elif isinstance(action, PlanAction):
+            logger.info(f"🔍plan_debugging: Handling PlanAction. Setting state to AWAITING_USER_INPUT.")
             self.log('info', f"Plan action received with {len(action.phases)} phases")
             self._pending_plan_action = action
             # Plan actions require user response, so set state to awaiting input
@@ -375,14 +378,17 @@ class AgentController:
 
         # NEW: Handle PlanResponseAction  
         elif isinstance(action, PlanResponseAction):
+            logger.info(f"🔍plan_debugging: Handling PlanResponseAction. Response: {action.response_type}")
             self.log('info', f"Plan response received: {action.response_type}")
             # Clear the pending plan action
             self._pending_plan_action = None
             
             if action.response_type == 'confirmed':
                 self.log('info', "Plan confirmed by user, resuming execution")
+                logger.info("🔍plan_debugging: Plan confirmed. Setting agent state to RUNNING.")
             elif action.response_type == 'rejected':
                 self.log('info', f"Plan rejected by user with feedback: {action.feedback}")
+                logger.info(f"🔍plan_debugging: Plan rejected. Feedback: {action.feedback}. Setting agent state to RUNNING.")
                             
             await self.set_agent_state_to(AgentState.RUNNING)
             # DON'T convert to MessageAction - let ConversationMemory handle it
@@ -764,6 +770,7 @@ class AgentController:
         logger.info(f"Controller {self.id} ({self.agent.name}) processed sub-delegate completion. Parent can resume.")
 
     async def _step(self) -> None:
+        logger.info(f"🔍plan_debugging: Entering _step. Agent state: {self.get_agent_state()}, waiting_on_delegate: {self._waiting_on_delegate}, pending_action: {self._pending_action is not None}")
         if self.get_agent_state() != AgentState.RUNNING or self._waiting_on_delegate: return
         
         if self._pending_action: return
@@ -1148,8 +1155,8 @@ class AgentController:
         """Get the first user message for this agent.
 
         For regular agents, this is the first user message from the beginning (start_id=0).
-        For delegate agents, this is the first user message after the delegate's start_id.
-
+        For delegate agents, this is.
+        ..
         Returns:
             MessageAction | None: The first user message, or None if no user message found
         """

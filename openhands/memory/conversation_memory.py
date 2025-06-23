@@ -221,10 +221,12 @@ class ConversationMemory:
 
         # Handle PlanResponseAction - when user responds to a plan
         elif isinstance(action, PlanResponseAction):
+            message_text = action.message
+            logger.info(f"🔍plan_debugging: Processing PlanResponseAction into user message: '{message_text}'")
             return [
                 Message(
                     role='user',
-                    content=[TextContent(text=action.message)],  # Use your property!
+                    content=[TextContent(text=message_text)],
                 )
             ]
 

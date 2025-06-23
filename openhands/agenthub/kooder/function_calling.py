@@ -35,6 +35,7 @@ from openhands.events.action import (
     CmdRunAction,
 )
 from openhands.events.action.files import FileEditAction, FileReadAction
+from openhands.events.action.plan import PlanAction
 from openhands.events.event import FileEditSource, FileReadSource
 from openhands.events.tool import ToolCallMetadata
 from openhands.core.schema import OT_Agent
@@ -78,9 +79,7 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
             # ForClarificationsTool (User)
             # ================================================
             if tool_call.function.name == For_UserTool['function']['name']:
-                # Import the new PlanAction
-                from openhands.events.action.plan import PlanAction
-                
+                logger.info(f"🔍plan_debugging: Creating PlanAction from tool call: {arguments}")
                 action = PlanAction(
                     phases=arguments['phases'],
                     wait_for_response=True,
@@ -252,7 +251,8 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
     # with the token usage data
     for action in actions:
         action.response_id = response.id
-        
+
+    logger.info(f"🔍plan_debugging: response_to_actions created {len(actions)} actions total: {[type(a).__name__ for a in actions]}")
     assert len(actions) >= 1
     return actions
 
