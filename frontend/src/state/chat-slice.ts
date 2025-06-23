@@ -1,3 +1,4 @@
+// frontend/src/state/chat-slice.ts:
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 import type { Message } from "#/message";
 
@@ -38,6 +39,14 @@ function getRiskText(risk: ActionSecurityRisk) {
   }
 }
 
+// Ensure Message type can hold planStatus and planFeedback
+// This is often defined in a .d.ts file, but for the slice, we ensure properties exist.
+interface ChatMessage extends Message {
+  planStatus?: 'pending' | 'confirmed' | 'rejected' | 'feedback';
+  planFeedback?: string;
+  planData?: { phases: Array<{ phase_title: string; phase_details: string }> };
+}
+
 const initialState: SliceState = {
   messages: [],
 };
@@ -55,7 +64,7 @@ export const chatSlice = createSlice({
         pending?: boolean;
       }>,
     ) {
-      const message: Message = {
+      const message: ChatMessage = {
         type: "thought",
         sender: "user",
         content: action.payload.content,
@@ -67,7 +76,7 @@ export const chatSlice = createSlice({
       let i = state.messages.length;
       while (i) {
         i -= 1;
-        const m = state.messages[i] as Message;
+        const m = state.messages[i] as ChatMessage;
         if (m.pending) {
           state.messages.splice(i, 1);
         }
@@ -77,7 +86,7 @@ export const chatSlice = createSlice({
     },
 
     addAssistantMessage(state: SliceState, action: PayloadAction<string>) {
-      const message: Message = {
+      const message: ChatMessage = {
         type: "thought",
         sender: "assistant",
         content: action.payload,
@@ -123,7 +132,7 @@ export const chatSlice = createSlice({
       } else if (actionID === "think") {
         text = action.payload.args.thought;
       }
-      const message: Message = {
+      const message: ChatMessage = {
         type: "action",
         sender: "assistant",
         translationID,
@@ -147,7 +156,7 @@ export const chatSlice = createSlice({
       const causeID = observation.payload.cause;
       const causeMessage = state.messages.find(
         (message) => message.eventID === causeID,
-      );
+      ) as ChatMessage | undefined;
       if (!causeMessage) {
         return;
       }
@@ -217,11 +226,50 @@ export const chatSlice = createSlice({
         type: "error",
         sender: "assistant",
         timestamp: new Date().toISOString(),
-      });
+      } as ChatMessage); // Cast to ChatMessage
     },
 
     clearMessages(state: SliceState) {
       state.messages = [];
+    },
+    
+    addPlanMessage: (state, action: PayloadAction<{
+      phases: Array<{ phase_title: string; phase_details: string }>;
+      timestamp: string;
+      eventID?: number;
+      planStatus?: 'pending' | 'confirmed' | 'rejected' | 'feedback'; // ADDED optional
+      planFeedback?: string; // ADDED optional
+    }>) => {
+      const { phases, timestamp, eventID, planStatus, planFeedback } = action.payload;
+      const message: ChatMessage = {
+        sender: "assistant",
+        content: `Plan proposed with ${phases.length} phases`,
+        timestamp,
+        type: "plan",
+        planData: { phases },
+        planStatus: planStatus || "pending", // Use provided status or default to pending
+        planFeedback: planFeedback || undefined, // Use provided feedback or default
+        eventID,
+      };
+      state.messages.push(message);
+    },
+
+    updatePlanStatus: (state, action: PayloadAction<{
+      messageId: string;
+      status: 'pending' | 'confirmed' | 'rejected' | 'feedback';
+      feedback?: string;
+    }>) => {
+      const { messageId, status, feedback } = action.payload;
+      const messageIndex = state.messages.findIndex(
+        (msg: ChatMessage) => msg.eventID?.toString() === messageId // Use ChatMessage for typing
+      );
+      
+      if (messageIndex !== -1) {
+        (state.messages[messageIndex] as ChatMessage).planStatus = status;
+        if (feedback !== undefined) { // Check for undefined to allow clearing feedback
+          (state.messages[messageIndex] as ChatMessage).planFeedback = feedback;
+        }
+      }
     },
   },
 });
@@ -233,5 +281,7 @@ export const {
   addAssistantObservation,
   addErrorMessage,
   clearMessages,
+  addPlanMessage,
+  updatePlanStatus
 } = chatSlice.actions;
 export default chatSlice.reducer;

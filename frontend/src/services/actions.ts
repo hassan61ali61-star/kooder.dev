@@ -1,8 +1,11 @@
+// frontend/src/services/actions.ts:
 import {
   addAssistantMessage,
   addAssistantAction,
   addUserMessage,
   addErrorMessage,
+  addPlanMessage,
+  updatePlanStatus,
 } from "#/state/chat-slice";
 import { trackError } from "#/utils/error-handler";
 import { appendSecurityAnalyzerInput } from "#/state/security-analyzer-slice";
@@ -19,6 +22,9 @@ import {
 } from "#/types/message";
 import { handleObservationMessage } from "./observations";
 import { appendInput } from "#/state/command-slice";
+
+// Define a type for Plan Status, consistent with chat-slice and PlanMessage component
+type PlanStatusType = 'pending' | 'confirmed' | 'rejected' | 'feedback';
 
 const messageActions = {
   [ActionType.BROWSE]: (message: ActionMessage) => {
@@ -71,12 +77,76 @@ const messageActions = {
         "I believe that the task was **completed successfully**.";
     }
     if (successPrediction) {
-      // if final_thought is not empty, add a new line before the success prediction
       if (message.args.final_thought) {
         store.dispatch(addAssistantMessage(`\n${successPrediction}`));
       } else {
         store.dispatch(addAssistantMessage(successPrediction));
       }
+    }
+  },
+  [ActionType.PLAN]: (message: ActionMessage) => {
+    if (message.args?.phases && Array.isArray(message.args.phases)) {
+      store.dispatch(addPlanMessage({
+        phases: message.args.phases,
+        timestamp: message.timestamp,
+        eventID: message.id,
+        planStatus: message.args.planStatus as PlanStatusType | undefined,
+        planFeedback: message.args.planFeedback as string | undefined,
+      }));
+    } else {
+      console.warn('Plan data not in expected format, creating fallback for PLAN action message:', message);
+      let phases = [];
+      if (typeof message.args === 'string') {
+        try {
+          const parsed = JSON.parse(message.args);
+          phases = parsed.phases || [];
+        } catch (e) {
+          console.error('Failed to parse args as JSON:', e);
+        }
+      }
+      if (phases.length === 0) {
+        phases = [{
+          phase_title: "Plan Received",
+          phase_details: message.message || message.args?.content || "Plan details not available"
+        }];
+      }
+      store.dispatch(addPlanMessage({
+        phases: phases,
+        timestamp: message.timestamp,
+        eventID: message.id,
+        planStatus: message.args?.planStatus as PlanStatusType | undefined,
+        planFeedback: message.args?.planFeedback as string | undefined,
+      }));
+    }
+  },
+  // ADDED: Handler for PlanResponseAction
+  [ActionType.PLAN_RESPONSE]: (message: ActionMessage) => {
+    const { message_id, response_type, feedback } = message.args;
+
+    // Validate and cast response_type to PlanStatusType
+    // The PlanResponseAction from backend uses 'confirmed' or 'rejected'.
+    // The updatePlanStatus action in frontend's chat-slice maps these (and 'feedback' state) correctly.
+    let status: PlanStatusType;
+    if (response_type === 'confirmed') {
+      status = 'confirmed';
+    } else if (response_type === 'rejected') {
+      status = 'rejected';
+      // Note: 'feedback' status is a UI state handled by PlanMessage component locally,
+      // or set by updatePlanStatus if the backend sends it directly (which it does via the plan_response WebSocket message type, not this action type).
+      // For a replayed PlanResponseAction, the status will become 'rejected' if feedback was submitted.
+    } else {
+      console.warn(`Received PlanResponseAction with unexpected response_type: ${response_type}`);
+      return; // Or handle as an error
+    }
+
+    if (typeof message_id === 'string') {
+      store.dispatch(updatePlanStatus({
+        messageId: message_id,
+        status: status,
+        feedback: typeof feedback === 'string' ? feedback : undefined,
+      }));
+    } else {
+      console.warn('PlanResponseAction received without a valid message_id in args.');
     }
   },
 };
@@ -86,7 +156,6 @@ export function handleActionMessage(message: ActionMessage) {
     return;
   }
 
-  // Update metrics if available
   if (
     message.llm_metrics ||
     message.tool_call_metadata?.model_response?.usage
@@ -110,8 +179,7 @@ export function handleActionMessage(message: ActionMessage) {
     if (message.args && message.args.thought) {
       store.dispatch(addAssistantMessage(message.args.thought));
     }
-    // Need to convert ActionMessage to RejectAction
-    // @ts-expect-error TODO: fix
+    // @ts-expect-error TODO: fix type conversion if needed for addAssistantAction
     store.dispatch(addAssistantAction(message));
   }
 
@@ -144,12 +212,26 @@ export function handleStatusMessage(message: StatusMessage) {
 }
 
 export function handleAssistantMessage(message: Record<string, unknown>) {
-  if (message.action) {
+  if (typeof message !== 'object' || message === null) {
+    const errorMsg = "Invalid message format received";
+    trackError({ message: errorMsg, source: "chat", metadata: { raw_message: message } });
+    store.dispatch(addErrorMessage({ message: errorMsg }));
+    return;
+  }
+
+  if ('action' in message && typeof message.action === 'string') { // Check if action is a string
     handleActionMessage(message as unknown as ActionMessage);
-  } else if (message.observation) {
+  } else if ('observation' in message && message.observation) {
     handleObservationMessage(message as unknown as ObservationMessage);
-  } else if (message.status_update) {
+  } else if ('status_update' in message && message.status_update) {
     handleStatusMessage(message as unknown as StatusMessage);
+  } else if ('plan_response' in message && message.plan_response) { // This handles direct backend updates on plan status
+    const planResponse = message as any;
+    store.dispatch(updatePlanStatus({
+      messageId: planResponse.messageId,
+      status: planResponse.status as PlanStatusType, // Cast status
+      feedback: planResponse.feedback,
+    }));
   } else {
     const errorMsg = "Unknown message type received";
     trackError({

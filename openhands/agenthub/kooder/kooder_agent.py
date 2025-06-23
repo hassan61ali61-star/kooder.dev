@@ -256,7 +256,7 @@ class KooderAgent(Agent):
             vision_is_active=self.llm.vision_is_active(),
         )
 
-        messages = self._enhance_messages(messages)
+        # messages = self._enhance_messages(messages)
 
         if self.llm.is_caching_prompt_active():
             self.conversation_memory.apply_prompt_caching(messages)

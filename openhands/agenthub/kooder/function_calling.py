@@ -78,14 +78,11 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
             # ForClarificationsTool (User)
             # ================================================
             if tool_call.function.name == For_UserTool['function']['name']:
-                # Combine all phases into one string
-                phases = arguments['phases']
-                content = "\n\n".join(
-                    f"**{phase['phase_title']}**\n{phase['phase_details']}"
-                    for phase in phases
-                )
-                action = MessageAction(
-                    content=content,
+                # Import the new PlanAction
+                from openhands.events.action.plan import PlanAction
+                
+                action = PlanAction(
+                    phases=arguments['phases'],
                     wait_for_response=True,
                 )
                 

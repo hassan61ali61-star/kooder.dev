@@ -24,6 +24,7 @@ from openhands.events.action.files import (
 )
 from openhands.events.action.message import MessageAction
 from openhands.events.action.inter_agent import DelegateToExistingAgentAction # New Import
+from openhands.events.action.plan import PlanAction, PlanResponseAction   # NEW
 
 actions = (
     NullAction,
@@ -43,6 +44,8 @@ actions = (
     RecallAction,    
     ChangeAgentStateAction,
     MessageAction,
+    PlanAction,               # NEW
+    PlanResponseAction,       # NEW
 )
 
 ACTION_TYPE_TO_CLASS = {action_class.action: action_class for action_class in actions}  # type: ignore[attr-defined]

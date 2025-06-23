@@ -38,6 +38,12 @@ enum ActionType {
 
   // Changes the state of the agent, e.g. to paused or running
   CHANGE_AGENT_STATE = "change_agent_state",
+
+  // NEW: Plan proposal
+  PLAN = "plan",
+
+  // NEW: Plan response  
+  PLAN_RESPONSE = "plan_response",
 }
 
 export default ActionType;

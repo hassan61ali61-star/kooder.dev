@@ -39,8 +39,11 @@ export function ExpandableMessage({
     }
   }, [id, message, i18n.language]);
 
-  const statusIconClasses = "h-4 w-4 ml-2 inline";
+  const statusIconClasses = "h-3 w-3 flex-shrink-0";
+  const isError = type === "error";
+  const isAction = type === "action";
 
+  // Special handling for out of credits message
   if (
     config?.FEATURE_FLAGS.ENABLE_BILLING &&
     config?.APP_MODE === "saas" &&
@@ -49,14 +52,19 @@ export function ExpandableMessage({
     return (
       <div
         data-testid="out-of-credits"
-        className="flex gap-2 items-center justify-start border-l-2 pl-2 my-2 py-2 border-danger"
+        className="max-w-2xl bg-card border border-destructive rounded-md overflow-hidden my-2"
       >
-        <div className="text-sm w-full">
-          <div className="font-bold text-danger">
-            {t("STATUS$ERROR_LLM_OUT_OF_CREDITS")}
+        <div className="flex items-center justify-between px-3 py-2 bg-destructive/10 border-b border-destructive/20">
+          <div className="flex items-center gap-2">
+            <XCircle className={cn(statusIconClasses, "fill-destructive")} />
+            <h3 className="text-xs font-medium text-destructive">
+              {t("STATUS$ERROR_LLM_OUT_OF_CREDITS")}
+            </h3>
           </div>
+        </div>
+        <div className="p-3">
           <Link
-            className="mt-2 mb-2 w-full h-10 rounded flex items-center justify-center gap-2 bg-primary text-[#0D0F11]"
+            className="w-full h-7 rounded flex items-center justify-center gap-2 bg-primary text-primary-foreground text-xs font-medium"
             to="/settings/billing"
           >
             {t("BILLING$CLICK_TO_TOP_UP")}
@@ -67,68 +75,101 @@ export function ExpandableMessage({
   }
 
   return (
-    <div
-      className={cn(
-        "flex gap-2 items-center justify-start border-l-2 pl-2 my-2 py-2",
-        type === "error" ? "border-danger" : "border-neutral-300",
-      )}
-    >
-      <div className="text-sm w-full">
-        <div className="flex flex-row justify-between items-center w-full">
-          <span
-            className={cn(
-              headline ? "font-bold" : "",
-              type === "error" ? "text-danger" : "text-neutral-300",
-            )}
-          >
-            {headline && (
-              <>
-                {headline}
-                <button
-                  type="button"
-                  onClick={() => setShowDetails(!showDetails)}
-                  className="cursor-pointer text-left"
-                >
-                  {showDetails ? (
-                    <ArrowUp
-                      className={cn(
-                        "h-4 w-4 ml-2 inline",
-                        type === "error" ? "fill-danger" : "fill-neutral-300",
-                      )}
-                    />
-                  ) : (
-                    <ArrowDown
-                      className={cn(
-                        "h-4 w-4 ml-2 inline",
-                        type === "error" ? "fill-danger" : "fill-neutral-300",
-                      )}
-                    />
+    <div className="ml-10 max-w-lg bg-card border border-border rounded-md overflow-hidden my-2">
+      <div className={cn(
+        "flex items-center justify-between px-2 py-1.5 border-b border-border",
+        isError ? "bg-destructive/10" : "bg-muted/30"
+      )}>
+        <div className="flex items-center gap-1.5 flex-1 min-w-0">
+          {headline && (
+            <button
+              type="button"
+              onClick={() => setShowDetails(!showDetails)}
+              className={cn(
+                "p-0.5 hover:bg-muted rounded transition-colors flex-shrink-0",
+                isError && "hover:bg-destructive/20"
+              )}
+            >
+              {showDetails ? (
+                <ArrowUp
+                  className={cn(
+                    "h-3 w-3",
+                    isError ? "fill-destructive" : "fill-muted-foreground"
                   )}
-                </button>
-              </>
-            )}
-          </span>
-          {type === "action" && success !== undefined && (
-            <span className="flex-shrink-0">
+                />
+              ) : (
+                <ArrowDown
+                  className={cn(
+                    "h-3 w-3",
+                    isError ? "fill-destructive" : "fill-muted-foreground"
+                  )}
+                />
+              )}
+            </button>
+          )}
+          <h3 className={cn(
+            "text-xs font-medium truncate",
+            isError ? "text-destructive" : "text-card-foreground"
+          )}>
+            {headline || details.split('\n')[0].substring(0, 40) + (details.length > 40 ? '...' : '')}
+          </h3>
+        </div>
+        
+        <div className="flex items-center gap-1 flex-shrink-0">
+          {isAction && (
+            <span className={cn(
+              "px-1.5 py-0.5 text-[10px] rounded font-medium",
+              isError ? "bg-destructive/20 text-destructive" : "bg-accent text-accent-foreground"
+            )}>
+              Action
+            </span>
+          )}
+          {isAction && success !== undefined && (
+            <>
               {success ? (
                 <CheckCircle
                   data-testid="status-icon"
-                  className={cn(statusIconClasses, "fill-success")}
+                  className={cn(statusIconClasses, "fill-green-500")}
                 />
               ) : (
                 <XCircle
                   data-testid="status-icon"
-                  className={cn(statusIconClasses, "fill-danger")}
+                  className={cn(statusIconClasses, "fill-destructive")}
                 />
               )}
-            </span>
+            </>
           )}
         </div>
-        {(!headline || showDetails) && (
-          <div className="text-sm overflow-auto">
+      </div>
+
+      {(!headline || showDetails) && (
+        <div className="px-2 py-2">
+          <div className="text-xs text-muted-foreground overflow-auto">
             <Markdown
               components={{
-                code,
+                code: ({ children, className, ...props }) => {
+                  const match = /language-(\w+)/.exec(className || "");
+                  if (!match) {
+                    const isMultiline = String(children).includes("\n");
+                    if (isMultiline) {
+                      return (
+                        <div className="bg-background-subtle border border-border rounded p-2 my-1 font-mono text-[11px] text-foreground overflow-x-auto">
+                          <code>{String(children).replace(/\n$/, "")}</code>
+                        </div>
+                      );
+                    }
+                    return (
+                      <code className="bg-secondary text-secondary-foreground px-1 py-0.5 rounded text-[11px] font-mono">
+                        {children}
+                      </code>
+                    );
+                  }
+                  return (
+                    <div className="bg-background-subtle border border-border rounded p-2 my-1 font-mono text-[11px] text-foreground overflow-x-auto">
+                      <code>{String(children).replace(/\n$/, "")}</code>
+                    </div>
+                  );
+                },
                 ul,
                 ol,
               }}
@@ -137,8 +178,8 @@ export function ExpandableMessage({
               {details}
             </Markdown>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

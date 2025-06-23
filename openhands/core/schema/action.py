@@ -83,3 +83,9 @@ class ActionType(str, Enum):
 
     RECALL = 'recall'
     """Retrieves content from a user workspace, microagent, or other source."""
+    
+    PLAN = 'plan'
+    """Presents a structured plan to the user for approval/rejection."""
+    
+    PLAN_RESPONSE = 'plan_response'
+    """User's response to a plan (confirmed/rejected with feedback)."""

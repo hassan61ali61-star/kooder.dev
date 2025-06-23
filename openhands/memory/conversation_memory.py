@@ -18,6 +18,8 @@ from openhands.events.action import (
     IPythonRunCellAction,
     MessageAction,
 )
+# Add plan action imports
+from openhands.events.action.plan import PlanAction, PlanResponseAction
 from openhands.events.event import Event, RecallType
 from openhands.events.observation import (
     AgentCondensationObservation,
@@ -157,6 +159,8 @@ class ConversationMemory:
             - In function calling mode: Stores the LLM's response in pending_tool_call_action_messages
             - In non-function calling mode: Creates a message with the action string
         2. For MessageActions: Creates a message with the text content and optional image content
+        3. For PlanActions: Creates a structured message for plan presentation
+        4. For PlanResponseActions: Creates a user message with plan response details
 
         Args:
             action: The action to convert. Can be one of:
@@ -167,6 +171,8 @@ class ConversationMemory:
                 - BrowseInteractiveAction: For browsing the web
                 - AgentFinishAction: For ending the interaction
                 - MessageAction: For sending messages
+                - PlanAction: For presenting plans to users
+                - PlanResponseAction: For user responses to plans
 
             pending_tool_call_action_messages: Dictionary mapping response IDs to their corresponding messages.
                 Used in function calling mode to track tool calls that are waiting for their results.
@@ -182,8 +188,48 @@ class ConversationMemory:
             rather than being returned immediately. They will be processed later when all corresponding
             tool call results are available.
         """
+        # Handle PlanAction - when agent presents a plan to user
+        if isinstance(action, PlanAction):
+            tool_metadata = action.tool_call_metadata
+            if tool_metadata is not None:
+                # This plan was created via function calling
+                llm_response: ModelResponse = tool_metadata.model_response
+                assistant_msg = getattr(llm_response.choices[0], 'message')
+
+                # Add the LLM message (assistant) that initiated the tool call
+                pending_tool_call_action_messages[llm_response.id] = Message(
+                    role=getattr(assistant_msg, 'role', 'assistant'),
+                    content=[TextContent(text=assistant_msg.content or '')]
+                    if assistant_msg.content is not None
+                    else [],
+                    tool_calls=assistant_msg.tool_calls,
+                )
+                return []
+            else:
+                # Direct plan action without function calling
+                plan_text = f"📋 **Development Plan**\n\n"
+                for i, phase in enumerate(action.phases, 1):
+                    plan_text += f"**Phase {i}: {phase['phase_title']}**\n"
+                    plan_text += f"{phase['phase_details']}\n\n"
+                
+                return [
+                    Message(
+                        role='assistant',
+                        content=[TextContent(text=plan_text)],
+                    )
+                ]
+
+        # Handle PlanResponseAction - when user responds to a plan
+        elif isinstance(action, PlanResponseAction):
+            return [
+                Message(
+                    role='user',
+                    content=[TextContent(text=action.message)],  # Use your property!
+                )
+            ]
+
         # create a regular message from an event
-        if isinstance(
+        elif isinstance(
             action,
             (
                 AgentDelegateAction,

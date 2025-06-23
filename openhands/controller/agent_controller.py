@@ -1,3 +1,4 @@
+# Kooder\openhands\controller\agent_controller.py
 import asyncio
 import copy
 import os
@@ -57,6 +58,8 @@ from openhands.events.action import (
 from openhands.events.action.agent import RecallAction, AgentThinkAction
 # New import for inter-agent delegation
 from openhands.events.action.inter_agent import DelegateToExistingAgentAction
+# NEW: Import plan actions
+from openhands.events.action.plan import PlanAction, PlanResponseAction
 from openhands.events.event import Event
 from openhands.events.observation import (
     AgentCondensationObservation,
@@ -106,6 +109,7 @@ class AgentController:
     other_agent_streams: Dict[str, "EventStreamType"]
 
     _pending_action: Action | None = None
+    _pending_plan_action: PlanAction | None = None  # NEW: Track pending plan actions
     _closed: bool = False
     filter_out: ClassVar[tuple[type[Event], ...]] = (
         NullAction,
@@ -277,30 +281,52 @@ class AgentController:
             await self._react_to_exception(reported_error)
 
     def should_step(self, event: Event, originating_stream: "EventStreamType") -> bool: # Added originating_stream
+        self.log('info', f"🔍plan_debugging: Checking should_step for event: {type(event).__name__}")
         # This controller should only care about events from ITS OWN stream for stepping.
         if originating_stream != self.event_stream:
+            self.log('info', "🔍plan_debugging: should_step=False (event from different stream)")
             # This event is from another agent's stream, this controller instance should ignore it for stepping decision.
             # It might still process it if it's a direct message (e.g., InterAgentDelegateObservation in Phase 2).
             return False
 
         # it might be the delegate's day in the sun
         if self.delegate_controller is not None: # Original sub-delegate active
+            self.log('info', "🔍plan_debugging: should_step=False (delegate is active)")
             return False
 
         if isinstance(event, Action):
-            if isinstance(event, MessageAction) and event.source == EventSource.USER: return True
-            if isinstance(event, MessageAction) and self.get_agent_state() != AgentState.AWAITING_USER_INPUT: return True
-            if isinstance(event, AgentDelegateAction): return True # Original delegate action
-            # For Phase 2: If DelegateToExistingAgentAction is meant to trigger a step in *this* controller (e.g. to note it down)
-            # if isinstance(event, DelegateToExistingAgentAction) and event.target_agent_name != self.agent.name: return True
+            if isinstance(event, MessageAction) and event.source == EventSource.USER: 
+                self.log('info', "🔍plan_debugging: should_step=True (user message)")
+                return True
+            if isinstance(event, MessageAction) and self.get_agent_state() != AgentState.AWAITING_USER_INPUT: 
+                self.log('info', "🔍plan_debugging: should_step=True (agent message)")
+                return True
+            if isinstance(event, AgentDelegateAction): 
+                self.log('info', "🔍plan_debugging: should_step=True (delegate action)")
+                return True
+            # NEW: Handle plan response actions
+            if isinstance(event, PlanResponseAction): 
+                self.log('info', "🔍plan_debugging: should_step=True (plan response action)")
+                return True
+            self.log('info', f"🔍plan_debugging: should_step=False (unhandled action type: {type(event).__name__})")
             return False
         if isinstance(event, Observation):
-            if isinstance(event, AgentDelegateObservation): return True # Result from original sub-delegate
+            if isinstance(event, AgentDelegateObservation): 
+                self.log('info', "🔍plan_debugging: should_step=True (delegate observation)")
+                return True # Result from original sub-delegate
             # For Phase 2: InterAgentDelegateObservation would trigger a step in the original delegator
-            if isinstance(event, InterAgentDelegateObservation) and event.original_delegator_agent_name == self.agent.name: return True
-            if isinstance(event, NullObservation) and event.cause is not None and event.cause > 0: return True
-            if isinstance(event, (AgentStateChangedObservation, NullObservation)): return False
+            if isinstance(event, InterAgentDelegateObservation) and event.original_delegator_agent_name == self.agent.name: 
+                self.log('info', "🔍plan_debugging: should_step=True (inter-agent observation)")
+                return True
+            if isinstance(event, NullObservation) and event.cause is not None and event.cause > 0: 
+                self.log('info', "🔍plan_debugging: should_step=True (null observation with cause)")
+                return True
+            if isinstance(event, (AgentStateChangedObservation, NullObservation)): 
+                self.log('info', f"🔍plan_debugging: should_step=False (state changed/null observation: {type(event).__name__})")
+                return False
+            self.log('info', "🔍plan_debugging: should_step=True (observation)")
             return True
+        self.log('info', f"🔍plan_debugging: should_step=False (default case for event: {type(event).__name__})")
         return False
 
     # Modified signature
@@ -342,10 +368,14 @@ class AgentController:
 
         # should_step also needs originating_stream for context
         if self.should_step(event, originating_stream):
+            self.log('info', f"🔍plan_debugging: Triggering step due to event: {type(event).__name__}")
             self.step()
+        else:
+            self.log('info', f"🔍plan_debugging: Not triggering step for event: {type(event).__name__}")
 
     # Modified signature
     async def _handle_action(self, action: Action, originating_stream: "EventStreamType") -> None:
+        self.log('info', f"🔍plan_debugging: Handling action: {type(action).__name__}")
         # originating_stream is this controller's own stream.
         # logger.debug(f"Controller {self.id} ({self.agent.name}) handling action: {type(action).__name__} from stream {originating_stream.agent_name}")
 
@@ -359,6 +389,32 @@ class AgentController:
                  await self.delegate_controller.set_agent_state_to(AgentState.RUNNING)
             # (Similar for 'command' input if needed)
             return # Stop further processing by this controller for this tick
+
+        # NEW: Handle PlanAction
+        elif isinstance(action, PlanAction):
+            self.log('info', f"🔍plan_debugging: Received PlanAction. Storing as pending plan and awaiting user input.")
+            self._pending_plan_action = action
+            # Plan actions require user response, so set state to awaiting input
+            await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)
+            return
+
+        # NEW: Handle PlanResponseAction  
+        elif isinstance(action, PlanResponseAction):
+            self.log('info', f"🔍plan_debugging: Received PlanResponseAction with type: {action.response_type}. Current pending plan: {self._pending_plan_action is not None}")
+            # The pending plan action is the one that was just responded to.
+            # We can now clear it because its purpose (waiting for response) is fulfilled.
+            # The agent will see both the PlanAction and the PlanResponseAction in its history
+            # to understand the context for the next step.
+            self._pending_plan_action = None
+            
+            if action.response_type == 'confirmed':
+                self.log('info', "🔍plan_debugging: Plan confirmed by user. Setting state to RUNNING.")
+            elif action.response_type == 'rejected':
+                self.log('info', f"🔍plan_debugging: Plan rejected by user. Setting state to RUNNING for replan. Feedback: {action.feedback}")
+                            
+            await self.set_agent_state_to(AgentState.RUNNING)
+            # DON'T convert to MessageAction - let ConversationMemory handle it
+            return
 
         # PHASE 2: Handle DelegateToExistingAgentAction
         elif isinstance(action, DelegateToExistingAgentAction):
@@ -592,6 +648,7 @@ class AgentController:
 
         # reset the pending action, this will be called when the agent is STOPPED or ERROR
         self._pending_action = None
+        self._pending_plan_action = None  # NEW: Reset pending plan action
         self.agent.reset()
         # Reset inter-agent delegation state upon a full reset for this controller
         self.state.delegated_by_agent_name = None
@@ -735,9 +792,14 @@ class AgentController:
         logger.info(f"Controller {self.id} ({self.agent.name}) processed sub-delegate completion. Parent can resume.")
 
     async def _step(self) -> None:
-        if self.get_agent_state() != AgentState.RUNNING or self._waiting_on_delegate: return
+        self.log('info', "🔍plan_debugging: Entering _step method.")
+        if self.get_agent_state() != AgentState.RUNNING or self._waiting_on_delegate: 
+            self.log('info', f"🔍plan_debugging: Exiting _step early. State: {self.get_agent_state()}, Waiting on delegate: {self._waiting_on_delegate}")
+            return
         
-        if self._pending_action: return
+        if self._pending_action: 
+            self.log('info', f"🔍plan_debugging: Exiting _step early. Pending action exists: {type(self._pending_action).__name__}")
+            return
 
         self.log('info', f'LEVEL {self.state.delegate_level} LOCAL_STEP {self.state.local_iteration} GLOBAL_STEP {self.state.iteration}', extra={'msg_type': 'STEP'})
 
@@ -756,6 +818,7 @@ class AgentController:
 
         self.update_state_before_step()
         action_from_agent: Action = NullAction()
+        self.log('info', "🔍plan_debugging: Calling agent.step()")
 
         if self._replay_manager.should_replay():
             # in replay mode, we don't let the agent to proceed
@@ -777,6 +840,7 @@ class AgentController:
                     ErrorObservation(content=str(e)),
                     EventSource.AGENT,
                 )
+                self.log('error', f"🔍plan_debugging: Exception during agent.step(): {e}")
                 return
             except (ContextWindowExceededError, BadRequestError, OpenAIError) as e:
                 # FIXME: this is a hack until a litellm fix is confirmed
@@ -795,6 +859,14 @@ class AgentController:
                         return
                     else: raise LLMContextWindowExceedError(message=str(e)) # Raise with original message
                 else: raise e
+        
+        self.log('info', f"🔍plan_debugging: Agent returned action: {type(action_from_agent).__name__}")
+        
+        # FIX: If the agent returns a plan, reset its internal state to prevent it
+        # from immediately returning another action from its pending queue.
+        if isinstance(action_from_agent, PlanAction):
+            self.log('info', "🔍plan_debugging: Action is a PlanAction. Resetting agent's internal state to clear pending actions queue.")
+            self.agent.reset()
 
         if hasattr(action_from_agent, 'runnable') and action_from_agent.runnable:
             if self.state.confirmation_mode and type(action_from_agent) in (CmdRunAction, IPythonRunCellAction):
@@ -809,12 +881,14 @@ class AgentController:
             # Create and log metrics for frontend display
             self._prepare_metrics_for_frontend(action_from_agent)
 
+            self.log('info', f"🔍plan_debugging: Adding action {type(action_from_agent).__name__} to event stream.")
             self.event_stream.add_event(action_from_agent, getattr(action_from_agent, '_source', EventSource.AGENT))
 
         await self.update_state_after_step()
 
         log_level = 'info' if LOG_ALL_EVENTS else 'debug'
         self.log(log_level, str(action_from_agent), extra={'msg_type': 'ACTION'})
+        self.log('info', "🔍plan_debugging: Exiting _step method.")
 
     def _notify_on_llm_retry(self, retries: int, max_retries: int) -> None:
         if self.status_callback: self.status_callback('info', 'STATUS$LLM_RETRY', f'Retrying LLM request, {retries} / {max_retries}')

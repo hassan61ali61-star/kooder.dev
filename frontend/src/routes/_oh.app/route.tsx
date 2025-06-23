@@ -140,7 +140,7 @@ function AppContent() {
         <ResizablePanel
           orientation={Orientation.HORIZONTAL}
           className="h-full flex-1"
-          initialSize={width * 0.4}
+          initialSize={width * 0.35}
           firstClassName="h-full"
           secondClassName="h-full"
           firstChild={<ChatInterface />}

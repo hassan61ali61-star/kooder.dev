@@ -18,6 +18,8 @@ from openhands.events.action.files import (
 )
 from openhands.events.action.message import MessageAction
 from openhands.events.action.inter_agent import DelegateToExistingAgentAction
+from openhands.events.action.plan import PlanAction, PlanResponseAction
+
 __all__ = [
     'Action',
     'NullAction',
@@ -38,4 +40,6 @@ __all__ = [
     'ActionConfirmationStatus',
     'AgentThinkAction',
     'RecallAction',
+    'PlanAction',
+    'PlanResponseAction',
 ]

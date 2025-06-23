@@ -5,12 +5,33 @@
 @layer base {
   body {
     @apply bg-muted text-foreground;
+    font-family: "Geist Sans", sans-serif;
   }
 }
 
+/* Custom scrollbar to match V0 design */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 8px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: hsl(var(--border));
+  border-radius: 10px;
+  background-clip: content-box;
+  border: 3px solid transparent;
+}
+
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: hsl(var(--border)) transparent;
+}
+
 code {
-  font-family:
-    source-code-pro, Menlo, Monaco, Consolas, "Courier New", monospace;
+  font-family: "Geist Mono", Menlo, Monaco, Consolas, "Courier New", monospace;
 }
 
 .markdown-body code {
@@ -38,7 +59,6 @@ code {
   text-align: left;
 }
 
-.markdown-body th,
 .markdown-body td {
   padding: 0.1rem 1rem;
 }

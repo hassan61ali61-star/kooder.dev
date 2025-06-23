@@ -15,7 +15,8 @@ interface ChatInputProps {
   onBlur?: () => void;
   onImagePaste?: (files: File[]) => void;
   className?: React.HTMLAttributes<HTMLDivElement>["className"];
-  isAuthenticated?: boolean; // New prop for auth status
+  isAuthenticated?: boolean;
+  placeholder?: string;
 }
 
 export function ChatInput({
@@ -29,25 +30,27 @@ export function ChatInput({
   onBlur,
   onImagePaste,
   className,
-  isAuthenticated = true, // Default to true for backwards compatibility
+  isAuthenticated = true,
+  placeholder,
 }: ChatInputProps) {
   const { t } = useTranslation();
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
   const [isDraggingOver, setIsDraggingOver] = React.useState(false);
 
   const handlePaste = (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    // Only handle paste if we have an image paste handler, are authenticated, and there are files
-    if (onImagePaste && isAuthenticated && event.clipboardData.files.length > 0) {
+    if (
+      onImagePaste &&
+      isAuthenticated &&
+      event.clipboardData.files.length > 0
+    ) {
       const files = Array.from(event.clipboardData.files).filter((file) =>
         file.type.startsWith("image/"),
       );
-      // Only prevent default if we found image files to handle
       if (files.length > 0) {
         event.preventDefault();
         onImagePaste(files);
       }
     }
-    // For text paste, let the default behavior handle it
   };
 
   const handleDragOver = (event: React.DragEvent<HTMLTextAreaElement>) => {
@@ -65,7 +68,11 @@ export function ChatInput({
   const handleDrop = (event: React.DragEvent<HTMLTextAreaElement>) => {
     event.preventDefault();
     setIsDraggingOver(false);
-    if (onImagePaste && isAuthenticated && event.dataTransfer.files.length > 0) {
+    if (
+      onImagePaste &&
+      isAuthenticated &&
+      event.dataTransfer.files.length > 0
+    ) {
       const files = Array.from(event.dataTransfer.files).filter((file) =>
         file.type.startsWith("image/"),
       );
@@ -83,7 +90,15 @@ export function ChatInput({
       !event.nativeEvent.isComposing
     ) {
       event.preventDefault();
-      onSubmit(value || "");
+      const message = value || textareaRef.current?.value || "";
+      if (message.trim()) {
+        onSubmit(message);
+        // Clear both React state and DOM element
+        onChange?.("");
+        if (textareaRef.current) {
+          textareaRef.current.value = "";
+        }
+      }
     }
   };
 
@@ -100,9 +115,7 @@ export function ChatInput({
         ref={textareaRef}
         name={name}
         placeholder={
-          isAuthenticated 
-            ? t(I18nKey.SUGGESTIONS$WHAT_TO_BUILD)
-            : "Sign in to start building..."
+          placeholder || (isAuthenticated ? "Ask a follow-up…" : "Sign in to start building...")
         }
         onKeyDown={handleKeyPress}
         onChange={handleChange}
@@ -117,12 +130,12 @@ export function ChatInput({
         maxRows={maxRows}
         data-dragging-over={isDraggingOver}
         className={cn(
-          "resize-none w-full flex-1 bg-transparent p-3 text-base outline-none ring-0 placeholder:text-muted-foreground",
+          "resize-none w-full flex-1 bg-transparent p-3 text-sm outline-none ring-0 placeholder:text-muted-foreground",
           "transition-all duration-200 ease-in-out",
           isDraggingOver && isAuthenticated
             ? "bg-accent rounded-lg"
             : "bg-transparent",
-          !isAuthenticated && "cursor-pointer", // Visual hint for unauthenticated users
+          !isAuthenticated && "cursor-pointer",
           className,
         )}
       />

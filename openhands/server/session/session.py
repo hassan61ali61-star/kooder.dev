@@ -1,8 +1,10 @@
+
 import asyncio
 import time
 from copy import deepcopy
 from logging import LoggerAdapter
 
+from openhands.events.action.plan import PlanResponseAction
 import socketio
 
 from openhands.controller.agent import Agent
@@ -259,7 +261,25 @@ class Session:
             )
 
     async def dispatch(self, data: dict):
+        
+         # ADD: Handle plan responses BEFORE trying event_from_dict
+        if data.get("type") == "plan_response":
+            plan_resp = PlanResponseAction(
+                message_id   = str(data.get("messageId")),
+                response_type= data.get("response"),   # "confirmed" or "rejected"
+                feedback     = data.get("feedback", "")
+            )
+
+            # forward to the planner stream
+            self.agent_session.planner_event_stream.add_event(
+                plan_resp, EventSource.USER
+            )
+
+            return
+        
         event = event_from_dict(data.copy())
+        
+        
         # User messages from dispatch go to the primary (Planner) agent's stream
         # And primary (Planner) controller for image validation.
         primary_controller = self.agent_session.planner_controller 

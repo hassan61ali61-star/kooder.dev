@@ -6,7 +6,7 @@ import { convertImageToBase64 } from "#/utils/convert-image-to-base-64";
 import { TrajectoryActions } from "../trajectory/trajectory-actions";
 import { createChatMessage } from "#/services/chat-service";
 import { InteractiveChatBox } from "./interactive-chat-box";
-import { addUserMessage } from "#/state/chat-slice";
+import { addUserMessage, updatePlanStatus } from "#/state/chat-slice";
 import { RootState } from "#/store";
 import { AgentState } from "#/types/agent-state";
 import { generateAgentStateChangeEvent } from "#/services/agent-state-service";
@@ -15,14 +15,12 @@ import { useScrollToBottom } from "#/hooks/use-scroll-to-bottom";
 import { TypingIndicator } from "./typing-indicator";
 import { useWsClient } from "#/context/ws-client-provider";
 import { Messages } from "./messages";
-import { ChatSuggestions } from "./chat-suggestions";
 import { ActionSuggestions } from "./action-suggestions";
-
-import { ScrollToBottomButton } from "#/components/shared/buttons/scroll-to-bottom-button";
 import { LoadingSpinner } from "#/components/shared/loading-spinner";
 import { useGetTrajectory } from "#/hooks/mutation/use-get-trajectory";
 import { downloadTrajectory } from "#/utils/download-trajectory";
 import { displayErrorToast } from "#/utils/custom-toast-handlers";
+import { shouldDisableChatInput } from "./messages"; // ADD: import for shouldDisableChatInput
 
 function getEntryPoint(
   hasRepository: boolean | null,
@@ -32,6 +30,30 @@ function getEntryPoint(
   if (hasImportedProjectZip) return "zip";
   return "direct";
 }
+
+const ScrollToBottomButtonV0 = ({ onClick }: { onClick: () => void }) => (
+  <button
+    className="animate-bounce shadow-lg bg-background hover:bg-muted flex size-7 items-center justify-center rounded-full text-muted-foreground drop-shadow-md"
+    type="button"
+    onClick={onClick}
+  >
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 15 15"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className="size-5"
+    >
+      <path
+        d="M3.13523 6.15803C3.3241 5.95657 3.64052 5.94637 3.84197 6.13523L7.5 9.56464L11.158 6.13523C11.3595 5.94637 11.6759 5.95657 11.8648 6.15803C12.0536 6.35949 12.0434 6.67591 11.842 6.86477L7.84197 10.6148C7.64964 10.7951 7.35036 10.7951 7.15803 10.6148L3.15803 6.86477C2.95657 6.67591 2.94637 6.35949 3.13523 6.15803Z"
+        fill="currentColor"
+        fillRule="evenodd"
+        clipRule="evenodd"
+      />
+    </svg>
+  </button>
+);
 
 export function ChatInterface() {
   const { send, isLoadingMessages } = useWsClient();
@@ -53,6 +75,35 @@ export function ChatInterface() {
   );
   const params = useParams();
   const { mutate: getTrajectory } = useGetTrajectory();
+
+  // Add plan handling functions
+  const handlePlanConfirm = (messageId: string) => {
+    dispatch(updatePlanStatus({ messageId, status: 'confirmed' }));
+    send({
+      type: "plan_response",
+      messageId,
+      response: "confirmed"
+    });
+  };
+
+  const handlePlanReject = (messageId: string, feedback: string) => {
+    dispatch(updatePlanStatus({ messageId, status: 'rejected', feedback }));
+    send({
+      type: "plan_response",
+      messageId,
+      response: "rejected",
+      feedback
+    });
+  };
+
+  // Check if input should be disabled due to pending plan
+  const hasPendingPlan = shouldDisableChatInput(messages);
+
+  // Original disabled conditions + plan pending check
+  const isInputDisabled =
+    curAgentState === AgentState.LOADING ||
+    curAgentState === AgentState.AWAITING_USER_CONFIRMATION ||
+    hasPendingPlan; // NEW: Disable when plan is pending
 
   const handleSendMessage = async (content: string, files: File[]) => {
     if (messages.length === 0) {
@@ -116,15 +167,12 @@ export function ChatInterface() {
     curAgentState === AgentState.FINISHED;
 
   return (
-    <div className="h-full flex flex-col justify-between bg-background rounded-xl border border-border overflow-hidden">
-      {messages.length === 0 && (
-        <ChatSuggestions onSuggestionsClick={setMessageToSend} />
-      )}
+    <div className="h-full flex flex-col bg-background rounded-xl border border-border overflow-hidden">
 
       <div
         ref={scrollRef}
         onScroll={(e) => onChatBodyScroll(e.currentTarget)}
-        className="flex flex-col grow overflow-y-auto overflow-x-hidden px-4 pt-4 gap-2"
+        className="custom-scrollbar flex flex-col grow overflow-y-auto overflow-x-hidden px-2 pt-4 gap-2"
       >
         {isLoadingMessages && (
           <div className="flex justify-center">
@@ -138,6 +186,8 @@ export function ChatInterface() {
             isAwaitingUserConfirmation={
               curAgentState === AgentState.AWAITING_USER_CONFIRMATION
             }
+            onPlanConfirm={handlePlanConfirm}
+            onPlanReject={handlePlanReject}
           />
         )}
 
@@ -148,8 +198,8 @@ export function ChatInterface() {
         )}
       </div>
 
-      <div className="flex flex-col gap-[6px] px-4 pb-4">
-        <div className="flex justify-between relative">
+      <div className="flex flex-col gap-1 px-2 pb-1">
+        <div className="flex justify-between relative h-7 items-center">
           <TrajectoryActions
             onPositiveFeedback={() =>
               onClickShareFeedbackActionButton("positive")
@@ -159,25 +209,29 @@ export function ChatInterface() {
             }
             onExportTrajectory={() => onClickExportTrajectoryButton()}
           />
-
-          <div className="absolute left-1/2 transform -translate-x-1/2 bottom-0">
+          <div className="absolute left-1/2 transform -translate-x-1/2">
             {curAgentState === AgentState.RUNNING && <TypingIndicator />}
           </div>
-
-          {!hitBottom && <ScrollToBottomButton onClick={scrollDomToBottom} />}
         </div>
-
-        <InteractiveChatBox
-          onSubmit={handleSendMessage}
-          onStop={handleStop}
-          isDisabled={
-            curAgentState === AgentState.LOADING ||
-            curAgentState === AgentState.AWAITING_USER_CONFIRMATION
-          }
-          mode={curAgentState === AgentState.RUNNING ? "stop" : "submit"}
-          value={messageToSend ?? undefined}
-          onChange={setMessageToSend}
-        />
+        <div className="relative">
+          {!hitBottom && (
+            <div className="absolute inset-x-0 -top-10 z-10 flex justify-center">
+              <ScrollToBottomButtonV0 onClick={scrollDomToBottom} />
+            </div>
+          )}
+          <InteractiveChatBox
+            onSubmit={handleSendMessage}
+            onStop={handleStop}
+            isDisabled={isInputDisabled}
+            mode={curAgentState === AgentState.RUNNING ? "stop" : "submit"}
+            value={messageToSend ?? undefined}
+            onChange={setMessageToSend}
+            placeholder={hasPendingPlan ? "Please approve or reject the plan above to continue..." : undefined}
+          />
+        </div>
+        <p className="text-center text-xs text-muted-foreground py-1">
+          Kooder may make mistakes. Please use with discretion.
+        </p>
       </div>
 
       <FeedbackModal

@@ -63,6 +63,10 @@ export const links = () => [
   { rel: "manifest", href: "/site.webmanifest" },
   { rel: "icon", type: "image/png", sizes: "192x192", href: "/kooder-1.png" },
   { rel: "apple-touch-icon", href: "/kooder-1.png" },
+  {
+    rel: "stylesheet",
+    href: "https://fonts.googleapis.com/css2?family=Geist+Sans:wght@100..900&family=Geist+Mono:wght@100..900&display=swap",
+  },
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {

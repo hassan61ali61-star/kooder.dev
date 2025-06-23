@@ -3,9 +3,19 @@ export type Message = {
   content: string;
   timestamp: string;
   imageUrls?: string[];
-  type?: "thought" | "error" | "action";
+  type?: "thought" | "error" | "action" | "plan";  // Add "plan"
   success?: boolean;
   pending?: boolean;
   translationID?: string;
   eventID?: number;
+  
+  // NEW: Plan-specific fields
+  planData?: {
+    phases: Array<{
+      phase_title: string;
+      phase_details: string;
+    }>;
+  };
+  planStatus?: 'pending' | 'confirmed' | 'rejected' | 'feedback';
+  planFeedback?: string;
 };

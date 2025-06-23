@@ -85,6 +85,7 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
               className="pb-1.5"
               disabled={navigation.state === "submitting"}
               isAuthenticated={isAuthenticated}
+              placeholder={isAuthenticated ? "Tell Kooder what to create" : "Sign in to start building"}
             />
             {files.length > 0 && (
               <div className="px-3 pb-2">
