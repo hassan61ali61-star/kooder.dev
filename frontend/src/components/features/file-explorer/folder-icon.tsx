@@ -6,8 +6,8 @@ interface FolderIconProps {
 
 export function FolderIcon({ isOpen }: FolderIconProps) {
   return isOpen ? (
-    <FaFolderOpen color="D9D3D0" className="icon" />
+    <FaFolderOpen color="D9D3D0" className="icon" size={12} />
   ) : (
-    <FaFolder color="D9D3D0" className="icon" />
+    <FaFolder color="D9D3D0" className="icon" size={12} />
   );
 }

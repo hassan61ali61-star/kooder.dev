@@ -53,29 +53,35 @@ function TreeNode({ path, defaultOpen = false }: TreeNodeProps) {
     }
   };
 
+  const isSelected = path === selectedPath;
+
   return (
-    <div
-      className={cn(
-        "text-sm text-neutral-400",
-        path === selectedPath && "bg-gray-700",
-      )}
-    >
+    <div className="text-xs text-white"> {/* Changed from text-gray-400 to text-white */}
       <button
         type={isDirectory ? "button" : "submit"}
         name="file"
         value={path}
         onClick={handleClick}
-        className="flex items-center justify-between w-full px-1"
+        className={cn(
+          "flex items-center justify-between w-full text-left hover:bg-white/5 rounded-[3px] transition-colors py-0.5", // More subtle hover
+          isSelected && !isDirectory && "bg-blue-600/30 text-white" // More subtle selection
+        )}
       >
-        <Filename
-          name={filename}
-          type={isDirectory ? "folder" : "file"}
-          isOpen={isOpen}
-        />
+        <div className={cn(
+          "cursor-pointer text-nowrap rounded-[3px] px-1 py-0.5 flex items-center gap-1.5 w-full",
+          isSelected && !isDirectory && "bg-blue-600/30 text-white",
+          "hover:text-white"
+        )}>
+          <Filename
+            name={filename}
+            type={isDirectory ? "folder" : "file"}
+            isOpen={isOpen}
+          />
+        </div>
       </button>
 
       {isOpen && paths && (
-        <div className="ml-5">
+        <div className="ml-3 border-l border-gray-600/20 pl-1.5"> {/* More subtle border */}
           {paths.map((child, index) => (
             <TreeNode key={index} path={child} />
           ))}

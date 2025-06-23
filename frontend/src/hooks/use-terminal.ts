@@ -6,11 +6,6 @@ import { getTerminalCommand } from "#/services/terminal-service";
 import { parseTerminalOutput } from "#/utils/parse-terminal-output";
 import { useWsClient } from "#/context/ws-client-provider";
 
-/*
-  NOTE: Tests for this hook are indirectly covered by the tests for the XTermTerminal component.
-  The reason for this is that the hook exposes a ref that requires a DOM element to be rendered.
-*/
-
 interface UseTerminalConfig {
   commands: Command[];
   secrets: string[];
@@ -37,11 +32,36 @@ export const useTerminal = ({
 
   const createTerminal = () =>
     new Terminal({
-      fontFamily: "Menlo, Monaco, 'Courier New', monospace",
-      fontSize: 14,
+      fontFamily: "var(--font-geist-mono), ui-monospace, SFMono-Regular, Roboto Mono, Menlo, Monaco, Liberation Mono, DejaVu Sans Mono, Courier New, monospace",
+      fontSize: 13,
+      lineHeight: 1.4,
       theme: {
-        background: "#24272E",
+        // v0 dark terminal theme
+        background: "#0a0a0a", // Very dark background like v0
+        foreground: "#ffffff", // White text
+        cursor: "#ffffff",
+        cursorAccent: "#000000",
+        selectionBackground: "rgba(255, 255, 255, 0.2)",
+        black: "#000000",
+        red: "#ff5555",
+        green: "#50fa7b", 
+        yellow: "#f1fa8c",
+        blue: "#bd93f9",
+        magenta: "#ff79c6",
+        cyan: "#8be9fd",
+        white: "#bfbfbf",
+        brightBlack: "#4d4d4d",
+        brightRed: "#ff6e67",
+        brightGreen: "#5af78e",
+        brightYellow: "#f4f99d",
+        brightBlue: "#caa9fa",
+        brightMagenta: "#ff92d0",
+        brightCyan: "#9aedfe",
+        brightWhite: "#e6e6e6"
       },
+      cursorBlink: true,
+      allowTransparency: true,
+      scrollback: 1000,
     });
 
   const initializeTerminal = () => {

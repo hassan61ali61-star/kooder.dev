@@ -19,8 +19,14 @@ function Terminal({ secrets }: TerminalProps) {
   });
 
   return (
-    <div className="h-full p-2 min-h-0">
-      <div ref={ref} className="h-full w-full" />
+    <div className="h-full min-h-0 bg-background">
+      <div 
+        ref={ref} 
+        className="h-full w-full"
+        style={{
+          fontFamily: "var(--font-geist-mono), ui-monospace, SFMono-Regular, Roboto Mono, Menlo, Monaco, Liberation Mono, DejaVu Sans Mono, Courier New, monospace"
+        }}
+      />
     </div>
   );
 }

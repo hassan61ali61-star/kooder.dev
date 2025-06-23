@@ -27,6 +27,7 @@
   }
 
   .dark {
+    /* v0 Dark Theme Colors */
     --background: 240 3% 6%;
     --foreground: 0 0% 98%;
     --card: 240 10% 3.9%;
@@ -37,7 +38,7 @@
     --primary-foreground: 240 5.9% 10%;
     --secondary: 240 3.7% 15.9%;
     --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 0%;
+    --muted: 0 0% 4%;
     --muted-foreground: 240 5% 64.9%;
     --accent: 240 3.7% 15.9%;
     --accent-foreground: 0 0% 98%;
@@ -47,5 +48,221 @@
     --input: 240 3.7% 15.9%;
     --ring: 240 4.9% 83.9%;
     --background-subtle: 240 3% 8%;
+    
+    /* v0 specific color values */
+    --gray-100: 240 4.62% 12.75%;
+    --gray-200: 230 7.14% 16.47%;
+    --gray-300: 240 5.2% 33.92%;
+    --gray-400: 240 3.83% 46.08%;
+    --gray-500: 240 5.03% 64.9%;
+    --gray-600: 240 4.88% 83.92%;
+    --gray-700: 0 0% 89.8%;
+    --gray-800: 0 0% 98.04%;
+    --gray-900: 0 0% 100%;
+    --alpha-200: 0,0%,100%,0.08;
+    --alpha-300: 0,0%,100%,0.1;
+    --alpha-400: 0,0%,100%,0.12;
+    
+    /* v0 syntax highlighting colors */
+    --sh-class: #00a7fd;
+    --sh-identifier: #ffffff;
+    --sh-sign: #9b9b9b;
+    --sh-string: #00e7c1;
+    --sh-keyword: #ff0078;
+    --sh-comment: #a19595;
+    --sh-jsxliterals: #ffff72;
   }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+    color: hsl(var(--gray-900));
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+/* v0 Custom scrollbar */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 8px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: hsl(var(--gray-300));
+  border-radius: 4px;
+  background-clip: content-box;
+  border: 2px solid transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: hsl(var(--gray-400));
+}
+
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: hsl(var(--gray-300)) transparent;
+}
+
+/* Resize handle styles */
+.resize-handle {
+  cursor: col-resize;
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+}
+
+/* v0 specific styles */
+.v0-button {
+  @apply inline-flex shrink-0 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap text-nowrap border font-medium outline-none ring-blue-600 transition-all focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:ring-0;
+}
+
+.v0-button-ghost {
+  @apply hover:bg-alpha-200 focus-visible:bg-alpha-200 border-transparent bg-transparent hover:border-transparent focus:border-transparent focus-visible:border-transparent disabled:border-transparent disabled:bg-transparent disabled:text-gray-400;
+}
+
+.v0-panel {
+  @apply bg-background border border-border rounded-lg shadow-sm;
+}
+
+.v0-header {
+  @apply flex h-9 w-full shrink-0 items-center justify-between gap-2 px-2 bg-muted border-b border-border;
+}
+
+.v0-tab {
+  @apply h-7 max-w-56 select-none whitespace-nowrap rounded-md px-2 text-sm font-medium transition-all hover:bg-alpha-200;
+}
+
+.v0-tab-active {
+  @apply bg-alpha-200 text-gray-900;
+}
+
+.v0-tab-inactive {
+  @apply bg-transparent text-gray-500;
+}
+
+code {
+  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, "Roboto Mono", Menlo, Monaco, Consolas, "Liberation Mono", "DejaVu Sans Mono", "Courier New", monospace;
+}
+
+/* v0 Monaco Editor Syntax Theme - Based on actual v0 HTML tokens */
+.v0-syntax-theme {
+  background: #0a0a0a !important;
+  color: #ffffff !important;
+}
+
+/* mtk1 - Default text, punctuation, operators, brackets */
+.v0-syntax-theme .token.punctuation,
+.v0-syntax-theme .token.operator {
+  color: #ffffff !important;
+}
+
+/* mtk5 - Keywords (export, default, function, return, import, const, let, var, etc.) */
+.v0-syntax-theme .token.keyword {
+  color: #ff0078 !important;
+}
+
+/* mtk9 - Identifiers, function names, property names */
+.v0-syntax-theme .token.function,
+.v0-syntax-theme .token.class-name,
+.v0-syntax-theme .token.property,
+.v0-syntax-theme .token.attr-name {
+  color: #00a7fd !important;
+}
+
+/* mtk10 - HTML/JSX tags */
+.v0-syntax-theme .token.tag {
+  color: #ff79c6 !important;
+}
+
+.v0-syntax-theme .token.tag .token.tag {
+  color: #ff79c6 !important;
+}
+
+.v0-syntax-theme .token.tag .token.punctuation {
+  color: #ff79c6 !important;
+}
+
+/* mtk16 - Strings */
+.v0-syntax-theme .token.string,
+.v0-syntax-theme .token.attr-value {
+  color: #00e7c1 !important;
+}
+
+/* Numbers and booleans */
+.v0-syntax-theme .token.number,
+.v0-syntax-theme .token.boolean {
+  color: #bd93f9 !important;
+}
+
+/* Comments */
+.v0-syntax-theme .token.comment,
+.v0-syntax-theme .token.prolog,
+.v0-syntax-theme .token.doctype,
+.v0-syntax-theme .token.cdata {
+  color: #a19595 !important;
+}
+
+/* Variables and parameters */
+.v0-syntax-theme .token.parameter,
+.v0-syntax-theme .token.variable {
+  color: #ffffff !important;
+}
+
+/* Special JSX attribute names should be blue */
+.v0-syntax-theme .token.tag .token.attr-name {
+  color: #00a7fd !important;
+}
+
+/* JSX attribute values should be teal */
+.v0-syntax-theme .token.tag .token.attr-value {
+  color: #00e7c1 !important;
+}
+
+/* Line numbers styling */
+.v0-syntax-theme .line-numbers .line-numbers-rows {
+  border-right: 1px solid #2d3748 !important;
+}
+
+.v0-syntax-theme .line-numbers-rows > span:before {
+  color: #4a5568 !important;
+  text-align: right !important;
+  padding-right: 0.5em !important;
+}
+
+/* Make sure default text is white */
+.v0-syntax-theme .token {
+  color: #ffffff;
+}
+
+.markdown-body code {
+  padding: 0.2em 0.4em;
+  margin: 0;
+  font-size: 85%;
+  white-space: break-spaces;
+  background-color: hsl(var(--secondary));
+  border-radius: 4px;
+  color: hsl(var(--secondary-foreground));
+  border: 1px solid hsl(var(--border));
+  letter-spacing: -0.2px;
+}
+
+.markdown-body pre code {
+  padding: 0;
+  background-color: inherit;
+}
+
+.markdown-body {
+  white-space: pre-wrap;
+}
+
+.markdown-body th {
+  text-align: left;
+}
+
+.markdown-body td {
+  padding: 0.1rem 1rem;
 }

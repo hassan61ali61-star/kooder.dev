@@ -9,18 +9,21 @@ export function TerminalStatusLabel() {
   const { t } = useTranslation();
   const { curAgentState } = useSelector((state: RootState) => state.agent);
 
+  const isActive = !(curAgentState === AgentState.LOADING || curAgentState === AgentState.STOPPED);
+
   return (
     <div className="flex items-center gap-2">
       <div
         className={cn(
-          "w-2 h-2 rounded-full",
-          curAgentState === AgentState.LOADING ||
-            curAgentState === AgentState.STOPPED
-            ? "bg-red-500 animate-pulse"
-            : "bg-green-500",
+          "w-2 h-2 rounded-full transition-colors",
+          isActive 
+            ? "bg-green-500" 
+            : "bg-red-500 animate-pulse"
         )}
       />
-      {t(I18nKey.WORKSPACE$TERMINAL_TAB_LABEL)}
+      <span className="text-sm font-medium">
+        Console
+      </span>
     </div>
   );
 }
