@@ -1,2339 +1,341 @@
-I want to adjust the worspce design or you can call it redesign it, I need to improve its color and components header size everything similar to another app that I'll give you its html and sysle.
+# Task, I want to replace or adjust Preview componet in my workspce to be similar to the prview component that I gave you in </other_app_componet>.
 
-Instructions:-
-I don't want you to add a new commponents but to redsign the exist similar to the v0 design, I mean if there is a component in my app don't remove it but just redesign it with v0 colors, etc.
 
-Note, I gave you two picture the first for my website and the secon for v0
-v0 html:-
-'''
-<div class="material-medium sticky top-0 h-full min-w-[420px] text-sm z-10" id="block-panel-right" data-panel="" data-panel-group-id="block-panel-group" data-panel-id="block-panel-right" data-panel-size="59.4" style="flex: 59.4 1 0px; overflow: clip;"><div class="border-alpha-200 absolute inset-y-0 h-full w-full right-0 border-l border-none !flex" style="will-change: auto; opacity: 1; width: 100%; transform: none; display: block;"><div class="flex-1 overflow-hidden"><div class="bg-background [&amp;_.loader-fade-top]:to-background [&amp;_.loader-fade-bot]:to-background [&amp;_.loader-fade-top]:via-background/90 flex size-full flex-col items-stretch" data-testid="desktop-block-panel"><div class="@container/block-header flex h-12 w-full shrink-0 items-center justify-between gap-2 px-2"><div class="flex min-w-0 flex-1 flex-row items-center gap-1.5"><div class="min-w-0 flex-1"><div class="@container/tabs flex-1"><div class="@[11rem]/tabs:hidden flex items-center gap-2"><div class="relative flex w-fit min-w-0 flex-1 items-center gap-2 overflow-x-auto"><button class="font-regular group h-7 max-w-56 select-none whitespace-nowrap rounded-md px-2 text-sm font-medium transition-all hover:bg-alpha-200 bg-transparent text-gray-500" data-testid="tab-file-button" data-active-tab="false" data-state="closed"><div class="truncate"><div class="flex items-center gap-2"><svg class="group-disabled:hidden" data-testid="geist-icon" height="16" stroke-linejoin="round" viewBox="0 0 16 16" width="16" style="color: currentcolor;"><path fill-rule="evenodd" clip-rule="evenodd" d="M1.5 2.5H14.5V12.5C14.5 13.0523 14.0523 13.5 13.5 13.5H2.5C1.94772 13.5 1.5 13.0523 1.5 12.5V2.5ZM0 1H1.5H14.5H16V2.5V12.5C16 13.8807 14.8807 15 13.5 15H2.5C1.11929 15 0 13.8807 0 12.5V2.5V1ZM3.75 5.5C4.16421 5.5 4.5 5.16421 4.5 4.75C4.5 4.33579 4.16421 4 3.75 4C3.33579 4 3 4.33579 3 4.75C3 5.16421 3.33579 5.5 3.75 5.5ZM7 4.75C7 5.16421 6.66421 5.5 6.25 5.5C5.83579 5.5 5.5 5.16421 5.5 4.75C5.5 4.33579 5.83579 4 6.25 4C6.66421 4 7 4.33579 7 4.75ZM8.75 5.5C9.16421 5.5 9.5 5.16421 9.5 4.75C9.5 4.33579 9.16421 4 8.75 4C8.33579 4 8 4.33579 8 4.75C8 5.16421 8.33579 5.5 8.75 5.5Z" fill="currentColor"></path></svg><div class="hidden group-disabled:block"><svg data-testid="geist-icon" height="16" stroke-linejoin="round" viewBox="0 0 16 16" width="16" style="color: currentcolor;"><path fill-rule="evenodd" clip-rule="evenodd" d="M0.191137 2.06228L0.751694 2.56055L14.2517 14.5605L14.8122 15.0588L15.8088 13.9377L15.2482 13.4394L13.4399 11.832L16.3183 8.48938V7.51059L13.1149 3.79053C10.6442 0.921301 6.36413 0.684726 3.59378 3.07992L1.74824 1.43943L1.18768 0.941162L0.191137 2.06228ZM14.7602 7.99998L12.3187 10.8354L10.6699 9.36978C11.249 8.24171 11.0661 6.82347 10.1213 5.87865C9.08954 4.8469 7.49326 4.72376 6.32676 5.50923L4.72751 4.08767C6.88288 2.36327 10.1023 2.59076 11.9783 4.76931L14.7602 7.99998ZM7.52702 6.57613L9.46929 8.30259C9.56713 7.82531 9.43091 7.30959 9.06063 6.93931C8.64578 6.52446 8.0484 6.4034 7.52702 6.57613ZM-0.318359 7.51059L1.40386 5.5106L2.54051 6.48938L1.23971 7.99998L4.02168 11.2307C5.52853 12.9805 7.90301 13.4734 9.89972 12.7017L10.4405 14.1008C7.88008 15.0904 4.82516 14.4625 2.88503 12.2094L-0.318359 8.48938V7.51059Z" fill="currentColor"></path></svg></div></div></div></button><button class="font-regular group h-7 max-w-56 select-none whitespace-nowrap rounded-md px-2 text-sm font-medium transition-all bg-alpha-200 text-gray-900" data-testid="tab-file-button" data-active-tab="true" data-state="closed"><div class="truncate"><div class="flex items-center gap-2"><svg data-testid="geist-icon" height="16" stroke-linejoin="round" viewBox="0 0 16 16" width="16" style="color: currentcolor;"><path fill-rule="evenodd" clip-rule="evenodd" d="M7.22763 14.1819L10.2276 2.18193L10.4095 1.45432L8.95432 1.09052L8.77242 1.81812L5.77242 13.8181L5.59051 14.5457L7.04573 14.9095L7.22763 14.1819ZM3.75002 12.0607L3.21969 11.5304L0.39647 8.70713C0.00594559 8.31661 0.00594559 7.68344 0.39647 7.29292L3.21969 4.46969L3.75002 3.93936L4.81068 5.00002L4.28035 5.53035L1.81068 8.00003L4.28035 10.4697L4.81068 11L3.75002 12.0607ZM12.25 12.0607L12.7804 11.5304L15.6036 8.70713C15.9941 8.31661 15.9941 7.68344 15.6036 7.29292L12.7804 4.46969L12.25 3.93936L11.1894 5.00002L11.7197 5.53035L14.1894 8.00003L11.7197 10.4697L11.1894 11L12.25 12.0607Z" fill="currentColor"></path></svg></div></div></button></div></div><div class="@[11rem]/tabs:flex hidden items-center gap-2"><div class="relative flex w-fit min-w-0 flex-1 items-center gap-2 overflow-x-auto"><button class="font-regular group h-7 max-w-56 select-none whitespace-nowrap rounded-md px-2 text-sm font-medium transition-all hover:bg-alpha-200 bg-transparent text-gray-500" data-testid="tab-file-button" data-active-tab="false"><div class="truncate"><div class="flex items-center gap-2"><span>Preview</span></div></div></button><button class="font-regular group h-7 max-w-56 select-none whitespace-nowrap rounded-md px-2 text-sm font-medium transition-all bg-alpha-200 text-gray-900" data-testid="tab-file-button" data-active-tab="true"><div class="truncate"><div class="flex items-center gap-2"><span>Code</span></div></div></button></div></div></div></div></div><div class="flex w-fit items-center justify-end gap-1"><div class="flex items-center gap-1.5 [&amp;_.show-lg]:hidden [&amp;_.hide-lg]:has-[.block-history]:@[28rem]/block-header:!hidden [&amp;_.show-lg]:has-[.block-history]:@[28rem]/block-header:flex [&amp;_.show-lg]:has-[.no-block-history]:@[21rem]/block-header:flex [&amp;_.hide-lg]:has-[.no-block-history]:@[21rem]/block-header:!hidden"><div class="flex items-center gap-3"><div class="flex items-center gap-1"><button class="focus-visible:ring-offset-background inline-flex shrink-0 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap text-nowrap border font-medium outline-none ring-blue-600 transition-[background,border-color,color,transform,opacity,box-shadow] focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:ring-0 has-[:focus-visible]:ring-2 aria-disabled:cursor-not-allowed aria-disabled:ring-0 [&amp;&gt;svg]:pointer-events-none [&amp;&gt;svg]:size-4 [&amp;_svg]:shrink-0 hover:bg-alpha-200 focus-visible:bg-alpha-200 border-transparent bg-transparent text-gray-900 hover:border-transparent focus:border-transparent focus-visible:border-transparent disabled:border-transparent disabled:bg-transparent disabled:text-gray-400 aria-disabled:border-transparent aria-disabled:bg-transparent aria-disabled:text-gray-400 px-3 text-sm has-[&gt;kbd]:gap-2 has-[&gt;svg]:px-2 has-[&gt;kbd]:pr-[6px] size-7 rounded-md" id="block-more-button" type="button" aria-haspopup="menu" aria-expanded="false" data-state="closed"><svg data-testid="geist-icon" height="16" stroke-linejoin="round" viewBox="0 0 16 16" width="16" style="color: currentcolor;"><path fill-rule="evenodd" clip-rule="evenodd" d="M8.75 1V1.75V8.68934L10.7197 6.71967L11.25 6.18934L12.3107 7.25L11.7803 7.78033L8.70711 10.8536C8.31658 11.2441 7.68342 11.2441 7.29289 10.8536L4.21967 7.78033L3.68934 7.25L4.75 6.18934L5.28033 6.71967L7.25 8.68934V1.75V1H8.75ZM13.5 9.25V13.5H2.5V9.25V8.5H1V9.25V14C1 14.5523 1.44771 15 2 15H14C14.5523 15 15 14.5523 15 14V9.25V8.5H13.5V9.25Z" fill="currentColor"></path></svg></button></div><div class="no-block-history hidden"></div></div></div></div></div><div class="h-full min-h-0 w-full min-w-0"><div class="relative flex size-full min-h-0 flex-1 flex-col"><div class="relative min-h-0 w-full flex-1 grow"><div class="relative size-full min-h-0 flex-1 border-alpha-200 border-t"><div class="size-full invisible h-0 overflow-hidden"><div class="flex h-full w-full flex-col"><div class="w-full flex-1 overflow-auto"><div data-testid="fullscreen-overlay" class="h-full w-full"><div class="size-full"><div class="bg-background size-full !overflow-clip"><div class="flex h-full w-full flex-col" data-slot="browser"><div class="flex w-full shrink-0 items-center text-[13px] font-medium text-gray-500 h-9 border-alpha-200 border-b bg-muted gap-1 px-2" data-slot="block-tab-header"><button class="focus-visible:ring-offset-background inline-flex shrink-0 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap text-nowrap border font-medium outline-none ring-blue-600 transition-[background,border-color,color,transform,opacity,box-shadow] focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:ring-0 has-[:focus-visible]:ring-2 aria-disabled:cursor-not-allowed aria-disabled:ring-0 [&amp;&gt;svg]:pointer-events-none [&amp;&gt;svg]:size-4 [&amp;_svg]:shrink-0 hover:bg-alpha-200 focus-visible:bg-alpha-200 border-transparent bg-transparent hover:border-transparent focus:border-transparent focus-visible:border-transparent disabled:border-transparent disabled:bg-transparent disabled:text-gray-400 aria-disabled:border-transparent aria-disabled:bg-transparent aria-disabled:text-gray-400 px-2 text-xs has-[&gt;kbd]:gap-2 has-[&gt;svg]:px-1 has-[&gt;kbd]:pr-1 size-6 rounded-md text-gray-500" disabled=""><svg data-testid="geist-icon" height="16" stroke-linejoin="round" viewBox="0 0 16 16" width="16" style="color: currentcolor;"><path fill-rule="evenodd" clip-rule="evenodd" d="M10.5 14.0607L9.96966 13.5303L5.14644 8.7071C4.75592 8.31658 4.75592 7.68341 5.14644 7.29289L9.96966 2.46966L10.5 1.93933L11.5607 2.99999L11.0303 3.53032L6.56065 7.99999L11.0303 12.4697L11.5607 13L10.5 14.0607Z" fill="currentColor"></path></svg></button><button class="focus-visible:ring-offset-background inline-flex shrink-0 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap text-nowrap border font-medium outline-none ring-blue-600 transition-[background,border-color,color,transform,opacity,box-shadow] focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:ring-0 has-[:focus-visible]:ring-2 aria-disabled:cursor-not-allowed aria-disabled:ring-0 [&amp;&gt;svg]:pointer-events-none [&amp;&gt;svg]:size-4 [&amp;_svg]:shrink-0 hover:bg-alpha-200 focus-visible:bg-alpha-200 border-transparent bg-transparent hover:border-transparent focus:border-transparent focus-visible:border-transparent disabled:border-transparent disabled:bg-transparent disabled:text-gray-400 aria-disabled:border-transparent aria-disabled:bg-transparent aria-disabled:text-gray-400 px-2 text-xs has-[&gt;kbd]:gap-2 has-[&gt;svg]:px-1 has-[&gt;kbd]:pr-1 size-6 rounded-md text-gray-500" disabled=""><svg data-testid="geist-icon" height="16" stroke-linejoin="round" viewBox="0 0 16 16" width="16" style="color: currentcolor;"><path fill-rule="evenodd" clip-rule="evenodd" d="M5.50001 1.93933L6.03034 2.46966L10.8536 7.29288C11.2441 7.68341 11.2441 8.31657 10.8536 8.7071L6.03034 13.5303L5.50001 14.0607L4.43935 13L4.96968 12.4697L9.43935 7.99999L4.96968 3.53032L4.43935 2.99999L5.50001 1.93933Z" fill="currentColor"></path></svg></button><button class="focus-visible:ring-offset-background inline-flex shrink-0 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap text-nowrap border font-medium outline-none ring-blue-600 transition-[background,border-color,color,transform,opacity,box-shadow] focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:ring-0 has-[:focus-visible]:ring-2 aria-disabled:cursor-not-allowed aria-disabled:ring-0 [&amp;&gt;svg]:pointer-events-none [&amp;&gt;svg]:size-4 [&amp;_svg]:shrink-0 hover:bg-alpha-200 focus-visible:bg-alpha-200 border-transparent bg-transparent hover:border-transparent focus:border-transparent focus-visible:border-transparent disabled:border-transparent disabled:bg-transparent disabled:text-gray-400 aria-disabled:border-transparent aria-disabled:bg-transparent aria-disabled:text-gray-400 px-2 text-xs has-[&gt;kbd]:gap-2 has-[&gt;svg]:px-1 has-[&gt;kbd]:pr-1 size-6 rounded-md text-gray-500"><svg data-testid="geist-icon" height="16" stroke-linejoin="round" viewBox="0 0 16 16" width="16" style="color: currentcolor;"><path fill-rule="evenodd" clip-rule="evenodd" d="M8.00002 1.25C5.33749 1.25 3.02334 2.73677 1.84047 4.92183L1.48342 5.58138L2.80253 6.29548L3.15958 5.63592C4.09084 3.91566 5.90986 2.75 8.00002 2.75C10.4897 2.75 12.5941 4.40488 13.2713 6.67462H11.8243H11.0743V8.17462H11.8243H15.2489C15.6631 8.17462 15.9989 7.83883 15.9989 7.42462V4V3.25H14.4989V4V5.64468C13.4653 3.06882 10.9456 1.25 8.00002 1.25ZM1.50122 10.8555V12.5V13.25H0.0012207V12.5V9.07538C0.0012207 8.66117 0.337007 8.32538 0.751221 8.32538H4.17584H4.92584V9.82538H4.17584H2.72876C3.40596 12.0951 5.51032 13.75 8.00002 13.75C10.0799 13.75 11.8912 12.5958 12.8266 10.8895L13.1871 10.2318L14.5025 10.9529L14.142 11.6105C12.9539 13.7779 10.6494 15.25 8.00002 15.25C5.05453 15.25 2.53485 13.4313 1.50122 10.8555Z" fill="currentColor"></path></svg></button><div class="relative mx-1 flex-1"><input class="focus:border-alpha-200 h-6 w-full min-w-0 rounded-full border border-transparent bg-gray-200 px-2.5 text-gray-900 outline-none hover:bg-gray-300/50" spellcheck="false" type="text" value="/"></div><button class="focus-visible:ring-offset-background inline-flex shrink-0 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap text-nowrap border font-medium outline-none ring-blue-600 transition-[background,border-color,color,transform,opacity,box-shadow] focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:ring-0 has-[:focus-visible]:ring-2 aria-disabled:cursor-not-allowed aria-disabled:ring-0 [&amp;&gt;svg]:pointer-events-none [&amp;&gt;svg]:size-4 [&amp;_svg]:shrink-0 hover:bg-alpha-200 focus-visible:bg-alpha-200 border-transparent bg-transparent hover:border-transparent focus:border-transparent focus-visible:border-transparent disabled:border-transparent disabled:bg-transparent disabled:text-gray-400 aria-disabled:border-transparent aria-disabled:bg-transparent aria-disabled:text-gray-400 px-2 text-xs has-[&gt;kbd]:gap-2 has-[&gt;svg]:px-1 has-[&gt;kbd]:pr-1 size-6 rounded-md text-gray-500 focus:bg-transparent" data-slot="button-select" data-state="closed"><svg data-testid="geist-icon" height="16" stroke-linejoin="round" viewBox="0 0 16 16" width="16" style="color: currentcolor;"><path fill-rule="evenodd" clip-rule="evenodd" d="M5.5 2V0H7V2H5.5ZM0.96967 2.03033L2.46967 3.53033L3.53033 2.46967L2.03033 0.96967L0.96967 2.03033ZM4.24592 4.24592L4.79515 5.75631L7.79516 14.0063L8.46663 15.8529L9.19636 14.0285L10.2739 11.3346L13.4697 14.5303L14.5303 13.4697L11.3346 10.2739L14.0285 9.19636L15.8529 8.46663L14.0063 7.79516L5.75631 4.79516L4.24592 4.24592ZM11.6471 8.53337L10.1194 9.14447C9.6747 9.32235 9.32235 9.6747 9.14447 10.1194L8.53337 11.6471L6.75408 6.75408L11.6471 8.53337ZM0 7H2V5.5H0V7Z" fill="currentColor"></path></svg></button><button class="focus-visible:ring-offset-background inline-flex shrink-0 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap text-nowrap border font-medium outline-none ring-blue-600 transition-[background,border-color,color,transform,opacity,box-shadow] focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:ring-0 has-[:focus-visible]:ring-2 aria-disabled:cursor-not-allowed aria-disabled:ring-0 [&amp;&gt;svg]:pointer-events-none [&amp;&gt;svg]:size-4 [&amp;_svg]:shrink-0 hover:bg-alpha-200 focus-visible:bg-alpha-200 border-transparent bg-transparent hover:border-transparent focus:border-transparent focus-visible:border-transparent disabled:border-transparent disabled:bg-transparent disabled:text-gray-400 aria-disabled:border-transparent aria-disabled:bg-transparent aria-disabled:text-gray-400 px-2 text-xs has-[&gt;kbd]:gap-2 has-[&gt;svg]:px-1 has-[&gt;kbd]:pr-1 size-6 rounded-md text-gray-500" data-slot="button-new-tab" data-state="closed"><svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg"><g id="Icon"><path fill="currentcolor" fill-rule="evenodd" clip-rule="evenodd" d="M13.7497 10.75L13.7497 11.5L13.7497 13.2494C13.7497 14.2159 12.9662 14.9994 11.9997 14.9994L2.75 14.9994C1.7835 14.9994 1 14.2159 1 13.2494L1 4C1 3.0335 1.7835 2.25 2.75 2.25L4.49966 2.25L5.24966 2.25L5.24966 3.75L4.49966 3.75L2.75 3.75C2.61193 3.75 2.5 3.86193 2.5 4L2.5 13.2494C2.5 13.3875 2.61193 13.4994 2.75 13.4994L11.9997 13.4994C12.1377 13.4994 12.2497 13.3875 12.2497 13.2494L12.2497 11.5L12.2497 10.75L13.7497 10.75Z"></path><path fill="none" stroke="currentcolor" d="M7 8V3C7 2.44772 7.44772 2 8 2H13C13.5523 2 14 2.44772 14 3V8C14 8.55228 13.5523 9 13 9H8C7.44772 9 7 8.55228 7 8Z" stroke-width="1.5"></path></g></svg></button><button class="focus-visible:ring-offset-background inline-flex shrink-0 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap text-nowrap border font-medium outline-none ring-blue-600 transition-[background,border-color,color,transform,opacity,box-shadow] focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:ring-0 has-[:focus-visible]:ring-2 aria-disabled:cursor-not-allowed aria-disabled:ring-0 [&amp;&gt;svg]:pointer-events-none [&amp;&gt;svg]:size-4 [&amp;_svg]:shrink-0 hover:bg-alpha-200 focus-visible:bg-alpha-200 border-transparent bg-transparent hover:border-transparent focus:border-transparent focus-visible:border-transparent disabled:border-transparent disabled:bg-transparent disabled:text-gray-400 aria-disabled:border-transparent aria-disabled:bg-transparent aria-disabled:text-gray-400 px-2 text-xs has-[&gt;kbd]:gap-2 has-[&gt;svg]:px-1 has-[&gt;kbd]:pr-1 size-6 rounded-md text-gray-500" data-slot="button-fullscreen" data-testid="fullscreen-button" data-state="closed"><svg data-testid="geist-icon" height="16" stroke-linejoin="round" viewBox="0 0 16 16" width="16" style="color: currentcolor;"><path fill-rule="evenodd" clip-rule="evenodd" d="M1 5.25V6H2.5V5.25V2.5H5.25H6V1H5.25H2C1.44772 1 1 1.44772 1 2V5.25ZM5.25 14.9994H6V13.4994H5.25H2.5V10.7494V9.99939H1V10.7494V13.9994C1 14.5517 1.44772 14.9994 2 14.9994H5.25ZM15 10V10.75V14C15 14.5523 14.5523 15 14 15H10.75H10V13.5H10.75H13.5V10.75V10H15ZM10.75 1H10V2.5H10.75H13.5V5.25V6H15V5.25V2C15 1.44772 14.5523 1 14 1H10.75Z" fill="currentColor"></path></svg></button></div><div class="relative flex w-full flex-1 shrink-0 flex-col" data-slot="browser-content"><div class="flex-1 shrink-0" data-slot="browser-content"><iframe allow="fullscreen; camera; microphone; gyroscope; accelerometer; geolocation; clipboard-write; autoplay" title="v0 block" class="h-full w-full select-none sr-only invisible" data-origin="https://kzmgysa7pulcq7rvydti.lite.vusercontent.net" data-v0="true" id="v0-preview-b_8ArNj8C1n5v" loading="eager" sandbox="allow-scripts allow-same-origin allow-forms allow-downloads allow-popups-to-escape-sandbox allow-pointer-lock allow-popups allow-modals allow-orientation-lock allow-presentation" src="https://kzmgysa7pulcq7rvydti.lite.vusercontent.net/?__v0_token=eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0..arc0aqBBOi5jOmKp.72qjcX7I49ldo8faMUSBXuqQc5v7A5a97PvAnL4_nc4UivFgp3h27rgfCeEVKZQxQXUkyXOPvgEckWa_BcCqjGz5XFNh-JLeDFLMJZvu2SOZdMlO7aYHf1v_IQnYkvz9fgzrnOsbKCmVeIYYZR0j5YvHkv4CARXeLAROtF2awjXFOsJLsyga0gl7L3zlZVeA7Y76XgkBN-d3e0XacXl63l2yvCxc_pwBleriHjBg7HX3cKLFC6th7bVcH8cSFrlXqxW_5jgUqBvWHdBk0B4GuPCJztDeo1WbFSI8xjqnUaAXNnbrVAcvdVk0mBhf78nRX_oO8tgegM0-wDap0V1t-JgxGG4v_ez7swzPPYnwAAKBOJXFo37e_NYlUkVeWjUfEGVyHzi3a88rvjflcq-AgSTU95Csuoi3OY6ycR4YD8wfPHAicEmqblrLi6zOY9s7yXAw49sVLrSKVAvYV7P0GJChHLp5sVApDPt9qVo52bi3rgmGaNFn3AS_ZVHrVYsGVyoPfnkIAol5juIUpp_kuNf7HGGGvKBDn2hbVGOue7x8F01PGw1ces6-1X3F3OF4HEZbtYYJRDbY2IIVo1QTV5Ce6kQs75XbH4L3ry8au_hIjkhfjGsxTD9ktmEcI8A376A1HqDzpXCSmXhpy2RNWpWOOkORjAjAGo-BWQHiO23k4zccUn197kGA3Lz__Z5kTY-kvK2vIILJBdcFSP4KtfGghK7o-sXAivuTrY2WpVAj8KSqGqBo9-XSVxt7AbvbDaKtihDFWdYvzw8G5tl3sBAa_Z5uc_t0xLZHNrug0oFzWNQaqnT6NgGqcw_v1vLkEQJNc4Xk3trWRVp3caFXmENvXg.OwpXAdPbVFjXbwgyiFKz7g" fetchpriority="high"></iframe></div></div></div></div></div></div></div></div></div><div class="size-full block"><div class="h-screen w-screen" id="file-tree-panel-group" data-panel-group="" data-panel-group-direction="horizontal" data-panel-group-id="file-tree-panel-group" style="display: flex; flex-direction: row; height: 100%; overflow: hidden; width: 100%;"><div class="" data-panel="" data-panel-group-id="file-tree-panel-group" data-panel-id="«r39»" data-panel-size="0.0" style="flex: 0 1 0px; overflow: hidden;"></div><div class="h-full min-w-[200px]" id="file-tree-panel-right" data-panel="" data-panel-group-id="file-tree-panel-group" data-panel-id="file-tree-panel-right" data-panel-size="100.0" style="flex: 100 1 0px; overflow: hidden;"><div class="flex h-full w-full flex-col"><div class="flex w-full shrink-0 items-center pl-3 pr-2 text-[13px] font-medium text-gray-500 h-[calc(2.25rem-1px)] justify-between gap-2" data-slot="block-tab-header"><div class="flex min-w-0 items-center gap-1 overflow-x-auto"><div class="whitespace-nowrap font-medium [&amp;:nth-last-child(2)]:text-gray-900">app</div><div class="last:hidden"><svg data-testid="geist-icon" height="16" stroke-linejoin="round" viewBox="0 0 16 16" width="16" style="color: currentcolor;"><path fill-rule="evenodd" clip-rule="evenodd" d="M6.74999 3.93933L7.28032 4.46966L10.1035 7.29288C10.4941 7.68341 10.4941 8.31657 10.1035 8.7071L7.28032 11.5303L6.74999 12.0607L5.68933 11L6.21966 10.4697L8.68933 7.99999L6.21966 5.53032L5.68933 4.99999L6.74999 3.93933Z" fill="currentColor"></path></svg></div><div class="whitespace-nowrap font-medium [&amp;:nth-last-child(2)]:text-gray-900">page.tsx</div><div class="last:hidden"><svg data-testid="geist-icon" height="16" stroke-linejoin="round" viewBox="0 0 16 16" width="16" style="color: currentcolor;"><path fill-rule="evenodd" clip-rule="evenodd" d="M6.74999 3.93933L7.28032 4.46966L10.1035 7.29288C10.4941 7.68341 10.4941 8.31657 10.1035 8.7071L7.28032 11.5303L6.74999 12.0607L5.68933 11L6.21966 10.4697L8.68933 7.99999L6.21966 5.53032L5.68933 4.99999L6.74999 3.93933Z" fill="currentColor"></path></svg></div></div><div class="flex items-center gap-1"><button class="focus-visible:ring-offset-background inline-flex shrink-0 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap text-nowrap border font-medium outline-none ring-blue-600 transition-[background,border-color,color,transform,opacity,box-shadow] focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:ring-0 has-[:focus-visible]:ring-2 aria-disabled:cursor-not-allowed aria-disabled:ring-0 [&amp;&gt;svg]:pointer-events-none [&amp;&gt;svg]:size-4 [&amp;_svg]:shrink-0 hover:bg-alpha-200 focus-visible:bg-alpha-200 border-transparent bg-transparent hover:border-transparent focus:border-transparent focus-visible:border-transparent disabled:border-transparent disabled:bg-transparent disabled:text-gray-400 aria-disabled:border-transparent aria-disabled:bg-transparent aria-disabled:text-gray-400 px-2 text-xs has-[&gt;kbd]:gap-2 has-[&gt;svg]:px-1 has-[&gt;kbd]:pr-1 size-6 rounded-md text-gray-500" aria-label="Copy" data-state="closed"><span aria-hidden="true"><span class="grid [&amp;&gt;*]:[grid-area:1/1] "><span style="opacity: 1; will-change: opacity;"><svg class="copy-icon overflow-visible" fill="currentColor" height="16" viewBox="0 0 16 16" width="16" xmlns="http://www.w3.org/2000/svg"><style>.copy-icon {
-            * {
-              transition: transform 0.35s cubic-bezier(0.35, 0.2, 0.14, 0.95), d 0.35s cubic-bezier(0.35, 0.2, 0.14, 0.95);
-            }
-          }
-          button:has(.copy-icon):hover, button:has(.copy-icon):focus-visible {
-            .left {
-              d: path("M 2.75 0.5 C 1.7835 0.5 1 1.2835 1 2.25 V 9.75 C 1 10.7165 1.7835 11.5 2.75 11.5 H 3.75 H 6.5 V 10 H 3.75 H 2.75 C 2.6119 10 2.5 9.8881 2.5 9.75 V 2.25 C 2.5 2.1119 2.6119 2 2.75 2 H 8.25 C 8.3881 2 8.5 2.1119 8.5 2.25 V 5 H 10 V 2.25 C 10 1.2835 9.2165 0.5 8.25 0.5 H 2.75 Z");
-              transform: translate(-1px, -1px);
-            }
-            .right {
-              transform: translate(1px, 1px);
-            }
-          }</style><path class="left" clip-rule="evenodd" d="M2.75 0.5C1.7835 0.5 1 1.2835 1 2.25V9.75C1 10.7165 1.7835 11.5 2.75 11.5H3.75H4.5V10H3.75H2.75C2.61193 10 2.5 9.88807 2.5 9.75V2.25C2.5 2.11193 2.61193 2 2.75 2H8.25C8.38807 2 8.5 2.11193 8.5 2.25V3H10V2.25C10 1.2835 9.2165 0.5 8.25 0.5H2.75Z" fill="currentColor" fill-rule="evenodd"></path><path class="right" clip-rule="evenodd" d="M7.75 4.5C6.7835 4.5 6 5.2835 6 6.25V13.75C6 14.7165 6.7835 15.5 7.75 15.5H13.25C14.2165 15.5 15 14.7165 15 13.75V6.25C15 5.2835 14.2165 4.5 13.25 4.5H7.75ZM7.5 6.25C7.5 6.11193 7.61193 6 7.75 6H13.25C13.3881 6 13.5 6.11193 13.5 6.25V13.75C13.5 13.8881 13.3881 14 13.25 14H7.75C7.61193 14 7.5 13.8881 7.5 13.75V6.25Z" fill="currentColor" fill-rule="evenodd"></path></svg></span></span></span></button><button class="focus-visible:ring-offset-background inline-flex shrink-0 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap text-nowrap border font-medium outline-none ring-blue-600 transition-[background,border-color,color,transform,opacity,box-shadow] focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:ring-0 has-[:focus-visible]:ring-2 aria-disabled:cursor-not-allowed aria-disabled:ring-0 [&amp;&gt;svg]:pointer-events-none [&amp;&gt;svg]:size-4 [&amp;_svg]:shrink-0 hover:bg-alpha-200 focus-visible:bg-alpha-200 border-transparent bg-transparent hover:border-transparent focus:border-transparent focus-visible:border-transparent disabled:border-transparent disabled:bg-transparent disabled:text-gray-400 aria-disabled:border-transparent aria-disabled:bg-transparent aria-disabled:text-gray-400 px-2 text-xs has-[&gt;kbd]:gap-2 has-[&gt;svg]:px-1 has-[&gt;kbd]:pr-1 size-6 rounded-md text-gray-500" aria-label="Download" data-state="closed"><span aria-hidden="true"><svg class="download-icon overflow-visible" fill="none" height="16" viewBox="0 0 16 16" width="16" xmlns="http://www.w3.org/2000/svg"><style>.download-icon {
-            cursor: pointer;
-            transform-origin: center;
-        }
-        .download-icon .arrow-part {
-            transition: transform 0.35s cubic-bezier(0.35, 0.2, 0.14, 0.95);
-             transform-origin: center;
-        }
-        button:has(.download-icon):hover .download-icon .arrow-part, button:has(.download-icon):focus-visible .download-icon .arrow-part {
-          transform: translateY(-1.5px);
-        }
-        </style><g class="arrow-part"><path clip-rule="evenodd" d="M8.75 1V1.75V8.68934L10.7197 6.71967L11.25 6.18934L12.3107 7.25L11.7803 7.78033L8.70711 10.8536C8.31658 11.2441 7.68342 11.2441 7.29289 10.8536L4.21967 7.78033L3.68934 7.25L4.75 6.18934L5.28033 6.71967L7.25 8.68934V1.75V1H8.75Z" fill="currentColor" fill-rule="evenodd"></path></g><g class="rectangle-part"><path clip-rule="evenodd" d="M13.5 9.25V13.5H2.5V9.25V8.5H1V9.25V14C1 14.5523 1.44771 15 2 15H14C14.5523 15 15 14.5523 15 14V9.25V8.5H13.5V9.25Z" fill="currentColor" fill-rule="evenodd"></path></g></svg></span></button></div></div><div class="w-full flex-1 overflow-auto"><div class="codeblock @container/codeblock bg-muted flex size-full flex-col not-prose flex-1 grow" data-seg="root"><div class="relative flex flex-1 flex-col overflow-hidden font-sans px-0"><div class="h-full w-full"><div class="inline-edit-viewzone" style="overflow: hidden; width: 100%;"></div><div class="z-50 py-1.5 pl-0.5 [&amp;_*]:!box-border hidden"><form class="bg-background-subtle @[29rem]/codeblock:w-96 border-alpha-400 relative  flex h-auto w-64 flex-col rounded-lg shadow-[0_2px_2px_rgba(0,0,0,0.04),0_8px_8px_-8px_rgba(0,0,0,0.04)] ring-2 ring-gray-100 transition-shadow"><textarea placeholder="Enter edit instructions... (⇅ for prompt history)" class="resize-none overflow-auto inline-edit-input w-full bg-transparent p-2.5 pb-0.5 text-sm outline-none ring-0 placeholder:text-gray-500 focus:!outline-none" autocomplete="off" data-1p-ignore="true" data-dashlane-disabled-on-field="true" style="min-height: 36px; max-height: 108px; height: 36px;"></textarea><div class="flex w-full justify-between gap-1 p-1.5"><button class="focus-visible:ring-offset-background inline-flex shrink-0 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap text-nowrap border font-medium outline-none ring-blue-600 transition-[background,border-color,color,transform,opacity,box-shadow] focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:ring-0 has-[:focus-visible]:ring-2 aria-disabled:cursor-not-allowed aria-disabled:ring-0 [&amp;&gt;svg]:pointer-events-none [&amp;&gt;svg]:size-4 [&amp;_svg]:shrink-0 hover:bg-alpha-200 focus-visible:bg-alpha-200 border-transparent bg-transparent hover:border-transparent focus:border-transparent focus-visible:border-transparent disabled:border-transparent disabled:bg-transparent disabled:text-gray-400 aria-disabled:border-transparent aria-disabled:bg-transparent aria-disabled:text-gray-400 has-[&gt;kbd]:gap-3 has-[&gt;svg]:px-3 has-[&gt;kbd]:pr-[6px] h-7 rounded-md px-1.5 text-xs text-gray-500">Esc to close</button><button class="focus-visible:ring-offset-background inline-flex shrink-0 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap text-nowrap border font-medium outline-none ring-blue-600 transition-[background,border-color,color,transform,opacity,box-shadow] focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 disabled:ring-0 has-[:focus-visible]:ring-2 aria-disabled:cursor-not-allowed aria-disabled:bg-gray-100 aria-disabled:text-gray-400 aria-disabled:ring-0 [&amp;&gt;svg]:pointer-events-none [&amp;&gt;svg]:size-4 [&amp;_svg]:shrink-0 disabled:border-alpha-400 text-background aria-disabled:border-alpha-400 border-gray-900 bg-gray-900 hover:border-gray-700 hover:bg-gray-700 focus:border-gray-700 focus:bg-gray-700 focus-visible:border-gray-700 focus-visible:bg-gray-700 h-8 px-3 text-sm has-[&gt;kbd]:gap-2 has-[&gt;kbd]:pr-[6px] ml-1 !size-7 rounded-md !px-0 has-[&gt;svg]:px-0" disabled="" type="submit"><svg data-testid="geist-icon" height="16" stroke-linejoin="round" viewBox="0 0 16 16" width="16" style="color: currentcolor;"><path fill-rule="evenodd" clip-rule="evenodd" d="M8.70711 1.39644C8.31659 1.00592 7.68342 1.00592 7.2929 1.39644L2.21968 6.46966L1.68935 6.99999L2.75001 8.06065L3.28034 7.53032L7.25001 3.56065V14.25V15H8.75001V14.25V3.56065L12.7197 7.53032L13.25 8.06065L14.3107 6.99999L13.7803 6.46966L8.70711 1.39644Z" fill="currentColor"></path></svg><span class="sr-only">Send Message</span></button></div></form></div><div class="size-full" data-readonly="false" data-keybinding-context="1" data-mode-id="tsx" style="--vscode-editorCodeLens-lineHeight: 15px; --vscode-editorCodeLens-fontSize: 11px; --vscode-editorCodeLens-fontFeatureSettings: &quot;liga&quot; off, &quot;calt&quot; off;"><div class="monaco-editor no-user-select standalone  showUnused showDeprecated vs-dark" role="code" data-uri="inmemory://model/1" style="width: 559px; height: 771px;"><div data-mprt="3" class="overflow-guard" style="width: 559px; height: 771px;"><textarea data-mprt="7" class="inputarea monaco-mouse-cursor-text" wrap="on" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Editor content" aria-required="false" tabindex="0" role="textbox" aria-roledescription="editor" aria-multiline="true" aria-autocomplete="both" style="tab-size: 15.6016px; font-family: var(--font-geist-mono), ui-sans-serif, system-ui, sans-serif, &quot;Apple Color Emoji&quot;, &quot;Segoe UI Emoji&quot;, &quot;Segoe UI Symbol&quot;, &quot;Noto Color Emoji&quot;, Consolas, 'Courier New', monospace; font-weight: normal; font-size: 13px; font-feature-settings: &quot;liga&quot; 0, &quot;calt&quot; 0; font-variation-settings: normal; line-height: 18px; letter-spacing: 0px; top: 172px; left: 67px; width: 476px; height: 1px;"></textarea><div style="position: absolute; top: 0px; left: 0px; width: 0px; height: 0px;" class="monaco-editor-background textAreaCover margin"></div><div class="margin" role="presentation" aria-hidden="true" style="position: absolute; transform: translate3d(0px, 0px, 0px); contain: strict; top: 0px; height: 771px; width: 67px;"><div class="glyph-margin" style="left: 0px; width: 18px; height: 771px;"></div><div class="margin-view-zones" role="presentation" aria-hidden="true" style="position: absolute;"></div><div class="margin-view-overlays" role="presentation" aria-hidden="true" style="position: absolute; font-family: var(--font-geist-mono), ui-sans-serif, system-ui, sans-serif, &quot;Apple Color Emoji&quot;, &quot;Segoe UI Emoji&quot;, &quot;Segoe UI Symbol&quot;, &quot;Noto Color Emoji&quot;, Consolas, 'Courier New', monospace; font-weight: normal; font-size: 13px; font-feature-settings: &quot;liga&quot; 0, &quot;calt&quot; 0; font-variation-settings: normal; line-height: 18px; letter-spacing: 0px; width: 67px; height: 771px;"><div style="top:10px;height:18px;"><div class="cldr codicon codicon-folding-expanded" title="Click to collapse the range." style="left:41px;width:26px;"></div><div class="line-numbers" style="left:18px;width:23px;">1</div></div><div style="top:28px;height:18px;"><div class="cldr codicon codicon-folding-expanded" title="Click to collapse the range." style="left:41px;width:26px;"></div><div class="line-numbers" style="left:18px;width:23px;">2</div></div><div style="top:46px;height:18px;"><div class="cldr codicon codicon-folding-expanded" title="Click to collapse the range." style="left:41px;width:26px;"></div><div class="line-numbers" style="left:18px;width:23px;">3</div></div><div style="top:64px;height:18px;"></div><div style="top:82px;height:18px;"><div class="line-numbers" style="left:18px;width:23px;">4</div></div><div style="top:100px;height:18px;"></div><div style="top:118px;height:18px;"><div class="line-numbers" style="left:18px;width:23px;">5</div></div><div style="top:136px;height:18px;"><div class="line-numbers" style="left:18px;width:23px;">6</div></div><div style="top:154px;height:18px;"><div class="line-numbers" style="left:18px;width:23px;">7</div></div><div style="top:172px;height:18px;"><div class="current-line current-line-margin-both" style="width:67px"></div><div class="line-numbers active-line-number" style="left:18px;width:23px;">8</div></div></div><div class="glyph-margin-widgets" style="position: absolute; top: 0px;"></div></div><div class="monaco-scrollable-element editor-scrollable vs-dark" role="presentation" data-mprt="6" style="position: absolute; overflow: hidden; left: 67px; width: 492px; height: 771px;"><div class="lines-content monaco-editor-background" style="position: absolute; overflow: hidden; width: 1.67772e+07px; height: 1.67772e+07px; transform: translate3d(0px, 0px, 0px); contain: strict; top: 0px; left: 0px;"><div class="view-overlays" role="presentation" aria-hidden="true" style="position: absolute; font-family: var(--font-geist-mono), ui-sans-serif, system-ui, sans-serif, &quot;Apple Color Emoji&quot;, &quot;Segoe UI Emoji&quot;, &quot;Segoe UI Symbol&quot;, &quot;Noto Color Emoji&quot;, Consolas, 'Courier New', monospace; font-weight: normal; font-size: 13px; font-feature-settings: &quot;liga&quot; 0, &quot;calt&quot; 0; font-variation-settings: normal; line-height: 18px; letter-spacing: 0px; height: 0px; width: 492px;"><div style="top:10px;height:18px;"></div><div style="top:28px;height:18px;"><div class="core-guide core-guide-indent lvl-0 vertical" style="left:0px;width:7.80078125px"></div></div><div style="top:46px;height:18px;"><div class="core-guide core-guide-indent lvl-0 vertical" style="left:0px;width:7.80078125px"></div><div class="core-guide core-guide-indent lvl-1 vertical" style="left:15.6015625px;width:7.80078125px"></div></div><div style="top:64px;height:18px;"><div class="core-guide core-guide-indent lvl-0 vertical" style="left:0px;width:7.80078125px"></div><div class="core-guide core-guide-indent lvl-1 vertical" style="left:15.6015625px;width:7.80078125px"></div></div><div style="top:82px;height:18px;"><div class="core-guide core-guide-indent lvl-0 vertical" style="left:0px;width:7.80078125px"></div><div class="core-guide core-guide-indent lvl-1 vertical" style="left:15.6015625px;width:7.80078125px"></div><div class="core-guide core-guide-indent lvl-2 vertical" style="left:31.203125px;width:7.80078125px"></div></div><div style="top:100px;height:18px;"><div class="core-guide core-guide-indent lvl-0 vertical" style="left:0px;width:7.80078125px"></div><div class="core-guide core-guide-indent lvl-1 vertical" style="left:15.6015625px;width:7.80078125px"></div><div class="core-guide core-guide-indent lvl-2 vertical" style="left:31.203125px;width:7.80078125px"></div></div><div style="top:118px;height:18px;"><div class="core-guide core-guide-indent lvl-0 vertical" style="left:0px;width:7.80078125px"></div><div class="core-guide core-guide-indent lvl-1 vertical" style="left:15.6015625px;width:7.80078125px"></div></div><div style="top:136px;height:18px;"><div class="core-guide core-guide-indent lvl-0 vertical" style="left:0px;width:7.80078125px"></div></div><div style="top:154px;height:18px;"></div><div style="top:172px;height:18px;"><div class="current-line current-line-exact" style="width:492px;"></div></div></div><div role="presentation" aria-hidden="true" class="view-rulers"></div><div class="view-zones" role="presentation" aria-hidden="true" style="position: absolute;"></div><div class="view-lines monaco-mouse-cursor-text" role="presentation" aria-hidden="true" data-mprt="8" style="position: absolute; font-family: var(--font-geist-mono), ui-sans-serif, system-ui, sans-serif, &quot;Apple Color Emoji&quot;, &quot;Segoe UI Emoji&quot;, &quot;Segoe UI Symbol&quot;, &quot;Noto Color Emoji&quot;, Consolas, 'Courier New', monospace; font-weight: normal; font-size: 13px; font-feature-settings: &quot;liga&quot; 0, &quot;calt&quot; 0; font-variation-settings: normal; line-height: 18px; letter-spacing: 0px; width: 492px; height: 771px;"><div style="top:10px;height:18px;" class="view-line"><span><span class="mtk5">export</span><span class="mtk1">&nbsp;</span><span class="mtk5">default</span><span class="mtk1">&nbsp;</span><span class="mtk5">function</span><span class="mtk1">&nbsp;</span><span class="mtk9">Home</span><span class="mtk1">()&nbsp;{</span></span></div><div style="top:28px;height:18px;" class="view-line"><span><span class="mtk1">&nbsp;&nbsp;</span><span class="mtk5">return</span><span class="mtk1">&nbsp;(</span></span></div><div style="top:46px;height:18px;" class="view-line"><span><span class="mtk1">&nbsp;&nbsp;&nbsp;&nbsp;&lt;</span><span class="mtk10">div</span><span class="mtk1">&nbsp;</span><span class="mtk9">className</span><span class="mtk5">=</span><span class="mtk16">"min-h-screen&nbsp;flex&nbsp;items-center&nbsp;</span></span></div><div style="top:64px;height:18px;" class="view-line"><span><span class="">&nbsp;&nbsp;&nbsp;&nbsp;</span><span class="mtk16">justify-center&nbsp;bg-white"</span><span class="mtk1">&gt;</span></span></div><div style="top:82px;height:18px;" class="view-line"><span><span class="mtk1">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&lt;</span><span class="mtk10">h1</span><span class="mtk1">&nbsp;</span><span class="mtk9">className</span><span class="mtk5">=</span><span class="mtk16">"text-4xl&nbsp;font-bold&nbsp;text-gray-900"</span><span class="mtk1">&gt;atef&lt;/</span></span></div><div style="top:100px;height:18px;" class="view-line"><span><span class="">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span><span class="mtk10">h1</span><span class="mtk1">&gt;</span></span></div><div style="top:118px;height:18px;" class="view-line"><span><span class="mtk1">&nbsp;&nbsp;&nbsp;&nbsp;&lt;/</span><span class="mtk10">div</span><span class="mtk1">&gt;</span></span></div><div style="top:136px;height:18px;" class="view-line"><span><span class="mtk1">&nbsp;&nbsp;)</span></span></div><div style="top:154px;height:18px;" class="view-line"><span><span class="mtk1">}</span></span></div><div style="top:172px;height:18px;" class="view-line"><span><span></span></span></div></div><div data-mprt="1" class="contentWidgets" style="position: absolute; top: 0px;"></div><div role="presentation" aria-hidden="true" class="cursors-layer cursor-line-style cursor-solid cursor-smooth-caret-animation"><div class="cursor  monaco-mouse-cursor-text " style="height: 18px; top: 172px; left: 0px; font-family: var(--font-geist-mono), ui-sans-serif, system-ui, sans-serif, &quot;Apple Color Emoji&quot;, &quot;Segoe UI Emoji&quot;, &quot;Segoe UI Symbol&quot;, &quot;Noto Color Emoji&quot;, Consolas, 'Courier New', monospace; font-weight: normal; font-size: 13px; font-feature-settings: &quot;liga&quot; 0, &quot;calt&quot; 0; font-variation-settings: normal; line-height: 18px; letter-spacing: 0px; display: block; visibility: hidden; padding-left: 0px; width: 2px;"></div></div></div><div role="presentation" aria-hidden="true" class="invisible scrollbar horizontal" style="position: absolute; width: 478px; height: 12px; left: 0px; bottom: 0px;"><div class="slider" style="position: absolute; top: 0px; left: 0px; height: 12px; transform: translate3d(0px, 0px, 0px); contain: strict; width: 478px;"></div></div><canvas class="decorationsOverviewRuler" aria-hidden="true" width="14" height="771" style="position: absolute; transform: translate3d(0px, 0px, 0px); contain: strict; top: 0px; right: 0px; width: 14px; height: 771px; display: block;"></canvas><div role="presentation" aria-hidden="true" class="invisible scrollbar vertical" style="position: absolute; width: 14px; height: 771px; right: 0px; top: 0px;"><div class="slider" style="position: absolute; top: 0px; left: 0px; width: 14px; transform: translate3d(0px, 0px, 0px); contain: strict; height: 771px;"></div></div></div><div role="presentation" aria-hidden="true" style="width: 559px;"></div><div data-mprt="4" class="overlayWidgets" style="width: 559px;"><div class="monaco-hover fade-in hidden" tabindex="0" role="tooltip" widgetid="editor.contrib.modesGlyphHoverWidget" style="position: absolute;"><div class="monaco-scrollable-element " role="presentation" style="position: relative; overflow: hidden;"><div class="monaco-hover-content" style="overflow: hidden;"></div><div role="presentation" aria-hidden="true" class="invisible scrollbar horizontal" style="position: absolute;"><div class="slider" style="position: absolute; top: 0px; left: 0px; height: 10px; transform: translate3d(0px, 0px, 0px); contain: strict;"></div></div><div role="presentation" aria-hidden="true" class="invisible scrollbar vertical" style="position: absolute;"><div class="slider" style="position: absolute; top: 0px; left: 0px; width: 10px; transform: translate3d(0px, 0px, 0px); contain: strict;"></div></div><div class="shadow"></div><div class="shadow"></div><div class="shadow"></div></div></div></div><div data-mprt="9" class="minimap slider-mouseover" role="presentation" aria-hidden="true" style="position: absolute; left: 0px; width: 0px; height: 771px;"><div class="minimap-shadow-hidden" style="height: 771px;"></div><canvas width="0" height="771" style="position: absolute; left: 0px; width: 0px; height: 771px;"></canvas><canvas class="minimap-decorations-layer" width="0" height="771" style="position: absolute; left: 0px; width: 0px; height: 771px;"></canvas><div class="minimap-slider" style="position: absolute; transform: translate3d(0px, 0px, 0px); contain: strict; width: 0px;"><div class="minimap-slider-horizontal" style="position: absolute; width: 0px; height: 0px;"></div></div></div><div role="presentation" aria-hidden="true" class="blockDecorations-container"></div></div><div data-mprt="2" class="overflowingContentWidgets"><div widgetid="editor.contrib.resizableContentHoverWidget" style="position: absolute; height: 26px; width: 150px; z-index: 50; display: none; visibility: hidden; max-width: 1920px;"><div class="monaco-sash vertical" style="left: 148px;"></div><div class="monaco-sash vertical" style="left: -2px;"></div><div class="monaco-sash orthogonal-edge-north horizontal" style="top: -2px;"><div class="orthogonal-drag-handle start"></div><div class="orthogonal-drag-handle end"></div></div><div class="monaco-sash orthogonal-edge-south horizontal" style="top: 24px;"><div class="orthogonal-drag-handle start"></div><div class="orthogonal-drag-handle end"></div></div><div class="monaco-hover fade-in hidden" tabindex="0" role="tooltip"><div class="monaco-scrollable-element " role="presentation" style="position: relative; overflow: hidden;"><div class="monaco-hover-content" style="overflow: hidden;"></div><div role="presentation" aria-hidden="true" class="invisible scrollbar horizontal" style="position: absolute;"><div class="slider" style="position: absolute; top: 0px; left: 0px; height: 10px; transform: translate3d(0px, 0px, 0px); contain: strict;"></div></div><div role="presentation" aria-hidden="true" class="invisible scrollbar vertical" style="position: absolute;"><div class="slider" style="position: absolute; top: 0px; left: 0px; width: 10px; transform: translate3d(0px, 0px, 0px); contain: strict;"></div></div><div class="shadow"></div><div class="shadow"></div><div class="shadow"></div></div></div></div></div><div data-mprt="5" class="overflowingOverlayWidgets"></div></div><div class="context-view" aria-hidden="true" style="display: none;"></div></div></div></div></div></div></div></div><button class="focus:border-alpha-400 focus-visible:border-alpha-400 disabled:border-alpha-300 border-alpha-400 hover:border-alpha-400 focus-visible:ring-offset-background aria-disabled:border-alpha-300 inline-flex shrink-0 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap text-nowrap border font-medium outline-none ring-blue-600 focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 disabled:ring-0 has-[:focus-visible]:ring-2 aria-disabled:cursor-not-allowed aria-disabled:bg-gray-100 aria-disabled:text-gray-400 aria-disabled:ring-0 [&amp;&gt;svg]:pointer-events-none [&amp;&gt;svg]:size-4 [&amp;_svg]:shrink-0 bg-background-subtle text-gray-900 hover:bg-gray-100 focus:bg-gray-100 focus-visible:bg-gray-100 px-3 text-sm has-[&gt;kbd]:gap-2 has-[&gt;svg]:px-2 has-[&gt;kbd]:pr-[6px] rounded-lg absolute bottom-2 left-2 z-20 size-7 transition-all" data-state="closed"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M11.3333 8H2" stroke="currentcolor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path><path d="M7.33325 12L11.3333 8L7.33325 4" stroke="currentcolor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path><path d="M14 3.33203V12.6654" stroke="currentcolor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg></button></div></div></div></div><div class="fixed inset-0 z-50 pointer-events-none"></div><div aria-hidden="false" class="relative z-20" style="height: 0%; width: 100%; min-height: 36px; opacity: 1; max-height: 82.9181%; will-change: opacity; transform: none; transform-origin: 50% 50% 0px;"><div class="group absolute z-10 focus:outline-none inset-x-0 h-3 cursor-row-resize -top-1.5" aria-orientation="horizontal" role="separator" tabindex="0"><div class="absolute inset-0 transition-all duration-200 group-hover:bg-gray-300 group-focus:bg-gray-400 my-auto group-hover:h-[3px] group-focus:h-[3px] h-0"></div></div><div class="absolute inset-0"><div class="bg-muted group/log-panel-header relative flex size-full flex-col border-t"><div class="flex h-9 w-full shrink-0 cursor-pointer items-center justify-between hover:text-gray-900"><div class="flex items-center gap-1.5 px-3 text-sm text-gray-500 transition-all group-hover/log-panel-header:text-gray-900"><svg data-testid="geist-icon" height="16" stroke-linejoin="round" viewBox="0 0 16 16" width="16" style="color: currentcolor;"><path fill-rule="evenodd" clip-rule="evenodd" d="M1.5 2.5H14.5V12.5C14.5 13.0523 14.0523 13.5 13.5 13.5H2.5C1.94772 13.5 1.5 13.0523 1.5 12.5V2.5ZM0 1H1.5H14.5H16V2.5V12.5C16 13.8807 14.8807 15 13.5 15H2.5C1.11929 15 0 13.8807 0 12.5V2.5V1ZM4 11.1339L4.44194 10.6919L6.51516 8.61872C6.85687 8.27701 6.85687 7.72299 6.51517 7.38128L4.44194 5.30806L4 4.86612L3.11612 5.75L3.55806 6.19194L5.36612 8L3.55806 9.80806L3.11612 10.25L4 11.1339ZM8 9.75494H8.6225H11.75H12.3725V10.9999H11.75H8.6225H8V9.75494Z" fill="currentColor"></path></svg><span>Console</span></div><div class="flex gap-0.5 pr-2"><button class="focus-visible:ring-offset-background inline-flex shrink-0 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap text-nowrap border font-medium outline-none ring-blue-600 transition-[background,border-color,color,transform,opacity,box-shadow] focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:ring-0 has-[:focus-visible]:ring-2 aria-disabled:cursor-not-allowed aria-disabled:ring-0 [&amp;&gt;svg]:pointer-events-none [&amp;&gt;svg]:size-4 [&amp;_svg]:shrink-0 hover:bg-alpha-200 focus-visible:bg-alpha-200 border-transparent bg-transparent hover:border-transparent focus:border-transparent focus-visible:border-transparent disabled:border-transparent disabled:bg-transparent disabled:text-gray-400 aria-disabled:border-transparent aria-disabled:bg-transparent aria-disabled:text-gray-400 h-6 px-2 text-xs has-[&gt;kbd]:gap-2 has-[&gt;svg]:px-1 has-[&gt;kbd]:pr-1 rounded-lg text-gray-500" data-state="closed"><svg data-testid="geist-icon" height="16" stroke-linejoin="round" viewBox="0 0 16 16" width="16" style="color: currentcolor;"><path fill-rule="evenodd" clip-rule="evenodd" d="M8.7071 3.14644C8.31657 2.75591 7.68341 2.75592 7.29288 3.14644L3.46966 6.96966L2.93933 7.49999L3.99999 8.56065L4.53032 8.03032L7.99999 4.56065L11.4697 8.03032L12 8.56065L13.0607 7.49999L12.5303 6.96966L8.7071 3.14644ZM8.7071 8.14644C8.31657 7.75592 7.68341 7.75592 7.29288 8.14644L3.46966 11.9697L2.93933 12.5L3.99999 13.5607L4.53032 13.0303L7.99999 9.56065L11.4697 13.0303L12 13.5607L13.0607 12.5L12.5303 11.9697L8.7071 8.14644Z" fill="currentColor"></path></svg></button></div></div><div class="flex size-full flex-col items-stretch overflow-hidden bg-transparent"><div class="relative size-full" style="contain: strict;"><div class="h-full w-full overflow-y-auto" style="overflow-anchor: none;"><div class="mx-auto w-full"><div class="flex h-full items-center justify-center p-8"><div class="text-center text-sm text-gray-500">No logs available to display</div></div></div></div></div></div></div></div></div></div></div></div></div></div></div>
-'''
+# System information:-
+Kooder is an agentic system that help users build websites via chat with the system and it use sandbox to run or build applications and now I want to make the app when it run the app it show the running app to the user via preview for this reason I want you to help me, 
 
-v0 Sytles:-
-'''
-    tab-size: 4;
-    font-variation-settings: normal;
-    -webkit-tap-highlight-color: transparent;
-    --banner-height: 0px;
-    --vh100-offset: calc(var(--header-height) + var(--banner-height));
-    --scale-factor: 0.7;
-    --bg-color: #fcfafb;
-    --accent-color: #f42c54;
-    --text-accent: #c4064e;
-    --border-color: #c9c8cf;
-    --bdr-clr: #ffffff;
-    --radius: 0.5rem;
-    --background: 240 3% 6%;
-    --muted: 0 0% 4%;
-    --background-subtle: 240 3% 8%;
-    --foreground: 0 0% 98%;
-    --muted-foreground: 240 5% 64.9%;
-    --card: 240 10% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 240 10% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --border: 240 3.7% 15.9%;
-    --input: 240 3.7% 15.9%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 240 5.9% 10%;
-    --secondary: 240 3.7% 15.9%;
-    --secondary-foreground: 0 0% 98%;
-    --accent: 240 3.7% 15.9%;
-    --accent-foreground: ;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 85.7% 97.3%;
-    --warning: 35,100%,52%;
-    --warning-foreground: 0 0% 9%;
-    --ring: 240 3.7% 15.9%;
-    --chart-1: 220 70% 50%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 30 80% 55%;
-    --chart-4: 280 65% 60%;
-    --chart-5: 340 75% 55%;
-    --sidebar-background: 240 5.9% 10%;
-    --sidebar-foreground: 240 4.8% 95.9%;
-    --sidebar-primary: 224.3 76.3% 48%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 240 3.7% 15.9%;
-    --sidebar-accent-foreground: 240 4.8% 95.9%;
-    --sidebar-border: 240 3.7% 15.9%;
-    --sidebar-ring: 240 4.9% 83.9%;
-    --quaint-background: 214 56% 20%;
-    --quaint-background-subtle: 0,0%,100%,0.6;
-    --quaint-foreground-subtle: 46 79% 87%;
-    --starter-deepinfra: 234 35% 21%;
-    --starter-fal: 190 29% 19%;
-    --starter-groq: 7 20% 16%;
-    --starter-neon: 182 41% 13%;
-    --starter-supabase: 153 24% 18%;
-    --starter-upstash: 161 26% 19%;
-    --white: 0 0% 0%;
-    --black: 0 0% 100%;
-    --gray-100: 240 4.62% 12.75%;
-    --gray-150: 240 4.62% 12.75%;
-    --gray-200: 230 7.14% 16.47%;
-    --gray-300: 240 5.2% 33.92%;
-    --gray-400: 240 3.83% 46.08%;
-    --gray-500: 240 5.03% 64.9%;
-    --gray-600: 240 4.88% 83.92%;
-    --gray-700: 0 0% 89.8%;
-    --gray-800: 0 0% 98.04%;
-    --gray-900: 0 0% 100%;
-    --alpha-white-400: 0,0%,0%,0.12;
-    --alpha-200: 0,0%,100%,0.08;
-    --alpha-300: 0,0%,100%,0.1;
-    --alpha-400: 0,0%,100%,0.12;
-    --alpha-600: 0,0%,100%,0.18;
-    --teal-100: 178.6 84.31% 10%;
-    --teal-600: 173.41 80.39% 40%;
-    --teal-700: 172.46 66.01% 50.39%;
-    --teal-900: 168.39 83.78% 78.24%;
-    --blue-100: 226.23 57.01% 20.98%;
-    --blue-200: 229 70% 39%;
-    --blue-600: 217.22 91.22% 59.8%;
-    --blue-700: 213.12 93.9% 67.84%;
-    --blue-800: 212 96% 78%;
-    --blue-900: 213.33 96.92% 87.25%;
-    --red-50: 3 71% 12%;
-    --red-100: 0 75% 15%;
-    --red-200: 0 63% 31%;
-    --red-500: 0 72% 51%;
-    --red-600: 0 84% 60%;
-    --red-700: 0 91% 71%;
-    --red-900: 0 96% 89%;
-    --green-100: 144.88 80.39% 10%;
-    --green-200: 143.81 61.17% 20.2%;
-    --green-600: 142.09 70.56% 45.29%;
-    --green-700: 141.89 69.16% 58.04%;
-    --green-900: 141 78.95% 85.1%;
-    --purple-100: 273.55 86.92% 20.98%;
-    --purple-600: 270.74 91.01% 65.1%;
-    --purple-700: 270 95.24% 75.29%;
-    --purple-900: 268.57 100% 91.76%;
-    --amber-50: 20.77 86.67% 11.76%;
-    --amber-100: 20.91 91.67% 14.12%;
-    --amber-200: 21.71 77.78% 26.47%;
-    --amber-600: 37.69 92.13% 50.2%;
-    --amber-700: 43.26 96.41% 56.27%;
-    --amber-900: 48 96.64% 76.67%;
-    --pink-700: 328.62 85.53% 70.2%;
-    --sh-class: #00a7fd;
-    --sh-identifier: #ffffff;
-    --sh-sign: #9b9b9b;
-    --sh-string: #00e7c1;
-    --sh-keyword: #ff0078;
-    --sh-comment: #a19595;
-    --sh-jsxliterals: #ffff72;
-    --caveats-toggle-false: #fff;
-    --caveats-toggle-true: var(--ds-blue-700);
-    --geist-space: 4px;
-    --geist-space-2x: 8px;
-    --geist-space-3x: 12px;
-    --geist-space-4x: 16px;
-    --geist-space-6x: 24px;
-    --geist-space-8x: 32px;
-    --geist-space-10x: 40px;
-    --geist-space-16x: 64px;
-    --geist-space-24x: 96px;
-    --geist-space-32x: 128px;
-    --geist-space-48x: 192px;
-    --geist-space-64x: 256px;
-    --geist-space-small: 32px;
-    --geist-space-medium: 40px;
-    --geist-space-large: 48px;
-    --geist-space-gap: 24px;
-    --geist-space-gap-half: 12px;
-    --geist-space-gap-quarter: var(--geist-space-2x);
-    --geist-gap: var(--geist-space-gap);
-    --geist-gap-half: var(--geist-space-gap-half);
-    --geist-gap-quarter: var(--geist-space-gap-quarter);
-    --geist-gap-double: var(--geist-space-large);
-    --geist-gap-section: var(--geist-space-small);
-    --geist-space-negative: -4px;
-    --geist-space-2x-negative: -8px;
-    --geist-space-4x-negative: -16px;
-    --geist-space-8x-negative: -32px;
-    --geist-space-16x-negative: -64px;
-    --geist-space-24x-negative: -96px;
-    --geist-space-32x-negative: -128px;
-    --geist-space-48x-negative: -192px;
-    --geist-space-64x-negative: -256px;
-    --geist-space-small-negative: -32px;
-    --geist-space-medium-negative: -40px;
-    --geist-space-large-negative: -48px;
-    --geist-space-gap-negative: -24px;
-    --geist-space-gap-half-negative: -12px;
-    --geist-space-gap-quarter-negative: var(--geist-space-2x-negative);
-    --geist-gap-negative: var(--geist-space-gap-negative);
-    --geist-gap-half-negative: var(--geist-space-gap-half-negative);
-    --geist-gap-quarter-negative: var(--geist-space-gap-quarter-negative);
-    --geist-gap-double-negative: var(--geist-space-large-negative);
-    --geist-page-margin: var(--geist-space-gap);
-    --geist-page-width: 1200px;
-    --geist-page-width-with-margin: calc(var(--geist-page-width) + calc(2 * var(--geist-page-margin)));
-    --ds-page-width: 1400px;
-    --ds-page-width-with-margin: calc(var(--ds-page-width) + calc(2 * var(--geist-page-margin)));
-    --geist-radius: 5px;
-    --geist-marketing-radius: 8px;
-    --font-sans-fallback: "Inter",-apple-system,BlinkMacSystemFont,"Segoe UI","Roboto","Oxygen","Ubuntu","Cantarell","Fira Sans","Droid Sans","Helvetica Neue",sans-serif;
-    --font-mono-fallback: "Roboto Mono",Menlo,Monaco,Lucida Console,Liberation Mono,DejaVu Sans Mono,Bitstream Vera Sans Mono,Courier New,monospace;
-    --font-space-grotesk: Space Grotesk,var(--font-sans);
-    --header-height: 64px;
-    --header-zindex: 75;
-    --header-sub-menu-height: 46px;
-    --geist-form-large-font: 1rem;
-    --geist-form-large-line-height: 1.5rem;
-    --geist-form-large-height: var(--geist-space-large);
-    --geist-form-small-font: 0.875rem;
-    --geist-form-small-line-height: 0.875rem;
-    --geist-form-small-height: var(--geist-space-small);
-    --geist-form-font: 0.875rem;
-    --geist-form-line-height: 1.25rem;
-    --geist-form-height: var(--geist-space-medium);
-    --ds-overlay-backdrop-color: var(--ds-background-200);
-    --ds-overlay-backdrop-opacity: 0.8;
-    --ds-motion-timing-swift: cubic-bezier(0.175,0.885,0.32,1.1);
-    --ds-motion-overlay-scale: 0.96;
-    --ds-motion-overlay-timing: var(--ds-motion-timing-swift);
-    --ds-motion-overlay-duration: 300ms;
-    --ds-motion-popover-timing: var(--ds-motion-timing-swift);
-    --ds-motion-popover-duration: 200ms;
-    --geist-success-lighter: #d3e5ff;
-    --geist-success-light: #3291ff;
-    --geist-success: #0070f3;
-    --geist-success-dark: #0761d1;
-    --geist-error-lighter: #f7d4d6;
-    --geist-warning-lighter: #ffefcf;
-    --geist-warning-light: #f7b955;
-    --geist-warning: #f5a623;
-    --geist-warning-dark: #ab570a;
-    --geist-violet-lighter: #d8ccf1;
-    --geist-violet-light: #8a63d2;
-    --geist-violet: #7928ca;
-    --geist-violet-dark: #4c2889;
-    --geist-console-text-color-purple: #7928ca;
-    --geist-cyan-lighter: #aaffec;
-    --geist-cyan-light: #79ffe1;
-    --geist-cyan: #50e3c2;
-    --geist-cyan-dark: #29bc9b;
-    --geist-highlight-purple: #f81ce5;
-    --geist-highlight-magenta: #eb367f;
-    --geist-highlight-pink: #ff0080;
-    --geist-highlight-yellow: #fff500;
-    --geist-selection: var(--ds-blue-800);
-    --geist-selection-text-color: #fff;
-    --wv-green: #0cce6b;
-    --wv-orange: #ffa400;
-    --wv-red: #ff4e42;
-    --develop-start-gradient: #007cf0;
-    --develop-end-gradient: #00dfd8;
-    --develop-line-end: #019ae9;
-    --develop-text: #0a72ef;
-    --preview-start-gradient: #7928ca;
-    --preview-end-gradient: #ff0080;
-    --preview-line-end: #9a1fb8;
-    --preview-text: #de1d8d;
-    --ship-start-gradient: #ff4d4d;
-    --ship-end-gradient: #f9cb28;
-    --ship-line-end: #f9cb28;
-    --ship-text: #ff5b4f;
-    --geist-foreground: #fff;
-    --geist-background: #000;
-    --accents-8: #fafafa;
-    --accents-7: #eaeaea;
-    --accents-6: #999999;
-    --accents-5: #888888;
-    --accents-4: #666666;
-    --accents-3: #444444;
-    --accents-2: #333333;
-    --accents-1: #111111;
-    --geist-secondary-lighter: var(--accents-2);
-    --geist-secondary-light: var(--accents-3);
-    --geist-secondary: var(--accents-5);
-    --geist-secondary-dark: var(--accents-7);
-    --geist-link-color: var(--ds-blue-900);
-    --geist-marketing-gray: var(--accents-1);
-    --geist-code: var(--geist-foreground);
-    --geist-error-light: #ff3333;
-    --geist-error: #ff0000;
-    --geist-error-dark: #e60000;
-    --geist-text-gradient: linear-gradient(180deg,#ffffff,rgba(255,255,255,0.75));
-    --dropdown-box-shadow: 0 0 0 1px var(--accents-2);
-    --dropdown-triangle-stroke: #333;
-    --scroller-start: rgba(0,0,0,1);
-    --scroller-end: rgba(0,0,0,0);
-    --header-border-bottom: 0 1px 0 0 rgba(255,255,255,0.1);
-    --header-import-flow-background: rgba(17,17,17,0.8);
-    --shadow-smallest: 0 0 0 1px var(--accents-2);
-    --shadow-extra-small: 0 0 0 1px var(--accents-2);
-    --shadow-small: 0 0 0 1px var(--accents-2);
-    --shadow-medium: 0 0 0 1px var(--accents-2);
-    --shadow-large: 0 0 0 1px var(--accents-2);
-    --shadow-sticky: 0 0 0 1px var(--accents-2);
-    --shadow-hover: 0 0 0 1px var(--geist-foreground);
-    --geist-violet-background: #291d3a;
-    --geist-violet-background-secondary: #211830;
-    --geist-violet-background-tertiary: #211830;
-    --geist-background-rgb: 0,0,0;
-    --geist-foreground-rgb: 255,255,255;
-    --geist-console-header: #0f0310;
-    --geist-console-purple: #8a63d2;
-    --geist-console-text-color-default: var(--geist-foreground);
-    --geist-console-text-color-blue: #3291ff;
-    --geist-console-text-color-pink: #eb367f;
-    --next-icon-border: #fff;
-    --ds-shadow-border: 0 0 0 1px rgba(255,255,255,0.145);
-    --ds-shadow-small: 0px 1px 2px rgba(0,0,0,0.16);
-    --ds-shadow-border-small: var(--ds-shadow-border),0px 1px 2px rgba(0,0,0,0.16);
-    --ds-shadow-medium: 0px 2px 2px rgba(0,0,0,0.32),0px 8px 8px -8px rgba(0,0,0,0.16);
-    --ds-shadow-border-medium: var(--ds-shadow-border),0px 2px 2px rgba(0,0,0,0.32),0px 8px 8px -8px rgba(0,0,0,0.16);
-    --ds-shadow-large: 0px 2px 2px rgba(0,0,0,0.04),0px 8px 16px -4px rgba(0,0,0,0.04);
-    --ds-shadow-border-large: var(--ds-shadow-border),0px 2px 2px rgba(0,0,0,0.04),0px 8px 16px -4px rgba(0,0,0,0.04);
-    --ds-shadow-tooltip: var(--ds-shadow-border),0px 1px 1px rgba(0,0,0,0.02),0px 4px 8px rgba(0,0,0,0.04);
-    --ds-shadow-menu: var(--ds-shadow-border),0px 1px 1px rgba(0,0,0,0.02),0px 4px 8px -4px rgba(0,0,0,0.04),0px 16px 24px -8px rgba(0,0,0,0.06);
-    --ds-shadow-modal: var(--ds-shadow-border),0px 1px 1px rgba(0,0,0,0.02),0px 8px 16px -4px rgba(0,0,0,0.04),0px 24px 32px -8px rgba(0,0,0,0.06);
-    --ds-shadow-fullscreen: var(--ds-shadow-border),0px 1px 1px rgba(0,0,0,0.02),0px 8px 16px -4px rgba(0,0,0,0.04),0px 24px 32px -8px rgba(0,0,0,0.06);
-    --ds-focus-ring: 0 0 0 2px var(--ds-background-100),0 0 0 4px var(--ds-focus-color);
-    --ds-contrast-fg: #ffffff;
-    --vaul-overlay-background: 255,255,255;
-    --vaul-overlay-background-start: rgba(0,0,0,0);
-    --vaul-overlay-background-end: rgba(0,0,0,0.4);
-    --ds-gray-100: hsla(var(--ds-gray-100-value),1);
-    --ds-gray-200: hsla(var(--ds-gray-200-value),1);
-    --ds-gray-300: hsla(var(--ds-gray-300-value),1);
-    --ds-gray-400: hsla(var(--ds-gray-400-value),1);
-    --ds-gray-500: hsla(var(--ds-gray-500-value),1);
-    --ds-gray-600: hsla(var(--ds-gray-600-value),1);
-    --ds-gray-700: hsla(var(--ds-gray-700-value),1);
-    --ds-gray-800: hsla(var(--ds-gray-800-value),1);
-    --ds-gray-900: hsla(var(--ds-gray-900-value),1);
-    --ds-gray-1000: hsla(var(--ds-gray-1000-value),1);
-    --ds-blue-100: hsla(var(--ds-blue-100-value),1);
-    --ds-blue-200: hsla(var(--ds-blue-200-value),1);
-    --ds-blue-300: hsla(var(--ds-blue-300-value),1);
-    --ds-blue-400: hsla(var(--ds-blue-400-value),1);
-    --ds-blue-500: hsla(var(--ds-blue-500-value),1);
-    --ds-blue-600: hsla(var(--ds-blue-600-value),1);
-    --ds-blue-700: hsla(var(--ds-blue-700-value),1);
-    --ds-blue-800: hsla(var(--ds-blue-800-value),1);
-    --ds-blue-900: hsla(var(--ds-blue-900-value),1);
-    --ds-blue-1000: hsla(var(--ds-blue-1000-value),1);
-    --ds-amber-100: hsla(var(--ds-amber-100-value),1);
-    --ds-amber-200: hsla(var(--ds-amber-200-value),1);
-    --ds-amber-300: hsla(var(--ds-amber-300-value),1);
-    --ds-amber-400: hsla(var(--ds-amber-400-value),1);
-    --ds-amber-500: hsla(var(--ds-amber-500-value),1);
-    --ds-amber-600: hsla(var(--ds-amber-600-value),1);
-    --ds-amber-700: hsla(var(--ds-amber-700-value),1);
-    --ds-amber-800: hsla(var(--ds-amber-800-value),1);
-    --ds-amber-900: hsla(var(--ds-amber-900-value),1);
-    --ds-amber-1000: hsla(var(--ds-amber-1000-value),1);
-    --ds-red-100: hsla(var(--ds-red-100-value),1);
-    --ds-red-200: hsla(var(--ds-red-200-value),1);
-    --ds-red-300: hsla(var(--ds-red-300-value),1);
-    --ds-red-400: hsla(var(--ds-red-400-value),1);
-    --ds-red-500: hsla(var(--ds-red-500-value),1);
-    --ds-red-600: hsla(var(--ds-red-600-value),1);
-    --ds-red-700: hsla(var(--ds-red-700-value),1);
-    --ds-red-800: hsla(var(--ds-red-800-value),1);
-    --ds-red-900: hsla(var(--ds-red-900-value),1);
-    --ds-red-1000: hsla(var(--ds-red-1000-value),1);
-    --ds-green-100: hsla(var(--ds-green-100-value),1);
-    --ds-green-200: hsla(var(--ds-green-200-value),1);
-    --ds-green-300: hsla(var(--ds-green-300-value),1);
-    --ds-green-400: hsla(var(--ds-green-400-value),1);
-    --ds-green-500: hsla(var(--ds-green-500-value),1);
-    --ds-green-600: hsla(var(--ds-green-600-value),1);
-    --ds-green-700: hsla(var(--ds-green-700-value),1);
-    --ds-green-800: hsla(var(--ds-green-800-value),1);
-    --ds-green-900: hsla(var(--ds-green-900-value),1);
-    --ds-green-1000: hsla(var(--ds-green-1000-value),1);
-    --ds-teal-100: hsla(var(--ds-teal-100-value),1);
-    --ds-teal-200: hsla(var(--ds-teal-200-value),1);
-    --ds-teal-300: hsla(var(--ds-teal-300-value),1);
-    --ds-teal-400: hsla(var(--ds-teal-400-value),1);
-    --ds-teal-500: hsla(var(--ds-teal-500-value),1);
-    --ds-teal-600: hsla(var(--ds-teal-600-value),1);
-    --ds-teal-700: hsla(var(--ds-teal-700-value),1);
-    --ds-teal-800: hsla(var(--ds-teal-800-value),1);
-    --ds-teal-900: hsla(var(--ds-teal-900-value),1);
-    --ds-teal-1000: hsla(var(--ds-teal-1000-value),1);
-    --ds-purple-100: hsla(var(--ds-purple-100-value),1);
-    --ds-purple-200: hsla(var(--ds-purple-200-value),1);
-    --ds-purple-300: hsla(var(--ds-purple-300-value),1);
-    --ds-purple-400: hsla(var(--ds-purple-400-value),1);
-    --ds-purple-500: hsla(var(--ds-purple-500-value),1);
-    --ds-purple-600: hsla(var(--ds-purple-600-value),1);
-    --ds-purple-700: hsla(var(--ds-purple-700-value),1);
-    --ds-purple-800: hsla(var(--ds-purple-800-value),1);
-    --ds-purple-900: hsla(var(--ds-purple-900-value),1);
-    --ds-purple-1000: hsla(var(--ds-purple-1000-value),1);
-    --ds-pink-100: hsla(var(--ds-pink-100-value),1);
-    --ds-pink-200: hsla(var(--ds-pink-200-value),1);
-    --ds-pink-300: hsla(var(--ds-pink-300-value),1);
-    --ds-pink-400: hsla(var(--ds-pink-400-value),1);
-    --ds-pink-500: hsla(var(--ds-pink-500-value),1);
-    --ds-pink-600: hsla(var(--ds-pink-600-value),1);
-    --ds-pink-700: hsla(var(--ds-pink-700-value),1);
-    --ds-pink-800: hsla(var(--ds-pink-800-value),1);
-    --ds-pink-900: hsla(var(--ds-pink-900-value),1);
-    --ds-pink-1000: hsla(var(--ds-pink-1000-value),1);
-    --ds-background-100: hsla(var(--ds-background-100-value),1);
-    --ds-background-200: hsla(var(--ds-background-200-value),1);
-    --ds-gray-100-value: 0,0%,10%;
-    --ds-gray-200-value: 0,0%,12%;
-    --ds-gray-300-value: 0,0%,16%;
-    --ds-gray-400-value: 0,0%,18%;
-    --ds-gray-500-value: 0,0%,27%;
-    --ds-gray-600-value: 0,0%,53%;
-    --ds-gray-700-value: 0,0%,56%;
-    --ds-gray-800-value: 0,0%,49%;
-    --ds-gray-900-value: 0,0%,63%;
-    --ds-gray-1000-value: 0,0%,93%;
-    --ds-blue-100-value: 216,50%,12%;
-    --ds-blue-200-value: 214,59%,15%;
-    --ds-blue-300-value: 213,71%,20%;
-    --ds-blue-400-value: 212,78%,23%;
-    --ds-blue-500-value: 211,86%,27%;
-    --ds-blue-600-value: 206,100%,50%;
-    --ds-blue-700-value: 212,100%,48%;
-    --ds-blue-800-value: 212,100%,41%;
-    --ds-blue-900-value: 210,100%,66%;
-    --ds-blue-1000-value: 206,100%,96%;
-    --ds-red-100-value: 357,37%,12%;
-    --ds-red-200-value: 357,46%,16%;
-    --ds-red-300-value: 356,54%,22%;
-    --ds-red-400-value: 357,55%,26%;
-    --ds-red-500-value: 357,60%,32%;
-    --ds-red-600-value: 358,75%,59%;
-    --ds-red-700-value: 358,75%,59%;
-    --ds-red-800-value: 358,69%,52%;
-    --ds-red-900-value: 358,100%,69%;
-    --ds-red-1000-value: 353,90%,96%;
-    --ds-amber-100-value: 35,100%,8%;
-    --ds-amber-200-value: 32,100%,10%;
-    --ds-amber-300-value: 33,100%,15%;
-    --ds-amber-400-value: 35,100%,17%;
-    --ds-amber-500-value: 35,91%,22%;
-    --ds-amber-600-value: 39,85%,49%;
-    --ds-amber-700-value: 39,100%,57%;
-    --ds-amber-800-value: 35,100%,52%;
-    --ds-amber-900-value: 39,90%,50%;
-    --ds-amber-1000-value: 40,94%,93%;
-    --ds-green-100-value: 136,50%,9%;
-    --ds-green-200-value: 137,50%,12%;
-    --ds-green-300-value: 136,50%,14%;
-    --ds-green-400-value: 135,70%,16%;
-    --ds-green-500-value: 135,70%,23%;
-    --ds-green-600-value: 135,70%,34%;
-    --ds-green-700-value: 131,41%,46%;
-    --ds-green-800-value: 132,43%,39%;
-    --ds-green-900-value: 131,43%,57%;
-    --ds-green-1000-value: 136,73%,94%;
-    --ds-teal-100-value: 169,78%,7%;
-    --ds-teal-200-value: 170,74%,9%;
-    --ds-teal-300-value: 171,75%,13%;
-    --ds-teal-400-value: 171,85%,13%;
-    --ds-teal-500-value: 172,85%,20%;
-    --ds-teal-600-value: 172,85%,32%;
-    --ds-teal-700-value: 173,80%,36%;
-    --ds-teal-800-value: 173,83%,30%;
-    --ds-teal-900-value: 174,90%,41%;
-    --ds-teal-1000-value: 166,71%,93%;
-    --ds-purple-100-value: 283,30%,12%;
-    --ds-purple-200-value: 281,38%,16%;
-    --ds-purple-300-value: 279,44%,23%;
-    --ds-purple-400-value: 277,46%,28%;
-    --ds-purple-500-value: 274,49%,35%;
-    --ds-purple-600-value: 272,51%,54%;
-    --ds-purple-700-value: 272,51%,54%;
-    --ds-purple-800-value: 272,47%,45%;
-    --ds-purple-900-value: 275,80%,71%;
-    --ds-purple-1000-value: 281,73%,96%;
-    --ds-pink-100-value: 335,32%,12%;
-    --ds-pink-200-value: 335,43%,16%;
-    --ds-pink-300-value: 335,47%,21%;
-    --ds-pink-400-value: 335,51%,22%;
-    --ds-pink-500-value: 335,57%,27%;
-    --ds-pink-600-value: 336,75%,40%;
-    --ds-pink-700-value: 336,80%,58%;
-    --ds-pink-800-value: 336,74%,51%;
-    --ds-pink-900-value: 341,90%,67%;
-    --ds-pink-1000-value: 333,90%,96%;
-    --ds-gray-alpha-100: rgba(255,255,255,0.06);
-    --ds-gray-alpha-200: hsla(0,0%,100%,0.09);
-    --ds-gray-alpha-300: hsla(0,0%,100%,0.13);
-    --ds-gray-alpha-400: hsla(0,0%,100%,0.14);
-    --ds-gray-alpha-500: hsla(0,0%,100%,0.24);
-    --ds-gray-alpha-600: hsla(0,0%,100%,0.51);
-    --ds-gray-alpha-700: hsla(0,0%,100%,0.54);
-    --ds-gray-alpha-800: hsla(0,0%,100%,0.47);
-    --ds-gray-alpha-900: hsla(0,0%,100%,0.61);
-    --ds-gray-alpha-1000: hsla(0,0%,100%,0.92);
-    --ds-background-100-value: 0,0%,4%;
-    --ds-background-200-value: 0,0%,0%;
-    --ds-focus-border: 0 0 0 1px var(--ds-gray-alpha-600),0px 0px 0px 4px rgba(255,255,255,0.24);
-    --ds-focus-color: var(--ds-blue-900);
-    --ds-shadow-border-inset: inset 0 0 0 1px rgba(255,255,255,0.1);
-    --vscode-sash-size: 4px;
-    --vscode-sash-hover-size: 4px;
-    --vscode-icon-add-content: '\ea60';
-    --vscode-icon-add-font-family: 'codicon';
-    --vscode-icon-plus-content: '\ea60';
-    --vscode-icon-plus-font-family: 'codicon';
-    --vscode-icon-gist-new-content: '\ea60';
-    --vscode-icon-gist-new-font-family: 'codicon';
-    --vscode-icon-repo-create-content: '\ea60';
-    --vscode-icon-repo-create-font-family: 'codicon';
-    --vscode-icon-lightbulb-content: '\ea61';
-    --vscode-icon-lightbulb-font-family: 'codicon';
-    --vscode-icon-light-bulb-content: '\ea61';
-    --vscode-icon-light-bulb-font-family: 'codicon';
-    --vscode-icon-repo-content: '\ea62';
-    --vscode-icon-repo-font-family: 'codicon';
-    --vscode-icon-repo-delete-content: '\ea62';
-    --vscode-icon-repo-delete-font-family: 'codicon';
-    --vscode-icon-gist-fork-content: '\ea63';
-    --vscode-icon-gist-fork-font-family: 'codicon';
-    --vscode-icon-repo-forked-content: '\ea63';
-    --vscode-icon-repo-forked-font-family: 'codicon';
-    --vscode-icon-git-pull-request-content: '\ea64';
-    --vscode-icon-git-pull-request-font-family: 'codicon';
-    --vscode-icon-git-pull-request-abandoned-content: '\ea64';
-    --vscode-icon-git-pull-request-abandoned-font-family: 'codicon';
-    --vscode-icon-record-keys-content: '\ea65';
-    --vscode-icon-record-keys-font-family: 'codicon';
-    --vscode-icon-keyboard-content: '\ea65';
-    --vscode-icon-keyboard-font-family: 'codicon';
-    --vscode-icon-tag-content: '\ea66';
-    --vscode-icon-tag-font-family: 'codicon';
-    --vscode-icon-git-pull-request-label-content: '\ea66';
-    --vscode-icon-git-pull-request-label-font-family: 'codicon';
-    --vscode-icon-tag-add-content: '\ea66';
-    --vscode-icon-tag-add-font-family: 'codicon';
-    --vscode-icon-tag-remove-content: '\ea66';
-    --vscode-icon-tag-remove-font-family: 'codicon';
-    --vscode-icon-person-content: '\ea67';
-    --vscode-icon-person-font-family: 'codicon';
-    --vscode-icon-person-follow-content: '\ea67';
-    --vscode-icon-person-follow-font-family: 'codicon';
-    --vscode-icon-person-outline-content: '\ea67';
-    --vscode-icon-person-outline-font-family: 'codicon';
-    --vscode-icon-person-filled-content: '\ea67';
-    --vscode-icon-person-filled-font-family: 'codicon';
-    --vscode-icon-git-branch-content: '\ea68';
-    --vscode-icon-git-branch-font-family: 'codicon';
-    --vscode-icon-git-branch-create-content: '\ea68';
-    --vscode-icon-git-branch-create-font-family: 'codicon';
-    --vscode-icon-git-branch-delete-content: '\ea68';
-    --vscode-icon-git-branch-delete-font-family: 'codicon';
-    --vscode-icon-source-control-content: '\ea68';
-    --vscode-icon-source-control-font-family: 'codicon';
-    --vscode-icon-mirror-content: '\ea69';
-    --vscode-icon-mirror-font-family: 'codicon';
-    --vscode-icon-mirror-public-content: '\ea69';
-    --vscode-icon-mirror-public-font-family: 'codicon';
-    --vscode-icon-star-content: '\ea6a';
-    --vscode-icon-star-font-family: 'codicon';
-    --vscode-icon-star-add-content: '\ea6a';
-    --vscode-icon-star-add-font-family: 'codicon';
-    --vscode-icon-star-delete-content: '\ea6a';
-    --vscode-icon-star-delete-font-family: 'codicon';
-    --vscode-icon-star-empty-content: '\ea6a';
-    --vscode-icon-star-empty-font-family: 'codicon';
-    --vscode-icon-comment-content: '\ea6b';
-    --vscode-icon-comment-font-family: 'codicon';
-    --vscode-icon-comment-add-content: '\ea6b';
-    --vscode-icon-comment-add-font-family: 'codicon';
-    --vscode-icon-alert-content: '\ea6c';
-    --vscode-icon-alert-font-family: 'codicon';
-    --vscode-icon-warning-content: '\ea6c';
-    --vscode-icon-warning-font-family: 'codicon';
-    --vscode-icon-search-content: '\ea6d';
-    --vscode-icon-search-font-family: 'codicon';
-    --vscode-icon-search-save-content: '\ea6d';
-    --vscode-icon-search-save-font-family: 'codicon';
-    --vscode-icon-log-out-content: '\ea6e';
-    --vscode-icon-log-out-font-family: 'codicon';
-    --vscode-icon-sign-out-content: '\ea6e';
-    --vscode-icon-sign-out-font-family: 'codicon';
-    --vscode-icon-log-in-content: '\ea6f';
-    --vscode-icon-log-in-font-family: 'codicon';
-    --vscode-icon-sign-in-content: '\ea6f';
-    --vscode-icon-sign-in-font-family: 'codicon';
-    --vscode-icon-eye-content: '\ea70';
-    --vscode-icon-eye-font-family: 'codicon';
-    --vscode-icon-eye-unwatch-content: '\ea70';
-    --vscode-icon-eye-unwatch-font-family: 'codicon';
-    --vscode-icon-eye-watch-content: '\ea70';
-    --vscode-icon-eye-watch-font-family: 'codicon';
-    --vscode-icon-circle-filled-content: '\ea71';
-    --vscode-icon-circle-filled-font-family: 'codicon';
-    --vscode-icon-primitive-dot-content: '\ea71';
-    --vscode-icon-primitive-dot-font-family: 'codicon';
-    --vscode-icon-close-dirty-content: '\ea71';
-    --vscode-icon-close-dirty-font-family: 'codicon';
-    --vscode-icon-debug-breakpoint-content: '\ea71';
-    --vscode-icon-debug-breakpoint-font-family: 'codicon';
-    --vscode-icon-debug-breakpoint-disabled-content: '\ea71';
-    --vscode-icon-debug-breakpoint-disabled-font-family: 'codicon';
-    --vscode-icon-debug-hint-content: '\ea71';
-    --vscode-icon-debug-hint-font-family: 'codicon';
-    --vscode-icon-terminal-decoration-success-content: '\ea71';
-    --vscode-icon-terminal-decoration-success-font-family: 'codicon';
-    --vscode-icon-primitive-square-content: '\ea72';
-    --vscode-icon-primitive-square-font-family: 'codicon';
-    --vscode-icon-edit-content: '\ea73';
-    --vscode-icon-edit-font-family: 'codicon';
-    --vscode-icon-pencil-content: '\ea73';
-    --vscode-icon-pencil-font-family: 'codicon';
-    --vscode-icon-info-content: '\ea74';
-    --vscode-icon-info-font-family: 'codicon';
-    --vscode-icon-issue-opened-content: '\ea74';
-    --vscode-icon-issue-opened-font-family: 'codicon';
-    --vscode-icon-gist-private-content: '\ea75';
-    --vscode-icon-gist-private-font-family: 'codicon';
-    --vscode-icon-git-fork-private-content: '\ea75';
-    --vscode-icon-git-fork-private-font-family: 'codicon';
-    --vscode-icon-lock-content: '\ea75';
-    --vscode-icon-lock-font-family: 'codicon';
-    --vscode-icon-mirror-private-content: '\ea75';
-    --vscode-icon-mirror-private-font-family: 'codicon';
-    --vscode-icon-close-content: '\ea76';
-    --vscode-icon-close-font-family: 'codicon';
-    --vscode-icon-remove-close-content: '\ea76';
-    --vscode-icon-remove-close-font-family: 'codicon';
-    --vscode-icon-x-content: '\ea76';
-    --vscode-icon-x-font-family: 'codicon';
-    --vscode-icon-repo-sync-content: '\ea77';
-    --vscode-icon-repo-sync-font-family: 'codicon';
-    --vscode-icon-sync-content: '\ea77';
-    --vscode-icon-sync-font-family: 'codicon';
-    --vscode-icon-clone-content: '\ea78';
-    --vscode-icon-clone-font-family: 'codicon';
-    --vscode-icon-desktop-download-content: '\ea78';
-    --vscode-icon-desktop-download-font-family: 'codicon';
-    --vscode-icon-beaker-content: '\ea79';
-    --vscode-icon-beaker-font-family: 'codicon';
-    --vscode-icon-microscope-content: '\ea79';
-    --vscode-icon-microscope-font-family: 'codicon';
-    --vscode-icon-vm-content: '\ea7a';
-    --vscode-icon-vm-font-family: 'codicon';
-    --vscode-icon-device-desktop-content: '\ea7a';
-    --vscode-icon-device-desktop-font-family: 'codicon';
-    --vscode-icon-file-content: '\ea7b';
-    --vscode-icon-file-font-family: 'codicon';
-    --vscode-icon-file-text-content: '\ea7b';
-    --vscode-icon-file-text-font-family: 'codicon';
-    --vscode-icon-more-content: '\ea7c';
-    --vscode-icon-more-font-family: 'codicon';
-    --vscode-icon-ellipsis-content: '\ea7c';
-    --vscode-icon-ellipsis-font-family: 'codicon';
-    --vscode-icon-kebab-horizontal-content: '\ea7c';
-    --vscode-icon-kebab-horizontal-font-family: 'codicon';
-    --vscode-icon-mail-reply-content: '\ea7d';
-    --vscode-icon-mail-reply-font-family: 'codicon';
-    --vscode-icon-reply-content: '\ea7d';
-    --vscode-icon-reply-font-family: 'codicon';
-    --vscode-icon-organization-content: '\ea7e';
-    --vscode-icon-organization-font-family: 'codicon';
-    --vscode-icon-organization-filled-content: '\ea7e';
-    --vscode-icon-organization-filled-font-family: 'codicon';
-    --vscode-icon-organization-outline-content: '\ea7e';
-    --vscode-icon-organization-outline-font-family: 'codicon';
-    --vscode-icon-new-file-content: '\ea7f';
-    --vscode-icon-new-file-font-family: 'codicon';
-    --vscode-icon-file-add-content: '\ea7f';
-    --vscode-icon-file-add-font-family: 'codicon';
-    --vscode-icon-new-folder-content: '\ea80';
-    --vscode-icon-new-folder-font-family: 'codicon';
-    --vscode-icon-file-directory-create-content: '\ea80';
-    --vscode-icon-file-directory-create-font-family: 'codicon';
-    --vscode-icon-trash-content: '\ea81';
-    --vscode-icon-trash-font-family: 'codicon';
-    --vscode-icon-trashcan-content: '\ea81';
-    --vscode-icon-trashcan-font-family: 'codicon';
-    --vscode-icon-history-content: '\ea82';
-    --vscode-icon-history-font-family: 'codicon';
-    --vscode-icon-clock-content: '\ea82';
-    --vscode-icon-clock-font-family: 'codicon';
-    --vscode-icon-folder-content: '\ea83';
-    --vscode-icon-folder-font-family: 'codicon';
-    --vscode-icon-file-directory-content: '\ea83';
-    --vscode-icon-file-directory-font-family: 'codicon';
-    --vscode-icon-symbol-folder-content: '\ea83';
-    --vscode-icon-symbol-folder-font-family: 'codicon';
-    --vscode-icon-logo-github-content: '\ea84';
-    --vscode-icon-logo-github-font-family: 'codicon';
-    --vscode-icon-mark-github-content: '\ea84';
-    --vscode-icon-mark-github-font-family: 'codicon';
-    --vscode-icon-github-content: '\ea84';
-    --vscode-icon-github-font-family: 'codicon';
-    --vscode-icon-terminal-content: '\ea85';
-    --vscode-icon-terminal-font-family: 'codicon';
-    --vscode-icon-console-content: '\ea85';
-    --vscode-icon-console-font-family: 'codicon';
-    --vscode-icon-repl-content: '\ea85';
-    --vscode-icon-repl-font-family: 'codicon';
-    --vscode-icon-zap-content: '\ea86';
-    --vscode-icon-zap-font-family: 'codicon';
-    --vscode-icon-symbol-event-content: '\ea86';
-    --vscode-icon-symbol-event-font-family: 'codicon';
-    --vscode-icon-error-content: '\ea87';
-    --vscode-icon-error-font-family: 'codicon';
-    --vscode-icon-stop-content: '\ea87';
-    --vscode-icon-stop-font-family: 'codicon';
-    --vscode-icon-variable-content: '\ea88';
-    --vscode-icon-variable-font-family: 'codicon';
-    --vscode-icon-symbol-variable-content: '\ea88';
-    --vscode-icon-symbol-variable-font-family: 'codicon';
-    --vscode-icon-array-content: '\ea8a';
-    --vscode-icon-array-font-family: 'codicon';
-    --vscode-icon-symbol-array-content: '\ea8a';
-    --vscode-icon-symbol-array-font-family: 'codicon';
-    --vscode-icon-symbol-module-content: '\ea8b';
-    --vscode-icon-symbol-module-font-family: 'codicon';
-    --vscode-icon-symbol-package-content: '\ea8b';
-    --vscode-icon-symbol-package-font-family: 'codicon';
-    --vscode-icon-symbol-namespace-content: '\ea8b';
-    --vscode-icon-symbol-namespace-font-family: 'codicon';
-    --vscode-icon-symbol-object-content: '\ea8b';
-    --vscode-icon-symbol-object-font-family: 'codicon';
-    --vscode-icon-symbol-method-content: '\ea8c';
-    --vscode-icon-symbol-method-font-family: 'codicon';
-    --vscode-icon-symbol-function-content: '\ea8c';
-    --vscode-icon-symbol-function-font-family: 'codicon';
-    --vscode-icon-symbol-constructor-content: '\ea8c';
-    --vscode-icon-symbol-constructor-font-family: 'codicon';
-    --vscode-icon-symbol-boolean-content: '\ea8f';
-    --vscode-icon-symbol-boolean-font-family: 'codicon';
-    --vscode-icon-symbol-null-content: '\ea8f';
-    --vscode-icon-symbol-null-font-family: 'codicon';
-    --vscode-icon-symbol-numeric-content: '\ea90';
-    --vscode-icon-symbol-numeric-font-family: 'codicon';
-    --vscode-icon-symbol-number-content: '\ea90';
-    --vscode-icon-symbol-number-font-family: 'codicon';
-    --vscode-icon-symbol-structure-content: '\ea91';
-    --vscode-icon-symbol-structure-font-family: 'codicon';
-    --vscode-icon-symbol-struct-content: '\ea91';
-    --vscode-icon-symbol-struct-font-family: 'codicon';
-    --vscode-icon-symbol-parameter-content: '\ea92';
-    --vscode-icon-symbol-parameter-font-family: 'codicon';
-    --vscode-icon-symbol-type-parameter-content: '\ea92';
-    --vscode-icon-symbol-type-parameter-font-family: 'codicon';
-    --vscode-icon-symbol-key-content: '\ea93';
-    --vscode-icon-symbol-key-font-family: 'codicon';
-    --vscode-icon-symbol-text-content: '\ea93';
-    --vscode-icon-symbol-text-font-family: 'codicon';
-    --vscode-icon-symbol-reference-content: '\ea94';
-    --vscode-icon-symbol-reference-font-family: 'codicon';
-    --vscode-icon-go-to-file-content: '\ea94';
-    --vscode-icon-go-to-file-font-family: 'codicon';
-    --vscode-icon-symbol-enum-content: '\ea95';
-    --vscode-icon-symbol-enum-font-family: 'codicon';
-    --vscode-icon-symbol-value-content: '\ea95';
-    --vscode-icon-symbol-value-font-family: 'codicon';
-    --vscode-icon-symbol-ruler-content: '\ea96';
-    --vscode-icon-symbol-ruler-font-family: 'codicon';
-    --vscode-icon-symbol-unit-content: '\ea96';
-    --vscode-icon-symbol-unit-font-family: 'codicon';
-    --vscode-icon-activate-breakpoints-content: '\ea97';
-    --vscode-icon-activate-breakpoints-font-family: 'codicon';
-    --vscode-icon-archive-content: '\ea98';
-    --vscode-icon-archive-font-family: 'codicon';
-    --vscode-icon-arrow-both-content: '\ea99';
-    --vscode-icon-arrow-both-font-family: 'codicon';
-    --vscode-icon-arrow-down-content: '\ea9a';
-    --vscode-icon-arrow-down-font-family: 'codicon';
-    --vscode-icon-arrow-left-content: '\ea9b';
-    --vscode-icon-arrow-left-font-family: 'codicon';
-    --vscode-icon-arrow-right-content: '\ea9c';
-    --vscode-icon-arrow-right-font-family: 'codicon';
-    --vscode-icon-arrow-small-down-content: '\ea9d';
-    --vscode-icon-arrow-small-down-font-family: 'codicon';
-    --vscode-icon-arrow-small-left-content: '\ea9e';
-    --vscode-icon-arrow-small-left-font-family: 'codicon';
-    --vscode-icon-arrow-small-right-content: '\ea9f';
-    --vscode-icon-arrow-small-right-font-family: 'codicon';
-    --vscode-icon-arrow-small-up-content: '\eaa0';
-    --vscode-icon-arrow-small-up-font-family: 'codicon';
-    --vscode-icon-arrow-up-content: '\eaa1';
-    --vscode-icon-arrow-up-font-family: 'codicon';
-    --vscode-icon-bell-content: '\eaa2';
-    --vscode-icon-bell-font-family: 'codicon';
-    --vscode-icon-bold-content: '\eaa3';
-    --vscode-icon-bold-font-family: 'codicon';
-    --vscode-icon-book-content: '\eaa4';
-    --vscode-icon-book-font-family: 'codicon';
-    --vscode-icon-bookmark-content: '\eaa5';
-    --vscode-icon-bookmark-font-family: 'codicon';
-    --vscode-icon-debug-breakpoint-conditional-unverified-content: '\eaa6';
-    --vscode-icon-debug-breakpoint-conditional-unverified-font-family: 'codicon';
-    --vscode-icon-debug-breakpoint-conditional-content: '\eaa7';
-    --vscode-icon-debug-breakpoint-conditional-font-family: 'codicon';
-    --vscode-icon-debug-breakpoint-conditional-disabled-content: '\eaa7';
-    --vscode-icon-debug-breakpoint-conditional-disabled-font-family: 'codicon';
-    --vscode-icon-debug-breakpoint-data-unverified-content: '\eaa8';
-    --vscode-icon-debug-breakpoint-data-unverified-font-family: 'codicon';
-    --vscode-icon-debug-breakpoint-data-content: '\eaa9';
-    --vscode-icon-debug-breakpoint-data-font-family: 'codicon';
-    --vscode-icon-debug-breakpoint-data-disabled-content: '\eaa9';
-    --vscode-icon-debug-breakpoint-data-disabled-font-family: 'codicon';
-    --vscode-icon-debug-breakpoint-log-unverified-content: '\eaaa';
-    --vscode-icon-debug-breakpoint-log-unverified-font-family: 'codicon';
-    --vscode-icon-debug-breakpoint-log-content: '\eaab';
-    --vscode-icon-debug-breakpoint-log-font-family: 'codicon';
-    --vscode-icon-debug-breakpoint-log-disabled-content: '\eaab';
-    --vscode-icon-debug-breakpoint-log-disabled-font-family: 'codicon';
-    --vscode-icon-briefcase-content: '\eaac';
-    --vscode-icon-briefcase-font-family: 'codicon';
-    --vscode-icon-broadcast-content: '\eaad';
-    --vscode-icon-broadcast-font-family: 'codicon';
-    --vscode-icon-browser-content: '\eaae';
-    --vscode-icon-browser-font-family: 'codicon';
-    --vscode-icon-bug-content: '\eaaf';
-    --vscode-icon-bug-font-family: 'codicon';
-    --vscode-icon-calendar-content: '\eab0';
-    --vscode-icon-calendar-font-family: 'codicon';
-    --vscode-icon-case-sensitive-content: '\eab1';
-    --vscode-icon-case-sensitive-font-family: 'codicon';
-    --vscode-icon-check-content: '\eab2';
-    --vscode-icon-check-font-family: 'codicon';
-    --vscode-icon-checklist-content: '\eab3';
-    --vscode-icon-checklist-font-family: 'codicon';
-    --vscode-icon-chevron-down-content: '\eab4';
-    --vscode-icon-chevron-down-font-family: 'codicon';
-    --vscode-icon-chevron-left-content: '\eab5';
-    --vscode-icon-chevron-left-font-family: 'codicon';
-    --vscode-icon-chevron-right-content: '\eab6';
-    --vscode-icon-chevron-right-font-family: 'codicon';
-    --vscode-icon-chevron-up-content: '\eab7';
-    --vscode-icon-chevron-up-font-family: 'codicon';
-    --vscode-icon-chrome-close-content: '\eab8';
-    --vscode-icon-chrome-close-font-family: 'codicon';
-    --vscode-icon-chrome-maximize-content: '\eab9';
-    --vscode-icon-chrome-maximize-font-family: 'codicon';
-    --vscode-icon-chrome-minimize-content: '\eaba';
-    --vscode-icon-chrome-minimize-font-family: 'codicon';
-    --vscode-icon-chrome-restore-content: '\eabb';
-    --vscode-icon-chrome-restore-font-family: 'codicon';
-    --vscode-icon-circle-outline-content: '\eabc';
-    --vscode-icon-circle-outline-font-family: 'codicon';
-    --vscode-icon-circle-content: '\eabc';
-    --vscode-icon-circle-font-family: 'codicon';
-    --vscode-icon-debug-breakpoint-unverified-content: '\eabc';
-    --vscode-icon-debug-breakpoint-unverified-font-family: 'codicon';
-    --vscode-icon-terminal-decoration-incomplete-content: '\eabc';
-    --vscode-icon-terminal-decoration-incomplete-font-family: 'codicon';
-    --vscode-icon-circle-slash-content: '\eabd';
-    --vscode-icon-circle-slash-font-family: 'codicon';
-    --vscode-icon-circuit-board-content: '\eabe';
-    --vscode-icon-circuit-board-font-family: 'codicon';
-    --vscode-icon-clear-all-content: '\eabf';
-    --vscode-icon-clear-all-font-family: 'codicon';
-    --vscode-icon-clippy-content: '\eac0';
-    --vscode-icon-clippy-font-family: 'codicon';
-    --vscode-icon-close-all-content: '\eac1';
-    --vscode-icon-close-all-font-family: 'codicon';
-    --vscode-icon-cloud-download-content: '\eac2';
-    --vscode-icon-cloud-download-font-family: 'codicon';
-    --vscode-icon-cloud-upload-content: '\eac3';
-    --vscode-icon-cloud-upload-font-family: 'codicon';
-    --vscode-icon-code-content: '\eac4';
-    --vscode-icon-code-font-family: 'codicon';
-    --vscode-icon-collapse-all-content: '\eac5';
-    --vscode-icon-collapse-all-font-family: 'codicon';
-    --vscode-icon-color-mode-content: '\eac6';
-    --vscode-icon-color-mode-font-family: 'codicon';
-    --vscode-icon-comment-discussion-content: '\eac7';
-    --vscode-icon-comment-discussion-font-family: 'codicon';
-    --vscode-icon-credit-card-content: '\eac9';
-    --vscode-icon-credit-card-font-family: 'codicon';
-    --vscode-icon-dash-content: '\eacc';
-    --vscode-icon-dash-font-family: 'codicon';
-    --vscode-icon-dashboard-content: '\eacd';
-    --vscode-icon-dashboard-font-family: 'codicon';
-    --vscode-icon-database-content: '\eace';
-    --vscode-icon-database-font-family: 'codicon';
-    --vscode-icon-debug-continue-content: '\eacf';
-    --vscode-icon-debug-continue-font-family: 'codicon';
-    --vscode-icon-debug-disconnect-content: '\ead0';
-    --vscode-icon-debug-disconnect-font-family: 'codicon';
-    --vscode-icon-debug-pause-content: '\ead1';
-    --vscode-icon-debug-pause-font-family: 'codicon';
-    --vscode-icon-debug-restart-content: '\ead2';
-    --vscode-icon-debug-restart-font-family: 'codicon';
-    --vscode-icon-debug-start-content: '\ead3';
-    --vscode-icon-debug-start-font-family: 'codicon';
-    --vscode-icon-debug-step-into-content: '\ead4';
-    --vscode-icon-debug-step-into-font-family: 'codicon';
-    --vscode-icon-debug-step-out-content: '\ead5';
-    --vscode-icon-debug-step-out-font-family: 'codicon';
-    --vscode-icon-debug-step-over-content: '\ead6';
-    --vscode-icon-debug-step-over-font-family: 'codicon';
-    --vscode-icon-debug-stop-content: '\ead7';
-    --vscode-icon-debug-stop-font-family: 'codicon';
-    --vscode-icon-debug-content: '\ead8';
-    --vscode-icon-debug-font-family: 'codicon';
-    --vscode-icon-device-camera-video-content: '\ead9';
-    --vscode-icon-device-camera-video-font-family: 'codicon';
-    --vscode-icon-device-camera-content: '\eada';
-    --vscode-icon-device-camera-font-family: 'codicon';
-    --vscode-icon-device-mobile-content: '\eadb';
-    --vscode-icon-device-mobile-font-family: 'codicon';
-    --vscode-icon-diff-added-content: '\eadc';
-    --vscode-icon-diff-added-font-family: 'codicon';
-    --vscode-icon-diff-ignored-content: '\eadd';
-    --vscode-icon-diff-ignored-font-family: 'codicon';
-    --vscode-icon-diff-modified-content: '\eade';
-    --vscode-icon-diff-modified-font-family: 'codicon';
-    --vscode-icon-diff-removed-content: '\eadf';
-    --vscode-icon-diff-removed-font-family: 'codicon';
-    --vscode-icon-diff-renamed-content: '\eae0';
-    --vscode-icon-diff-renamed-font-family: 'codicon';
-    --vscode-icon-diff-content: '\eae1';
-    --vscode-icon-diff-font-family: 'codicon';
-    --vscode-icon-diff-sidebyside-content: '\eae1';
-    --vscode-icon-diff-sidebyside-font-family: 'codicon';
-    --vscode-icon-discard-content: '\eae2';
-    --vscode-icon-discard-font-family: 'codicon';
-    --vscode-icon-editor-layout-content: '\eae3';
-    --vscode-icon-editor-layout-font-family: 'codicon';
-    --vscode-icon-empty-window-content: '\eae4';
-    --vscode-icon-empty-window-font-family: 'codicon';
-    --vscode-icon-exclude-content: '\eae5';
-    --vscode-icon-exclude-font-family: 'codicon';
-    --vscode-icon-extensions-content: '\eae6';
-    --vscode-icon-extensions-font-family: 'codicon';
-    --vscode-icon-eye-closed-content: '\eae7';
-    --vscode-icon-eye-closed-font-family: 'codicon';
-    --vscode-icon-file-binary-content: '\eae8';
-    --vscode-icon-file-binary-font-family: 'codicon';
-    --vscode-icon-file-code-content: '\eae9';
-    --vscode-icon-file-code-font-family: 'codicon';
-    --vscode-icon-file-media-content: '\eaea';
-    --vscode-icon-file-media-font-family: 'codicon';
-    --vscode-icon-file-pdf-content: '\eaeb';
-    --vscode-icon-file-pdf-font-family: 'codicon';
-    --vscode-icon-file-submodule-content: '\eaec';
-    --vscode-icon-file-submodule-font-family: 'codicon';
-    --vscode-icon-file-symlink-directory-content: '\eaed';
-    --vscode-icon-file-symlink-directory-font-family: 'codicon';
-    --vscode-icon-file-symlink-file-content: '\eaee';
-    --vscode-icon-file-symlink-file-font-family: 'codicon';
-    --vscode-icon-file-zip-content: '\eaef';
-    --vscode-icon-file-zip-font-family: 'codicon';
-    --vscode-icon-files-content: '\eaf0';
-    --vscode-icon-files-font-family: 'codicon';
-    --vscode-icon-filter-content: '\eaf1';
-    --vscode-icon-filter-font-family: 'codicon';
-    --vscode-icon-flame-content: '\eaf2';
-    --vscode-icon-flame-font-family: 'codicon';
-    --vscode-icon-fold-down-content: '\eaf3';
-    --vscode-icon-fold-down-font-family: 'codicon';
-    --vscode-icon-fold-up-content: '\eaf4';
-    --vscode-icon-fold-up-font-family: 'codicon';
-    --vscode-icon-fold-content: '\eaf5';
-    --vscode-icon-fold-font-family: 'codicon';
-    --vscode-icon-folder-active-content: '\eaf6';
-    --vscode-icon-folder-active-font-family: 'codicon';
-    --vscode-icon-folder-opened-content: '\eaf7';
-    --vscode-icon-folder-opened-font-family: 'codicon';
-    --vscode-icon-gear-content: '\eaf8';
-    --vscode-icon-gear-font-family: 'codicon';
-    --vscode-icon-gift-content: '\eaf9';
-    --vscode-icon-gift-font-family: 'codicon';
-    --vscode-icon-gist-secret-content: '\eafa';
-    --vscode-icon-gist-secret-font-family: 'codicon';
-    --vscode-icon-gist-content: '\eafb';
-    --vscode-icon-gist-font-family: 'codicon';
-    --vscode-icon-git-commit-content: '\eafc';
-    --vscode-icon-git-commit-font-family: 'codicon';
-    --vscode-icon-git-compare-content: '\eafd';
-    --vscode-icon-git-compare-font-family: 'codicon';
-    --vscode-icon-compare-changes-content: '\eafd';
-    --vscode-icon-compare-changes-font-family: 'codicon';
-    --vscode-icon-git-merge-content: '\eafe';
-    --vscode-icon-git-merge-font-family: 'codicon';
-    --vscode-icon-github-action-content: '\eaff';
-    --vscode-icon-github-action-font-family: 'codicon';
-    --vscode-icon-github-alt-content: '\eb00';
-    --vscode-icon-github-alt-font-family: 'codicon';
-    --vscode-icon-globe-content: '\eb01';
-    --vscode-icon-globe-font-family: 'codicon';
-    --vscode-icon-grabber-content: '\eb02';
-    --vscode-icon-grabber-font-family: 'codicon';
-    --vscode-icon-graph-content: '\eb03';
-    --vscode-icon-graph-font-family: 'codicon';
-    --vscode-icon-gripper-content: '\eb04';
-    --vscode-icon-gripper-font-family: 'codicon';
-    --vscode-icon-heart-content: '\eb05';
-    --vscode-icon-heart-font-family: 'codicon';
-    --vscode-icon-home-content: '\eb06';
-    --vscode-icon-home-font-family: 'codicon';
-    --vscode-icon-horizontal-rule-content: '\eb07';
-    --vscode-icon-horizontal-rule-font-family: 'codicon';
-    --vscode-icon-hubot-content: '\eb08';
-    --vscode-icon-hubot-font-family: 'codicon';
-    --vscode-icon-inbox-content: '\eb09';
-    --vscode-icon-inbox-font-family: 'codicon';
-    --vscode-icon-issue-reopened-content: '\eb0b';
-    --vscode-icon-issue-reopened-font-family: 'codicon';
-    --vscode-icon-issues-content: '\eb0c';
-    --vscode-icon-issues-font-family: 'codicon';
-    --vscode-icon-italic-content: '\eb0d';
-    --vscode-icon-italic-font-family: 'codicon';
-    --vscode-icon-jersey-content: '\eb0e';
-    --vscode-icon-jersey-font-family: 'codicon';
-    --vscode-icon-json-content: '\eb0f';
-    --vscode-icon-json-font-family: 'codicon';
-    --vscode-icon-kebab-vertical-content: '\eb10';
-    --vscode-icon-kebab-vertical-font-family: 'codicon';
-    --vscode-icon-key-content: '\eb11';
-    --vscode-icon-key-font-family: 'codicon';
-    --vscode-icon-law-content: '\eb12';
-    --vscode-icon-law-font-family: 'codicon';
-    --vscode-icon-lightbulb-autofix-content: '\eb13';
-    --vscode-icon-lightbulb-autofix-font-family: 'codicon';
-    --vscode-icon-link-external-content: '\eb14';
-    --vscode-icon-link-external-font-family: 'codicon';
-    --vscode-icon-link-content: '\eb15';
-    --vscode-icon-link-font-family: 'codicon';
-    --vscode-icon-list-ordered-content: '\eb16';
-    --vscode-icon-list-ordered-font-family: 'codicon';
-    --vscode-icon-list-unordered-content: '\eb17';
-    --vscode-icon-list-unordered-font-family: 'codicon';
-    --vscode-icon-live-share-content: '\eb18';
-    --vscode-icon-live-share-font-family: 'codicon';
-    --vscode-icon-loading-content: '\eb19';
-    --vscode-icon-loading-font-family: 'codicon';
-    --vscode-icon-location-content: '\eb1a';
-    --vscode-icon-location-font-family: 'codicon';
-    --vscode-icon-mail-read-content: '\eb1b';
-    --vscode-icon-mail-read-font-family: 'codicon';
-    --vscode-icon-mail-content: '\eb1c';
-    --vscode-icon-mail-font-family: 'codicon';
-    --vscode-icon-markdown-content: '\eb1d';
-    --vscode-icon-markdown-font-family: 'codicon';
-    --vscode-icon-megaphone-content: '\eb1e';
-    --vscode-icon-megaphone-font-family: 'codicon';
-    --vscode-icon-mention-content: '\eb1f';
-    --vscode-icon-mention-font-family: 'codicon';
-    --vscode-icon-milestone-content: '\eb20';
-    --vscode-icon-milestone-font-family: 'codicon';
-    --vscode-icon-git-pull-request-milestone-content: '\eb20';
-    --vscode-icon-git-pull-request-milestone-font-family: 'codicon';
-    --vscode-icon-mortar-board-content: '\eb21';
-    --vscode-icon-mortar-board-font-family: 'codicon';
-    --vscode-icon-move-content: '\eb22';
-    --vscode-icon-move-font-family: 'codicon';
-    --vscode-icon-multiple-windows-content: '\eb23';
-    --vscode-icon-multiple-windows-font-family: 'codicon';
-    --vscode-icon-mute-content: '\eb24';
-    --vscode-icon-mute-font-family: 'codicon';
-    --vscode-icon-no-newline-content: '\eb25';
-    --vscode-icon-no-newline-font-family: 'codicon';
-    --vscode-icon-note-content: '\eb26';
-    --vscode-icon-note-font-family: 'codicon';
-    --vscode-icon-octoface-content: '\eb27';
-    --vscode-icon-octoface-font-family: 'codicon';
-    --vscode-icon-open-preview-content: '\eb28';
-    --vscode-icon-open-preview-font-family: 'codicon';
-    --vscode-icon-package-content: '\eb29';
-    --vscode-icon-package-font-family: 'codicon';
-    --vscode-icon-paintcan-content: '\eb2a';
-    --vscode-icon-paintcan-font-family: 'codicon';
-    --vscode-icon-pin-content: '\eb2b';
-    --vscode-icon-pin-font-family: 'codicon';
-    --vscode-icon-play-content: '\eb2c';
-    --vscode-icon-play-font-family: 'codicon';
-    --vscode-icon-run-content: '\eb2c';
-    --vscode-icon-run-font-family: 'codicon';
-    --vscode-icon-plug-content: '\eb2d';
-    --vscode-icon-plug-font-family: 'codicon';
-    --vscode-icon-preserve-case-content: '\eb2e';
-    --vscode-icon-preserve-case-font-family: 'codicon';
-    --vscode-icon-preview-content: '\eb2f';
-    --vscode-icon-preview-font-family: 'codicon';
-    --vscode-icon-project-content: '\eb30';
-    --vscode-icon-project-font-family: 'codicon';
-    --vscode-icon-pulse-content: '\eb31';
-    --vscode-icon-pulse-font-family: 'codicon';
-    --vscode-icon-question-content: '\eb32';
-    --vscode-icon-question-font-family: 'codicon';
-    --vscode-icon-quote-content: '\eb33';
-    --vscode-icon-quote-font-family: 'codicon';
-    --vscode-icon-radio-tower-content: '\eb34';
-    --vscode-icon-radio-tower-font-family: 'codicon';
-    --vscode-icon-reactions-content: '\eb35';
-    --vscode-icon-reactions-font-family: 'codicon';
-    --vscode-icon-references-content: '\eb36';
-    --vscode-icon-references-font-family: 'codicon';
-    --vscode-icon-refresh-content: '\eb37';
-    --vscode-icon-refresh-font-family: 'codicon';
-    --vscode-icon-regex-content: '\eb38';
-    --vscode-icon-regex-font-family: 'codicon';
-    --vscode-icon-remote-explorer-content: '\eb39';
-    --vscode-icon-remote-explorer-font-family: 'codicon';
-    --vscode-icon-remote-content: '\eb3a';
-    --vscode-icon-remote-font-family: 'codicon';
-    --vscode-icon-remove-content: '\eb3b';
-    --vscode-icon-remove-font-family: 'codicon';
-    --vscode-icon-replace-all-content: '\eb3c';
-    --vscode-icon-replace-all-font-family: 'codicon';
-    --vscode-icon-replace-content: '\eb3d';
-    --vscode-icon-replace-font-family: 'codicon';
-    --vscode-icon-repo-clone-content: '\eb3e';
-    --vscode-icon-repo-clone-font-family: 'codicon';
-    --vscode-icon-repo-force-push-content: '\eb3f';
-    --vscode-icon-repo-force-push-font-family: 'codicon';
-    --vscode-icon-repo-pull-content: '\eb40';
-    --vscode-icon-repo-pull-font-family: 'codicon';
-    --vscode-icon-repo-push-content: '\eb41';
-    --vscode-icon-repo-push-font-family: 'codicon';
-    --vscode-icon-report-content: '\eb42';
-    --vscode-icon-report-font-family: 'codicon';
-    --vscode-icon-request-changes-content: '\eb43';
-    --vscode-icon-request-changes-font-family: 'codicon';
-    --vscode-icon-rocket-content: '\eb44';
-    --vscode-icon-rocket-font-family: 'codicon';
-    --vscode-icon-root-folder-opened-content: '\eb45';
-    --vscode-icon-root-folder-opened-font-family: 'codicon';
-    --vscode-icon-root-folder-content: '\eb46';
-    --vscode-icon-root-folder-font-family: 'codicon';
-    --vscode-icon-rss-content: '\eb47';
-    --vscode-icon-rss-font-family: 'codicon';
-    --vscode-icon-ruby-content: '\eb48';
-    --vscode-icon-ruby-font-family: 'codicon';
-    --vscode-icon-save-all-content: '\eb49';
-    --vscode-icon-save-all-font-family: 'codicon';
-    --vscode-icon-save-as-content: '\eb4a';
-    --vscode-icon-save-as-font-family: 'codicon';
-    --vscode-icon-save-content: '\eb4b';
-    --vscode-icon-save-font-family: 'codicon';
-    --vscode-icon-screen-full-content: '\eb4c';
-    --vscode-icon-screen-full-font-family: 'codicon';
-    --vscode-icon-screen-normal-content: '\eb4d';
-    --vscode-icon-screen-normal-font-family: 'codicon';
-    --vscode-icon-search-stop-content: '\eb4e';
-    --vscode-icon-search-stop-font-family: 'codicon';
-    --vscode-icon-server-content: '\eb50';
-    --vscode-icon-server-font-family: 'codicon';
-    --vscode-icon-settings-gear-content: '\eb51';
-    --vscode-icon-settings-gear-font-family: 'codicon';
-    --vscode-icon-settings-content: '\eb52';
-    --vscode-icon-settings-font-family: 'codicon';
-    --vscode-icon-shield-content: '\eb53';
-    --vscode-icon-shield-font-family: 'codicon';
-    --vscode-icon-smiley-content: '\eb54';
-    --vscode-icon-smiley-font-family: 'codicon';
-    --vscode-icon-sort-precedence-content: '\eb55';
-    --vscode-icon-sort-precedence-font-family: 'codicon';
-    --vscode-icon-split-horizontal-content: '\eb56';
-    --vscode-icon-split-horizontal-font-family: 'codicon';
-    --vscode-icon-split-vertical-content: '\eb57';
-    --vscode-icon-split-vertical-font-family: 'codicon';
-    --vscode-icon-squirrel-content: '\eb58';
-    --vscode-icon-squirrel-font-family: 'codicon';
-    --vscode-icon-star-full-content: '\eb59';
-    --vscode-icon-star-full-font-family: 'codicon';
-    --vscode-icon-star-half-content: '\eb5a';
-    --vscode-icon-star-half-font-family: 'codicon';
-    --vscode-icon-symbol-class-content: '\eb5b';
-    --vscode-icon-symbol-class-font-family: 'codicon';
-    --vscode-icon-symbol-color-content: '\eb5c';
-    --vscode-icon-symbol-color-font-family: 'codicon';
-    --vscode-icon-symbol-constant-content: '\eb5d';
-    --vscode-icon-symbol-constant-font-family: 'codicon';
-    --vscode-icon-symbol-enum-member-content: '\eb5e';
-    --vscode-icon-symbol-enum-member-font-family: 'codicon';
-    --vscode-icon-symbol-field-content: '\eb5f';
-    --vscode-icon-symbol-field-font-family: 'codicon';
-    --vscode-icon-symbol-file-content: '\eb60';
-    --vscode-icon-symbol-file-font-family: 'codicon';
-    --vscode-icon-symbol-interface-content: '\eb61';
-    --vscode-icon-symbol-interface-font-family: 'codicon';
-    --vscode-icon-symbol-keyword-content: '\eb62';
-    --vscode-icon-symbol-keyword-font-family: 'codicon';
-    --vscode-icon-symbol-misc-content: '\eb63';
-    --vscode-icon-symbol-misc-font-family: 'codicon';
-    --vscode-icon-symbol-operator-content: '\eb64';
-    --vscode-icon-symbol-operator-font-family: 'codicon';
-    --vscode-icon-symbol-property-content: '\eb65';
-    --vscode-icon-symbol-property-font-family: 'codicon';
-    --vscode-icon-wrench-content: '\eb65';
-    --vscode-icon-wrench-font-family: 'codicon';
-    --vscode-icon-wrench-subaction-content: '\eb65';
-    --vscode-icon-wrench-subaction-font-family: 'codicon';
-    --vscode-icon-symbol-snippet-content: '\eb66';
-    --vscode-icon-symbol-snippet-font-family: 'codicon';
-    --vscode-icon-tasklist-content: '\eb67';
-    --vscode-icon-tasklist-font-family: 'codicon';
-    --vscode-icon-telescope-content: '\eb68';
-    --vscode-icon-telescope-font-family: 'codicon';
-    --vscode-icon-text-size-content: '\eb69';
-    --vscode-icon-text-size-font-family: 'codicon';
-    --vscode-icon-three-bars-content: '\eb6a';
-    --vscode-icon-three-bars-font-family: 'codicon';
-    --vscode-icon-thumbsdown-content: '\eb6b';
-    --vscode-icon-thumbsdown-font-family: 'codicon';
-    --vscode-icon-thumbsup-content: '\eb6c';
-    --vscode-icon-thumbsup-font-family: 'codicon';
-    --vscode-icon-tools-content: '\eb6d';
-    --vscode-icon-tools-font-family: 'codicon';
-    --vscode-icon-triangle-down-content: '\eb6e';
-    --vscode-icon-triangle-down-font-family: 'codicon';
-    --vscode-icon-triangle-left-content: '\eb6f';
-    --vscode-icon-triangle-left-font-family: 'codicon';
-    --vscode-icon-triangle-right-content: '\eb70';
-    --vscode-icon-triangle-right-font-family: 'codicon';
-    --vscode-icon-triangle-up-content: '\eb71';
-    --vscode-icon-triangle-up-font-family: 'codicon';
-    --vscode-icon-twitter-content: '\eb72';
-    --vscode-icon-twitter-font-family: 'codicon';
-    --vscode-icon-unfold-content: '\eb73';
-    --vscode-icon-unfold-font-family: 'codicon';
-    --vscode-icon-unlock-content: '\eb74';
-    --vscode-icon-unlock-font-family: 'codicon';
-    --vscode-icon-unmute-content: '\eb75';
-    --vscode-icon-unmute-font-family: 'codicon';
-    --vscode-icon-unverified-content: '\eb76';
-    --vscode-icon-unverified-font-family: 'codicon';
-    --vscode-icon-verified-content: '\eb77';
-    --vscode-icon-verified-font-family: 'codicon';
-    --vscode-icon-versions-content: '\eb78';
-    --vscode-icon-versions-font-family: 'codicon';
-    --vscode-icon-vm-active-content: '\eb79';
-    --vscode-icon-vm-active-font-family: 'codicon';
-    --vscode-icon-vm-outline-content: '\eb7a';
-    --vscode-icon-vm-outline-font-family: 'codicon';
-    --vscode-icon-vm-running-content: '\eb7b';
-    --vscode-icon-vm-running-font-family: 'codicon';
-    --vscode-icon-watch-content: '\eb7c';
-    --vscode-icon-watch-font-family: 'codicon';
-    --vscode-icon-whitespace-content: '\eb7d';
-    --vscode-icon-whitespace-font-family: 'codicon';
-    --vscode-icon-whole-word-content: '\eb7e';
-    --vscode-icon-whole-word-font-family: 'codicon';
-    --vscode-icon-window-content: '\eb7f';
-    --vscode-icon-window-font-family: 'codicon';
-    --vscode-icon-word-wrap-content: '\eb80';
-    --vscode-icon-word-wrap-font-family: 'codicon';
-    --vscode-icon-zoom-in-content: '\eb81';
-    --vscode-icon-zoom-in-font-family: 'codicon';
-    --vscode-icon-zoom-out-content: '\eb82';
-    --vscode-icon-zoom-out-font-family: 'codicon';
-    --vscode-icon-list-filter-content: '\eb83';
-    --vscode-icon-list-filter-font-family: 'codicon';
-    --vscode-icon-list-flat-content: '\eb84';
-    --vscode-icon-list-flat-font-family: 'codicon';
-    --vscode-icon-list-selection-content: '\eb85';
-    --vscode-icon-list-selection-font-family: 'codicon';
-    --vscode-icon-selection-content: '\eb85';
-    --vscode-icon-selection-font-family: 'codicon';
-    --vscode-icon-list-tree-content: '\eb86';
-    --vscode-icon-list-tree-font-family: 'codicon';
-    --vscode-icon-debug-breakpoint-function-unverified-content: '\eb87';
-    --vscode-icon-debug-breakpoint-function-unverified-font-family: 'codicon';
-    --vscode-icon-debug-breakpoint-function-content: '\eb88';
-    --vscode-icon-debug-breakpoint-function-font-family: 'codicon';
-    --vscode-icon-debug-breakpoint-function-disabled-content: '\eb88';
-    --vscode-icon-debug-breakpoint-function-disabled-font-family: 'codicon';
-    --vscode-icon-debug-stackframe-active-content: '\eb89';
-    --vscode-icon-debug-stackframe-active-font-family: 'codicon';
-    --vscode-icon-circle-small-filled-content: '\eb8a';
-    --vscode-icon-circle-small-filled-font-family: 'codicon';
-    --vscode-icon-debug-stackframe-dot-content: '\eb8a';
-    --vscode-icon-debug-stackframe-dot-font-family: 'codicon';
-    --vscode-icon-terminal-decoration-mark-content: '\eb8a';
-    --vscode-icon-terminal-decoration-mark-font-family: 'codicon';
-    --vscode-icon-debug-stackframe-content: '\eb8b';
-    --vscode-icon-debug-stackframe-font-family: 'codicon';
-    --vscode-icon-debug-stackframe-focused-content: '\eb8b';
-    --vscode-icon-debug-stackframe-focused-font-family: 'codicon';
-    --vscode-icon-debug-breakpoint-unsupported-content: '\eb8c';
-    --vscode-icon-debug-breakpoint-unsupported-font-family: 'codicon';
-    --vscode-icon-symbol-string-content: '\eb8d';
-    --vscode-icon-symbol-string-font-family: 'codicon';
-    --vscode-icon-debug-reverse-continue-content: '\eb8e';
-    --vscode-icon-debug-reverse-continue-font-family: 'codicon';
-    --vscode-icon-debug-step-back-content: '\eb8f';
-    --vscode-icon-debug-step-back-font-family: 'codicon';
-    --vscode-icon-debug-restart-frame-content: '\eb90';
-    --vscode-icon-debug-restart-frame-font-family: 'codicon';
-    --vscode-icon-debug-alt-content: '\eb91';
-    --vscode-icon-debug-alt-font-family: 'codicon';
-    --vscode-icon-call-incoming-content: '\eb92';
-    --vscode-icon-call-incoming-font-family: 'codicon';
-    --vscode-icon-call-outgoing-content: '\eb93';
-    --vscode-icon-call-outgoing-font-family: 'codicon';
-    --vscode-icon-menu-content: '\eb94';
-    --vscode-icon-menu-font-family: 'codicon';
-    --vscode-icon-expand-all-content: '\eb95';
-    --vscode-icon-expand-all-font-family: 'codicon';
-    --vscode-icon-feedback-content: '\eb96';
-    --vscode-icon-feedback-font-family: 'codicon';
-    --vscode-icon-git-pull-request-reviewer-content: '\eb96';
-    --vscode-icon-git-pull-request-reviewer-font-family: 'codicon';
-    --vscode-icon-group-by-ref-type-content: '\eb97';
-    --vscode-icon-group-by-ref-type-font-family: 'codicon';
-    --vscode-icon-ungroup-by-ref-type-content: '\eb98';
-    --vscode-icon-ungroup-by-ref-type-font-family: 'codicon';
-    --vscode-icon-account-content: '\eb99';
-    --vscode-icon-account-font-family: 'codicon';
-    --vscode-icon-git-pull-request-assignee-content: '\eb99';
-    --vscode-icon-git-pull-request-assignee-font-family: 'codicon';
-    --vscode-icon-bell-dot-content: '\eb9a';
-    --vscode-icon-bell-dot-font-family: 'codicon';
-    --vscode-icon-debug-console-content: '\eb9b';
-    --vscode-icon-debug-console-font-family: 'codicon';
-    --vscode-icon-library-content: '\eb9c';
-    --vscode-icon-library-font-family: 'codicon';
-    --vscode-icon-output-content: '\eb9d';
-    --vscode-icon-output-font-family: 'codicon';
-    --vscode-icon-run-all-content: '\eb9e';
-    --vscode-icon-run-all-font-family: 'codicon';
-    --vscode-icon-sync-ignored-content: '\eb9f';
-    --vscode-icon-sync-ignored-font-family: 'codicon';
-    --vscode-icon-pinned-content: '\eba0';
-    --vscode-icon-pinned-font-family: 'codicon';
-    --vscode-icon-github-inverted-content: '\eba1';
-    --vscode-icon-github-inverted-font-family: 'codicon';
-    --vscode-icon-server-process-content: '\eba2';
-    --vscode-icon-server-process-font-family: 'codicon';
-    --vscode-icon-server-environment-content: '\eba3';
-    --vscode-icon-server-environment-font-family: 'codicon';
-    --vscode-icon-pass-content: '\eba4';
-    --vscode-icon-pass-font-family: 'codicon';
-    --vscode-icon-issue-closed-content: '\eba4';
-    --vscode-icon-issue-closed-font-family: 'codicon';
-    --vscode-icon-stop-circle-content: '\eba5';
-    --vscode-icon-stop-circle-font-family: 'codicon';
-    --vscode-icon-play-circle-content: '\eba6';
-    --vscode-icon-play-circle-font-family: 'codicon';
-    --vscode-icon-record-content: '\eba7';
-    --vscode-icon-record-font-family: 'codicon';
-    --vscode-icon-debug-alt-small-content: '\eba8';
-    --vscode-icon-debug-alt-small-font-family: 'codicon';
-    --vscode-icon-vm-connect-content: '\eba9';
-    --vscode-icon-vm-connect-font-family: 'codicon';
-    --vscode-icon-cloud-content: '\ebaa';
-    --vscode-icon-cloud-font-family: 'codicon';
-    --vscode-icon-merge-content: '\ebab';
-    --vscode-icon-merge-font-family: 'codicon';
-    --vscode-icon-export-content: '\ebac';
-    --vscode-icon-export-font-family: 'codicon';
-    --vscode-icon-graph-left-content: '\ebad';
-    --vscode-icon-graph-left-font-family: 'codicon';
-    --vscode-icon-magnet-content: '\ebae';
-    --vscode-icon-magnet-font-family: 'codicon';
-    --vscode-icon-notebook-content: '\ebaf';
-    --vscode-icon-notebook-font-family: 'codicon';
-    --vscode-icon-redo-content: '\ebb0';
-    --vscode-icon-redo-font-family: 'codicon';
-    --vscode-icon-check-all-content: '\ebb1';
-    --vscode-icon-check-all-font-family: 'codicon';
-    --vscode-icon-pinned-dirty-content: '\ebb2';
-    --vscode-icon-pinned-dirty-font-family: 'codicon';
-    --vscode-icon-pass-filled-content: '\ebb3';
-    --vscode-icon-pass-filled-font-family: 'codicon';
-    --vscode-icon-circle-large-filled-content: '\ebb4';
-    --vscode-icon-circle-large-filled-font-family: 'codicon';
-    --vscode-icon-circle-large-content: '\ebb5';
-    --vscode-icon-circle-large-font-family: 'codicon';
-    --vscode-icon-circle-large-outline-content: '\ebb5';
-    --vscode-icon-circle-large-outline-font-family: 'codicon';
-    --vscode-icon-combine-content: '\ebb6';
-    --vscode-icon-combine-font-family: 'codicon';
-    --vscode-icon-gather-content: '\ebb6';
-    --vscode-icon-gather-font-family: 'codicon';
-    --vscode-icon-table-content: '\ebb7';
-    --vscode-icon-table-font-family: 'codicon';
-    --vscode-icon-variable-group-content: '\ebb8';
-    --vscode-icon-variable-group-font-family: 'codicon';
-    --vscode-icon-type-hierarchy-content: '\ebb9';
-    --vscode-icon-type-hierarchy-font-family: 'codicon';
-    --vscode-icon-type-hierarchy-sub-content: '\ebba';
-    --vscode-icon-type-hierarchy-sub-font-family: 'codicon';
-    --vscode-icon-type-hierarchy-super-content: '\ebbb';
-    --vscode-icon-type-hierarchy-super-font-family: 'codicon';
-    --vscode-icon-git-pull-request-create-content: '\ebbc';
-    --vscode-icon-git-pull-request-create-font-family: 'codicon';
-    --vscode-icon-run-above-content: '\ebbd';
-    --vscode-icon-run-above-font-family: 'codicon';
-    --vscode-icon-run-below-content: '\ebbe';
-    --vscode-icon-run-below-font-family: 'codicon';
-    --vscode-icon-notebook-template-content: '\ebbf';
-    --vscode-icon-notebook-template-font-family: 'codicon';
-    --vscode-icon-debug-rerun-content: '\ebc0';
-    --vscode-icon-debug-rerun-font-family: 'codicon';
-    --vscode-icon-workspace-trusted-content: '\ebc1';
-    --vscode-icon-workspace-trusted-font-family: 'codicon';
-    --vscode-icon-workspace-untrusted-content: '\ebc2';
-    --vscode-icon-workspace-untrusted-font-family: 'codicon';
-    --vscode-icon-workspace-unknown-content: '\ebc3';
-    --vscode-icon-workspace-unknown-font-family: 'codicon';
-    --vscode-icon-terminal-cmd-content: '\ebc4';
-    --vscode-icon-terminal-cmd-font-family: 'codicon';
-    --vscode-icon-terminal-debian-content: '\ebc5';
-    --vscode-icon-terminal-debian-font-family: 'codicon';
-    --vscode-icon-terminal-linux-content: '\ebc6';
-    --vscode-icon-terminal-linux-font-family: 'codicon';
-    --vscode-icon-terminal-powershell-content: '\ebc7';
-    --vscode-icon-terminal-powershell-font-family: 'codicon';
-    --vscode-icon-terminal-tmux-content: '\ebc8';
-    --vscode-icon-terminal-tmux-font-family: 'codicon';
-    --vscode-icon-terminal-ubuntu-content: '\ebc9';
-    --vscode-icon-terminal-ubuntu-font-family: 'codicon';
-    --vscode-icon-terminal-bash-content: '\ebca';
-    --vscode-icon-terminal-bash-font-family: 'codicon';
-    --vscode-icon-arrow-swap-content: '\ebcb';
-    --vscode-icon-arrow-swap-font-family: 'codicon';
-    --vscode-icon-copy-content: '\ebcc';
-    --vscode-icon-copy-font-family: 'codicon';
-    --vscode-icon-person-add-content: '\ebcd';
-    --vscode-icon-person-add-font-family: 'codicon';
-    --vscode-icon-filter-filled-content: '\ebce';
-    --vscode-icon-filter-filled-font-family: 'codicon';
-    --vscode-icon-wand-content: '\ebcf';
-    --vscode-icon-wand-font-family: 'codicon';
-    --vscode-icon-debug-line-by-line-content: '\ebd0';
-    --vscode-icon-debug-line-by-line-font-family: 'codicon';
-    --vscode-icon-inspect-content: '\ebd1';
-    --vscode-icon-inspect-font-family: 'codicon';
-    --vscode-icon-layers-content: '\ebd2';
-    --vscode-icon-layers-font-family: 'codicon';
-    --vscode-icon-layers-dot-content: '\ebd3';
-    --vscode-icon-layers-dot-font-family: 'codicon';
-    --vscode-icon-layers-active-content: '\ebd4';
-    --vscode-icon-layers-active-font-family: 'codicon';
-    --vscode-icon-compass-content: '\ebd5';
-    --vscode-icon-compass-font-family: 'codicon';
-    --vscode-icon-compass-dot-content: '\ebd6';
-    --vscode-icon-compass-dot-font-family: 'codicon';
-    --vscode-icon-compass-active-content: '\ebd7';
-    --vscode-icon-compass-active-font-family: 'codicon';
-    --vscode-icon-azure-content: '\ebd8';
-    --vscode-icon-azure-font-family: 'codicon';
-    --vscode-icon-issue-draft-content: '\ebd9';
-    --vscode-icon-issue-draft-font-family: 'codicon';
-    --vscode-icon-git-pull-request-closed-content: '\ebda';
-    --vscode-icon-git-pull-request-closed-font-family: 'codicon';
-    --vscode-icon-git-pull-request-draft-content: '\ebdb';
-    --vscode-icon-git-pull-request-draft-font-family: 'codicon';
-    --vscode-icon-debug-all-content: '\ebdc';
-    --vscode-icon-debug-all-font-family: 'codicon';
-    --vscode-icon-debug-coverage-content: '\ebdd';
-    --vscode-icon-debug-coverage-font-family: 'codicon';
-    --vscode-icon-run-errors-content: '\ebde';
-    --vscode-icon-run-errors-font-family: 'codicon';
-    --vscode-icon-folder-library-content: '\ebdf';
-    --vscode-icon-folder-library-font-family: 'codicon';
-    --vscode-icon-debug-continue-small-content: '\ebe0';
-    --vscode-icon-debug-continue-small-font-family: 'codicon';
-    --vscode-icon-beaker-stop-content: '\ebe1';
-    --vscode-icon-beaker-stop-font-family: 'codicon';
-    --vscode-icon-graph-line-content: '\ebe2';
-    --vscode-icon-graph-line-font-family: 'codicon';
-    --vscode-icon-graph-scatter-content: '\ebe3';
-    --vscode-icon-graph-scatter-font-family: 'codicon';
-    --vscode-icon-pie-chart-content: '\ebe4';
-    --vscode-icon-pie-chart-font-family: 'codicon';
-    --vscode-icon-bracket-content: '\eb0f';
-    --vscode-icon-bracket-font-family: 'codicon';
-    --vscode-icon-bracket-dot-content: '\ebe5';
-    --vscode-icon-bracket-dot-font-family: 'codicon';
-    --vscode-icon-bracket-error-content: '\ebe6';
-    --vscode-icon-bracket-error-font-family: 'codicon';
-    --vscode-icon-lock-small-content: '\ebe7';
-    --vscode-icon-lock-small-font-family: 'codicon';
-    --vscode-icon-azure-devops-content: '\ebe8';
-    --vscode-icon-azure-devops-font-family: 'codicon';
-    --vscode-icon-verified-filled-content: '\ebe9';
-    --vscode-icon-verified-filled-font-family: 'codicon';
-    --vscode-icon-newline-content: '\ebea';
-    --vscode-icon-newline-font-family: 'codicon';
-    --vscode-icon-layout-content: '\ebeb';
-    --vscode-icon-layout-font-family: 'codicon';
-    --vscode-icon-layout-activitybar-left-content: '\ebec';
-    --vscode-icon-layout-activitybar-left-font-family: 'codicon';
-    --vscode-icon-layout-activitybar-right-content: '\ebed';
-    --vscode-icon-layout-activitybar-right-font-family: 'codicon';
-    --vscode-icon-layout-panel-left-content: '\ebee';
-    --vscode-icon-layout-panel-left-font-family: 'codicon';
-    --vscode-icon-layout-panel-center-content: '\ebef';
-    --vscode-icon-layout-panel-center-font-family: 'codicon';
-    --vscode-icon-layout-panel-justify-content: '\ebf0';
-    --vscode-icon-layout-panel-justify-font-family: 'codicon';
-    --vscode-icon-layout-panel-right-content: '\ebf1';
-    --vscode-icon-layout-panel-right-font-family: 'codicon';
-    --vscode-icon-layout-panel-content: '\ebf2';
-    --vscode-icon-layout-panel-font-family: 'codicon';
-    --vscode-icon-layout-sidebar-left-content: '\ebf3';
-    --vscode-icon-layout-sidebar-left-font-family: 'codicon';
-    --vscode-icon-layout-sidebar-right-content: '\ebf4';
-    --vscode-icon-layout-sidebar-right-font-family: 'codicon';
-    --vscode-icon-layout-statusbar-content: '\ebf5';
-    --vscode-icon-layout-statusbar-font-family: 'codicon';
-    --vscode-icon-layout-menubar-content: '\ebf6';
-    --vscode-icon-layout-menubar-font-family: 'codicon';
-    --vscode-icon-layout-centered-content: '\ebf7';
-    --vscode-icon-layout-centered-font-family: 'codicon';
-    --vscode-icon-target-content: '\ebf8';
-    --vscode-icon-target-font-family: 'codicon';
-    --vscode-icon-indent-content: '\ebf9';
-    --vscode-icon-indent-font-family: 'codicon';
-    --vscode-icon-record-small-content: '\ebfa';
-    --vscode-icon-record-small-font-family: 'codicon';
-    --vscode-icon-error-small-content: '\ebfb';
-    --vscode-icon-error-small-font-family: 'codicon';
-    --vscode-icon-terminal-decoration-error-content: '\ebfb';
-    --vscode-icon-terminal-decoration-error-font-family: 'codicon';
-    --vscode-icon-arrow-circle-down-content: '\ebfc';
-    --vscode-icon-arrow-circle-down-font-family: 'codicon';
-    --vscode-icon-arrow-circle-left-content: '\ebfd';
-    --vscode-icon-arrow-circle-left-font-family: 'codicon';
-    --vscode-icon-arrow-circle-right-content: '\ebfe';
-    --vscode-icon-arrow-circle-right-font-family: 'codicon';
-    --vscode-icon-arrow-circle-up-content: '\ebff';
-    --vscode-icon-arrow-circle-up-font-family: 'codicon';
-    --vscode-icon-layout-sidebar-right-off-content: '\ec00';
-    --vscode-icon-layout-sidebar-right-off-font-family: 'codicon';
-    --vscode-icon-layout-panel-off-content: '\ec01';
-    --vscode-icon-layout-panel-off-font-family: 'codicon';
-    --vscode-icon-layout-sidebar-left-off-content: '\ec02';
-    --vscode-icon-layout-sidebar-left-off-font-family: 'codicon';
-    --vscode-icon-blank-content: '\ec03';
-    --vscode-icon-blank-font-family: 'codicon';
-    --vscode-icon-heart-filled-content: '\ec04';
-    --vscode-icon-heart-filled-font-family: 'codicon';
-    --vscode-icon-map-content: '\ec05';
-    --vscode-icon-map-font-family: 'codicon';
-    --vscode-icon-map-horizontal-content: '\ec05';
-    --vscode-icon-map-horizontal-font-family: 'codicon';
-    --vscode-icon-fold-horizontal-content: '\ec05';
-    --vscode-icon-fold-horizontal-font-family: 'codicon';
-    --vscode-icon-map-filled-content: '\ec06';
-    --vscode-icon-map-filled-font-family: 'codicon';
-    --vscode-icon-map-horizontal-filled-content: '\ec06';
-    --vscode-icon-map-horizontal-filled-font-family: 'codicon';
-    --vscode-icon-fold-horizontal-filled-content: '\ec06';
-    --vscode-icon-fold-horizontal-filled-font-family: 'codicon';
-    --vscode-icon-circle-small-content: '\ec07';
-    --vscode-icon-circle-small-font-family: 'codicon';
-    --vscode-icon-bell-slash-content: '\ec08';
-    --vscode-icon-bell-slash-font-family: 'codicon';
-    --vscode-icon-bell-slash-dot-content: '\ec09';
-    --vscode-icon-bell-slash-dot-font-family: 'codicon';
-    --vscode-icon-comment-unresolved-content: '\ec0a';
-    --vscode-icon-comment-unresolved-font-family: 'codicon';
-    --vscode-icon-git-pull-request-go-to-changes-content: '\ec0b';
-    --vscode-icon-git-pull-request-go-to-changes-font-family: 'codicon';
-    --vscode-icon-git-pull-request-new-changes-content: '\ec0c';
-    --vscode-icon-git-pull-request-new-changes-font-family: 'codicon';
-    --vscode-icon-search-fuzzy-content: '\ec0d';
-    --vscode-icon-search-fuzzy-font-family: 'codicon';
-    --vscode-icon-comment-draft-content: '\ec0e';
-    --vscode-icon-comment-draft-font-family: 'codicon';
-    --vscode-icon-send-content: '\ec0f';
-    --vscode-icon-send-font-family: 'codicon';
-    --vscode-icon-sparkle-content: '\ec10';
-    --vscode-icon-sparkle-font-family: 'codicon';
-    --vscode-icon-insert-content: '\ec11';
-    --vscode-icon-insert-font-family: 'codicon';
-    --vscode-icon-mic-content: '\ec12';
-    --vscode-icon-mic-font-family: 'codicon';
-    --vscode-icon-thumbsdown-filled-content: '\ec13';
-    --vscode-icon-thumbsdown-filled-font-family: 'codicon';
-    --vscode-icon-thumbsup-filled-content: '\ec14';
-    --vscode-icon-thumbsup-filled-font-family: 'codicon';
-    --vscode-icon-coffee-content: '\ec15';
-    --vscode-icon-coffee-font-family: 'codicon';
-    --vscode-icon-snake-content: '\ec16';
-    --vscode-icon-snake-font-family: 'codicon';
-    --vscode-icon-game-content: '\ec17';
-    --vscode-icon-game-font-family: 'codicon';
-    --vscode-icon-vr-content: '\ec18';
-    --vscode-icon-vr-font-family: 'codicon';
-    --vscode-icon-chip-content: '\ec19';
-    --vscode-icon-chip-font-family: 'codicon';
-    --vscode-icon-piano-content: '\ec1a';
-    --vscode-icon-piano-font-family: 'codicon';
-    --vscode-icon-music-content: '\ec1b';
-    --vscode-icon-music-font-family: 'codicon';
-    --vscode-icon-mic-filled-content: '\ec1c';
-    --vscode-icon-mic-filled-font-family: 'codicon';
-    --vscode-icon-repo-fetch-content: '\ec1d';
-    --vscode-icon-repo-fetch-font-family: 'codicon';
-    --vscode-icon-copilot-content: '\ec1e';
-    --vscode-icon-copilot-font-family: 'codicon';
-    --vscode-icon-lightbulb-sparkle-content: '\ec1f';
-    --vscode-icon-lightbulb-sparkle-font-family: 'codicon';
-    --vscode-icon-robot-content: '\ec20';
-    --vscode-icon-robot-font-family: 'codicon';
-    --vscode-icon-sparkle-filled-content: '\ec21';
-    --vscode-icon-sparkle-filled-font-family: 'codicon';
-    --vscode-icon-diff-single-content: '\ec22';
-    --vscode-icon-diff-single-font-family: 'codicon';
-    --vscode-icon-diff-multiple-content: '\ec23';
-    --vscode-icon-diff-multiple-font-family: 'codicon';
-    --vscode-icon-surround-with-content: '\ec24';
-    --vscode-icon-surround-with-font-family: 'codicon';
-    --vscode-icon-share-content: '\ec25';
-    --vscode-icon-share-font-family: 'codicon';
-    --vscode-icon-git-stash-content: '\ec26';
-    --vscode-icon-git-stash-font-family: 'codicon';
-    --vscode-icon-git-stash-apply-content: '\ec27';
-    --vscode-icon-git-stash-apply-font-family: 'codicon';
-    --vscode-icon-git-stash-pop-content: '\ec28';
-    --vscode-icon-git-stash-pop-font-family: 'codicon';
-    --vscode-icon-vscode-content: '\ec29';
-    --vscode-icon-vscode-font-family: 'codicon';
-    --vscode-icon-vscode-insiders-content: '\ec2a';
-    --vscode-icon-vscode-insiders-font-family: 'codicon';
-    --vscode-icon-code-oss-content: '\ec2b';
-    --vscode-icon-code-oss-font-family: 'codicon';
-    --vscode-icon-run-coverage-content: '\ec2c';
-    --vscode-icon-run-coverage-font-family: 'codicon';
-    --vscode-icon-run-all-coverage-content: '\ec2d';
-    --vscode-icon-run-all-coverage-font-family: 'codicon';
-    --vscode-icon-coverage-content: '\ec2e';
-    --vscode-icon-coverage-font-family: 'codicon';
-    --vscode-icon-github-project-content: '\ec2f';
-    --vscode-icon-github-project-font-family: 'codicon';
-    --vscode-icon-map-vertical-content: '\ec30';
-    --vscode-icon-map-vertical-font-family: 'codicon';
-    --vscode-icon-fold-vertical-content: '\ec30';
-    --vscode-icon-fold-vertical-font-family: 'codicon';
-    --vscode-icon-map-vertical-filled-content: '\ec31';
-    --vscode-icon-map-vertical-filled-font-family: 'codicon';
-    --vscode-icon-fold-vertical-filled-content: '\ec31';
-    --vscode-icon-fold-vertical-filled-font-family: 'codicon';
-    --vscode-icon-go-to-search-content: '\ec32';
-    --vscode-icon-go-to-search-font-family: 'codicon';
-    --vscode-icon-percentage-content: '\ec33';
-    --vscode-icon-percentage-font-family: 'codicon';
-    --vscode-icon-sort-percentage-content: '\ec33';
-    --vscode-icon-sort-percentage-font-family: 'codicon';
-    --vscode-icon-attach-content: '\ec34';
-    --vscode-icon-attach-font-family: 'codicon';
-    --vscode-icon-go-to-editing-session-content: '\ec35';
-    --vscode-icon-go-to-editing-session-font-family: 'codicon';
-    --vscode-icon-edit-session-content: '\ec36';
-    --vscode-icon-edit-session-font-family: 'codicon';
-    --vscode-icon-code-review-content: '\ec37';
-    --vscode-icon-code-review-font-family: 'codicon';
-    --vscode-icon-copilot-warning-content: '\ec38';
-    --vscode-icon-copilot-warning-font-family: 'codicon';
-    --vscode-icon-python-content: '\ec39';
-    --vscode-icon-python-font-family: 'codicon';
-    --vscode-icon-copilot-large-content: '\ec3a';
-    --vscode-icon-copilot-large-font-family: 'codicon';
-    --vscode-icon-copilot-warning-large-content: '\ec3b';
-    --vscode-icon-copilot-warning-large-font-family: 'codicon';
-    --vscode-icon-dialog-error-content: '\ea87';
-    --vscode-icon-dialog-error-font-family: 'codicon';
-    --vscode-icon-dialog-warning-content: '\ea6c';
-    --vscode-icon-dialog-warning-font-family: 'codicon';
-    --vscode-icon-dialog-info-content: '\ea74';
-    --vscode-icon-dialog-info-font-family: 'codicon';
-    --vscode-icon-dialog-close-content: '\ea76';
-    --vscode-icon-dialog-close-font-family: 'codicon';
-    --vscode-icon-tree-item-expanded-content: '\eab4';
-    --vscode-icon-tree-item-expanded-font-family: 'codicon';
-    --vscode-icon-tree-filter-on-type-on-content: '\eb83';
-    --vscode-icon-tree-filter-on-type-on-font-family: 'codicon';
-    --vscode-icon-tree-filter-on-type-off-content: '\eb85';
-    --vscode-icon-tree-filter-on-type-off-font-family: 'codicon';
-    --vscode-icon-tree-filter-clear-content: '\ea76';
-    --vscode-icon-tree-filter-clear-font-family: 'codicon';
-    --vscode-icon-tree-item-loading-content: '\eb19';
-    --vscode-icon-tree-item-loading-font-family: 'codicon';
-    --vscode-icon-menu-selection-content: '\eab2';
-    --vscode-icon-menu-selection-font-family: 'codicon';
-    --vscode-icon-menu-submenu-content: '\eab6';
-    --vscode-icon-menu-submenu-font-family: 'codicon';
-    --vscode-icon-menubar-more-content: '\ea7c';
-    --vscode-icon-menubar-more-font-family: 'codicon';
-    --vscode-icon-scrollbar-button-left-content: '\eb6f';
-    --vscode-icon-scrollbar-button-left-font-family: 'codicon';
-    --vscode-icon-scrollbar-button-right-content: '\eb70';
-    --vscode-icon-scrollbar-button-right-font-family: 'codicon';
-    --vscode-icon-scrollbar-button-up-content: '\eb71';
-    --vscode-icon-scrollbar-button-up-font-family: 'codicon';
-    --vscode-icon-scrollbar-button-down-content: '\eb6e';
-    --vscode-icon-scrollbar-button-down-font-family: 'codicon';
-    --vscode-icon-toolbar-more-content: '\ea7c';
-    --vscode-icon-toolbar-more-font-family: 'codicon';
-    --vscode-icon-quick-input-back-content: '\ea9b';
-    --vscode-icon-quick-input-back-font-family: 'codicon';
-    --vscode-icon-drop-down-button-content: '\eab4';
-    --vscode-icon-drop-down-button-font-family: 'codicon';
-    --vscode-icon-symbol-customcolor-content: '\eb5c';
-    --vscode-icon-symbol-customcolor-font-family: 'codicon';
-    --vscode-icon-workspace-unspecified-content: '\ebc3';
-    --vscode-icon-workspace-unspecified-font-family: 'codicon';
-    --vscode-icon-git-fetch-content: '\ec1d';
-    --vscode-icon-git-fetch-font-family: 'codicon';
-    --vscode-icon-lightbulb-sparkle-autofix-content: '\ec1f';
-    --vscode-icon-lightbulb-sparkle-autofix-font-family: 'codicon';
-    --vscode-icon-debug-breakpoint-pending-content: '\ebd9';
-    --vscode-icon-debug-breakpoint-pending-font-family: 'codicon';
-    --vscode-icon-widget-close-content: '\ea76';
-    --vscode-icon-widget-close-font-family: 'codicon';
-    --vscode-icon-goto-previous-location-content: '\eaa1';
-    --vscode-icon-goto-previous-location-font-family: 'codicon';
-    --vscode-icon-goto-next-location-content: '\ea9a';
-    --vscode-icon-goto-next-location-font-family: 'codicon';
-    --vscode-icon-diff-review-insert-content: '\ea60';
-    --vscode-icon-diff-review-insert-font-family: 'codicon';
-    --vscode-icon-diff-review-remove-content: '\eb3b';
-    --vscode-icon-diff-review-remove-font-family: 'codicon';
-    --vscode-icon-diff-review-close-content: '\ea76';
-    --vscode-icon-diff-review-close-font-family: 'codicon';
-    --vscode-icon-diff-insert-content: '\ea60';
-    --vscode-icon-diff-insert-font-family: 'codicon';
-    --vscode-icon-diff-remove-content: '\eb3b';
-    --vscode-icon-diff-remove-font-family: 'codicon';
-    --vscode-icon-folding-expanded-content: '\eab4';
-    --vscode-icon-folding-expanded-font-family: 'codicon';
-    --vscode-icon-folding-collapsed-content: '\eab6';
-    --vscode-icon-folding-collapsed-font-family: 'codicon';
-    --vscode-icon-folding-manual-collapsed-content: '\eab6';
-    --vscode-icon-folding-manual-collapsed-font-family: 'codicon';
-    --vscode-icon-folding-manual-expanded-content: '\eab4';
-    --vscode-icon-folding-manual-expanded-font-family: 'codicon';
-    --vscode-icon-settings-sync-view-icon-content: '\ea77';
-    --vscode-icon-settings-sync-view-icon-font-family: 'codicon';
-    --vscode-icon-inline-suggestion-hints-next-content: '\eab6';
-    --vscode-icon-inline-suggestion-hints-next-font-family: 'codicon';
-    --vscode-icon-inline-suggestion-hints-previous-content: '\eab5';
-    --vscode-icon-inline-suggestion-hints-previous-font-family: 'codicon';
-    --vscode-icon-suggest-more-info-content: '\eab6';
-    --vscode-icon-suggest-more-info-font-family: 'codicon';
-    --vscode-icon-gutter-lightbulb-content: '\ea61';
-    --vscode-icon-gutter-lightbulb-font-family: 'codicon';
-    --vscode-icon-gutter-lightbulb-auto-fix-content: '\eb13';
-    --vscode-icon-gutter-lightbulb-auto-fix-font-family: 'codicon';
-    --vscode-icon-gutter-lightbulb-sparkle-content: '\ec1f';
-    --vscode-icon-gutter-lightbulb-sparkle-font-family: 'codicon';
-    --vscode-icon-gutter-lightbulb-aifix-auto-fix-content: '\ec1f';
-    --vscode-icon-gutter-lightbulb-aifix-auto-fix-font-family: 'codicon';
-    --vscode-icon-gutter-lightbulb-sparkle-filled-content: '\ec21';
-    --vscode-icon-gutter-lightbulb-sparkle-filled-font-family: 'codicon';
-    --vscode-icon-hover-increase-verbosity-content: '\ea60';
-    --vscode-icon-hover-increase-verbosity-font-family: 'codicon';
-    --vscode-icon-hover-decrease-verbosity-content: '\eb3b';
-    --vscode-icon-hover-decrease-verbosity-font-family: 'codicon';
-    --vscode-icon-find-collapsed-content: '\eab6';
-    --vscode-icon-find-collapsed-font-family: 'codicon';
-    --vscode-icon-find-expanded-content: '\eab4';
-    --vscode-icon-find-expanded-font-family: 'codicon';
-    --vscode-icon-find-selection-content: '\eb85';
-    --vscode-icon-find-selection-font-family: 'codicon';
-    --vscode-icon-find-replace-content: '\eb3d';
-    --vscode-icon-find-replace-font-family: 'codicon';
-    --vscode-icon-find-replace-all-content: '\eb3c';
-    --vscode-icon-find-replace-all-font-family: 'codicon';
-    --vscode-icon-find-previous-match-content: '\eaa1';
-    --vscode-icon-find-previous-match-font-family: 'codicon';
-    --vscode-icon-find-next-match-content: '\ea9a';
-    --vscode-icon-find-next-match-font-family: 'codicon';
-    --vscode-icon-marker-navigation-next-content: '\ea9a';
-    --vscode-icon-marker-navigation-next-font-family: 'codicon';
-    --vscode-icon-marker-navigation-previous-content: '\eaa1';
-    --vscode-icon-marker-navigation-previous-font-family: 'codicon';
-    --vscode-icon-parameter-hints-next-content: '\eab4';
-    --vscode-icon-parameter-hints-next-font-family: 'codicon';
-    --vscode-icon-parameter-hints-previous-content: '\eab7';
-    --vscode-icon-parameter-hints-previous-font-family: 'codicon';
-    --vscode-icon-extensions-warning-message-content: '\ea6c';
-    --vscode-icon-extensions-warning-message-font-family: 'codicon';
-    --vscode-icon-default-view-icon-content: '\eb7f';
-    --vscode-icon-default-view-icon-font-family: 'codicon';
-    --vscode-icon-view-pane-container-expanded-content: '\eab4';
-    --vscode-icon-view-pane-container-expanded-font-family: 'codicon';
-    --vscode-icon-view-pane-container-collapsed-content: '\eab6';
-    --vscode-icon-view-pane-container-collapsed-font-family: 'codicon';
-    --vscode-icon-breadcrumb-separator-content: '\eab6';
-    --vscode-icon-breadcrumb-separator-font-family: 'codicon';
-    --vscode-icon-chat-editor-label-icon-content: '\eac7';
-    --vscode-icon-chat-editor-label-icon-font-family: 'codicon';
-    --vscode-icon-multi-diff-editor-label-icon-content: '\ec23';
-    --vscode-icon-multi-diff-editor-label-icon-font-family: 'codicon';
-    --vscode-icon-review-comment-collapse-content: '\eab7';
-    --vscode-icon-review-comment-collapse-font-family: 'codicon';
-    --vscode-icon-comments-view-icon-content: '\eac7';
-    --vscode-icon-comments-view-icon-font-family: 'codicon';
-    --vscode-icon-auxiliarybar-right-layout-icon-content: '\ebf4';
-    --vscode-icon-auxiliarybar-right-layout-icon-font-family: 'codicon';
-    --vscode-icon-auxiliarybar-right-off-layout-icon-content: '\ec00';
-    --vscode-icon-auxiliarybar-right-off-layout-icon-font-family: 'codicon';
-    --vscode-icon-auxiliarybar-left-layout-icon-content: '\ebf3';
-    --vscode-icon-auxiliarybar-left-layout-icon-font-family: 'codicon';
-    --vscode-icon-auxiliarybar-left-off-layout-icon-content: '\ec02';
-    --vscode-icon-auxiliarybar-left-off-layout-icon-font-family: 'codicon';
-    --vscode-icon-panel-maximize-content: '\eab7';
-    --vscode-icon-panel-maximize-font-family: 'codicon';
-    --vscode-icon-panel-restore-content: '\eab4';
-    --vscode-icon-panel-restore-font-family: 'codicon';
-    --vscode-icon-panel-close-content: '\ea76';
-    --vscode-icon-panel-close-font-family: 'codicon';
-    --vscode-icon-panel-layout-icon-content: '\ebf2';
-    --vscode-icon-panel-layout-icon-font-family: 'codicon';
-    --vscode-icon-panel-layout-icon-off-content: '\ec01';
-    --vscode-icon-panel-layout-icon-off-font-family: 'codicon';
-    --vscode-icon-menuBar-content: '\ebf6';
-    --vscode-icon-menuBar-font-family: 'codicon';
-    --vscode-icon-activity-bar-left-content: '\ebec';
-    --vscode-icon-activity-bar-left-font-family: 'codicon';
-    --vscode-icon-activity-bar-right-content: '\ebed';
-    --vscode-icon-activity-bar-right-font-family: 'codicon';
-    --vscode-icon-panel-left-content: '\ebf3';
-    --vscode-icon-panel-left-font-family: 'codicon';
-    --vscode-icon-panel-left-off-content: '\ec02';
-    --vscode-icon-panel-left-off-font-family: 'codicon';
-    --vscode-icon-panel-right-content: '\ebf4';
-    --vscode-icon-panel-right-font-family: 'codicon';
-    --vscode-icon-panel-right-off-content: '\ec00';
-    --vscode-icon-panel-right-off-font-family: 'codicon';
-    --vscode-icon-panel-bottom-content: '\ebf2';
-    --vscode-icon-panel-bottom-font-family: 'codicon';
-    --vscode-icon-statusBar-content: '\ebf5';
-    --vscode-icon-statusBar-font-family: 'codicon';
-    --vscode-icon-panel-align-left-content: '\ebee';
-    --vscode-icon-panel-align-left-font-family: 'codicon';
-    --vscode-icon-panel-align-right-content: '\ebf1';
-    --vscode-icon-panel-align-right-font-family: 'codicon';
-    --vscode-icon-panel-align-center-content: '\ebef';
-    --vscode-icon-panel-align-center-font-family: 'codicon';
-    --vscode-icon-panel-align-justify-content: '\ebf0';
-    --vscode-icon-panel-align-justify-font-family: 'codicon';
-    --vscode-icon-fullscreen-content: '\eb4c';
-    --vscode-icon-fullscreen-font-family: 'codicon';
-    --vscode-icon-centerLayoutIcon-content: '\ebf7';
-    --vscode-icon-centerLayoutIcon-font-family: 'codicon';
-    --vscode-icon-zenMode-content: '\ebf8';
-    --vscode-icon-zenMode-font-family: 'codicon';
-    --vscode-icon-configure-layout-icon-content: '\ebeb';
-    --vscode-icon-configure-layout-icon-font-family: 'codicon';
-    --vscode-icon-settings-view-bar-icon-content: '\eb51';
-    --vscode-icon-settings-view-bar-icon-font-family: 'codicon';
-    --vscode-icon-accounts-view-bar-icon-content: '\eb99';
-    --vscode-icon-accounts-view-bar-icon-font-family: 'codicon';
-    color-scheme: dark;
-    font-synthesis: none;
-    text-rendering: optimizeLegibility;
-    text-size-adjust: 100%;
-    font-family: var(--font-geist-sans),ui-sans-serif,system-ui,sans-serif,"Apple Color Emoji","Segoe UI Emoji","Segoe UI Symbol","Noto Color Emoji";
-    color: hsl(var(--gray-900));
-    -webkit-font-smoothing: antialiased;
-    --font-geist-sans: "GeistSans","GeistSans Fallback";
-    --font-geist-mono: "GeistMono",ui-monospace,SFMono-Regular,Roboto Mono,Menlo,Monaco,Liberation Mono,DejaVu Sans Mono,Courier New,monospace;
-    --font-lora: "Lora","Lora Fallback";
-    --tw-border-spacing-x: 0;
-    --tw-border-spacing-y: 0;
-    --tw-translate-x: 0;
-    --tw-translate-y: 0;
-    --tw-rotate: 0;
-    --tw-skew-x: 0;
-    --tw-skew-y: 0;
-    --tw-scale-x: 1;
-    --tw-scale-y: 1;
-    --tw-pan-x: ;
-    --tw-pan-y: ;
-    --tw-pinch-zoom: ;
-    --tw-scroll-snap-strictness: proximity;
-    --tw-gradient-from-position: ;
-    --tw-gradient-via-position: ;
-    --tw-gradient-to-position: ;
-    --tw-ordinal: ;
-    --tw-slashed-zero: ;
-    --tw-numeric-figure: ;
-    --tw-numeric-spacing: ;
-    --tw-numeric-fraction: ;
-    --tw-ring-inset: ;
-    --tw-ring-offset-width: 0px;
-    --tw-ring-offset-color: #fff;
-    --tw-ring-color: rgb(59 130 246/0.5);
-    --tw-ring-offset-shadow: 0 0 #0000;
-    --tw-ring-shadow: 0 0 #0000;
-    --tw-shadow: 0 0 #0000;
-    --tw-shadow-colored: 0 0 #0000;
-    --tw-blur: ;
-    --tw-brightness: ;
-    --tw-contrast: ;
-    --tw-grayscale: ;
-    --tw-hue-rotate: ;
-    --tw-invert: ;
-    --tw-saturate: ;
-    --tw-sepia: ;
-    --tw-drop-shadow: ;
-    --tw-backdrop-blur: ;
-    --tw-backdrop-brightness: ;
-    --tw-backdrop-contrast: ;
-    --tw-backdrop-grayscale: ;
-    --tw-backdrop-hue-rotate: ;
-    --tw-backdrop-invert: ;
-    --tw-backdrop-opacity: ;
-    --tw-backdrop-saturate: ;
-    --tw-backdrop-sepia: ;
-    --tw-contain-size: ;
-    --tw-contain-layout: ;
-    --tw-contain-paint: ;
-    --tw-contain-style: ;
-    scrollbar-width: thin;
-    scrollbar-color: hsl(var(--gray-300)) transparent;
-    font-feature-settings: "zero";
-    box-sizing: border-box;
-    border-radius: 8px;
-    border-width: 1px;
-    border-style: solid;
-    background-color: hsl(var(--background));
-    background-clip: padding-box;
-    box-shadow: 0 2px 2px 0 rgba(0,0,0,.04),0 8px 8px -8px rgba(0,0,0,.04);
-    position: sticky;
-    top: 0;
-    z-index: 10;
-    height: 100%;
-    min-width: 420px;
-    font-size: .875rem;
-    line-height: 1.25rem;
-    border-color: hsl(var(--gray-200));
-    flex: 59.4 1 0px;
-    overflow: clip;
-'''
+# My recommendation for how to start adjust the files, If you start to adjust the entire files this will cause hullusination or problems for this you can just start adjust the frontend file and then we start to adjust the backend, divide you work on three phase first for Frontned, second for Backend, Third for review what you create to ensure is everything working correclty.
 
+## Notes for Frontend, You will notice this the workspace by default show user files not preview, you have to think in how will you handle this i think we will use websocket to make the prview shown to user and show it the running website, This current frontend for proview that called app in some files i don't know how it works you have to be smart in thinking how it works and is this need to be adjusted and how and also you will use other_app_componet as referece in design because this is for anthoer app but you can take the component form it and but it in my app preview.
+
+## Notes for Backend, I want you to be smart and decide if you will create event for this new task for running apps and how it will be handled in files, etc
 <my_files>
 
-### frontend\src\components\features\workspace\Workspace.tsx:-
-'''
-import React, { useState, useRef, useCallback, useEffect } from "react";
-import { Outlet } from "react-router-dom";
-import { useTranslation } from "react-i18next";
-import { FaServer } from "react-icons/fa";
-import { VscChevronDown, VscChevronUp } from "react-icons/vsc";
+#### Frontend files ####
 
+# frontend\src\routes\_oh.app\route.tsx:-
+'''
+/// Path: frontend/src/routes/_oh.app/route.tsx
+import { useDisclosure } from "@heroui/react";
+import React from "react";
+import { Outlet, useNavigate } from "react-router";
+import { useDispatch, useSelector } from "react-redux";
+import { FaServer } from "react-icons/fa";
+import { useTranslation } from "react-i18next";
+import { I18nKey } from "#/i18n/declaration";
+import {
+  ConversationProvider,
+  useConversation,
+} from "#/context/conversation-context";
+import { Controls } from "#/components/features/controls/controls";
+import { clearMessages, addUserMessage } from "#/state/chat-slice";
+import { clearTerminal } from "#/state/command-slice";
+import { useEffectOnce } from "#/hooks/use-effect-once";
 import CodeIcon from "#/icons/code.svg?react";
 import GlobeIcon from "#/icons/globe.svg?react";
 import ListIcon from "#/icons/list-type-number.svg?react";
-import { I18nKey } from "#/i18n/declaration";
+import { clearJupyter } from "#/state/jupyter-slice";
 import { FilesProvider } from "#/context/files";
-import { TerminalStatusLabel } from "#/components/features/terminal/terminal-status-label";
-import { ServedAppLabel } from "#/components/layout/served-app-label";
-import { NavTab } from "#/components/layout/nav-tab";
-import { cn } from "#/utils/utils";
+import { ChatInterface } from "../../components/features/chat/chat-interface";
+import { WsClientProvider } from "#/context/ws-client-provider";
+import { EventHandler } from "./event-handler";
+import { useConversationConfig } from "#/hooks/query/use-conversation-config";
+import {
+  Orientation,
+  ResizablePanel,
+} from "#/components/layout/resizable-panel";
+import Security from "#/components/shared/modals/security/security";
+import { useEndSession } from "#/hooks/use-end-session";
+import { useSettings } from "#/hooks/query/use-settings";
+import { clearFiles, clearInitialPrompt } from "#/state/initial-query-slice";
+import { RootState } from "#/store";
+import { displayErrorToast } from "#/utils/custom-toast-handlers";
+import { useAuth } from "#/context/auth-context"; // Import the auth context
+import { useUserConversation } from '#/hooks/query/use-user-conversation';
+import { Workspace } from '#/components/features/workspace/Workspace';
 
-interface WorkspaceProps {
-  Terminal: React.LazyExoticComponent<(props: { secrets: string[] }) => React.ReactElement>;
-  secrets: string[];
-}
-
-export function Workspace({ Terminal, secrets }: WorkspaceProps) {
+function AppContent() {
+  useConversationConfig();
   const { t } = useTranslation();
-  const [isTerminalOpen, setIsTerminalOpen] = useState(true);
-  const [terminalHeight, setTerminalHeight] = useState(300);
-  const [isResizing, setIsResizing] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const { data: settings } = useSettings();
+  const { conversationId } = useConversation();
+  const { data: conversation, isFetched } = useUserConversation(
+    conversationId || null,
+  );
+  const { initialPrompt, files } = useSelector(
+    (state: RootState) => state.initialQuery,
+  );
+  const dispatch = useDispatch();
+  const endSession = useEndSession();
+  const navigate = useNavigate();
 
-  const startResizing = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
-    setIsResizing(true);
-  }, []);
+  // Get authentication state and user information
+  const { user, isLoading: isAuthLoading } = useAuth();
 
-  const stopResizing = useCallback(() => {
-    setIsResizing(false);
-  }, []);
+  const [width, setWidth] = React.useState(window.innerWidth);
 
-  const resize = useCallback(
-    (mouseMoveEvent: MouseEvent) => {
-      if (isResizing && containerRef.current) {
-        const newHeight = containerRef.current.getBoundingClientRect().bottom - mouseMoveEvent.clientY;
-        if (newHeight >= 36) { // min height for header
-          setTerminalHeight(newHeight);
-          if (newHeight > 36 && !isTerminalOpen) {
-            setIsTerminalOpen(true);
-          }
-        }
-      }
-    },
-    [isResizing, isTerminalOpen],
+  const secrets = React.useMemo(
+    // secrets to filter go here
+    () => [].filter((secret) => secret !== null),
+    [],
   );
 
-  useEffect(() => {
-    if (isResizing) {
-      document.addEventListener("mousemove", resize);
-      window.addEventListener("mouseup", stopResizing);
+  const Terminal = React.useMemo(
+    () => React.lazy(() => import("#/components/features/terminal/terminal")),
+    [],
+  );
+
+  // Check authentication and redirect if needed
+  React.useEffect(() => {
+    if (!isAuthLoading && !user) {
+      console.info("User not authenticated, redirecting to home page");
+      displayErrorToast("Please sign in to access this page");
+      navigate("/");
     }
-    return () => {
-      window.removeEventListener("mousemove", resize);
-      window.removeEventListener("mouseup", stopResizing);
-    };
-  }, [resize, stopResizing]);
-  
-  const labels = [
-    {
-      label: t(I18nKey.WORKSPACE$TITLE),
-      to: "",
-      icon: <CodeIcon />,
-    },
-    { label: "Jupyter", to: "jupyter", icon: <ListIcon /> },
-    {
-      label: <ServedAppLabel />,
-      to: "served",
-      icon: <FaServer />,
-    },
-    {
-      label: (<div className="flex items-center gap-1">{t(I18nKey.BROWSER$TITLE)}</div>),
-      to: "browser",
-      icon: <GlobeIcon />,
-    },
-  ];
+  }, [user, isAuthLoading, navigate]);
 
-  return (
-    <div ref={containerRef} className="bg-background rounded-xl border border-border flex flex-col h-full w-full overflow-hidden">
-      <div className="flex text-xs h-[36px] border-b border-border shrink-0">
-        {labels.map(({ label: l, to, icon }) => (
-          <NavTab key={to} to={to} label={l} icon={icon} />
-        ))}
-      </div>
+  React.useEffect(() => {
+    if (isFetched && !conversation) {
+      displayErrorToast(
+        "This conversation does not exist, or you do not have permission to access it.",
+      );
+      endSession();
+    }
+  }, [conversation, isFetched]);
 
-      <div className="flex flex-col flex-grow min-h-0">
-        <div className="flex-grow min-h-0 overflow-hidden">
-          <FilesProvider>
-            <Outlet />
-          </FilesProvider>
-        </div>
-        
-        <div
-          className="w-full h-1.5 cursor-row-resize bg-border/20 hover:bg-ring transition-colors shrink-0"
-          onMouseDown={startResizing}
-        />
+  React.useEffect(() => {
+    dispatch(clearMessages());
+    dispatch(clearTerminal());
+    dispatch(clearJupyter());
+    if (conversationId && (initialPrompt || files.length > 0)) {
+      dispatch(
+        addUserMessage({
+          content: initialPrompt || "",
+          imageUrls: files || [],
+          timestamp: new Date().toISOString(),
+          pending: true,
+        }),
+      );
+      dispatch(clearInitialPrompt());
+      dispatch(clearFiles());
+    }
+  }, [conversationId]);
 
-        <div style={{ height: isTerminalOpen ? terminalHeight : '36px' }} className="shrink-0 flex flex-col transition-[height]">
-          <div
-            className="flex items-center h-[36px] px-2 text-xs cursor-pointer select-none shrink-0"
-            onClick={() => setIsTerminalOpen(!isTerminalOpen)}
-          >
-            <div className="flex-grow">
-              <TerminalStatusLabel />
-            </div>
-            {isTerminalOpen ? <VscChevronDown /> : <VscChevronUp />}
-          </div>
-          <div className={cn("flex-grow min-h-0", !isTerminalOpen && "hidden")}>
-              <React.Suspense fallback={<div className="h-full bg-background" />}>
-                <Terminal secrets={secrets} />
-              </React.Suspense>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-'''
-
-### frontend\src\components\features\terminal\terminal-status-label.tsx:-
-'''
-import { useSelector } from "react-redux";
-import { useTranslation } from "react-i18next";
-import { cn } from "#/utils/utils";
-import { AgentState } from "#/types/agent-state";
-import { RootState } from "#/store";
-import { I18nKey } from "#/i18n/declaration";
-
-export function TerminalStatusLabel() {
-  const { t } = useTranslation();
-  const { curAgentState } = useSelector((state: RootState) => state.agent);
-
-  return (
-    <div className="flex items-center gap-2">
-      <div
-        className={cn(
-          "w-2 h-2 rounded-full",
-          curAgentState === AgentState.LOADING ||
-            curAgentState === AgentState.STOPPED
-            ? "bg-red-500 animate-pulse"
-            : "bg-green-500",
-        )}
-      />
-      {t(I18nKey.WORKSPACE$TERMINAL_TAB_LABEL)}
-    </div>
-  );
-}
-
-'''
-
-### frontend\src\components\features\terminal\terminal.tsx:-
-'''
-import { useSelector } from "react-redux";
-import { RootState } from "#/store";
-import { useTerminal } from "#/hooks/use-terminal";
-import "@xterm/xterm/css/xterm.css";
-import { RUNTIME_INACTIVE_STATES } from "#/types/agent-state";
-
-interface TerminalProps {
-  secrets: string[];
-}
-
-function Terminal({ secrets }: TerminalProps) {
-  const { commands } = useSelector((state: RootState) => state.cmd);
-  const { curAgentState } = useSelector((state: RootState) => state.agent);
-
-  const ref = useTerminal({
-    commands,
-    secrets,
-    disabled: RUNTIME_INACTIVE_STATES.includes(curAgentState),
+  useEffectOnce(() => {
+    dispatch(clearMessages());
+    dispatch(clearTerminal());
+    dispatch(clearJupyter());
   });
 
-  return (
-    <div className="h-full p-2 min-h-0">
-      <div ref={ref} className="h-full w-full" />
-    </div>
-  );
-}
-
-export default Terminal;
-
-'''
-
-### frontend\src\hooks\use-terminal.ts:-
-'''
-import { FitAddon } from "@xterm/addon-fit";
-import { Terminal } from "@xterm/xterm";
-import React from "react";
-import { Command } from "#/state/command-slice";
-import { getTerminalCommand } from "#/services/terminal-service";
-import { parseTerminalOutput } from "#/utils/parse-terminal-output";
-import { useWsClient } from "#/context/ws-client-provider";
-
-/*
-  NOTE: Tests for this hook are indirectly covered by the tests for the XTermTerminal component.
-  The reason for this is that the hook exposes a ref that requires a DOM element to be rendered.
-*/
-
-interface UseTerminalConfig {
-  commands: Command[];
-  secrets: string[];
-  disabled: boolean;
-}
-
-const DEFAULT_TERMINAL_CONFIG: UseTerminalConfig = {
-  commands: [],
-  secrets: [],
-  disabled: false,
-};
-
-export const useTerminal = ({
-  commands,
-  secrets,
-  disabled,
-}: UseTerminalConfig = DEFAULT_TERMINAL_CONFIG) => {
-  const { send } = useWsClient();
-  const terminal = React.useRef<Terminal | null>(null);
-  const fitAddon = React.useRef<FitAddon | null>(null);
-  const ref = React.useRef<HTMLDivElement>(null);
-  const lastCommandIndex = React.useRef(0);
-  const keyEventDisposable = React.useRef<{ dispose: () => void } | null>(null);
-
-  const createTerminal = () =>
-    new Terminal({
-      fontFamily: "Menlo, Monaco, 'Courier New', monospace",
-      fontSize: 14,
-      theme: {
-        background: "#24272E",
-      },
-    });
-
-  const initializeTerminal = () => {
-    if (terminal.current) {
-      if (fitAddon.current) terminal.current.loadAddon(fitAddon.current);
-      if (ref.current) terminal.current.open(ref.current);
-    }
-  };
-
-  const copySelection = (selection: string) => {
-    const clipboardItem = new ClipboardItem({
-      "text/plain": new Blob([selection], { type: "text/plain" }),
-    });
-
-    navigator.clipboard.write([clipboardItem]);
-  };
-
-  const pasteSelection = (callback: (text: string) => void) => {
-    navigator.clipboard.readText().then(callback);
-  };
-
-  const pasteHandler = (event: KeyboardEvent, cb: (text: string) => void) => {
-    const isControlOrMetaPressed =
-      event.type === "keydown" && (event.ctrlKey || event.metaKey);
-
-    if (isControlOrMetaPressed) {
-      if (event.code === "KeyV") {
-        pasteSelection((text: string) => {
-          terminal.current?.write(text);
-          cb(text);
-        });
-      }
-
-      if (event.code === "KeyC") {
-        const selection = terminal.current?.getSelection();
-        if (selection) copySelection(selection);
-      }
-    }
-
-    return true;
-  };
-
-  const handleEnter = (command: string) => {
-    terminal.current?.write("\r\n");
-    send(getTerminalCommand(command));
-  };
-
-  const handleBackspace = (command: string) => {
-    terminal.current?.write("\b \b");
-    return command.slice(0, -1);
-  };
+  function handleResize() {
+    setWidth(window.innerWidth);
+  }
 
   React.useEffect(() => {
-    /* Create a new terminal instance */
-    terminal.current = createTerminal();
-    fitAddon.current = new FitAddon();
-
-    let resizeObserver: ResizeObserver | null = null;
-
-    if (ref.current) {
-      /* Initialize the terminal in the DOM */
-      initializeTerminal();
-      terminal.current.write("$ ");
-
-      /* Listen for resize events */
-      resizeObserver = new ResizeObserver(() => {
-        fitAddon.current?.fit();
-      });
-      resizeObserver.observe(ref.current);
-    }
-
+    window.addEventListener("resize", handleResize);
     return () => {
-      terminal.current?.dispose();
-      resizeObserver?.disconnect();
+      window.removeEventListener("resize", handleResize);
     };
   }, []);
 
-  React.useEffect(() => {
-    /* Write commands to the terminal */
-    if (terminal.current && commands.length > 0) {
-      // Start writing commands from the last command index
-      for (let i = lastCommandIndex.current; i < commands.length; i += 1) {
-        // eslint-disable-next-line prefer-const
-        let { content, type } = commands[i];
+  const {
+    isOpen: securityModalIsOpen,
+    onOpen: onSecurityModalOpen,
+    onOpenChange: onSecurityModalOpenChange,
+  } = useDisclosure();
 
-        secrets.forEach((secret) => {
-          content = content.replaceAll(secret, "*".repeat(10));
-        });
-
-        terminal.current?.writeln(
-          parseTerminalOutput(content.replaceAll("\n", "\r\n").trim()),
-        );
-
-        if (type === "output") {
-          terminal.current.write(`\n$ `);
-        }
-      }
-
-      lastCommandIndex.current = commands.length; // Update the position of the last command
+  function renderMain() {
+    if (width <= 640) {
+      return (
+        <div className="h-full w-full">
+          <ChatInterface />
+        </div>
+      );
     }
-  }, [commands]);
+    return (
+      <div className="h-full w-full flex gap-6">
+        <ResizablePanel
+          orientation={Orientation.HORIZONTAL}
+          className="h-full flex-1"
+          initialSize={width * 0.35}
+          firstClassName="h-full"
+          secondClassName="h-full"
+          firstChild={<ChatInterface />}
+          secondChild={<Workspace Terminal={Terminal} secrets={secrets} />}
+        />
+      </div>
+    );
+  }
+
+  // If authentication is loading, show a loading state
+  if (isAuthLoading) {
+    return <div>Loading...</div>;
+  }
+
+  // If user is not authenticated, don't render the app content
+  // (the redirect will happen from the useEffect)
+  if (!user) {
+    return null;
+  }
+
+  // Pass the user ID to the WebSocket provider
+  return (
+    <WsClientProvider conversationId={conversationId} userId={user.id}>
+      <EventHandler>
+        <div data-testid="app-route" className="absolute inset-0 bg-black flex flex-col">
+          <div className="flex-1 min-h-0">{renderMain()}</div>
+        </div>
+      </EventHandler>
+    </WsClientProvider>
+  );
+}
+
+function App() {
+  return (
+    <ConversationProvider>
+      <AppContent />
+    </ConversationProvider>
+  );
+}
+
+export default App;
+'''
+# frontend\src\routes\_oh.app\event-handler.tsx:-
+'''
+import React from "react";
+import { useHandleWSEvents } from "./hooks/use-handle-ws-events";
+import { useHandleRuntimeActive } from "./hooks/use-handle-runtime-active";
+
+export function EventHandler({ children }: React.PropsWithChildren) {
+  useHandleWSEvents();
+  useHandleRuntimeActive();
+
+  return children;
+}
+
+'''
+# frontend\src\routes\_oh.app\hooks\use-handle-ws-events.ts:-
+'''
+import React from "react";
+import { useDispatch } from "react-redux";
+import { useWsClient } from "#/context/ws-client-provider";
+import { generateAgentStateChangeEvent } from "#/services/agent-state-service";
+import { addErrorMessage } from "#/state/chat-slice";
+import { AgentState } from "#/types/agent-state";
+import { ErrorObservation } from "#/types/core/observations";
+import { useEndSession } from "../../../hooks/use-end-session";
+import { displayErrorToast } from "#/utils/custom-toast-handlers";
+
+interface ServerError {
+  error: boolean | string;
+  message: string;
+  [key: string]: unknown;
+}
+
+const isServerError = (data: object): data is ServerError => "error" in data;
+
+const isErrorObservation = (data: object): data is ErrorObservation =>
+  "observation" in data && data.observation === "error";
+
+export const useHandleWSEvents = () => {
+  const { events, send } = useWsClient();
+  const endSession = useEndSession();
+  const dispatch = useDispatch();
 
   React.useEffect(() => {
-    if (terminal.current) {
-      // Dispose of existing listeners if they exist
-      if (keyEventDisposable.current) {
-        keyEventDisposable.current.dispose();
-        keyEventDisposable.current = null;
+    if (!events.length) {
+      return;
+    }
+    const event = events[events.length - 1];
+
+    if (isServerError(event)) {
+      if (event.error_code === 401) {
+        displayErrorToast("Session expired.");
+        endSession();
+        return;
       }
 
-      let commandBuffer = "";
-
-      if (!disabled) {
-        // Add new key event listener and store the disposable
-        keyEventDisposable.current = terminal.current.onKey(
-          ({ key, domEvent }) => {
-            if (domEvent.key === "Enter") {
-              handleEnter(commandBuffer);
-              commandBuffer = "";
-            } else if (domEvent.key === "Backspace") {
-              if (commandBuffer.length > 0) {
-                commandBuffer = handleBackspace(commandBuffer);
-              }
-            } else {
-              // Ignore paste event
-              if (key.charCodeAt(0) === 22) {
-                return;
-              }
-              commandBuffer += key;
-              terminal.current?.write(key);
-            }
-          },
-        );
-
-        // Add custom key handler and store the disposable
-        terminal.current.attachCustomKeyEventHandler((event) =>
-          pasteHandler(event, (text) => {
-            commandBuffer += text;
-          }),
-        );
+      if (typeof event.error === "string") {
+        displayErrorToast(event.error);
       } else {
-        // Add a noop handler when disabled
-        keyEventDisposable.current = terminal.current.onKey((e) => {
-          e.domEvent.preventDefault();
-          e.domEvent.stopPropagation();
-        });
+        displayErrorToast(event.message);
+      }
+      return;
+    }
+
+    if (event.type === "error") {
+      const message: string = `${event.message}`;
+      if (message.startsWith("Agent reached maximum")) {
+        // We set the agent state to paused here - if the user clicks resume, it auto updates the max iterations
+        send(generateAgentStateChangeEvent(AgentState.PAUSED));
       }
     }
 
-    return () => {
-      if (keyEventDisposable.current) {
-        keyEventDisposable.current.dispose();
-        keyEventDisposable.current = null;
-      }
-    };
-  }, [disabled]);
-
-  return ref;
+    if (isErrorObservation(event)) {
+      dispatch(
+        addErrorMessage({
+          id: event.extras?.error_id,
+          message: event.message,
+        }),
+      );
+    }
+  }, [events.length]);
 };
 
 '''
+# frontend\src\routes\_oh.app\hooks\use-handle-runtime-active.ts:-
+'''
+import React from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { setImportedProjectZip } from "#/state/initial-query-slice";
+import { RootState } from "#/store";
+import { base64ToBlob } from "#/utils/base64-to-blob";
+import { useUploadFiles } from "../../../hooks/mutation/use-upload-files";
 
-### frontend\src\routes\_oh.app._index\route.tsx:-
+import { RUNTIME_INACTIVE_STATES } from "#/types/agent-state";
+import { displayErrorToast } from "#/utils/custom-toast-handlers";
+
+export const useHandleRuntimeActive = () => {
+  const dispatch = useDispatch();
+
+  const { mutate: uploadFiles } = useUploadFiles();
+  const { curAgentState } = useSelector((state: RootState) => state.agent);
+
+  const runtimeActive = !RUNTIME_INACTIVE_STATES.includes(curAgentState);
+
+  const { importedProjectZip } = useSelector(
+    (state: RootState) => state.initialQuery,
+  );
+
+  const handleUploadFiles = (zip: string) => {
+    const blob = base64ToBlob(zip);
+    const file = new File([blob], "imported-project.zip", {
+      type: blob.type,
+    });
+    uploadFiles(
+      { files: [file] },
+      {
+        onError: () => {
+          displayErrorToast("Failed to upload project files.");
+        },
+      },
+    );
+    dispatch(setImportedProjectZip(null));
+  };
+
+  React.useEffect(() => {
+    if (runtimeActive && importedProjectZip) {
+      handleUploadFiles(importedProjectZip);
+    }
+  }, [runtimeActive, importedProjectZip]);
+};
+
+'''
+# frontend\src\routes\_oh.app._index\route.tsx:-
 '''
 import React from "react";
 import { useRouteError } from "react-router";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
-import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism";
 import { FileExplorer } from "#/components/features/file-explorer/file-explorer";
 import { useFiles } from "#/context/files";
 
@@ -2341,7 +343,7 @@ export function ErrorBoundary() {
   const error = useRouteError();
 
   return (
-    <div className="w-full h-full border border-danger rounded-b-xl flex flex-col items-center justify-center gap-2 bg-red-500/5">
+    <div className="w-full h-full border border-red-500 rounded-b-xl flex flex-col items-center justify-center gap-2 bg-red-500/5">
       <h1 className="text-3xl font-bold">Oops! An error occurred!</h1>
       {error instanceof Error && <pre>{error.message}</pre>}
     </div>
@@ -2407,25 +409,82 @@ function FileViewer() {
   };
 
   return (
-    <div className="flex h-full bg-base-secondary relative">
+    <div className="flex h-full bg-background relative">
       <FileExplorer isOpen={fileExplorerIsOpen} onToggle={toggleFileExplorer} />
-      <div className="w-full h-full flex flex-col">
-        {selectedPath && files[selectedPath] && (
-          <div className="h-full w-full overflow-auto bg-background">
-            <SyntaxHighlighter
-              language={getLanguageFromPath(selectedPath)}
-              style={vscDarkPlus}
-              customStyle={{
-                margin: 0,
-                padding: "10px",
-                height: "100%",
-                background: "transparent",
-                fontSize: "0.875rem",
-                borderRadius: 0,
-              }}
-            >
-              {files[selectedPath]}
-            </SyntaxHighlighter>
+      
+      <div className="w-full h-full flex flex-col flex-1 min-w-0">
+        {selectedPath && files[selectedPath] ? (
+          <div className="h-full w-full flex flex-col">
+            {/* File header matching v0 design */}
+            <div className="flex w-full shrink-0 items-center pl-3 pr-2 text-[12px] font-medium text-gray-500 h-8 justify-between gap-2 border-b border-border bg-background">
+              <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
+                <div className="whitespace-nowrap font-medium text-gray-900 text-xs">app</div>
+                <div>
+                  <svg data-testid="geist-icon" height="12" strokeLinejoin="round" viewBox="0 0 16 16" width="12" style={{color: "currentcolor"}}>
+                    <path fillRule="evenodd" clipRule="evenodd" d="M6.74999 3.93933L7.28032 4.46966L10.1035 7.29288C10.4941 7.68341 10.4941 8.31657 10.1035 8.7071L7.28032 11.5303L6.74999 12.0607L5.68933 11L6.21966 10.4697L8.68933 7.99999L6.21966 5.53032L5.68933 4.99999L6.74999 3.93933Z" fill="currentColor"></path>
+                  </svg>
+                </div>
+                <div className="whitespace-nowrap font-medium text-gray-900 text-xs">
+                  {selectedPath.split('/').pop()}
+                </div>
+              </div>
+              <div className="flex items-center gap-1">
+                {/* Copy button */}
+                <button className="v0-button v0-button-ghost size-5 rounded-md px-1 text-gray-500" aria-label="Copy">
+                  <svg className="copy-icon overflow-visible" fill="currentColor" height="12" viewBox="0 0 16 16" width="12" xmlns="http://www.w3.org/2000/svg">
+                    <path className="left" clipRule="evenodd" d="M2.75 0.5C1.7835 0.5 1 1.2835 1 2.25V9.75C1 10.7165 1.7835 11.5 2.75 11.5H3.75H4.5V10H3.75H2.75C2.61193 10 2.5 9.88807 2.5 9.75V2.25C2.5 2.11193 2.61193 2 2.75 2H8.25C8.38807 2 8.5 2.11193 8.5 2.25V3H10V2.25C10 1.2835 9.2165 0.5 8.25 0.5H2.75Z" fill="currentColor" fillRule="evenodd"></path>
+                    <path className="right" clipRule="evenodd" d="M7.75 4.5C6.7835 4.5 6 5.2835 6 6.25V13.75C6 14.7165 6.7835 15.5 7.75 15.5H13.25C14.2165 15.5 15 14.7165 15 13.75V6.25C15 5.2835 14.2165 4.5 13.25 4.5H7.75ZM7.5 6.25C7.5 6.11193 7.61193 6 7.75 6H13.25C13.3881 6 13.5 6.11193 13.5 6.25V13.75C13.5 13.8881 13.3881 14 13.25 14H7.75C7.61193 14 7.5 13.8881 7.5 13.75V6.25Z" fill="currentColor" fillRule="evenodd"></path>
+                  </svg>
+                </button>
+                
+                {/* Download button */}
+                <button className="v0-button v0-button-ghost size-5 rounded-md px-1 text-gray-500" aria-label="Download">
+                  <svg className="download-icon overflow-visible" fill="none" height="12" viewBox="0 0 16 16" width="12" xmlns="http://www.w3.org/2000/svg">
+                    <g className="arrow-part">
+                      <path clipRule="evenodd" d="M8.75 1V1.75V8.68934L10.7197 6.71967L11.25 6.18934L12.3107 7.25L11.7803 7.78033L8.70711 10.8536C8.31658 11.2441 7.68342 11.2441 7.29289 10.8536L4.21967 7.78033L3.68934 7.25L4.75 6.18934L5.28033 6.71967L7.25 8.68934V1.75V1H8.75Z" fill="currentColor" fillRule="evenodd"></path>
+                    </g>
+                    <g className="rectangle-part">
+                      <path clipRule="evenodd" d="M13.5 9.25V13.5H2.5V9.25V8.5H1V9.25V14C1 14.5523 1.44771 15 2 15H14C14.5523 15 15 14.5523 15 14V9.25V8.5H13.5V9.25Z" fill="currentColor" fillRule="evenodd"></path>
+                    </g>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            
+            {/* Code content */}
+            <div className="h-full w-full overflow-auto bg-background custom-scrollbar">
+              <SyntaxHighlighter
+                language={getLanguageFromPath(selectedPath)}
+                style={{}} // Use empty style to rely on CSS classes
+                className="v0-syntax-theme"
+                customStyle={{
+                  margin: 0,
+                  padding: "16px",
+                  height: "100%",
+                  background: "#0a0a0a",
+                  fontSize: "13px",
+                  lineHeight: "18px",
+                  borderRadius: 0,
+                  fontFamily: "var(--font-geist-mono), ui-monospace, SFMono-Regular, Roboto Mono, Menlo, Monaco, Liberation Mono, DejaVu Sans Mono, Courier New, monospace"
+                }}
+                showLineNumbers={true}
+                lineNumberStyle={{
+                  color: "#4a5568",
+                  paddingRight: "16px",
+                  userSelect: "none",
+                  minWidth: "3em",
+                  textAlign: "right"
+                }}
+              >
+                {files[selectedPath]}
+              </SyntaxHighlighter>
+            </div>
+          </div>
+        ) : (
+          <div className="flex h-full items-center justify-center">
+            <div className="text-center text-xs text-gray-500">
+              Select a file to view its contents
+            </div>
           </div>
         )}
       </div>
@@ -2435,564 +494,4094 @@ function FileViewer() {
 
 export default FileViewer;
 '''
-
-### frontend\src\components\features\file-explorer\file-explorer.tsx:-
+# frontend\src\components\features\workspace\Workspace.tsx:-
 '''
-import React from "react";
-import { useSelector } from "react-redux";
+import React, { useState, useRef, useCallback, useEffect } from "react";
+import { Outlet, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { RUNTIME_INACTIVE_STATES } from "#/types/agent-state";
-import { ExplorerTree } from "#/components/features/file-explorer/explorer-tree";
-import toast from "#/utils/toast";
-import { RootState } from "#/store";
-import { I18nKey } from "#/i18n/declaration";
-import { useListFiles } from "#/hooks/query/use-list-files";
-import { cn } from "#/utils/utils";
-import { FileExplorerHeader } from "./file-explorer-header";
-import { useVSCodeUrl } from "#/hooks/query/use-vscode-url";
-import { BrandButton } from "../settings/brand-button";
-import VSCodeIcon from "#/assets/vscode-alt.svg?react";
 
-interface FileExplorerProps {
-  isOpen: boolean;
-  onToggle: () => void;
+import CodeIcon from "#/icons/code.svg?react";
+import { I18nKey } from "#/i18n/declaration";
+import { FilesProvider } from "#/context/files";
+import { TerminalStatusLabel } from "#/components/features/terminal/terminal-status-label";
+import { NavTab } from "#/components/layout/nav-tab";
+import { cn } from "#/utils/utils";
+
+interface WorkspaceProps {
+  Terminal: React.LazyExoticComponent<(props: { secrets: string[] }) => React.ReactElement>;
+  secrets: string[];
 }
 
-export function FileExplorer({ isOpen, onToggle }: FileExplorerProps) {
+export function Workspace({ Terminal, secrets }: WorkspaceProps) {
   const { t } = useTranslation();
+  const location = useLocation();
+  const [isTerminalOpen, setIsTerminalOpen] = useState(true);
+  const [terminalHeight, setTerminalHeight] = useState(200);
+  const [isResizing, setIsResizing] = useState(false);
+  const [startY, setStartY] = useState(0);
+  const [startHeight, setStartHeight] = useState(200);
+  const containerRef = useRef<HTMLDivElement>(null);
 
-  const { curAgentState } = useSelector((state: RootState) => state.agent);
+  // Check if we're on the workspace tab (not on 'served' route)
+  const isWorkspaceTab = !location.pathname.includes('served');
 
-  const { data: paths, refetch, error } = useListFiles();
-  const { data: vscodeUrl } = useVSCodeUrl({
-    enabled: !RUNTIME_INACTIVE_STATES.includes(curAgentState),
-  });
+  const startResizing = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsResizing(true);
+    setStartY(e.clientY);
+    setStartHeight(terminalHeight);
+  }, [terminalHeight]);
 
-  const handleOpenVSCode = () => {
-    if (vscodeUrl?.vscode_url) {
-      window.open(vscodeUrl.vscode_url, "_blank");
-    } else if (vscodeUrl?.error) {
-      toast.error(
-        `open-vscode-error-${new Date().getTime()}`,
-        t(I18nKey.EXPLORER$VSCODE_SWITCHING_ERROR_MESSAGE, {
-          error: vscodeUrl.error,
-        }),
-      );
+  const handleMouseMove = useCallback((e: MouseEvent) => {
+    if (!isResizing) return;
+    
+    const deltaY = startY - e.clientY; // Inverted because we want dragging up to increase height
+    const newHeight = startHeight + deltaY;
+    
+    if (newHeight >= 36 && newHeight <= 600) { // min 36px (header), max 600px
+      setTerminalHeight(newHeight);
+      if (newHeight > 36 && !isTerminalOpen) {
+        setIsTerminalOpen(true);
+      }
     }
-  };
+  }, [isResizing, startY, startHeight, isTerminalOpen]);
 
-  const refreshWorkspace = () => {
-    if (!RUNTIME_INACTIVE_STATES.includes(curAgentState)) {
-      refetch();
+  const handleMouseUp = useCallback(() => {
+    setIsResizing(false);
+  }, []);
+
+  useEffect(() => {
+    if (isResizing) {
+      document.addEventListener("mousemove", handleMouseMove);
+      document.addEventListener("mouseup", handleMouseUp);
+      document.body.style.cursor = 'row-resize';
+      document.body.style.userSelect = 'none';
     }
-  };
 
-  React.useEffect(() => {
-    refreshWorkspace();
-  }, [curAgentState]);
+    return () => {
+      document.removeEventListener("mousemove", handleMouseMove);
+      document.removeEventListener("mouseup", handleMouseUp);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+  }, [isResizing, handleMouseMove, handleMouseUp]);
+  
+  const labels = [
+    {
+      label: t(I18nKey.WORKSPACE$TITLE),
+      to: "",
+      icon: <CodeIcon width={16} height={16} />,
+    },
+    {
+      label: "Preview",
+      to: "served",
+      icon: (
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path fillRule="evenodd" clipRule="evenodd" d="M2 3C1.44772 3 1 3.44772 1 4V12C1 12.5523 1.44772 13 2 13H14C14.5523 13 15 12.5523 15 12V4C15 3.44772 14.5523 3 14 3H2ZM2.5 4.5H13.5V11.5H2.5V4.5Z" fill="currentColor"/>
+          <path d="M4 6H12V10H4V6Z" fill="currentColor"/>
+        </svg>
+      ),
+    },
+  ];
 
   return (
-    <div data-testid="file-explorer" className="relative h-full">
-      <div
-        className={cn(
-          "bg-base-secondary h-full border-r-1 border-r-neutral-600 flex flex-col",
-          !isOpen ? "w-12" : "w-60",
-        )}
-      >
-        <div className="flex flex-col relative h-full px-3 py-2 overflow-hidden">
-          <FileExplorerHeader
-            isOpen={isOpen}
-            onToggle={onToggle}
-            onRefreshWorkspace={refreshWorkspace}
-          />
-          {!error && (
-            <div className="overflow-auto flex-grow min-h-0">
-              <div style={{ display: !isOpen ? "none" : "block" }}>
-                <ExplorerTree files={paths || []} />
+    <div 
+      ref={containerRef} 
+      className="material-medium sticky top-0 h-full min-w-[420px] text-sm z-10 bg-background border border-border rounded-lg shadow-[0_2px_2px_0_rgba(0,0,0,0.04),0_8px_8px_-8px_rgba(0,0,0,0.04)] flex flex-col overflow-hidden"
+    >
+      {/* Header with tabs - redesigned tab boxes */}
+      <div className="flex h-9 w-full shrink-0 items-center justify-between gap-2 px-3 bg-background border-b border-border">
+        <div className="flex items-center gap-2">
+          {/* Tab container with proper tab styling */}
+          <div className="segmented-container">
+            {labels.map(({ label: l, to, icon }) => (
+              <NavTab 
+                key={to} 
+                to={to} 
+                label={l} 
+                icon={icon}
+              />
+            ))}
+          </div>
+        </div>
+        
+        {/* Header actions */}
+        {/* <div className="flex w-fit items-center justify-end gap-1">
+          <div className="flex items-center gap-1.5">
+            <button className="v0-button v0-button-ghost size-7 rounded-md px-0 text-gray-500">
+              <svg data-testid="geist-icon" height="16" strokeLinejoin="round" viewBox="0 0 16 16" width="16" style={{color: "currentcolor"}}>
+                <path fillRule="evenodd" clipRule="evenodd" d="M8.75 1V1.75V8.68934L10.7197 6.71967L11.25 6.18934L12.3107 7.25L11.7803 7.78033L8.70711 10.8536C8.31658 11.2441 7.68342 11.2441 7.29289 10.8536L4.21967 7.78033L3.68934 7.25L4.75 6.18934L5.28033 6.71967L7.25 8.68934V1.75V1H8.75ZM13.5 9.25V13.5H2.5V9.25V8.5H1V9.25V14C1 14.5523 1.44771 15 2 15H14C14.5523 15 15 14.5523 15 14V9.25V8.5H13.5V9.25Z" fill="currentColor"></path>
+              </svg>
+            </button>
+          </div>
+        </div> */}
+      </div>
+
+      {/* Main content area */}
+      <div className="h-full min-h-0 w-full min-w-0 flex flex-col flex-1">
+        <div className={cn(
+          "relative min-h-0 w-full grow",
+          isWorkspaceTab ? "flex-1" : "flex-1" // Take full height when terminal is hidden
+        )}>
+          <div className="relative size-full min-h-0 flex-1 border-t border-border overflow-hidden">
+            <FilesProvider>
+              <Outlet />
+            </FilesProvider>
+          </div>
+        </div>
+        
+        {/* Terminal/Console section - only show in workspace tab */}
+        {isWorkspaceTab && (
+          <div 
+            className="relative z-20 border-t border-border"
+            style={{ 
+              height: isTerminalOpen ? `${Math.max(terminalHeight, 36)}px` : '36px',
+              opacity: 1,
+              willChange: 'opacity',
+              transform: 'none',
+              transformOrigin: '50% 50% 0px'
+            }}
+          >
+            {/* Resizer - clean single line design (horizontal) */}
+            <div
+              className={cn(
+                "group absolute z-10 inset-x-0 h-4 cursor-row-resize -top-2 flex items-center justify-center bg-transparent hover:bg-blue-500/10 transition-colors",
+                isResizing && "bg-blue-500/20"
+              )}
+              onMouseDown={startResizing}
+            >
+              <div className={cn(
+                "w-8 h-0.5 bg-border group-hover:bg-blue-500 transition-colors rounded-full",
+                isResizing && "bg-blue-500"
+              )} />
+            </div>
+
+            <div className="absolute inset-0">
+              <div className="bg-muted relative flex size-full flex-col">
+                {/* Console header */}
+                <div 
+                  className="flex h-9 w-full shrink-0 cursor-pointer items-center justify-between hover:text-gray-900 border-b border-border"
+                  onClick={() => setIsTerminalOpen(!isTerminalOpen)}
+                >
+                  <div className="flex items-center gap-1.5 px-3 text-sm text-gray-500 transition-all group-hover:text-gray-900">
+                    <svg data-testid="geist-icon" height="16" strokeLinejoin="round" viewBox="0 0 16 16" width="16" style={{color: "currentcolor"}}>
+                      <path fillRule="evenodd" clipRule="evenodd" d="M1.5 2.5H14.5V12.5C14.5 13.0523 14.0523 13.5 13.5 13.5H2.5C1.94772 13.5 1.5 13.0523 1.5 12.5V2.5ZM0 1H1.5H14.5H16V2.5V12.5C16 13.8807 14.8807 15 13.5 15H2.5C1.11929 15 0 13.8807 0 12.5V2.5V1ZM4 11.1339L4.44194 10.6919L6.51516 8.61872C6.85687 8.27701 6.85687 7.72299 6.51517 7.38128L4.44194 5.30806L4 4.86612L3.11612 5.75L3.55806 6.19194L5.36612 8L3.55806 9.80806L3.11612 10.25L4 11.1339ZM8 9.75494H8.6225H11.75H12.3725V10.9999H11.75H8.6225H8V9.75494Z" fill="currentColor"></path>
+                    </svg>
+                    <TerminalStatusLabel />
+                  </div>
+                  <div className="flex gap-0.5 pr-2">
+                    <button className="v0-button v0-button-ghost h-6 px-2 text-xs rounded-lg text-gray-500">
+                      {isTerminalOpen ? (
+                        <svg data-testid="geist-icon" height="16" strokeLinejoin="round" viewBox="0 0 16 16" width="16" style={{color: "currentcolor"}}>
+                          <path fillRule="evenodd" clipRule="evenodd" d="M8.7071 3.14644C8.31657 2.75591 7.68341 2.75592 7.29288 3.14644L3.46966 6.96966L2.93933 7.49999L3.99999 8.56065L4.53032 8.03032L7.99999 4.56065L11.4697 8.03032L12 8.56065L13.0607 7.49999L12.5303 6.96966L8.7071 3.14644Z" fill="currentColor"></path>
+                        </svg>
+                      ) : (
+                        <svg data-testid="geist-icon" height="16" strokeLinejoin="round" viewBox="0 0 16 16" width="16" style={{color: "currentcolor"}}>
+                          <path fillRule="evenodd" clipRule="evenodd" d="M8.7071 12.8536C8.31657 13.2441 7.68341 13.2441 7.29288 12.8536L3.46966 9.03033L2.93933 8.5L3.99999 7.43934L4.53032 7.96967L7.99999 11.4393L11.4697 7.96967L12 7.43934L13.0607 8.5L12.5303 9.03033L8.7071 12.8536Z" fill="currentColor"></path>
+                        </svg>
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Terminal content */}
+                <div className="flex size-full flex-col items-stretch overflow-hidden bg-transparent">
+                  <div className="relative size-full" style={{contain: 'strict'}}>
+                    <div className="h-full w-full overflow-y-auto custom-scrollbar" style={{overflowAnchor: 'none'}}>
+                      <div className="mx-auto w-full">
+                        {isTerminalOpen ? (
+                          <div className="flex-grow min-h-0 p-2">
+                            <React.Suspense fallback={<div className="h-full bg-background" />}>
+                              <Terminal secrets={secrets} />
+                            </React.Suspense>
+                          </div>
+                        ) : (
+                          <div className="flex h-full items-center justify-center p-4">
+                            <div className="text-center text-sm text-gray-500">Terminal collapsed</div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
-          )}
-          {error && (
-            <div className="flex flex-col items-center justify-center h-full">
-              <p className="text-neutral-300 text-sm">{error.message}</p>
-            </div>
-          )}
-          {isOpen && (
-            <BrandButton
-              testId="open-vscode-button"
-              type="button"
-              variant="secondary"
-              className="w-full text-content border-content"
-              isDisabled={RUNTIME_INACTIVE_STATES.includes(curAgentState)}
-              onClick={handleOpenVSCode}
-              startContent={<VSCodeIcon width={20} height={20} />}
-            >
-              {t(I18nKey.VSCODE$OPEN)}
-            </BrandButton>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );
 }
-
 '''
-
-### frontend\src\components\features\file-explorer\explorer-tree.tsx:-
+# frontend\src\routes\app.tsx:-
 '''
-import { useTranslation } from "react-i18next";
-import TreeNode from "./tree-node";
-import { I18nKey } from "#/i18n/declaration";
+import React from "react";
+import { FaArrowRotateRight } from "react-icons/fa6";
+import { FaExternalLinkAlt, FaHome } from "react-icons/fa";
+import { useActiveHost } from "#/hooks/query/use-active-host";
+import { PathForm } from "#/components/features/served-host/path-form";
 
-interface ExplorerTreeProps {
-  files: string[] | null;
-  defaultOpen?: boolean;
-}
+function ServedApp() {
+  const { activeHost } = useActiveHost();
+  const [refreshKey, setRefreshKey] = React.useState(0);
+  const [currentActiveHost, setCurrentActiveHost] = React.useState<
+    string | null
+  >(null);
+  const [path, setPath] = React.useState<string>("hello");
 
-export function ExplorerTree({
-  files,
-  defaultOpen = false,
-}: ExplorerTreeProps) {
-  const { t } = useTranslation();
-  if (!files?.length) {
-    const message = !files
-      ? I18nKey.EXPLORER$LOADING_WORKSPACE_MESSAGE
-      : I18nKey.EXPLORER$EMPTY_WORKSPACE_MESSAGE;
-    return <div className="text-sm text-gray-400 pt-4">{t(message)}</div>;
+  const formRef = React.useRef<HTMLFormElement>(null);
+
+  const handleOnBlur = () => {
+    if (formRef.current) {
+      const formData = new FormData(formRef.current);
+      const urlInputValue = formData.get("url")?.toString();
+
+      if (urlInputValue) {
+        const url = new URL(urlInputValue);
+
+        setCurrentActiveHost(url.origin);
+        setPath(url.pathname);
+      }
+    }
+  };
+
+  const resetUrl = () => {
+    setCurrentActiveHost(activeHost);
+    setPath("");
+
+    if (formRef.current) {
+      formRef.current.reset();
+    }
+  };
+
+  React.useEffect(() => {
+    resetUrl();
+  }, [activeHost]);
+
+  const fullUrl = `${currentActiveHost}/${path}`;
+
+  if (!currentActiveHost) {
+    return (
+      <div className="flex items-center justify-center w-full h-full p-10">
+        <span className="text-muted-foreground font-bold">
+          If you tell OpenHands to start a web server, the app will appear here.
+        </span>
+      </div>
+    );
   }
-  return (
-    <div className="w-full h-full pt-[4px]">
-      {files.map((file) => (
-        <TreeNode key={file} path={file} defaultOpen={defaultOpen} />
-      ))}
-    </div>
-  );
-}
-
-'''
-
-### frontend\src\components\features\file-explorer\file-explorer-actions.tsx:-
-'''
-import { RefreshIconButton } from "#/components/shared/buttons/refresh-icon-button";
-import { ToggleWorkspaceIconButton } from "#/components/shared/buttons/toggle-workspace-icon-button";
-import { cn } from "#/utils/utils";
-
-interface ExplorerActionsProps {
-  onRefresh: () => void;
-  toggleHidden: () => void;
-  isHidden: boolean;
-}
-
-export function ExplorerActions({
-  toggleHidden,
-  onRefresh,
-  isHidden,
-}: ExplorerActionsProps) {
-  return (
-    <div
-      className={cn(
-        "flex h-[24px] items-center gap-1",
-        isHidden ? "right-3" : "right-2",
-      )}
-    >
-      {!isHidden && <RefreshIconButton onClick={onRefresh} />}
-
-      <ToggleWorkspaceIconButton isHidden={isHidden} onClick={toggleHidden} />
-    </div>
-  );
-}
-
-'''
-
-### frontend\src\components\features\file-explorer\file-explorer-header.tsx:-
-'''
-import { useTranslation } from "react-i18next";
-import { I18nKey } from "#/i18n/declaration";
-import { cn } from "#/utils/utils";
-import { ExplorerActions } from "./file-explorer-actions";
-
-interface FileExplorerHeaderProps {
-  isOpen: boolean;
-  onToggle: () => void;
-  onRefreshWorkspace: () => void;
-}
-
-export function FileExplorerHeader({
-  isOpen,
-  onToggle,
-  onRefreshWorkspace,
-}: FileExplorerHeaderProps) {
-  const { t } = useTranslation();
 
   return (
-    <div
-      className={cn(
-        "sticky top-0 bg-base-secondary",
-        "flex items-center",
-        !isOpen ? "justify-center" : "justify-between",
-      )}
-    >
-      {isOpen && (
-        <div className="text-neutral-300 font-bold text-sm">
-          {t(I18nKey.EXPLORER$LABEL_WORKSPACE)}
+    <div className="h-full w-full bg-background text-foreground">
+      <div className="w-full p-2 flex items-center gap-2 border-b border-border">
+        <button
+          type="button"
+          onClick={() => window.open(fullUrl, "_blank")}
+          className="p-1.5 rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+        >
+          <FaExternalLinkAlt className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setRefreshKey((prev) => prev + 1)}
+          className="p-1.5 rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+        >
+          <FaArrowRotateRight className="w-4 h-4" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => resetUrl()}
+          className="p-1.5 rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+        >
+          <FaHome className="w-4 h-4" />
+        </button>
+        <div className="w-full flex">
+          <PathForm
+            ref={formRef}
+            onBlur={handleOnBlur}
+            defaultValue={fullUrl}
+          />
         </div>
-      )}
-      <ExplorerActions
-        isHidden={!isOpen}
-        toggleHidden={onToggle}
-        onRefresh={onRefreshWorkspace}
+      </div>
+      <iframe
+        key={refreshKey}
+        title="Served App"
+        src={fullUrl}
+        className="w-full h-[calc(100%-41px)]"
       />
     </div>
   );
 }
 
+export default ServedApp;
 '''
-
-### frontend\src\components\features\file-explorer\file-icon.tsx:-
+# frontend\src\context\ws-client-provider.tsx:-
 '''
-import { FaFile } from "react-icons/fa";
-import { getExtension } from "#/utils/utils";
-import { EXTENSION_ICON_MAP } from "../../extension-icon-map.constant";
-
-interface FileIconProps {
-  filename: string;
-}
-
-export function FileIcon({ filename }: FileIconProps) {
-  const extension = getExtension(filename);
-  return EXTENSION_ICON_MAP[extension] || <FaFile />;
-}
-
-'''
-
-### frontend\src\components\features\file-explorer\filename.tsx:-
-'''
-import { FolderIcon } from "./folder-icon";
-import { FileIcon } from "./file-icon";
-
-interface FilenameProps {
-  name: string;
-  type: "folder" | "file";
-  isOpen: boolean;
-}
-
-export function Filename({ name, type, isOpen }: FilenameProps) {
-  return (
-    <div className="cursor-pointer text-nowrap rounded-[5px] p-1 nowrap flex items-center gap-2 aria-selected:bg-neutral-600 aria-selected:text-white hover:text-white">
-      <div className="flex-shrink-0">
-        {type === "folder" && <FolderIcon isOpen={isOpen} />}
-        {type === "file" && <FileIcon filename={name} />}
-      </div>
-      <div className="flex-grow">{name}</div>
-    </div>
-  );
-}
-
-'''
-### frontend\src\components\features\file-explorer\folder-icon.tsx:-
-'''
-import { FaFolder, FaFolderOpen } from "react-icons/fa";
-
-interface FolderIconProps {
-  isOpen: boolean;
-}
-
-export function FolderIcon({ isOpen }: FolderIconProps) {
-  return isOpen ? (
-    <FaFolderOpen color="D9D3D0" className="icon" />
-  ) : (
-    <FaFolder color="D9D3D0" className="icon" />
-  );
-}
-
-'''
-### frontend\src\components\features\file-explorer\tree-node.tsx:-
-'''
+/* eslint-disable @typescript-eslint/no-explicit-any */
+/* eslint-disable prefer-template */
+/* eslint-disable object-shorthand */
+/* eslint-disable consistent-return */
+/* eslint-disable no-console */
+// Path: frontend/src/context/ws-client-provider.tsx
 import React from "react";
-import { useSelector } from "react-redux";
+import { io, Socket } from "socket.io-client";
+import EventLogger from "#/utils/event-logger";
+import { handleAssistantMessage } from "#/services/actions";
+import { showChatError } from "#/utils/error-handler";
+import { useRate } from "#/hooks/use-rate";
+import { OpenHandsParsedEvent } from "#/types/core";
+import {
+  AssistantMessageAction,
+  UserMessageAction,
+} from "#/types/core/actions";
 
-import { useFiles } from "#/context/files";
-import { cn } from "#/utils/utils";
-import { useListFiles } from "#/hooks/query/use-list-files";
-import { useListFile } from "#/hooks/query/use-list-file";
-import { Filename } from "./filename";
-import { RootState } from "#/store";
+// Type guards for event handling
+const isOpenHandsEvent = (event: unknown): event is OpenHandsParsedEvent =>
+  typeof event === "object" &&
+  event !== null &&
+  "id" in event &&
+  "source" in event &&
+  "message" in event &&
+  "timestamp" in event;
 
-interface TreeNodeProps {
-  path: string;
-  defaultOpen?: boolean;
+const isUserMessage = (
+  event: OpenHandsParsedEvent,
+): event is UserMessageAction =>
+  "source" in event &&
+  "type" in event &&
+  event.source === "user" &&
+  event.type === "message";
+
+const isAssistantMessage = (
+  event: OpenHandsParsedEvent,
+): event is AssistantMessageAction =>
+  "source" in event &&
+  "type" in event &&
+  event.source === "agent" &&
+  event.type === "message";
+
+const isMessageAction = (
+  event: OpenHandsParsedEvent,
+): event is UserMessageAction | AssistantMessageAction =>
+  isUserMessage(event) || isAssistantMessage(event);
+
+export enum WsClientProviderStatus {
+  CONNECTING,
+  CONNECTED,
+  DISCONNECTED,
 }
 
-function TreeNode({ path, defaultOpen = false }: TreeNodeProps) {
-  const { setFileContent, setSelectedPath, files, selectedPath } = useFiles();
-  const [isOpen, setIsOpen] = React.useState(defaultOpen);
-  const { curAgentState } = useSelector((state: RootState) => state.agent);
+interface UseWsClient {
+  status: WsClientProviderStatus;
+  isLoadingMessages: boolean;
+  events: Record<string, unknown>[];
+  send: (event: Record<string, unknown>) => void;
+}
 
-  const isDirectory = path.endsWith("/");
+const WsClientContext = React.createContext<UseWsClient>({
+  status: WsClientProviderStatus.DISCONNECTED,
+  isLoadingMessages: true,
+  events: [],
+  send: () => {
+    throw new Error("not connected");
+  },
+});
 
-  const { data: paths } = useListFiles({
-    path,
-    enabled: isDirectory && isOpen,
-  });
+interface ErrorArg {
+  message?: string;
+  data?: ErrorArgData | unknown;
+}
 
-  const { data: fileContent, refetch } = useListFile({ path });
+interface ErrorArgData {
+  msg_id: string;
+}
 
+export function updateStatusWhenErrorMessagePresent(data: ErrorArg | unknown) {
+  const isObject = (val: unknown): val is object =>
+    !!val && typeof val === "object";
+  const isString = (val: unknown): val is string => typeof val === "string";
+  if (isObject(data) && "message" in data && isString(data.message)) {
+    if (data.message === "websocket error" || data.message === "timeout") {
+      return;
+    }
+    let msgId: string | undefined;
+    let metadata: Record<string, unknown> = {};
+
+    if ("data" in data && isObject(data.data)) {
+      if ("msg_id" in data.data && isString(data.data.msg_id)) {
+        msgId = data.data.msg_id;
+      }
+      metadata = data.data as Record<string, unknown>;
+    }
+
+    showChatError({
+      message: data.message,
+      source: "websocket",
+      metadata,
+      msgId,
+    });
+  }
+}
+
+interface WsClientProviderProps {
+  conversationId: string;
+  userId?: string; // Add userId prop
+}
+
+export function WsClientProvider({
+  conversationId,
+  userId,
+  children,
+}: React.PropsWithChildren<WsClientProviderProps>) {
+  const sioRef = React.useRef<Socket | null>(null);
+  const [status, setStatus] = React.useState(
+    WsClientProviderStatus.DISCONNECTED,
+  );
+  const [events, setEvents] = React.useState<Record<string, unknown>[]>([]);
+  const lastEventRef = React.useRef<Record<string, unknown> | null>(null);
+  const messageRateHandler = useRate({ threshold: 250 });
+
+  function send(event: Record<string, unknown>) {
+    if (!sioRef.current) {
+      EventLogger.error("WebSocket is not connected.");
+      return;
+    }
+    sioRef.current.emit("oh_user_action", event);
+  }
+
+  function handleConnect() {
+    console.info("WebSocket connected successfully.");
+    setStatus(WsClientProviderStatus.CONNECTED);
+  }
+
+  function handleMessage(event: Record<string, unknown>) {
+    if (isOpenHandsEvent(event) && isMessageAction(event)) {
+      messageRateHandler.record(new Date().getTime());
+    }
+    setEvents((prevEvents) => [...prevEvents, event]);
+    if (
+      typeof event.id === "number" ||
+      (typeof event.id === "string" && !Number.isNaN(parseInt(event.id, 10)))
+    ) {
+      lastEventRef.current = event;
+    }
+
+    handleAssistantMessage(event);
+  }
+
+  function handleDisconnect(reason: string) {
+    console.warn(`WebSocket disconnected. Reason: ${reason}`);
+    setStatus(WsClientProviderStatus.DISCONNECTED);
+    const sio = sioRef.current;
+    if (!sio) {
+      return;
+    }
+    if (lastEventRef.current?.id) {
+      sio.io.opts.query = sio.io.opts.query || {};
+      sio.io.opts.query.latest_event_id = lastEventRef.current.id;
+    }
+  }
+
+  function handleError(error: unknown) {
+    console.error("WebSocket connection error:", error);
+    console.error(
+      "WS: Connection URL:",
+      window.location.protocol + "//" + window.location.host,
+    );
+    console.error("WS: Origin:", window.location.origin);
+    setStatus(WsClientProviderStatus.DISCONNECTED);
+    updateStatusWhenErrorMessagePresent(error);
+  }
+
+  // Reset last event when conversation changes
   React.useEffect(() => {
-    if (fileContent) {
-      if (fileContent !== files[path]) {
-        setFileContent(path, fileContent);
+    lastEventRef.current = null;
+  }, [conversationId]);
+
+  // WebSocket connection effect
+  React.useEffect(() => {
+    if (!conversationId) {
+      console.warn("WS: No conversation ID provided, cannot connect.");
+      return;
+    }
+
+    // Check if userId is available - if not, log a warning
+    if (!userId) {
+      console.warn("WS: No user ID provided, connection may fail.");
+    } else {
+      console.info(
+        `WS: Setting up WebSocket connection for user ${userId} and conversation ${conversationId}`,
+      );
+    }
+
+    setStatus(WsClientProviderStatus.CONNECTING);
+
+    const lastEvent = lastEventRef.current;
+    const query: Record<string, any> = {
+      latest_event_id: lastEvent?.id ?? -1,
+      conversation_id: conversationId,
+    };
+
+    // Add user_id to query parameters if available
+    if (userId) {
+      query.user_id = userId;
+    }
+
+    const baseUrl = window.location.protocol + "//" + window.location.host;
+    console.info(`WS: Connecting to ${baseUrl} with query:`, query);
+
+    // Disconnect previous socket if exists
+    if (sioRef.current) {
+      console.info("WS: Disconnecting previous socket instance.");
+      sioRef.current.disconnect();
+    }
+
+    // Create new Socket.IO instance
+    const newSio = io(baseUrl, {
+      transports: ["websocket"],
+      path: "/socket.io",
+      query: query,
+      reconnection: true,
+      reconnectionAttempts: 5,
+      reconnectionDelay: 1000,
+      timeout: 20000,
+    });
+
+    // Attach event listeners
+    newSio.on("connect", handleConnect);
+    newSio.on("oh_event", handleMessage);
+    newSio.on("connect_error", handleError);
+    newSio.on("disconnect", handleDisconnect);
+
+    sioRef.current = newSio;
+
+    return () => {
+      // Clean up on unmount or when dependencies change
+      if (newSio) {
+        newSio.off("connect", handleConnect);
+        newSio.off("oh_event", handleMessage);
+        newSio.off("connect_error", handleError);
+        newSio.off("disconnect", handleDisconnect);
+
+        newSio.disconnect();
+      }
+      sioRef.current = null;
+    };
+  }, [conversationId, userId]); // Add userId to dependency array
+
+  const value = React.useMemo<UseWsClient>(
+    () => ({
+      status,
+      isLoadingMessages: messageRateHandler.isUnderThreshold,
+      events,
+      send,
+    }),
+    [status, messageRateHandler.isUnderThreshold, events],
+  );
+
+  return (
+    <WsClientContext.Provider value={value}>
+      {children}
+    </WsClientContext.Provider>
+  );
+}
+
+export function useWsClient() {
+  const context = React.useContext(WsClientContext);
+  return context;
+}
+
+'''
+# frontend\src\services\actions.ts:-
+'''
+// frontend/src/services/actions.ts:
+import {
+  addAssistantMessage,
+  addAssistantAction,
+  addUserMessage,
+  addErrorMessage,
+  addPlanMessage,
+  updatePlanStatus,
+} from "#/state/chat-slice";
+import { trackError } from "#/utils/error-handler";
+import { appendSecurityAnalyzerInput } from "#/state/security-analyzer-slice";
+import { setCode, setActiveFilepath } from "#/state/code-slice";
+import { appendJupyterInput } from "#/state/jupyter-slice";
+import { setCurStatusMessage } from "#/state/status-slice";
+import { setMetrics } from "#/state/metrics-slice";
+import store from "#/store";
+import ActionType from "#/types/action-type";
+import {
+  ActionMessage,
+  ObservationMessage,
+  StatusMessage,
+} from "#/types/message";
+import { handleObservationMessage } from "./observations";
+import { appendInput } from "#/state/command-slice";
+
+// Define a type for Plan Status, consistent with chat-slice and PlanMessage component
+type PlanStatusType = 'pending' | 'confirmed' | 'rejected' | 'feedback';
+
+const messageActions = {
+  [ActionType.BROWSE]: (message: ActionMessage) => {
+    if (!message.args.thought && message.message) {
+      store.dispatch(addAssistantMessage(message.message));
+    }
+  },
+  [ActionType.BROWSE_INTERACTIVE]: (message: ActionMessage) => {
+    if (!message.args.thought && message.message) {
+      store.dispatch(addAssistantMessage(message.message));
+    }
+  },
+  [ActionType.WRITE]: (message: ActionMessage) => {
+    const { path, content } = message.args;
+    store.dispatch(setActiveFilepath(path));
+    store.dispatch(setCode(content));
+  },
+  [ActionType.MESSAGE]: (message: ActionMessage) => {
+    if (message.source === "user") {
+      store.dispatch(
+        addUserMessage({
+          content: message.args.content,
+          imageUrls:
+            typeof message.args.image_urls === "string"
+              ? [message.args.image_urls]
+              : message.args.image_urls,
+          timestamp: message.timestamp,
+          pending: false,
+        }),
+      );
+    } else {
+      store.dispatch(addAssistantMessage(message.args.content));
+    }
+  },
+  [ActionType.RUN_IPYTHON]: (message: ActionMessage) => {
+    if (message.args.confirmation_state !== "rejected") {
+      store.dispatch(appendJupyterInput(message.args.code));
+    }
+  },
+  [ActionType.FINISH]: (message: ActionMessage) => {
+    store.dispatch(addAssistantMessage(message.args.final_thought));
+    let successPrediction = "";
+    if (message.args.task_completed === "partial") {
+      successPrediction =
+        "I believe that the task was **completed partially**.";
+    } else if (message.args.task_completed === "false") {
+      successPrediction = "I believe that the task was **not completed**.";
+    } else if (message.args.task_completed === "true") {
+      successPrediction =
+        "I believe that the task was **completed successfully**.";
+    }
+    if (successPrediction) {
+      if (message.args.final_thought) {
+        store.dispatch(addAssistantMessage(`\n${successPrediction}`));
+      } else {
+        store.dispatch(addAssistantMessage(successPrediction));
       }
     }
-  }, [fileContent, path]);
-
-  React.useEffect(() => {
-    if (selectedPath === path && !isDirectory) {
-      refetch();
+  },
+  [ActionType.PLAN]: (message: ActionMessage) => {
+    if (message.args?.phases && Array.isArray(message.args.phases)) {
+      store.dispatch(addPlanMessage({
+        phases: message.args.phases,
+        timestamp: message.timestamp,
+        eventID: message.id,
+        planStatus: message.args.planStatus as PlanStatusType | undefined,
+        planFeedback: message.args.planFeedback as string | undefined,
+      }));
+    } else {
+      console.warn('Plan data not in expected format, creating fallback for PLAN action message:', message);
+      let phases = [];
+      if (typeof message.args === 'string') {
+        try {
+          const parsed = JSON.parse(message.args);
+          phases = parsed.phases || [];
+        } catch (e) {
+          console.error('Failed to parse args as JSON:', e);
+        }
+      }
+      if (phases.length === 0) {
+        phases = [{
+          phase_title: "Plan Received",
+          phase_details: message.message || message.args?.content || "Plan details not available"
+        }];
+      }
+      store.dispatch(addPlanMessage({
+        phases: phases,
+        timestamp: message.timestamp,
+        eventID: message.id,
+        planStatus: message.args?.planStatus as PlanStatusType | undefined,
+        planFeedback: message.args?.planFeedback as string | undefined,
+      }));
     }
-  }, [curAgentState, selectedPath, path, isDirectory]);
+  },
+  // ADDED: Handler for PlanResponseAction
+  [ActionType.PLAN_RESPONSE]: (message: ActionMessage) => {
+    const { message_id, response_type, feedback } = message.args;
 
-  const fileParts = path.split("/");
-  const filename =
-    fileParts[fileParts.length - 1] || fileParts[fileParts.length - 2];
+    // Validate and cast response_type to PlanStatusType
+    // The PlanResponseAction from backend uses 'confirmed' or 'rejected'.
+    // The updatePlanStatus action in frontend's chat-slice maps these (and 'feedback' state) correctly.
+    let status: PlanStatusType;
+    if (response_type === 'confirmed') {
+      status = 'confirmed';
+    } else if (response_type === 'rejected') {
+      status = 'rejected';
+      // Note: 'feedback' status is a UI state handled by PlanMessage component locally,
+      // or set by updatePlanStatus if the backend sends it directly (which it does via the plan_response WebSocket message type, not this action type).
+      // For a replayed PlanResponseAction, the status will become 'rejected' if feedback was submitted.
+    } else {
+      console.warn(`Received PlanResponseAction with unexpected response_type: ${response_type}`);
+      return; // Or handle as an error
+    }
 
-  const handleClick = async () => {
-    if (isDirectory) setIsOpen((prev) => !prev);
-    else {
-      setSelectedPath(path);
-      await refetch();
+    if (typeof message_id === 'string') {
+      store.dispatch(updatePlanStatus({
+        messageId: message_id,
+        status: status,
+        feedback: typeof feedback === 'string' ? feedback : undefined,
+      }));
+    } else {
+      console.warn('PlanResponseAction received without a valid message_id in args.');
+    }
+  },
+};
+
+export function handleActionMessage(message: ActionMessage) {
+  if (message.args?.hidden) {
+    return;
+  }
+
+  if (
+    message.llm_metrics ||
+    message.tool_call_metadata?.model_response?.usage
+  ) {
+    const metrics = {
+      cost: message.llm_metrics?.accumulated_cost ?? null,
+      usage: message.tool_call_metadata?.model_response?.usage ?? null,
+    };
+    store.dispatch(setMetrics(metrics));
+  }
+
+  if (message.action === ActionType.RUN) {
+    store.dispatch(appendInput(message.args.command));
+  }
+
+  if ("args" in message && "security_risk" in message.args) {
+    store.dispatch(appendSecurityAnalyzerInput(message));
+  }
+
+  if (message.source === "agent") {
+    if (message.args && message.args.thought) {
+      store.dispatch(addAssistantMessage(message.args.thought));
+    }
+    // @ts-expect-error TODO: fix type conversion if needed for addAssistantAction
+    store.dispatch(addAssistantAction(message));
+  }
+
+  if (message.action in messageActions) {
+    const actionFn =
+      messageActions[message.action as keyof typeof messageActions];
+    actionFn(message);
+  }
+}
+
+export function handleStatusMessage(message: StatusMessage) {
+  if (message.type === "info") {
+    store.dispatch(
+      setCurStatusMessage({
+        ...message,
+      }),
+    );
+  } else if (message.type === "error") {
+    trackError({
+      message: message.message,
+      source: "chat",
+      metadata: { msgId: message.id },
+    });
+    store.dispatch(
+      addErrorMessage({
+        ...message,
+      }),
+    );
+  }
+}
+
+export function handleAssistantMessage(message: Record<string, unknown>) {
+  if (typeof message !== 'object' || message === null) {
+    const errorMsg = "Invalid message format received";
+    trackError({ message: errorMsg, source: "chat", metadata: { raw_message: message } });
+    store.dispatch(addErrorMessage({ message: errorMsg }));
+    return;
+  }
+
+  if ('action' in message && typeof message.action === 'string') { // Check if action is a string
+    handleActionMessage(message as unknown as ActionMessage);
+  } else if ('observation' in message && message.observation) {
+    handleObservationMessage(message as unknown as ObservationMessage);
+  } else if ('status_update' in message && message.status_update) {
+    handleStatusMessage(message as unknown as StatusMessage);
+  } else if ('plan_response' in message && message.plan_response) { // This handles direct backend updates on plan status
+    const planResponse = message as any;
+    store.dispatch(updatePlanStatus({
+      messageId: planResponse.messageId,
+      status: planResponse.status as PlanStatusType, // Cast status
+      feedback: planResponse.feedback,
+    }));
+  } else {
+    const errorMsg = "Unknown message type received";
+    trackError({
+      message: errorMsg,
+      source: "chat",
+      metadata: { raw_message: message },
+    });
+    store.dispatch(
+      addErrorMessage({
+        message: errorMsg,
+      }),
+    );
+  }
+}
+'''
+# frontend\src\services\agent-state-service.ts:-
+'''
+import ActionType from "#/types/action-type";
+import { AgentState } from "#/types/agent-state";
+
+export const generateAgentStateChangeEvent = (state: AgentState) => ({
+  action: ActionType.CHANGE_AGENT_STATE,
+  args: { agent_state: state },
+});
+
+'''
+
+#### Backend files ####
+# openhands\server\app.py:-
+'''
+# /* FILE STATUS: COMPLETE
+#  * Path: openhands/server/app.py
+#  * Action: REPLACE
+#  * Changes: [Added billing router import and include]
+#  */
+
+import warnings
+from contextlib import asynccontextmanager
+
+from openhands.server import shared
+
+with warnings.catch_warnings():
+    warnings.simplefilter('ignore')
+
+from fastapi import FastAPI
+
+import openhands.agenthub  # noqa F401 (registers agents)
+from openhands import __version__
+
+# Import individual routers
+from openhands.server.routes.conversation import app as conversation_api_router
+from openhands.server.routes.feedback import app as feedback_api_router
+from openhands.server.routes.files import app as files_api_router
+from openhands.server.routes.github import app as github_api_router
+from openhands.server.routes.manage_conversations import app as manage_conversation_api_router
+from openhands.server.routes.public import app as public_api_router
+from openhands.server.routes.security import app as security_api_router
+from openhands.server.routes.settings import app as settings_router
+from openhands.server.routes.trajectory import app as trajectory_router
+from openhands.server.routes.billing import app as billing_api_router
+
+
+from openhands.server.shared import conversation_manager # Assuming conversation_manager needs lifespan
+
+# Lifespan manager (no changes needed here assuming conversation_manager is correct)
+@asynccontextmanager
+async def _lifespan(app: FastAPI):
+    # Use getattr to safely access __aenter__ if conversation_manager exists
+    cm = getattr(shared, 'conversation_manager', None)
+    if cm and hasattr(cm, '__aenter__'):
+         async with cm: # Use async with if available
+             yield
+    else:
+        yield # Proceed without manager context if not applicable
+
+# Create FastAPI app instance
+app = FastAPI(
+    title='OpenHands',
+    description='OpenHands: Code Less, Make More',
+    version=__version__,
+    lifespan=_lifespan,
+)
+
+# Health check endpoint
+@app.get('/health')
+async def health():
+    return {'status': 'OK'} # Return JSON for health checks usually
+
+# Include all the necessary routers
+app.include_router(public_api_router)
+app.include_router(files_api_router)
+app.include_router(security_api_router)
+app.include_router(feedback_api_router)
+app.include_router(conversation_api_router)
+app.include_router(manage_conversation_api_router)
+app.include_router(settings_router)
+app.include_router(github_api_router)
+app.include_router(trajectory_router)
+app.include_router(billing_api_router)
+'''
+
+# openhands\server\routes\conversation.py:-
+'''
+from fastapi import APIRouter, Request, status
+from fastapi.responses import JSONResponse
+
+from openhands.core.logger import openhands_logger as logger
+from openhands.runtime.base import Runtime
+
+app = APIRouter(prefix='/api/conversations/{conversation_id}')
+
+
+@app.get('/config')
+async def get_remote_runtime_config(request: Request):
+    """Retrieve the runtime configuration.
+
+    Currently, this is the session ID and runtime ID (if available).
+    """
+    runtime = request.state.conversation.runtime
+    runtime_id = runtime.runtime_id if hasattr(runtime, 'runtime_id') else None
+    session_id = runtime.sid if hasattr(runtime, 'sid') else None
+    return JSONResponse(
+        content={
+            'runtime_id': runtime_id,
+            'session_id': session_id,
+        }
+    )
+
+
+@app.get('/vscode-url')
+async def get_vscode_url(request: Request):
+    """Get the VSCode URL.
+
+    This endpoint allows getting the VSCode URL.
+
+    Args:
+        request (Request): The incoming FastAPI request object.
+
+    Returns:
+        JSONResponse: A JSON response indicating the success of the operation.
+    """
+    try:
+        runtime: Runtime = request.state.conversation.runtime
+        # logger.info(f'Runtime type: {type(runtime)}')
+        # logger.info(f'Runtime VSCode URL: {runtime.vscode_url}')
+        return JSONResponse(
+            status_code=status.HTTP_200_OK, content={'vscode_url': runtime.vscode_url}
+        )
+    except Exception as e:
+        logger.error(f'Error getting VSCode URL: {e}')
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={
+                'vscode_url': None,
+                'error': f'Error getting VSCode URL: {e}',
+            },
+        )
+
+
+@app.get('/web-hosts')
+async def get_hosts(request: Request):
+    """Get the hosts used by the runtime.
+
+    This endpoint allows getting the hosts used by the runtime.
+
+    Args:
+        request (Request): The incoming FastAPI request object.
+
+    Returns:
+        JSONResponse: A JSON response indicating the success of the operation.
+    """
+    try:
+        if not hasattr(request.state, 'conversation'):
+            return JSONResponse(
+                status_code=500,
+                content={'error': 'No conversation found in request state'},
+            )
+
+        if not hasattr(request.state.conversation, 'runtime'):
+            return JSONResponse(
+                status_code=500, content={'error': 'No runtime found in conversation'}
+            )
+
+        runtime: Runtime = request.state.conversation.runtime
+        # logger.info(f'Runtime type: {type(runtime)}')
+        # logger.info(f'Runtime hosts: {runtime.web_hosts}')
+        return JSONResponse(status_code=200, content={'hosts': runtime.web_hosts})
+    except Exception as e:
+        logger.error(f'Error getting runtime hosts: {e}')
+        return JSONResponse(
+            status_code=500,
+            content={
+                'hosts': None,
+                'error': f'Error getting runtime hosts: {e}',
+            },
+        )
+'''
+# openhands\server\session\session.py:-
+'''
+
+import asyncio
+import time
+from copy import deepcopy
+from logging import LoggerAdapter
+
+from openhands.events.action.plan import PlanResponseAction
+import socketio
+
+from openhands.controller.agent import Agent
+from openhands.core.config import AppConfig, LLMConfig
+from openhands.core.config.condenser_config import (
+    LLMSummarizingCondenserConfig,
+)
+from openhands.core.logger import OpenHandsLoggerAdapter
+from openhands.core.schema import AgentState
+from openhands.events.action import MessageAction, NullAction
+from openhands.events.event import Event, EventSource
+from openhands.events.observation import (
+    AgentStateChangedObservation,
+    CmdOutputObservation,
+    NullObservation,
+)
+from openhands.events.observation.error import ErrorObservation
+from openhands.events.serialization import event_from_dict, event_to_dict
+from openhands.events.stream import EventStreamSubscriber, EventStream
+from openhands.llm.llm import LLM
+from openhands.server.session.agent_session import AgentSession
+from openhands.server.session.conversation_init_data import ConversationInitData
+from openhands.server.settings import Settings
+from openhands.storage.files import FileStore
+from openhands.core.logger import openhands_logger as logger
+
+ROOM_KEY = 'room:{sid}'
+
+
+class Session:
+    sid: str
+    sio: socketio.AsyncServer | None
+    last_active_ts: int = 0
+    is_alive: bool = True
+    agent_session: AgentSession
+    loop: asyncio.AbstractEventLoop
+    config: AppConfig
+    file_store: FileStore
+    user_id: str | None
+    logger: LoggerAdapter
+
+    def __init__(
+        self,
+        sid: str,
+        config: AppConfig,
+        file_store: FileStore,
+        sio: socketio.AsyncServer | None,
+        user_id: str | None,
+    ):
+        self.sid = sid
+        self.sio = sio
+        self.last_active_ts = int(time.time())
+        self.file_store = file_store
+        self.logger = OpenHandsLoggerAdapter(extra={'session_id': sid, 'user_id': user_id or 'global'})
+        self.agent_session = AgentSession(
+            sid,
+            user_id,
+            file_store,
+            status_callback=self.queue_status_message,
+        )
+        # Session subscribes to the primary agent's (Planner) event stream for UI updates
+        # agent_session.event_stream is an alias for agent_session.planner_event_stream
+        self.agent_session.event_stream.subscribe(
+            EventStreamSubscriber.SERVER, self.on_event, f"{EventStreamSubscriber.SERVER.value}-KooderAgent"
+        )
+        # If server needs to react to Executor events for UI, subscribe here too:
+        self.agent_session.executor_event_stream.subscribe(
+            EventStreamSubscriber.SERVER, self.on_event, f"{EventStreamSubscriber.SERVER.value}-ExecutorAgent"
+        )
+
+        # Copying this means that when we update variables they are not applied to the shared global configuration!
+        self.config = deepcopy(config)
+        self.loop = asyncio.get_event_loop()
+        self.user_id = user_id
+
+    async def close(self):
+        self.logger.warning(f"==> Session.close() called for sid={self.sid}")
+        self.logger.info(f"Closing server session {self.sid}")
+        if self.sio:
+            try:
+                await self.sio.emit(
+                    'oh_event',
+                    event_to_dict(
+                        AgentStateChangedObservation('', AgentState.STOPPED.value, '')
+                    ),
+                    to=ROOM_KEY.format(sid=self.sid),
+                )
+            except Exception as e:
+                self.logger.error(
+                    f"Error emitting STOPPED event during session close for {self.sid}: {e}",
+                    exc_info=True,
+                )
+
+        self.is_alive = False
+        await self.agent_session.close()
+        self.logger.info(f"Server session {self.sid} closed successfully.")
+
+    async def initialize_agent(
+        self, settings: Settings, initial_message: MessageAction | None
+    ):
+        # Add event to the primary (Planner) agent's stream
+        self.agent_session.planner_event_stream.add_event(
+            AgentStateChangedObservation('', AgentState.LOADING, ''),
+            EventSource.ENVIRONMENT,
+        )
+        self.config.security.confirmation_mode = (
+            self.config.security.confirmation_mode
+            if settings.confirmation_mode is None
+            else settings.confirmation_mode
+        )
+        self.config.security.security_analyzer = (
+            settings.security_analyzer or self.config.security.security_analyzer
+        )
+        self.config.sandbox.base_container_image = (
+            settings.sandbox_base_container_image
+            or self.config.sandbox.base_container_image
+        )
+        self.config.sandbox.runtime_container_image = (
+            settings.sandbox_runtime_container_image
+            if settings.sandbox_base_container_image
+            or settings.sandbox_runtime_container_image
+            else self.config.sandbox.runtime_container_image
+        )
+        max_iterations = settings.max_iterations or self.config.max_iterations
+
+        default_llm_config = self.config.get_llm_config() # Gets default LLM config
+        if default_llm_config:
+            default_llm_config.model = settings.llm_model or default_llm_config.model # Fallback to existing model
+            default_llm_config.api_key = settings.llm_api_key or default_llm_config.api_key
+            default_llm_config.base_url = settings.llm_base_url or default_llm_config.base_url
+        else:
+            # Create a new LLMConfig if default is not found, though get_llm_config usually provides one
+            default_llm_config = LLMConfig(
+                model=settings.llm_model or "", 
+                api_key=settings.llm_api_key, 
+                base_url=settings.llm_base_url
+            )
+            self.logger.warning("Default LLM config not found, created a new one based on settings.")
+
+
+        # Both Planner and Executor use the same LLM (llm2)
+        planner_executor_llm = LLM(
+            config=self.config.get_llm_config("llm2"),
+            retry_listener=self._notify_on_llm_retry,
+        )
+        
+        # Log the LLMs being used for transparency
+        self.logger.info(f'Using LLM {planner_executor_llm.config.model} for KooderAgent and ExecutorAgent')
+
+        # Agent configurations
+        planner_agent_config = self.config.get_agent_config("KooderAgent")
+        executor_agent_config = self.config.get_agent_config("ExecutorAgent")
+
+        # Create condensers if needed
+        if settings.enable_default_condenser:
+            # Use the kooder LLM for condenser
+            default_condenser_config = LLMSummarizingCondenserConfig(
+                llm_config=default_llm_config.config, keep_first=3, max_size=40
+            )
+            self.logger.info(f'Enabling default condenser: {default_condenser_config}')
+            planner_agent_config.condenser = default_condenser_config
+            executor_agent_config.condenser = default_condenser_config
+
+        # Instantiate Agents
+        # The original code used Agent.get_cls("KooderAgent") and Agent.get_cls("KooderAgent")
+        # We will assume "KooderAgent" is the primary planner role.
+        # And "ExecutorAgent" is the new executor role.
+        try:
+            planner_agent_instance = Agent.get_cls("KooderAgent")(planner_executor_llm, planner_agent_config)
+            executor_agent_instance = Agent.get_cls("ExecutorAgent")(planner_executor_llm, executor_agent_config)
+        except Exception as e:
+            self.logger.error(f"Failed to instantiate agents: {e}", exc_info=True)
+            await self.send_error(f"Failed to create agents: {e.__class__.__name__}")
+            return
+        
+        git_provider_tokens = None
+        selected_repository = None
+        selected_branch = None
+        if isinstance(settings, ConversationInitData):
+            git_provider_tokens = settings.git_provider_tokens
+            selected_repository = settings.selected_repository
+            selected_branch = settings.selected_branch
+
+        try:
+            await self.agent_session.start(
+                runtime_name=self.config.runtime,
+                config=self.config,
+                planner_agent=planner_agent_instance,
+                executor_agent=executor_agent_instance,
+                max_iterations=max_iterations,
+                max_budget_per_task=self.config.max_budget_per_task,
+                agent_to_llm_config=self.config.get_agent_to_llm_config_map(),
+                agent_configs=self.config.get_agent_configs(),
+                git_provider_tokens=git_provider_tokens,
+                selected_repository=selected_repository,
+                selected_branch=selected_branch,
+                initial_message=initial_message,
+            )
+        except Exception as e:
+            self.logger.exception(f'Error creating agent_session: {e}')
+            err_class = e.__class__.__name__
+            await self.send_error(f'Failed to create agent session: {err_class}')
+            return
+
+    def _notify_on_llm_retry(self, retries: int, max_retries: int) -> None:
+        msg_id = 'STATUS$LLM_RETRY'
+        self.queue_status_message(
+            'info', msg_id, f'Retrying LLM request, {retries} / {max_retries}'
+        )
+
+    # This on_event is tied to the stream it's subscribed to (Planner's by default)
+    def on_event(self, event: Event, originating_stream: EventStream):
+        # Log which stream this event came from if needed for debugging server-side logic
+        # logger.debug(f"Server received event from agent: {originating_stream.agent_name}, event_id: {event.id}, type: {type(event).__name__}")
+        
+        # Ensure _on_event is called within the correct loop if Session has its own
+        # or if the callback is from a different thread's loop.
+        # Using create_task on self.loop which should be the main asyncio loop for the Session.
+        if self.loop and not self.loop.is_closed():
+            self.loop.create_task(self._on_event(event, originating_stream))
+        else:
+            logger.error("Session event loop is not available or closed. Cannot process event.")
+
+    # Modified to accept originating_stream for context, though primarily forwards to client
+    async def _on_event(self, event: Event, originating_stream: EventStream): 
+        if isinstance(event, NullAction) or isinstance(event, NullObservation):
+            return
+
+        # Standard event forwarding to client
+        # UI might need enhancement to understand events from different agents if not already handled
+        # For now, all AGENT/USER/ENV events are generically passed.
+        event_dict_to_send = event_to_dict(event)
+
+        # If the event source is ENVIRONMENT and it's a CmdOutput or AgentStateChanged, UI expects AGENT source
+        if event.source == EventSource.ENVIRONMENT and isinstance(event, (CmdOutputObservation, AgentStateChangedObservation)):
+            event_dict_to_send['source'] = EventSource.AGENT.value # Ensure value for serialization
+        # ErrorObservations are also presented as if from AGENT to UI
+        elif isinstance(event, ErrorObservation):
+            event_dict_to_send['source'] = EventSource.AGENT.value
+        
+        # If source isn't already a string value, convert it
+        if 'source' in event_dict_to_send and isinstance(event_dict_to_send['source'], EventSource):
+             event_dict_to_send['source'] = event_dict_to_send['source'].value
+
+        await self.send(event_dict_to_send)
+
+        if (
+            isinstance(event, AgentStateChangedObservation)
+            and event.agent_state == AgentState.ERROR
+        ):
+            self.logger.info(
+                f'Agent status error on stream {originating_stream.agent_name or "unknown"}',
+                extra={'signal': 'agent_status_error'}
+            )
+
+    async def dispatch(self, data: dict):
+        
+         # ADD: Handle plan responses BEFORE trying event_from_dict
+        if data.get("type") == "plan_response":
+            plan_resp = PlanResponseAction(
+                message_id   = str(data.get("messageId")),
+                response_type= data.get("response"),   # "confirmed" or "rejected"
+                feedback     = data.get("feedback", "")
+            )
+
+            # forward to the planner stream
+            self.agent_session.planner_event_stream.add_event(
+                plan_resp, EventSource.USER
+            )
+
+            return
+        
+        event = event_from_dict(data.copy())
+        
+        
+        # User messages from dispatch go to the primary (Planner) agent's stream
+        # And primary (Planner) controller for image validation.
+        primary_controller = self.agent_session.planner_controller 
+
+        if isinstance(event, MessageAction) and event.image_urls:
+            if primary_controller:
+                if primary_controller.agent.llm.config.disable_vision:
+                    await self.send_error(
+                        'Support for images is disabled for this model, try without an image.'
+                    )
+                    return
+                if not primary_controller.agent.llm.vision_is_active():
+                    await self.send_error(
+                        'Model does not support image upload, change to a different model or try without an image.'
+                    )
+                    return
+            else:
+                 await self.send_error('Agent controller not ready for image validation.')
+                 return
+        
+        # Add user-dispatched events to the Planner's stream
+        self.agent_session.planner_event_stream.add_event(event, EventSource.USER)
+
+    async def send(self, data: dict[str, object]):
+        if asyncio.get_running_loop() != self.loop:
+            if self.loop and not self.loop.is_closed():
+                 self.loop.create_task(self._send(data))
+            return
+        await self._send(data)
+
+    async def _send(self, data: dict[str, object]) -> bool:
+        try:
+            if not self.is_alive: return False
+            if self.sio:
+                await self.sio.emit('oh_event', data, to=ROOM_KEY.format(sid=self.sid))
+            await asyncio.sleep(0.001)
+            self.last_active_ts = int(time.time())
+            return True
+        except RuntimeError as e:
+            self.logger.error(f'Error sending data to websocket for {self.sid}: {str(e)}')
+            self.is_alive = False
+            return False
+
+    async def send_error(self, message: str):
+        await self.send({'error': True, 'message': message})
+
+    async def _send_status_message(self, msg_type: str, id_str: str, message: str):
+        if msg_type == 'error':
+            # This status message might relate to a specific agent. 
+            # For now, it sets the primary (Planner) controller to ERROR state.
+            # This might need refinement if Executor errors should be handled differently at session level.
+            primary_controller = self.agent_session.planner_controller 
+            if primary_controller is not None and not self.agent_session.is_closed():
+                # Check if controller itself is closed if it has such a method, or rely on agent_session.is_closed()
+                await primary_controller.set_agent_state_to(AgentState.ERROR)
+            self.logger.info(
+                'Agent status error (primary controller)',
+                extra={'signal': 'agent_status_error'},
+            )
+        await self.send(
+            {'status_update': True, 'type': msg_type, 'id': id_str, 'message': message}
+        )
+
+    def queue_status_message(self, msg_type: str, id_str: str, message: str):
+        if self.loop and not self.loop.is_closed():
+            asyncio.run_coroutine_threadsafe(
+                self._send_status_message(msg_type, id_str, message), self.loop
+            )
+        else:
+            logger.error("Session event loop not available for queue_status_message.")
+'''
+# openhands\server\listen_socket.py:-
+'''
+# FILE STATUS: COMPLETE
+# Path: openhands/server/listen_socket.py
+# Action: REPLACE
+# Changes: [Enhanced WebSocket connection handler with robust user_id extraction and better error handling]
+
+from urllib.parse import parse_qs
+
+from socketio.exceptions import ConnectionRefusedError # type: ignore
+
+from openhands.core.logger import openhands_logger as logger
+from openhands.events.action import (
+    NullAction,
+)
+from openhands.events.action.agent import RecallAction
+from openhands.events.observation import (
+    NullObservation,
+)
+from openhands.events.observation.agent import (
+    AgentStateChangedObservation,
+    RecallObservation,
+)
+from openhands.events.serialization import event_to_dict
+from openhands.events.stream import AsyncEventStreamWrapper
+from openhands.server.shared import (
+    SettingsStoreImpl,
+    config,
+    conversation_manager,
+    sio,
+    get_supabase,
+)
+from openhands.storage.conversation.conversation_validator import (
+    create_conversation_validator,
+)
+
+
+@sio.event
+async def connect(connection_id: str, environ):
+    """Handle WebSocket connection requests with improved user validation."""
+    try:
+        # Log connection attempt
+        logger.debug(f'sio:connect: {connection_id}')
+        
+        # Parse query parameters
+        query_params = parse_qs(environ.get('QUERY_STRING', ''))
+        latest_event_id = int(query_params.get('latest_event_id', [-1])[0])
+        conversation_id = query_params.get('conversation_id', [None])[0]
+        
+        # Log query params (excluding sensitive data)
+        safe_params = {k: v for k, v in query_params.items() if k != 'token'}
+        logger.debug(f"Socket connection query params: {safe_params}")
+        
+        if not conversation_id:
+            logger.error('No conversation_id in query params')
+            raise ConnectionRefusedError('No conversation_id in query params')
+
+        # ENHANCED USER ID EXTRACTION - Try multiple sources
+        user_id = None
+        
+        # 1. Try from query params first (most direct)
+        if 'user_id' in query_params:
+            user_id = query_params.get('user_id', [None])[0]
+            logger.debug(f"Using user_id from query params: {user_id}")
+            
+        # 2. Try from cookies/headers if not found
+        if not user_id:
+            logger.debug("No user_id in query params, checking Authorization header")
+            auth_header = environ.get('HTTP_AUTHORIZATION', '')
+            if auth_header and auth_header.startswith('Bearer '):
+                token = auth_header.replace('Bearer ', '')
+                try:
+                    # Try to extract user from token
+                    supabase = await get_supabase()
+                    if supabase:
+                        response = await supabase.auth.get_user(token)
+                        if response and response.user:
+                            user_id = str(response.user.id)
+                            logger.debug(f"Extracted user_id from Authorization header: {user_id}")
+                except Exception as e:
+                    logger.warning(f"Failed to extract user_id from Authorization header: {e}")
+        
+        # 3. Fall back to traditional validation as last resort
+        if not user_id:
+            logger.debug("No user_id from params or headers, attempting to validate from cookies")
+            cookies_str = environ.get('HTTP_COOKIE', '')
+            conversation_validator = create_conversation_validator()
+            validated_user_id, _ = await conversation_validator.validate(
+                conversation_id, cookies_str
+            )
+            user_id = validated_user_id
+            
+        # Ensure we have a user_id
+        if not user_id:
+            logger.error('No user_id provided or validated from any source')
+            raise ConnectionRefusedError('User ID required')
+
+        logger.debug(f'Using user_id: {user_id} for connection to conversation: {conversation_id}')
+
+        # Load user settings
+        try:
+            settings_store = await SettingsStoreImpl.get_instance(config, user_id)
+            settings = await settings_store.load()
+
+            if not settings:
+                logger.error(f"Settings not found for user_id {user_id}")
+                raise ConnectionRefusedError(
+                    'Settings not found', {'msg_id': 'CONFIGURATION$SETTINGS_NOT_FOUND'}
+                )
+        except Exception as e:
+            logger.error(f"Error loading settings: {e}")
+            raise ConnectionRefusedError('Error loading user settings')
+
+        # Join conversation with proper parameters
+        try:
+            # Pass exactly the parameters expected by join_conversation
+            event_stream = await conversation_manager.join_conversation(
+                conversation_id, connection_id, settings, user_id
+            )
+            
+            if not event_stream:
+                logger.error(f"Failed to get event stream for conversation {conversation_id}")
+                raise ConnectionRefusedError('Failed to join conversation')
+                
+        except TypeError as e:
+            # Detailed logging for method signature errors
+            logger.error(f"Method signature error in join_conversation: {e}")
+            raise ConnectionRefusedError(f'Server configuration error: {e}')
+        except Exception as e:
+            logger.error(f"Error joining conversation: {e}", exc_info=True)
+            raise ConnectionRefusedError(f'Error joining conversation: {str(e)}')
+            
+        logger.debug(
+            f'Connected to conversation {conversation_id} with connection_id {connection_id}. Replaying event stream...'
+        )
+        
+        # Event replay logic
+        agent_state_changed = None
+        if event_stream is None:
+            raise ConnectionRefusedError('Failed to join conversation')
+        async_stream = AsyncEventStreamWrapper(event_stream, latest_event_id + 1)
+        events_replayed = 0
+        
+        async for event in async_stream:
+            event_type = type(event).__name__
+            logger.debug(f'oh_event: {event_type}')
+            
+            if isinstance(
+                event,
+                (NullAction, NullObservation, RecallAction, RecallObservation),
+            ):
+                continue
+            elif isinstance(event, AgentStateChangedObservation):
+                agent_state_changed = event
+            else:
+                await sio.emit('oh_event', event_to_dict(event), to=connection_id)
+                events_replayed += 1
+                
+        # Send final agent state if available
+        if agent_state_changed:
+            await sio.emit('oh_event', event_to_dict(agent_state_changed), to=connection_id)
+            events_replayed += 1
+            
+        logger.debug(f'Finished replaying event stream. Sent {events_replayed} events for {conversation_id}')
+        
+    except ConnectionRefusedError:
+        # Re-raise connection refused errors
+        raise
+    except Exception as e:
+        # Log unexpected errors but provide a generic message to client
+        import traceback
+        error_trace = traceback.format_exc()
+        logger.error(f"Unexpected error during connection: {str(e)}\n{error_trace}")
+        raise ConnectionRefusedError('Internal server error during connection')
+
+
+@sio.event
+async def oh_user_action(connection_id: str, data: dict):
+    """Handle user actions sent via WebSocket."""
+    await conversation_manager.send_to_event_stream(connection_id, data)
+
+
+@sio.event
+async def oh_action(connection_id: str, data: dict):
+    """Backward compatibility handler."""
+    await conversation_manager.send_to_event_stream(connection_id, data)
+
+
+@sio.event
+async def disconnect(connection_id: str):
+    """Handle WebSocket disconnection."""
+    logger.debug(f'sio:disconnect:{connection_id}')
+    await conversation_manager.disconnect_from_session(connection_id)
+'''
+
+# openhands\controller\agent_controller.py:-
+'''
+import asyncio
+import copy
+import os
+import traceback
+from typing import Callable, ClassVar, Type, TYPE_CHECKING, Dict
+import json
+
+import litellm  # noqa
+from litellm.exceptions import (  # noqa
+    APIConnectionError,
+    APIError,
+    AuthenticationError,
+    BadRequestError,
+    ContextWindowExceededError,
+    InternalServerError,
+    NotFoundError,
+    OpenAIError,
+    RateLimitError,
+    ServiceUnavailableError,
+    Timeout,
+)
+
+from openhands.controller.agent import Agent
+from openhands.controller.replay import ReplayManager
+from openhands.controller.state.state import State, TrafficControlState
+from openhands.controller.stuck import StuckDetector
+from openhands.core.config import AgentConfig, LLMConfig
+from openhands.core.exceptions import (
+    AgentStuckInLoopError,
+    FunctionCallNotExistsError,
+    FunctionCallValidationError,
+    LLMContextWindowExceedError,
+    LLMMalformedActionError,
+    LLMNoActionError,
+    LLMResponseError,
+)
+from openhands.core.logger import LOG_ALL_EVENTS
+from openhands.core.logger import openhands_logger as logger
+from openhands.core.schema import AgentState
+from openhands.events import (
+    EventSource,
+    EventStreamSubscriber,
+    RecallType,
+)
+from openhands.events.action import (
+    Action,
+    ActionConfirmationStatus,
+    AgentDelegateAction, 
+    AgentFinishAction,
+    AgentRejectAction,
+    ChangeAgentStateAction,
+    CmdRunAction,
+    IPythonRunCellAction,
+    MessageAction,
+    NullAction,
+)
+from openhands.events.action.agent import RecallAction, AgentThinkAction
+# New import for inter-agent delegation
+from openhands.events.action.inter_agent import DelegateToExistingAgentAction
+# NEW: Import plan actions
+from openhands.events.action.plan import PlanAction, PlanResponseAction
+from openhands.events.event import Event
+from openhands.events.observation import (
+    AgentCondensationObservation,
+    AgentDelegateObservation, 
+    AgentStateChangedObservation,
+    ErrorObservation,
+    NullObservation,
+    Observation,
+    AgentThinkObservation
+)
+# New import for inter-agent delegation results
+from openhands.events.observation.inter_agent import InterAgentDelegateObservation
+from openhands.events.serialization.event import event_to_trajectory, truncate_content
+from openhands.llm.llm import LLM
+from openhands.llm.metrics import Metrics, TokenUsage
+
+if TYPE_CHECKING:
+    from openhands.events.stream import EventStream as EventStreamType
+
+# note: RESUME is only available on web GUI
+TRAFFIC_CONTROL_REMINDER = (
+    "Please click on resume button if you'd like to continue, or start a new task."
+)
+
+# Define a prefix for inter-agent task messages
+INTER_AGENT_TASK_PREFIX = "INTER_AGENT_TASK::"
+
+
+class AgentController:
+    id: str # Unique ID for this controller instance, e.g., session_id-AgentName
+    agent: Agent
+    max_iterations: int
+    event_stream: "EventStreamType" # The specific event stream this controller is bound to
+    state: State
+    confirmation_mode: bool
+    agent_to_llm_config: dict[str, LLMConfig]
+    agent_configs: dict[str, AgentConfig]
+    parent_controller: 'AgentController | None' = None # For original AgentDelegateAction
+    delegate_controller: 'AgentController | None' = None # For original AgentDelegateAction
+
+    # For the new inter-agent delegation (Phase 2)
+    # This AgentController might need a way to access other top-level AgentControllers
+    # This could be passed in during __init__ from AgentSession, or retrieved via a shared registry.
+    # For now, we'll assume AgentSession will inject this if needed, or AgentController will have a method
+    # to request another controller's stream from a central place (AgentSession being the likely candidate).
+    # Let's call this `other_agent_streams` for now, to be populated by AgentSession.
+    other_agent_streams: Dict[str, "EventStreamType"]
+
+    _pending_action: Action | None = None
+    _pending_plan_action: PlanAction | None = None  # NEW: Track pending plan actions
+    _closed: bool = False
+    filter_out: ClassVar[tuple[type[Event], ...]] = (
+        NullAction,
+        NullObservation,
+        ChangeAgentStateAction,
+        AgentStateChangedObservation,
+    )
+    _cached_first_user_message: MessageAction | None = None
+
+    def __init__(
+        self,
+        agent: Agent,
+        event_stream: "EventStreamType", # Controller gets its own specific stream
+        max_iterations: int,
+        max_budget_per_task: float | None = None,
+        agent_to_llm_config: dict[str, LLMConfig] | None = None,
+        agent_configs: dict[str, AgentConfig] | None = None,
+        sid: str | None = None, # This sid is now the unique controller ID
+        confirmation_mode: bool = False,
+        initial_state: State | None = None,
+        is_delegate: bool = False, # For original AgentDelegateAction sub-delegates
+        headless_mode: bool = True,
+        status_callback: Callable | None = None,
+        replay_events: list[Event] | None = None,
+        # For Phase 2: to allow this controller to send tasks to other top-level agents
+        other_agent_streams: Dict[str, "EventStreamType"] | None = None
+    ):
+        self.id = sid or event_stream.sid # sid should be unique controller ID
+        self.agent = agent
+        self.headless_mode = headless_mode
+        self.is_delegate = is_delegate # True if this is a sub-delegate of another controller
+
+        self.event_stream = event_stream # This controller's dedicated event stream
+        self.other_agent_streams = other_agent_streams if other_agent_streams is not None else {} # For sending tasks to other agents
+        self._waiting_on_delegate = False        # ← new flag
+        
+        # An AgentController only subscribes to its OWN event stream.
+        # The is_delegate flag is for the *original* delegation mechanism where a sub-delegate
+        # doesn't re-subscribe because its events are part of the parent's stream.
+        # Top-level controllers (Planner, Executor) are NOT delegates in that sense.
+        if not self.is_delegate: # Only non-sub-delegates subscribe
+            # Callback_id should be unique for this controller's subscription to its own stream
+            # Using the controller's unique id (self.id) is appropriate here.
+            self.event_stream.subscribe(
+                EventStreamSubscriber.AGENT_CONTROLLER, self.on_event, self.id
+            )
+            logger.info(f"AgentController {self.id} for agent {self.agent.name} subscribed to its event stream {self.event_stream.agent_name}")
+
+        # state from the previous session, state from a parent agent, or a fresh state
+        self.set_initial_state(
+            state=initial_state,
+            max_iterations=max_iterations,
+            confirmation_mode=confirmation_mode,
+        )
+        self.max_budget_per_task = max_budget_per_task
+        self.agent_to_llm_config = agent_to_llm_config if agent_to_llm_config else {}
+        self.agent_configs = agent_configs if agent_configs else {}
+        self._initial_max_iterations = max_iterations
+        self._initial_max_budget_per_task = max_budget_per_task
+
+        # stuck helper
+        self._stuck_detector = StuckDetector(self.state)
+        self.status_callback = status_callback
+
+        # replay-related
+        self._replay_manager = ReplayManager(replay_events)
+
+
+    async def close(self, set_stop_state=True) -> None:
+        if self._closed: return # Avoid double-closing
+
+        logger.info(f"Closing AgentController {self.id} for agent {self.agent.name}...")
+
+        # Handle original delegate type closing
+        if self.delegate_controller is not None:
+            await self.delegate_controller.close(set_stop_state=set_stop_state) # Pass down set_stop_state
+            self.delegate_controller = None # Clear reference
+        elif set_stop_state and self.get_agent_state() not in [AgentState.STOPPED, AgentState.ERROR, AgentState.FINISHED, AgentState.REJECTED]:
+            # Only set to stopped if not already in a terminal state by its own accord
+            await self.set_agent_state_to(AgentState.STOPPED)
+
+        # we made history, now is the time to rewrite it!
+        # the final state.history will be used by external scripts like evals, tests, etc.
+        # history will need to be complete WITH delegates events
+        # like the regular agent history, it does not include:
+        # - 'hidden' events, events with hidden=True
+        # - backend events (the default 'filtered out' types, types in self.filter_out)
+        start_id = self.state.start_id if self.state.start_id >= 0 else 0
+        end_id = (
+            self.state.end_id
+            if self.state.end_id >= 0
+            else self.event_stream.get_latest_event_id() # Use its own stream
+        )
+        # Ensure history is loaded before trying to access it, especially if it wasn't fully initialized
+        if not self.state.history and end_id >= start_id : # Only load if history is empty and there are events
+             self._init_history() #This ensures state.history is populated
+
+        self.state.history = list(
+            self.event_stream.get_events( # Get events from its own stream
+                start_id=start_id,
+                end_id=end_id,
+                reverse=False,
+                filter_out_type=self.filter_out,
+                filter_hidden=True,
+            )
+        )
+
+        # unsubscribe from the event stream
+        # only the root parent controller subscribes to the event stream
+        if not self.is_delegate: # Only non-sub-delegates unsubscribe
+            try:
+                if not self.event_stream._closed:
+                    self.event_stream.unsubscribe(EventStreamSubscriber.AGENT_CONTROLLER, self.id)
+                    logger.info(f"AgentController {self.id} for agent {self.agent.name} unsubscribed from its event stream.")
+                else:
+                    logger.warning(f"AgentController {self.id}: Did not unsubscribe because event stream was already closed.")
+            except Exception as e:
+                logger.error(f"Error unsubscribing controller {self.id} from stream {self.event_stream.agent_name}: {e}")
+
+        self._closed = True
+        logger.info(f"AgentController {self.id} for agent {self.agent.name} closed.")
+
+
+    def log(self, level: str, message: str, extra: dict | None = None) -> None:
+        message = f'[Agent Controller {self.id} ({self.agent.name})] {message}'
+        if extra is None: extra = {}
+        extra_merged = {'session_id': self.id, 'agent_name': self.agent.name, **extra}
+        getattr(logger, level)(message, extra=extra_merged, stacklevel=2)
+
+    def update_state_before_step(self):
+        self.state.iteration += 1
+        self.state.local_iteration += 1
+
+    async def update_state_after_step(self):
+        # update metrics especially for cost. Use deepcopy to avoid it being modified by agent._reset()
+        self.state.local_metrics = copy.deepcopy(self.agent.llm.metrics)
+
+    async def _react_to_exception(self, e: Exception):
+        # Store the error reason before setting the agent state
+        self.state.last_error = f'{type(e).__name__}: {str(e)}'
+        logger.error(f"AgentController {self.id} ({self.agent.name}) reacting to exception: {self.state.last_error}", exc_info=True)
+
+        if self.status_callback is not None:
+            err_id = ''
+            if isinstance(e, AuthenticationError): err_id = 'STATUS$ERROR_LLM_AUTHENTICATION'
+            elif isinstance(e, (ServiceUnavailableError, APIConnectionError, APIError)): err_id = 'STATUS$ERROR_LLM_SERVICE_UNAVAILABLE'
+            elif isinstance(e, InternalServerError): err_id = 'STATUS$ERROR_LLM_INTERNAL_SERVER_ERROR'
+            elif isinstance(e, BadRequestError) and 'ExceededBudget' in str(e): err_id = 'STATUS$ERROR_LLM_OUT_OF_CREDITS'
+            elif isinstance(e, RateLimitError):
+                await self.set_agent_state_to(AgentState.RATE_LIMITED)
+                return
+            if err_id: self.state.last_error = err_id # Overwrite generic error with specific ID for status message
+            self.status_callback('error', err_id or f"AGENT_ERROR_{type(e).__name__.upper()[:20]}", self.state.last_error)
+
+        # Set the agent state to ERROR after storing the reason
+        await self.set_agent_state_to(AgentState.ERROR)
+
+    def step(self):
+        asyncio.create_task(self._step_with_exception_handling())
+
+    async def _step_with_exception_handling(self):
+        try:
+            await self._step()
+        except Exception as e:
+            self.log('error', f'Error while running agent ({self.agent.name}): {e}. Traceback: {traceback.format_exc()}')
+            reported_error = e
+            if not isinstance(e, (Timeout, APIError, BadRequestError, NotFoundError, InternalServerError, AuthenticationError, RateLimitError, LLMContextWindowExceedError)):
+                reported_error = RuntimeError(f'There was an unexpected error in {self.agent.name}: {e.__class__.__name__}.')
+            await self._react_to_exception(reported_error)
+
+    def should_step(self, event: Event, originating_stream: "EventStreamType") -> bool: # Added originating_stream
+        # This controller should only care about events from ITS OWN stream for stepping.
+        if originating_stream != self.event_stream:
+            # This event is from another agent's stream, this controller instance should ignore it for stepping decision.
+            # It might still process it if it's a direct message (e.g., InterAgentDelegateObservation in Phase 2).
+            return False
+
+        # it might be the delegate's day in the sun
+        if self.delegate_controller is not None: # Original sub-delegate active
+            return False
+
+        if isinstance(event, Action):
+            if isinstance(event, MessageAction) and event.source == EventSource.USER: return True
+            if isinstance(event, MessageAction) and self.get_agent_state() != AgentState.AWAITING_USER_INPUT: return True
+            if isinstance(event, AgentDelegateAction): return True # Original delegate action
+            # NEW: Handle plan response actions
+            if isinstance(event, PlanResponseAction):
+                logger.info("🔍plan_debugging: should_step is True due to PlanResponseAction.")
+                return True
+            # For Phase 2: If DelegateToExistingAgentAction is meant to trigger a step in *this* controller (e.g. to note it down)
+            # if isinstance(event, DelegateToExistingAgentAction) and event.target_agent_name != self.agent.name: return True
+            return False
+        if isinstance(event, Observation):
+            if isinstance(event, AgentDelegateObservation): return True # Result from original sub-delegate
+            # For Phase 2: InterAgentDelegateObservation would trigger a step in the original delegator
+            if isinstance(event, InterAgentDelegateObservation) and event.original_delegator_agent_name == self.agent.name: return True
+            if isinstance(event, NullObservation) and event.cause is not None and event.cause > 0: return True
+            if isinstance(event, (AgentStateChangedObservation, NullObservation)): return False
+            return True
+        return False
+
+    # Modified signature
+    def on_event(self, event: Event, originating_stream: "EventStreamType") -> None:
+        # This is the callback for this controller's OWN event stream.
+        # originating_stream will be self.event_stream here.
+        # logger.debug(f"Controller {self.id} ({self.agent.name}) received event (id={event.id}, type={type(event).__name__}) from its stream {originating_stream.agent_name}")
+
+        # Handle original sub-delegation first
+        if self.delegate_controller is not None:
+            delegate_state = self.delegate_controller.get_agent_state()
+            if delegate_state not in (AgentState.FINISHED, AgentState.ERROR, AgentState.REJECTED):
+                # Pass this controller's stream as the originating_stream for the delegate, as its events are part of this flow
+                asyncio.get_event_loop().run_until_complete(self.delegate_controller._on_event(event, self.event_stream))
+                return
+            else:
+                asyncio.get_event_loop().run_until_complete(self.end_delegate())
+                # After ending a delegate, the parent might need to react to the AgentDelegateObservation.
+                # The _on_event call below will handle this if `event` was that observation.
+
+        # Process event for this controller
+        asyncio.get_event_loop().run_until_complete(self._on_event(event, originating_stream))
+
+    # Modified signature
+    async def _on_event(self, event: Event, originating_stream: "EventStreamType") -> None:
+        # Here, originating_stream is expected to be self.event_stream because this controller
+        # is only subscribed to its own stream.
+        if hasattr(event, 'hidden') and event.hidden: return
+        await asyncio.sleep(0.01)
+
+        # if the event is not filtered out, add it to the history
+        if not any(isinstance(event, filter_type) for filter_type in self.filter_out):
+            self.state.history.append(event)
+
+        if isinstance(event, Action):
+            await self._handle_action(event, originating_stream) # Pass originating_stream
+        elif isinstance(event, Observation):
+            await self._handle_observation(event, originating_stream) # Pass originating_stream
+
+        # should_step also needs originating_stream for context
+        if self.should_step(event, originating_stream):
+            self.step()
+
+    # Modified signature
+    async def _handle_action(self, action: Action, originating_stream: "EventStreamType") -> None:
+        # originating_stream is this controller's own stream.
+        # logger.debug(f"Controller {self.id} ({self.agent.name}) handling action: {type(action).__name__} from stream {originating_stream.agent_name}")
+
+        if isinstance(action, ChangeAgentStateAction): await self.set_agent_state_to(action.agent_state)
+        elif isinstance(action, MessageAction): await self._handle_message_action(action, originating_stream)
+        elif isinstance(action, AgentDelegateAction): # Original sub-delegation
+            await self.start_delegate(action) # This uses self.event_stream for the sub-delegate
+            # If the sub-delegate needs to send a task, it should be to self.event_stream (parent's stream)
+            if self.delegate_controller and 'task' in action.inputs:
+                 self.event_stream.add_event(MessageAction(content='TASK: ' + action.inputs['task']), EventSource.USER)
+                 await self.delegate_controller.set_agent_state_to(AgentState.RUNNING)
+            # (Similar for 'command' input if needed)
+            return # Stop further processing by this controller for this tick
+
+        # NEW: Handle PlanAction
+        elif isinstance(action, PlanAction):
+            logger.info(f"🔍plan_debugging: Handling PlanAction. Setting state to AWAITING_USER_INPUT.")
+            self.log('info', f"Plan action received with {len(action.phases)} phases")
+            self._pending_plan_action = action
+            # Plan actions require user response, so set state to awaiting input
+            await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)
+            return
+
+        # NEW: Handle PlanResponseAction  
+        elif isinstance(action, PlanResponseAction):
+            logger.info(f"🔍plan_debugging: Handling PlanResponseAction. Response: {action.response_type}")
+            self.log('info', f"Plan response received: {action.response_type}")
+            # Clear the pending plan action
+            self._pending_plan_action = None
+            
+            if action.response_type == 'confirmed':
+                self.log('info', "Plan confirmed by user, resuming execution")
+                logger.info("🔍plan_debugging: Plan confirmed. Setting agent state to RUNNING.")
+            elif action.response_type == 'rejected':
+                self.log('info', f"Plan rejected by user with feedback: {action.feedback}")
+                logger.info(f"🔍plan_debugging: Plan rejected. Feedback: {action.feedback}. Setting agent state to RUNNING.")
+                            
+            await self.set_agent_state_to(AgentState.RUNNING)
+            # DON'T convert to MessageAction - let ConversationMemory handle it
+            return
+
+        # PHASE 2: Handle DelegateToExistingAgentAction
+        elif isinstance(action, DelegateToExistingAgentAction):
+            target_agent_name = action.target_agent_name
+            task_input_for_target = action.task_input or {} # Ensure it's a dict
+            self.log('info', f"Attempting to delegate task to existing agent: {target_agent_name} with input: {task_input_for_target}")
+            self._waiting_on_delegate = True
+            target_stream = self.other_agent_streams.get(target_agent_name)
+            if target_stream:
+                # Construct a message for the target agent
+                # Include original delegator name and a clear task description
+                # Using a structured approach like JSON within the content might be more robust
+                # For now, prefix and simple concatenation.
+                task_description = task_input_for_target.get('task', str(task_input_for_target))
+                
+                # Create the payload for the inter-agent task message
+                inter_agent_task_payload = {
+                    "original_delegator_agent_name": self.agent.name,
+                    "task_details": task_input_for_target # Pass the whole dict
+                }
+                # Serialize the payload to a string (e.g., JSON) to embed in MessageAction content
+                try:
+                    content_for_target = f"{INTER_AGENT_TASK_PREFIX}{json.dumps(inter_agent_task_payload)}"
+                except TypeError as e:
+                    self.log('error', f"Failed to serialize task_input for delegation: {e}. Input: {task_input_for_target}")
+                    self.event_stream.add_event(ErrorObservation(content=f"Failed to serialize task for {target_agent_name}: {e}"), EventSource.AGENT)
+                    return
+
+                delegated_task_action = MessageAction(content=content_for_target)
+                
+                target_stream.add_event(delegated_task_action, EventSource.USER) # Source is AGENT as this controller initiates it
+                self.log('info', f"Task message sent to {target_agent_name}'s stream ({target_stream.agent_name}).")
+                
+                # Log a thought or observation in the current agent's (Planner's) stream
+                think_content = f"Delegated task to {target_agent_name}. Details: {task_description[:100]}{'...' if len(task_description)>100 else ''}"
+                self.log('info', f"Think_content")                
+                think_obs = AgentThinkObservation(content=think_content)
+                think_obs._cause = action.id
+                self.event_stream.add_event(think_obs, EventSource.AGENT)
+                # Optionally, change state to AWAITING_DELEGATE_RESPONSE or similar
+                # await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT) # Or a new custom state
+            else:
+                error_msg = f"Target agent '{target_agent_name}' not found or its event stream is not available for delegation."
+                self.log('error', error_msg)
+                self.event_stream.add_event(ErrorObservation(content=error_msg, cause=action.id), EventSource.AGENT)
+            return
+
+        elif isinstance(action, AgentFinishAction):
+            # Check if this agent was working on a task delegated by another top-level agent
+            if self.state.delegated_by_agent_name:
+                self.log('info', f"Agent {self.agent.name} finishing an inter-agent delegated task from {self.state.delegated_by_agent_name}.")
+                original_delegator_stream = self.other_agent_streams.get(self.state.delegated_by_agent_name)
+                if original_delegator_stream:
+                    inter_agent_obs = InterAgentDelegateObservation(
+                        original_delegator_agent_name=self.state.delegated_by_agent_name,
+                        delegated_agent_name=self.agent.name,
+                        outputs=action.outputs or {},
+                        content=f"Task completed by {self.agent.name}. Outputs: {action.outputs}"
+                    )
+                    inter_agent_obs._cause = action.id # Link to the FinishAction
+                    original_delegator_stream.add_event(inter_agent_obs, EventSource.AGENT)
+                    self.log('info', f"Sent InterAgentDelegateObservation to {self.state.delegated_by_agent_name}'s stream.")
+                else:
+                    self.log('error', f"Could not find stream for original delegator {self.state.delegated_by_agent_name} to send results.")
+                
+                # Reset the delegation marker for this agent's state
+                self.state.delegated_by_agent_name = None 
+            
+            # Proceed with normal finish for this agent's controller
+            self.state.outputs = action.outputs
+            self.state.metrics.merge(self.state.local_metrics)
+            await self.set_agent_state_to(AgentState.FINISHED)
+        elif isinstance(action, AgentRejectAction):
+            # Similar logic for rejection if it was an inter-agent task
+            if self.state.delegated_by_agent_name:
+                self.log('info', f"Agent {self.agent.name} rejecting an inter-agent delegated task from {self.state.delegated_by_agent_name}.")
+                original_delegator_stream = self.other_agent_streams.get(self.state.delegated_by_agent_name)
+                if original_delegator_stream:
+                    # Create a specific observation or use ErrorObservation for rejection feedback
+                    rejection_obs = InterAgentDelegateObservation(
+                        original_delegator_agent_name=self.state.delegated_by_agent_name,
+                        delegated_agent_name=self.agent.name,
+                        outputs=action.outputs or {"error": "Task rejected by delegate"},
+                        content=f"Task rejected by {self.agent.name}. Reason: {action.outputs.get('reason', 'No specific reason given.')}"
+                    )
+                    rejection_obs._cause = action.id
+                    original_delegator_stream.add_event(rejection_obs, EventSource.AGENT)
+                    self.log('info', f"Sent rejection (as InterAgentDelegateObservation) to {self.state.delegated_by_agent_name}'s stream.")
+                self.state.delegated_by_agent_name = None
+
+            self.state.outputs = action.outputs
+            self.state.metrics.merge(self.state.local_metrics)
+            await self.set_agent_state_to(AgentState.REJECTED)
+
+    # Modified signature
+    async def _handle_observation(self, observation: Observation, originating_stream: "EventStreamType") -> None:
+        # originating_stream is this controller's own stream.
+        obs_to_print = copy.deepcopy(observation)
+        # Ensure agent and llm config are available before trying to access max_message_chars
+        if self.agent and self.agent.llm and self.agent.llm.config and \
+           len(obs_to_print.content) > self.agent.llm.config.max_message_chars:
+            obs_to_print.content = truncate_content(obs_to_print.content, self.agent.llm.config.max_message_chars)
+        # Use info level if LOG_ALL_EVENTS is set
+        log_level = 'info' if os.getenv('LOG_ALL_EVENTS') in ('true', '1') else 'debug'
+        self.log(log_level, str(obs_to_print), extra={'msg_type': 'OBSERVATION'})
+
+        if observation.llm_metrics: self.agent.llm.metrics.merge(observation.llm_metrics)
+
+        # this happens for runnable actions and microagent actions
+        if self._pending_action and self._pending_action.id == observation.cause:
+            if self.state.agent_state == AgentState.AWAITING_USER_CONFIRMATION: return
+            self._pending_action = None
+            if self.state.agent_state == AgentState.USER_CONFIRMED: await self.set_agent_state_to(AgentState.RUNNING)
+            if self.state.agent_state == AgentState.USER_REJECTED: await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)
+            return
+        elif isinstance(observation, ErrorObservation):
+            if self.state.agent_state == AgentState.ERROR: self.state.metrics.merge(self.state.local_metrics)
+
+        # PHASE 2: Handle InterAgentDelegateObservation if this controller was the original delegator
+        elif isinstance(observation, InterAgentDelegateObservation):
+            # This controller (e.g., Planner) is receiving a result from an agent it delegated to (e.g., Executor)
+            if observation.original_delegator_agent_name == self.agent.name:
+                self.log('info', f"Received InterAgentDelegateObservation from {observation.delegated_agent_name}. Outputs: {observation.outputs}")
+                # The observation is already in history via _on_event.
+                # The Planner agent will see this in its next step.
+                # Ensure Planner is in a state to process this.
+                self._waiting_on_delegate = False
+                if self.get_agent_state() != AgentState.RUNNING:
+                    await self.set_agent_state_to(AgentState.RUNNING) 
+            # else: This observation is for some other delegator, this controller instance ignores it.
+            # This should not happen if events are correctly routed only to the relevant controller's on_event.
+
+    # Modified signature
+    async def _handle_message_action(self, action: MessageAction, originating_stream: "EventStreamType") -> None:
+        # First, check if this is an inter-agent task, regardless of source
+        is_delegated_task = action.content and action.content.startswith(INTER_AGENT_TASK_PREFIX)
+        recall_query = action.content
+
+        if is_delegated_task:
+            self.log('info', f"Received an inter-agent task: {action.content}")
+            try:
+                payload_str = action.content[len(INTER_AGENT_TASK_PREFIX):]
+                payload = json.loads(payload_str)
+                original_delegator = payload.get("original_delegator_agent_name")
+                task_details = payload.get("task_details")
+
+                if original_delegator and task_details:
+                    self.state.delegated_by_agent_name = original_delegator
+                    # Extract a better query for the recall action
+                    recall_query = task_details.get("task", action.content)
+                    self.log('info', f"Task delegated from {original_delegator}. Details: {task_details}. Setting agent to RUNNING.")
+                    self.event_stream.add_event(AgentThinkObservation(content=f"Received delegated task from {original_delegator}. Task: {str(task_details)[:100]}..."), EventSource.AGENT)
+                    if self.get_agent_state() != AgentState.RUNNING:
+                        await self.set_agent_state_to(AgentState.RUNNING)
+                else:
+                    self.log('error', f"Malformed inter-agent task payload: {payload_str}")
+                    self.event_stream.add_event(ErrorObservation(content="Malformed inter-agent task received."), EventSource.AGENT)
+
+            except (json.JSONDecodeError, TypeError) as e:
+                self.log('error', f"Failed to decode or process JSON from inter-agent task: {action.content}. Error: {e}")
+                self.event_stream.add_event(ErrorObservation(content="Failed to decode or process inter-agent task message."), EventSource.AGENT)
+
+        # Second, decide if a recall is needed based on the source
+        if action.source == EventSource.USER:
+            log_level = 'info' if os.getenv('LOG_ALL_EVENTS') in ('true', '1') else 'debug'
+            self.log(log_level, str(action), extra={'msg_type': 'ACTION', 'event_source': EventSource.USER})
+            
+            # Extend max iterations when the user sends a message (only in non-headless mode)
+            if self._initial_max_iterations is not None and not self.headless_mode:
+                self.state.max_iterations = (
+                    self.state.iteration + self._initial_max_iterations
+                )
+                if self.state.traffic_control_state in (TrafficControlState.THROTTLING, TrafficControlState.PAUSED):
+                    self.state.traffic_control_state = TrafficControlState.NORMAL
+                self.log('debug', f'Extended max iterations to {self.state.max_iterations}')
+
+            # Determine recall type
+            first_user_msg = self._first_user_message(originating_stream)
+            is_first = action.id == first_user_msg.id if first_user_msg else False
+            recall_type = (
+                RecallType.WORKSPACE_CONTEXT
+                if is_first
+                else RecallType.KNOWLEDGE
+            )
+
+            # Trigger recall
+            recall_action = RecallAction(query=recall_query, recall_type=recall_type)
+            self._pending_action = recall_action
+            self.event_stream.add_event(recall_action, EventSource.USER)
+
+            if self.get_agent_state() != AgentState.RUNNING:
+                await self.set_agent_state_to(AgentState.RUNNING)
+
+        elif action.source == EventSource.AGENT:
+            # If it was a delegated task, we already handled it.
+            # Now handle regular agent-to-self messages that are NOT delegated tasks.
+            if self._waiting_on_delegate and action.wait_for_response:
+                action.wait_for_response = False    # ← neutralise the flag
+            
+            if not is_delegated_task:
+                recall_action = RecallAction(query=action.content, recall_type=RecallType.KNOWLEDGE)
+                self._pending_action = recall_action
+                self.event_stream.add_event(recall_action, EventSource.AGENT)
+
+            # Handle wait_for_response for all agent messages
+            if action.wait_for_response:
+                await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)
+
+    def _reset(self) -> None:
+        # Runnable actions need an Observation
+        # make sure there is an Observation with the tool call metadata to be recognized by the agent
+        # otherwise the pending action is found in history, but it's incomplete without an obs with tool result
+        if self._pending_action and hasattr(self._pending_action, 'tool_call_metadata'):
+            # find out if there already is an observation with the same tool call metadata
+            found_observation = False
+            for event_item in self.state.history:
+                if (
+                    isinstance(event_item, Observation)
+                    and event_item.tool_call_metadata
+                    == self._pending_action.tool_call_metadata
+                ):
+                    found_observation = True; break
+            # make a new ErrorObservation with the tool call metadata
+            if not found_observation:
+                obs = ErrorObservation(content='The action has not been executed.')
+                obs.tool_call_metadata = self._pending_action.tool_call_metadata
+                obs._cause = self._pending_action.id # type: ignore[attr-defined]
+                self.event_stream.add_event(obs, EventSource.AGENT) # Add to its own stream
+
+        # NOTE: RecallActions don't need an ErrorObservation upon reset, as long as they have no tool calls
+
+        # reset the pending action, this will be called when the agent is STOPPED or ERROR
+        self._pending_action = None
+        self._pending_plan_action = None  # NEW: Reset pending plan action
+        self.agent.reset()
+        # Reset inter-agent delegation state upon a full reset for this controller
+        self.state.delegated_by_agent_name = None
+
+
+    async def set_agent_state_to(self, new_state: AgentState) -> None:
+        if new_state == self.state.agent_state: return
+        self.log('info', f'Setting agent({self.agent.name}) state from {self.state.agent_state} to {new_state}')
+
+        if new_state in (AgentState.STOPPED, AgentState.ERROR):
+            # sync existing metrics BEFORE resetting the agent
+            await self.update_state_after_step()
+            self.state.metrics.merge(self.state.local_metrics)
+            self._reset()
+        elif new_state == AgentState.RUNNING and self.state.agent_state == AgentState.PAUSED and \
+                 self.state.traffic_control_state == TrafficControlState.THROTTLING:
+            # user intends to interrupt traffic control and let the task resume temporarily
+            self.state.traffic_control_state = TrafficControlState.PAUSED
+            # User has chosen to deliberately continue - lets double the max iterations
+            if self.state.iteration is not None and self.state.max_iterations is not None and \
+               self._initial_max_iterations is not None and not self.headless_mode:
+                if self.state.iteration >= self.state.max_iterations: self.state.max_iterations += self._initial_max_iterations
+
+            if self.state.metrics.accumulated_cost is not None and self.max_budget_per_task is not None and \
+               self._initial_max_budget_per_task is not None:
+                if self.state.metrics.accumulated_cost >= self.max_budget_per_task: self.max_budget_per_task += self._initial_max_budget_per_task
+        elif self._pending_action is not None and new_state in (AgentState.USER_CONFIRMED, AgentState.USER_REJECTED):
+            if hasattr(self._pending_action, 'thought'): self._pending_action.thought = '' 
+            confirmation_status = ActionConfirmationStatus.CONFIRMED if new_state == AgentState.USER_CONFIRMED else ActionConfirmationStatus.REJECTED
+            # Ensure confirmation_state attribute exists or handle potential AttributeError
+            if hasattr(self._pending_action, 'confirmation_state'):
+                self._pending_action.confirmation_state = confirmation_status 
+            # Ensure _id attribute exists or handle potential AttributeError
+            if hasattr(self._pending_action, '_id'):
+                 self._pending_action._id = None 
+            self.event_stream.add_event(self._pending_action, EventSource.AGENT) # Add to its own stream
+
+        self.state.agent_state = new_state
+
+        # Create observation with reason field if it's an error state
+        reason = self.state.last_error if new_state == AgentState.ERROR else ''
+        # Add AgentStateChangedObservation to its own stream
+        self.event_stream.add_event(AgentStateChangedObservation('', self.state.agent_state, reason), EventSource.ENVIRONMENT)
+
+    def get_agent_state(self) -> AgentState:
+        return self.state.agent_state
+
+    # This is for the original AgentDelegateAction (sub-tasking within the same controller context conceptually)
+    async def start_delegate(self, action: AgentDelegateAction) -> None:
+        logger.info(f"Controller {self.id} ({self.agent.name}) starting SUB-delegate for agent type: {action.agent}")
+        try:
+            agent_cls: Type[Agent] = Agent.get_cls(action.agent)
+        except Exception as e:
+            logger.error(f'Failed to get agent class for sub-delegate {action.agent}: {e}')
+            self.event_stream.add_event(ErrorObservation(content=f'Failed to sub-delegate to agent {action.agent}: {e}'), EventSource.AGENT)
+            return
+
+        try:
+            agent_config = self.agent_configs.get(action.agent, self.agent.config)
+            llm_config = self.agent_to_llm_config.get(action.agent, self.agent.llm.config)
+            llm = LLM(config=llm_config, retry_listener=self._notify_on_llm_retry)
+
+            delegate_agent_instance_args = {'llm': llm, 'config': agent_config}
+            if action.role:
+                try: delegate_agent_instance = agent_cls(**delegate_agent_instance_args, role=action.role)
+                except TypeError:
+                    logger.warning(f"Agent class {agent_cls.__name__} does not accept 'role'. Creating without it for sub-delegation.")
+                    delegate_agent_instance = agent_cls(**delegate_agent_instance_args)
+            else:
+                delegate_agent_instance = agent_cls(**delegate_agent_instance_args)
+
+            # Sub-delegate state
+            delegate_state = State(
+                session_id=self.id, # Sub-delegate shares session_id concept for state file, but operates on parent's stream
+                agent_name=delegate_agent_instance.name, # Set agent name for sub-delegate's state
+                inputs=action.inputs or {},
+                local_iteration=0,
+                iteration=self.state.iteration, # Global iteration continues
+                max_iterations=self.state.max_iterations,
+                delegate_level=self.state.delegate_level + 1,
+                metrics=self.state.metrics, # Shared global metrics
+                # Sub-delegate starts from the current tip of the PARENT'S stream
+                start_id=self.event_stream.get_latest_event_id() + 1,
+            )
+
+            # Create the sub-delegate controller. It uses the PARENT'S event stream.
+            # Its is_delegate=True flag prevents it from re-subscribing.
+            self.delegate_controller = AgentController(
+                sid=f"{self.id}-subdelegate-{action.agent.replace('Agent','')}-{delegate_state.delegate_level}", # Unique ID for sub-delegate controller
+                agent=delegate_agent_instance,
+                event_stream=self.event_stream, # IMPORTANT: Sub-delegate uses parent's stream
+                max_iterations=self.state.max_iterations,
+                max_budget_per_task=self.max_budget_per_task,
+                agent_to_llm_config=self.agent_to_llm_config,
+                agent_configs=self.agent_configs,
+                initial_state=delegate_state,
+                is_delegate=True, # Mark as a sub-delegate
+                headless_mode=self.headless_mode,
+                status_callback=self.status_callback,
+                other_agent_streams=self.other_agent_streams # Pass along for consistency, though sub-delegate might not use it
+            )
+            self.delegate_controller.parent_controller = self # Link back to parent
+            logger.info(f"Controller {self.id} successfully created sub-delegate controller: {self.delegate_controller.id} for agent {delegate_agent_instance.name}")
+
+        except Exception as e:
+            logger.error(f'Failed to create sub-delegate agent controller for {action.agent}: {e}', exc_info=True)
+            self.event_stream.add_event(ErrorObservation(content=f'Failed to create sub-delegate for {action.agent}: {e}'), EventSource.AGENT)
+            self.delegate_controller = None # Ensure it's None on failure
+
+    # For original AgentDelegateAction (sub-tasking)
+    async def end_delegate(self) -> None:
+        if self.delegate_controller is None:
+            logger.warning(f"Controller {self.id} ({self.agent.name}) attempted to end sub-delegate, but no sub-delegate exists.")
+            return
+
+        delegate_agent_name = self.delegate_controller.agent.name if self.delegate_controller.agent else "UnknownSubDelegate"
+        delegate_final_state = self.delegate_controller.get_agent_state()
+        logger.info(f"Controller {self.id} ({self.agent.name}) ending sub-delegate ({delegate_agent_name}) with state: {delegate_final_state}")
+        # sync iteration counter
+        self.state.iteration = self.delegate_controller.state.iteration
+        # graceful close of delegate controller
+        try:
+            await self.delegate_controller.close(set_stop_state=False) # Don't let delegate set its own final STOPPED state, parent controls flow
+        except Exception as e: logger.error(f'Error closing sub-delegate: {e}')
+
+        obs_content = f"Sub-delegate {delegate_agent_name} finished."
+        delegate_outputs = {}
+        if self.delegate_controller.state: # Check if state exists
+            delegate_outputs = self.delegate_controller.state.outputs or {}
+            if delegate_outputs:
+                obs_content += f" Outputs: {delegate_outputs}"
+
+        # Observation goes to the parent's (this controller's) stream
+        obs = AgentDelegateObservation(outputs=delegate_outputs, content=obs_content)
+        obs._cause = self.delegate_controller.state.history[-1].id if self.delegate_controller.state.history else None # Link to last action of delegate
+
+        # Reset sub-delegate refs *before* processing the observation that might trigger a new step
+        self.delegate_controller = None
+        # Parent controller processes the observation from the sub-delegate
+        await self._on_event(obs, self.event_stream)
+        logger.info(f"Controller {self.id} ({self.agent.name}) processed sub-delegate completion. Parent can resume.")
+
+    async def _step(self) -> None:
+        logger.info(f"🔍plan_debugging: Entering _step. Agent state: {self.get_agent_state()}, waiting_on_delegate: {self._waiting_on_delegate}, pending_action: {self._pending_action is not None}")
+        if self.get_agent_state() != AgentState.RUNNING or self._waiting_on_delegate: return
+        
+        if self._pending_action: return
+
+        self.log('info', f'LEVEL {self.state.delegate_level} LOCAL_STEP {self.state.local_iteration} GLOBAL_STEP {self.state.iteration}', extra={'msg_type': 'STEP'})
+
+        stop_step = False
+        if self.state.iteration >= self.state.max_iterations:
+            stop_step = await self._handle_traffic_control('iteration', self.state.iteration, self.state.max_iterations)
+        if self.max_budget_per_task is not None and self.state.metrics.accumulated_cost > self.max_budget_per_task:
+            stop_step = await self._handle_traffic_control('budget', self.state.metrics.accumulated_cost, self.max_budget_per_task)
+        if stop_step:
+            logger.warning(f"Agent {self.agent.name} stopping due to traffic control.")
+            return
+
+        if self._is_stuck():
+            await self._react_to_exception(AgentStuckInLoopError(f'Agent {self.agent.name} got stuck in a loop'))
+            return
+
+        self.update_state_before_step()
+        action_from_agent: Action = NullAction()
+
+        if self._replay_manager.should_replay():
+            # in replay mode, we don't let the agent to proceed
+            # instead, we replay the action from the replay trajectory
+            action_from_agent = self._replay_manager.step()
+        else:
+            try:
+                action_from_agent = self.agent.step(self.state)
+                if action_from_agent is None: raise LLMNoActionError('No action was returned by agent.step')
+                setattr(action_from_agent, '_source', EventSource.AGENT) # Ensure source is set
+            except (
+                LLMMalformedActionError,
+                LLMNoActionError,
+                LLMResponseError,
+                FunctionCallValidationError,
+                FunctionCallNotExistsError,
+            ) as e:
+                self.event_stream.add_event(
+                    ErrorObservation(content=str(e)),
+                    EventSource.AGENT,
+                )
+                return
+            except (ContextWindowExceededError, BadRequestError, OpenAIError) as e:
+                # FIXME: this is a hack until a litellm fix is confirmed
+                # Check if this is a nested context window error
+                # We have to rely on string-matching because LiteLLM doesn't consistently
+                # wrap the failure in a ContextWindowExceededError
+                error_str = str(e).lower()
+                if (
+                    'contextwindowexceedederror' in error_str
+                    or 'prompt is too long' in error_str
+                    or 'input length and `max_tokens` exceed context limit' in error_str
+                    or isinstance(e, ContextWindowExceededError)
+                ):
+                    if self.agent.config and self.agent.config.enable_history_truncation:
+                        self._handle_long_context_error()
+                        return
+                    else: raise LLMContextWindowExceedError(message=str(e)) # Raise with original message
+                else: raise e
+
+        if hasattr(action_from_agent, 'runnable') and action_from_agent.runnable:
+            if self.state.confirmation_mode and type(action_from_agent) in (CmdRunAction, IPythonRunCellAction):
+                if hasattr(action_from_agent, 'confirmation_state'):
+                    action_from_agent.confirmation_state = ActionConfirmationStatus.AWAITING_CONFIRMATION
+            self._pending_action = action_from_agent
+
+        if not isinstance(action_from_agent, NullAction):
+            if hasattr(action_from_agent, 'confirmation_state') and action_from_agent.confirmation_state == ActionConfirmationStatus.AWAITING_CONFIRMATION:
+                await self.set_agent_state_to(AgentState.AWAITING_USER_CONFIRMATION)
+
+            # Create and log metrics for frontend display
+            self._prepare_metrics_for_frontend(action_from_agent)
+
+            self.event_stream.add_event(action_from_agent, getattr(action_from_agent, '_source', EventSource.AGENT))
+
+        await self.update_state_after_step()
+
+        log_level = 'info' if LOG_ALL_EVENTS else 'debug'
+        self.log(log_level, str(action_from_agent), extra={'msg_type': 'ACTION'})
+
+    def _notify_on_llm_retry(self, retries: int, max_retries: int) -> None:
+        if self.status_callback: self.status_callback('info', 'STATUS$LLM_RETRY', f'Retrying LLM request, {retries} / {max_retries}')
+
+    async def _handle_traffic_control(self, limit_type: str, current_value: float, max_value: float) -> bool:
+        """Handles agent state after hitting the traffic control limit.
+
+        Args:
+            limit_type (str): The type of limit that was hit.
+            current_value (float): The current value of the limit.
+            max_value (float): The maximum value of the limit.
+        """
+        stop_step = False
+        if self.state.traffic_control_state == TrafficControlState.PAUSED:
+            self.log('debug', 'Hitting traffic control, temporarily resume upon user request')
+            self.state.traffic_control_state = TrafficControlState.NORMAL
+        else:
+            self.state.traffic_control_state = TrafficControlState.THROTTLING
+            current_str, max_str = (str(int(current_value)), str(int(max_value))) if limit_type == 'iteration' else (f'{current_value:.2f}', f'{max_value:.2f}')
+            error_message = f'Agent {self.agent.name} reached maximum {limit_type}. Current: {current_str}, Max: {max_str}.'
+            if self.headless_mode: error_message += ' (headless mode)'
+            await self._react_to_exception(RuntimeError(error_message))
+            stop_step = True
+        return stop_step
+
+    def get_state(self) -> State:
+        """Returns the current running state object.
+
+        Returns:
+            State: The current state object.
+        """
+        return self.state
+
+    def set_initial_state(self, state: State | None, max_iterations: int, confirmation_mode: bool = False) -> None:
+        """Sets the initial state for the agent, either from the previous session, or from a parent agent, or by creating a new one.
+
+        Args:
+            state: The state to initialize with, or None to create a new state.
+            max_iterations: The maximum number of iterations allowed for the task.
+            confirmation_mode: Whether to enable confirmation mode.
+        """
+        # state can come from:
+        # - the previous session, in which case it has history
+        # - from a parent agent, in which case it has no history
+        # - None / a new state
+
+        # If state is None, we create a brand new state and still load the event stream so we can restore the history
+        if state is None:
+            self.state = State(
+                session_id=self.id, # Use controller's unique ID as session_id for its state
+                agent_name=self.agent.name, # Set agent_name here
+                inputs={},
+                max_iterations=max_iterations,
+                confirmation_mode=confirmation_mode,
+            )
+            self.state.start_id = 0
+            self.log('debug', f'Created new state for {self.agent.name}. start_id: {self.state.start_id}')
+        else:
+            self.state = state
+            # Ensure agent_name is set, especially if restoring a state from an older version
+            if not hasattr(self.state, 'agent_name') or not self.state.agent_name:
+                 self.state.agent_name = self.agent.name 
+            if self.state.start_id <= -1: self.state.start_id = 0
+            self.log('debug', f'Restored state for {self.agent.name}. Initializing history from event {self.state.start_id}')
+        
+        # Ensure new fields from State are present if loading older pickled state
+        if not hasattr(self.state, 'delegated_by_agent_name'):
+            self.state.delegated_by_agent_name = None
+
+        # Always load from the event stream to avoid losing history
+        self._init_history()
+
+    def get_trajectory(self, include_screenshots: bool = False) -> list[dict]:
+        if not self._closed: logger.warning(f"Getting trajectory for controller {self.id} ({self.agent.name}) that isn't closed. History might be incomplete.")
+        return [event_to_trajectory(event, include_screenshots) for event in self.state.history]
+
+    def _init_history(self) -> None:
+        """Initializes the agent's history from the event stream.
+
+        The history is a list of events that:
+        - Excludes events of types listed in self.filter_out
+        - Excludes events with hidden=True attribute
+        - For delegate events (between AgentDelegateAction and AgentDelegateObservation):
+            - Excludes all events between the action and observation
+            - Includes the delegate action and observation themselves
+
+        The history is loaded in two parts if truncation_id is set:
+        1. First user message from start_id onwards
+        2. Rest of history from truncation_id to the end
+
+        Otherwise loads normally from start_id.
+        """
+        # define range of events to fetch
+        # delegates start with a start_id and initially won't find any events
+        # otherwise we're restoring a previous session
+        start_id = self.state.start_id if self.state.start_id >= 0 else 0
+        # Use this controller's specific event_stream
+        latest_event_id_on_stream = self.event_stream.get_latest_event_id()
+        end_id = self.state.end_id if self.state.end_id >= 0 else latest_event_id_on_stream
+        
+        # Additional check: if latest_event_id_on_stream is -1 (empty stream), end_id should reflect that.
+        if latest_event_id_on_stream == -1 : # Event.INVALID_ID is -1
+            end_id = -1 # Ensure end_id is also -1 for an empty stream
+
+        # sanity check
+        if start_id > end_id + 1 and end_id != -1 : # Allow start_id=0, end_id=-1 for empty stream
+            self.log('warning', f'start_id {start_id} > end_id+1 ({end_id+1}). History will be empty for {self.agent.name}.')
+            self.state.history = []
+            return
+
+        events: list[Event] = []
+
+        # If we have a truncation point, get first user message and then rest of history
+        if hasattr(self.state, 'truncation_id') and self.state.truncation_id > 0:
+            # Find first user message from stream
+            first_user_msg = self._first_user_message(self.event_stream) # Use its own stream
+            if first_user_msg: events.append(first_user_msg)
+
+            # the rest of the events are from the truncation point
+            start_id = self.state.truncation_id
+
+        # Only attempt to get events if there are any to get
+        if end_id >= start_id:
+            events.extend(list(self.event_stream.get_events(
+                start_id=start_id, end_id=end_id, reverse=False,
+                filter_out_type=self.filter_out, filter_hidden=True
+            )))
+
+        # Filter out events between original AgentDelegateAction/Observation pairs
+        # This logic applies to sub-delegation history within this controller's context.
+        delegate_ranges: list[tuple[int, int]] = []
+        delegate_action_ids: list[int] = []  # stack of unmatched delegate action IDs
+
+        for evt in events:
+            if isinstance(evt, AgentDelegateAction): delegate_action_ids.append(evt.id)
+            elif isinstance(evt, AgentDelegateObservation) and delegate_action_ids:
+                # Match with most recent unmatched delegate action
+                delegate_ranges.append((delegate_action_ids.pop(), evt.id))
+
+        if delegate_ranges:
+            processed_events: list[Event] = []
+            event_idx = 0
+            for delegate_start_id, delegate_end_id in sorted(delegate_ranges):
+                # Add events before delegate range
+                while event_idx < len(events) and events[event_idx].id < delegate_start_id:
+                    processed_events.append(events[event_idx]); event_idx += 1
+                # Add the delegate action itself
+                if event_idx < len(events) and events[event_idx].id == delegate_start_id:
+                    processed_events.append(events[event_idx]); event_idx += 1
+                # Skip events within the delegate range until the observation
+                while event_idx < len(events) and events[event_idx].id < delegate_end_id:
+                    event_idx += 1
+                # Add the delegate observation itself
+                if event_idx < len(events) and events[event_idx].id == delegate_end_id:
+                    processed_events.append(events[event_idx]); event_idx += 1
+            # Add any remaining events after last delegate range
+            processed_events.extend(events[event_idx:])
+            self.state.history = processed_events
+        else:
+            self.state.history = events
+
+        # If history is not empty, ensure start_id is consistent with the first event in history.
+        # This is crucial if truncation or filtering changed the effective start.
+        if self.state.history:
+            self.state.start_id = self.state.history[0].id
+        elif start_id == 0 and end_id == -1: # Empty stream originally
+             self.state.start_id = 0
+        # else: start_id remains as is if history is empty due to filtering or non-zero start on empty section
+
+        logger.debug(f"History initialized for {self.agent.name} with {len(self.state.history)} events. Effective start_id: {self.state.start_id}")
+
+
+    def _handle_long_context_error(self) -> None:
+        # When context window is exceeded, keep roughly half of agent interactions
+        self.state.history = self._apply_conversation_window(self.state.history)
+
+        # Save the ID of the first event in our truncated history for future reloading
+        if self.state.history: self.state.start_id = self.state.history[0].id
+
+        # Add an error event to trigger another step by the agent
+        # Add to this controller's own stream
+        self.event_stream.add_event(
+            AgentCondensationObservation(
+                content='Trimming prompt to meet context window limitations'
+            ),
+            EventSource.AGENT,
+        )
+
+    def _apply_conversation_window(self, events: list[Event]) -> list[Event]:
+        """Cuts history roughly in half when context window is exceeded.
+
+        It preserves action-observation pairs and ensures that the first user message is always included.
+
+        The algorithm:
+        1. Cut history in half
+        2. Check first event in new history:
+           - If Observation: find and include its Action
+           - If MessageAction: ensure its related Action-Observation pair isn't split
+        3. Always include the first user message
+
+        Args:
+            events: List of events to filter
+
+        Returns:
+            Filtered list of events keeping newest half while preserving pairs
+        """
+        if not events: return events
+
+        # Find first user message - we'll need to ensure it's included
+        # Use this controller's own stream
+        first_user_msg = self._first_user_message(self.event_stream)
+
+        # cut in half
+        mid_point = max(1, len(events) // 2)
+        kept_events = events[mid_point:]
+
+        # Handle first event in truncated history
+        if kept_events:
+            i = 0
+            while i < len(kept_events):
+                first_event = kept_events[i]
+                if isinstance(first_event, Observation) and first_event.cause:
+                    # Find its action and include it
+                    matching_action = next((e for e in reversed(events[:mid_point]) if isinstance(e, Action) and e.id == first_event.cause), None)
+                    if matching_action: kept_events = [matching_action] + kept_events
+                    else:
+                        self.log('warning', f'Found Observation without matching Action at id={first_event.id} during truncation for {self.agent.name}.')
+                        # drop this observation
+                        kept_events = kept_events[1:]
+                    break
+
+                elif isinstance(first_event, MessageAction) or (isinstance(first_event, Action) and first_event.source == EventSource.USER):
+                    # if it's a message action or a user action, keep it and continue to find the next event
+                    i += 1; continue
+
+                else: break # AGENT action, good starting point
+
+        # Save where to continue from in next reload
+        if kept_events: self.state.truncation_id = kept_events[0].id
+
+        # Ensure first user message is included
+        if first_user_msg and first_user_msg not in kept_events: kept_events = [first_user_msg] + kept_events
+
+        # start_id points to first user message
+        if first_user_msg: self.state.start_id = first_user_msg.id
+
+        return kept_events
+
+    def _is_stuck(self) -> bool:
+        """Checks if the agent or its delegate is stuck in a loop.
+
+        Returns:
+            bool: True if the agent is stuck, False otherwise.
+        """
+        # check if delegate stuck
+        if self.delegate_controller and self.delegate_controller._is_stuck(): return True # Original sub-delegate
+
+        return self._stuck_detector.is_stuck(self.headless_mode)
+
+    def _prepare_metrics_for_frontend(self, action: Action) -> None:
+        """Create a minimal metrics object for frontend display and log it.
+
+        To avoid performance issues with long conversations, we only keep:
+        - accumulated_cost: The current total cost
+        - latest token_usage: Token statistics from the most recent API call
+
+        Args:
+            action: The action to attach metrics to
+        """
+        metrics = Metrics(model_name=self.agent.llm.metrics.model_name)
+        metrics.accumulated_cost = self.agent.llm.metrics.accumulated_cost
+        if self.agent.llm.metrics.token_usages:
+            latest_usage = self.agent.llm.metrics.token_usages[-1]
+            metrics.add_token_usage(
+                prompt_tokens=latest_usage.prompt_tokens, completion_tokens=latest_usage.completion_tokens,
+                cache_read_tokens=latest_usage.cache_read_tokens, cache_write_tokens=latest_usage.cache_write_tokens,
+                response_id=latest_usage.response_id
+            )
+        action.llm_metrics = metrics
+
+        # Log the metrics information for frontend display
+        log_usage: TokenUsage | None = (
+            metrics.token_usages[-1] if metrics.token_usages else None
+        )
+        self.log('debug', f'Action metrics - cost: {metrics.accumulated_cost}, tokens (p/c/cr/cw): '
+                       f'{log_usage.prompt_tokens if log_usage else 0}/{log_usage.completion_tokens if log_usage else 0}/'
+                       f'{log_usage.cache_read_tokens if log_usage else 0}/{log_usage.cache_write_tokens if log_usage else 0}',
+                       extra={'msg_type': 'METRICS'})
+
+    def __repr__(self):
+        return f'AgentController(id={self.id}, agent={self.agent.name}, event_stream_agent={self.event_stream.agent_name})'
+
+    def _is_awaiting_observation(self):
+        # This logic might need refinement for multi-agent if it looks at global stream state
+        # For now, assumes it checks its own stream context
+        for event_item in self.event_stream.get_events(reverse=True, end_id=self.event_stream.get_latest_event_id()): # Check its own stream
+            if isinstance(event_item, AgentStateChangedObservation): return event_item.agent_state == AgentState.RUNNING
+        return False
+
+    # Modified to accept stream for context
+    def _first_user_message(self, stream_to_check: "EventStreamType") -> MessageAction | None:
+        """Get the first user message for this agent.
+
+        For regular agents, this is the first user message from the beginning (start_id=0).
+        For delegate agents, this is.
+        ..
+        Returns:
+            MessageAction | None: The first user message, or None if no user message found
+        """
+        # This method should ideally check the specific stream associated with this controller
+        # The cached message should also be invalidated if the stream context changes, though here it won't.
+        # For simplicity, we don't cache here to always get fresh from the given stream.
+        # Ensure state.start_id is valid before using it
+        current_start_id = self.state.start_id if self.state.start_id >=0 else 0
+        return next((e for e in stream_to_check.get_events(start_id=current_start_id) \
+                       if isinstance(e, MessageAction) and e.source == EventSource.USER), None)
+'''
+# openhands\events\event.py:-
+'''
+from dataclasses import dataclass
+from datetime import datetime
+from enum import Enum
+
+from openhands.events.tool import ToolCallMetadata
+from openhands.llm.metrics import Metrics
+
+
+class EventSource(str, Enum):
+    AGENT = 'agent'
+    USER = 'user'
+    AGENT_TO_AGENT = 'agent_to_agent'
+    ENVIRONMENT = 'environment'
+
+
+class FileEditSource(str, Enum):
+    LLM_BASED_EDIT = 'llm_based_edit'
+    OH_ACI = 'oh_aci'  # openhands-aci
+
+
+class FileReadSource(str, Enum):
+    OH_ACI = 'oh_aci'  # openhands-aci
+    DEFAULT = 'default'
+
+
+class RecallType(str, Enum):
+    """The type of information that can be retrieved from microagents."""
+
+    WORKSPACE_CONTEXT = 'workspace_context'
+    """Workspace context (repo instructions, runtime, etc.)"""
+
+    KNOWLEDGE = 'knowledge'
+    """A knowledge microagent."""
+
+
+@dataclass
+class Event:
+    INVALID_ID = -1
+
+    @property
+    def message(self) -> str | None:
+        if hasattr(self, '_message'):
+            msg = getattr(self, '_message')
+            return str(msg) if msg is not None else None
+        return ''
+
+    @property
+    def id(self) -> int:
+        if hasattr(self, '_id'):
+            id_val = getattr(self, '_id')
+            return int(id_val) if id_val is not None else Event.INVALID_ID
+        return Event.INVALID_ID
+
+    @property
+    def timestamp(self) -> str | None:
+        if hasattr(self, '_timestamp') and isinstance(self._timestamp, str):
+            ts = getattr(self, '_timestamp')
+            return str(ts) if ts is not None else None
+        return None
+
+    @timestamp.setter
+    def timestamp(self, value: datetime) -> None:
+        if isinstance(value, datetime):
+            self._timestamp = value.isoformat()
+
+    @property
+    def source(self) -> EventSource | None:
+        if hasattr(self, '_source'):
+            src = getattr(self, '_source')
+            return EventSource(src) if src is not None else None
+        return None
+
+    @property
+    def cause(self) -> int | None:
+        if hasattr(self, '_cause'):
+            cause_val = getattr(self, '_cause')
+            return int(cause_val) if cause_val is not None else None
+        return None
+
+    @property
+    def timeout(self) -> float | None:
+        if hasattr(self, '_timeout'):
+            timeout_val = getattr(self, '_timeout')
+            return float(timeout_val) if timeout_val is not None else None
+        return None
+
+    def set_hard_timeout(self, value: float | None, blocking: bool = True) -> None:
+        """Set the timeout for the event.
+
+        NOTE, this is a hard timeout, meaning that the event will be blocked
+        until the timeout is reached.
+        """
+        self._timeout = value
+        if value is not None and value > 600:
+            from openhands.core.logger import openhands_logger as logger
+
+            logger.warning(
+                'Timeout greater than 600 seconds may not be supported by '
+                'the runtime. Consider setting a lower timeout.'
+            )
+
+        # Check if .blocking is an attribute of the event
+        if hasattr(self, 'blocking'):
+            # .blocking needs to be set to True if .timeout is set
+            self.blocking = blocking
+
+    # optional metadata, LLM call cost of the edit
+    @property
+    def llm_metrics(self) -> Metrics | None:
+        if hasattr(self, '_llm_metrics'):
+            metrics = getattr(self, '_llm_metrics')
+            return metrics if isinstance(metrics, Metrics) else None
+        return None
+
+    @llm_metrics.setter
+    def llm_metrics(self, value: Metrics) -> None:
+        self._llm_metrics = value
+
+    # optional field, metadata about the tool call, if the event has a tool call
+    @property
+    def tool_call_metadata(self) -> ToolCallMetadata | None:
+        if hasattr(self, '_tool_call_metadata'):
+            metadata = getattr(self, '_tool_call_metadata')
+            return metadata if isinstance(metadata, ToolCallMetadata) else None
+        return None
+
+    @tool_call_metadata.setter
+    def tool_call_metadata(self, value: ToolCallMetadata) -> None:
+        self._tool_call_metadata = value
+        
+    # optional field, the id of the response from the LLM
+    @property
+    def response_id(self) -> str | None:
+        if hasattr(self, '_response_id'):
+            return self._response_id  # type: ignore[attr-defined]
+        return None
+
+    @response_id.setter
+    def response_id(self, value: str) -> None:
+        self._response_id = value
+'''
+# openhands\events\serialization\event.py:-
+'''
+from dataclasses import asdict
+from datetime import datetime
+from enum import Enum
+from typing import Any
+
+from pydantic import BaseModel
+
+from openhands.events import Event, EventSource
+from openhands.events.serialization.action import action_from_dict
+from openhands.events.serialization.observation import observation_from_dict
+from openhands.events.serialization.utils import remove_fields
+from openhands.events.tool import ToolCallMetadata
+from openhands.llm.metrics import Cost, Metrics, ResponseLatency, TokenUsage
+
+# TODO: move `content` into `extras`
+TOP_KEYS = [
+    'id',
+    'timestamp',
+    'source',
+    'message',
+    'cause',
+    'action',
+    'observation',
+    'tool_call_metadata',
+    'llm_metrics',
+]
+UNDERSCORE_KEYS = [
+    'id',
+    'timestamp',
+    'source',
+    'cause',
+    'tool_call_metadata',
+    'llm_metrics',
+]
+
+DELETE_FROM_TRAJECTORY_EXTRAS = {
+    'dom_object',
+    'axtree_object',
+    'active_page_index',
+    'last_browser_action',
+    'last_browser_action_error',
+    'focused_element_bid',
+    'extra_element_properties',
+}
+
+DELETE_FROM_TRAJECTORY_EXTRAS_AND_SCREENSHOTS = DELETE_FROM_TRAJECTORY_EXTRAS | {
+    'screenshot',
+    'set_of_marks',
+}
+
+
+def event_from_dict(data: dict[str, Any]) -> 'Event':
+    evt: Event
+    if 'action' in data:
+        evt = action_from_dict(data)
+    elif 'observation' in data:
+        evt = observation_from_dict(data)
+    else:
+        raise ValueError(f'Unknown event type: {data}')
+    for key in UNDERSCORE_KEYS:
+        if key in data:
+            value = data[key]
+            if key == 'timestamp' and isinstance(value, datetime):
+                value = value.isoformat()
+            if key == 'source':
+                value = EventSource(value)
+            if key == 'tool_call_metadata':
+                value = ToolCallMetadata(**value)
+            if key == 'llm_metrics':
+                metrics = Metrics()
+                if isinstance(value, dict):
+                    metrics.accumulated_cost = value.get('accumulated_cost', 0.0)
+                    for cost in value.get('costs', []):
+                        metrics._costs.append(Cost(**cost))
+                    metrics.response_latencies = [
+                        ResponseLatency(**latency)
+                        for latency in value.get('response_latencies', [])
+                    ]
+                    metrics.token_usages = [
+                        TokenUsage(**usage) for usage in value.get('token_usages', [])
+                    ]
+                value = metrics
+            setattr(evt, '_' + key, value)
+    return evt
+
+
+def _convert_pydantic_to_dict(obj: BaseModel | dict) -> dict:
+    if isinstance(obj, BaseModel):
+        return obj.model_dump()
+    return obj
+
+
+def event_to_dict(event: 'Event') -> dict:
+    props = asdict(event)
+    d = {}
+    for key in TOP_KEYS:
+        if hasattr(event, key) and getattr(event, key) is not None:
+            d[key] = getattr(event, key)
+        elif hasattr(event, f'_{key}') and getattr(event, f'_{key}') is not None:
+            d[key] = getattr(event, f'_{key}')
+        if key == 'id' and d.get('id') == -1:
+            d.pop('id', None)
+        if key == 'timestamp' and 'timestamp' in d:
+            if isinstance(d['timestamp'], datetime):
+                d['timestamp'] = d['timestamp'].isoformat()
+        if key == 'source' and 'source' in d:
+            d['source'] = d['source'].value
+        if key == 'recall_type' and 'recall_type' in d:
+            d['recall_type'] = d['recall_type'].value
+        if key == 'tool_call_metadata' and 'tool_call_metadata' in d:
+            d['tool_call_metadata'] = d['tool_call_metadata'].model_dump()
+        if key == 'llm_metrics' and 'llm_metrics' in d:
+            d['llm_metrics'] = d['llm_metrics'].get()
+        props.pop(key, None)
+    if 'security_risk' in props and props['security_risk'] is None:
+        props.pop('security_risk')
+    if 'action' in d:
+        d['args'] = props
+        if event.timeout is not None:
+            d['timeout'] = event.timeout
+    elif 'observation' in d:
+        d['content'] = props.pop('content', '')
+
+        # props is a dict whose values can include a complex object like an instance of a BaseModel subclass
+        # such as CmdOutputMetadata
+        # we serialize it along with the rest
+        # we also handle the Enum conversion for RecallObservation
+        d['extras'] = {
+            k: (v.value if isinstance(v, Enum) else _convert_pydantic_to_dict(v))
+            for k, v in props.items()
+        }
+        # Include success field for CmdOutputObservation
+        if hasattr(event, 'success'):
+            d['success'] = event.success
+    else:
+        raise ValueError('Event must be either action or observation')
+    return d
+
+
+def event_to_trajectory(event: 'Event', include_screenshots: bool = False) -> dict:
+    d = event_to_dict(event)
+    if 'extras' in d:
+        remove_fields(
+            d['extras'],
+            DELETE_FROM_TRAJECTORY_EXTRAS
+            if include_screenshots
+            else DELETE_FROM_TRAJECTORY_EXTRAS_AND_SCREENSHOTS,
+        )
+    return d
+
+
+def truncate_content(content: str | None, max_chars: int | None = None) -> str:
+    """Truncate the middle of the observation content if it is too long.
+
+    * Accepts **None** and treats it as an empty string to avoid TypeErrors.
+    * If *max_chars* is negative or *None*, no truncation is performed.
+    """
+    # ─── Defensive guard ────────────────────────────────────────────────────────
+    if content is None:
+        content = ""  # avoids len(None) TypeError while preserving semantics
+
+    if max_chars is None or len(content) <= max_chars or max_chars < 0:
+        return content
+
+    # truncate the middle and include a message to the LLM about it
+    half = max_chars // 2
+    return (
+        content[:half]
+        + '\n[... Observation truncated due to length ...]\n'
+        + content[-half:]
+    )
+
+'''
+
+# openhands\events\serialization\action.py:-
+'''
+import re
+from typing import Any
+from openhands.core.exceptions import LLMMalformedActionError
+from openhands.events.action.action import Action
+from openhands.events.action.agent import (
+    AgentDelegateAction,
+    # AgentOneTask,
+    AgentFinishAction,
+    AgentRejectAction,
+    AgentThinkAction,
+    ChangeAgentStateAction,
+    RecallAction,
+)
+from openhands.events.action.browse import BrowseInteractiveAction, BrowseURLAction
+from openhands.events.action.commands import (
+    CmdRunAction,
+    IPythonRunCellAction,
+)
+from openhands.events.action.empty import NullAction
+from openhands.events.action.files import (
+    FileEditAction,
+    FileReadAction,
+    FileWriteAction,
+)
+from openhands.events.action.message import MessageAction
+from openhands.events.action.inter_agent import DelegateToExistingAgentAction # New Import
+from openhands.events.action.plan import PlanAction, PlanResponseAction   # NEW
+
+actions = (
+    NullAction,
+    CmdRunAction,
+    IPythonRunCellAction,
+    BrowseURLAction,
+    BrowseInteractiveAction,
+    FileReadAction,
+    FileWriteAction,
+    FileEditAction,
+    AgentThinkAction,
+    AgentFinishAction,
+    AgentRejectAction,
+    AgentDelegateAction, # This is the original one for sub-tasking within the same controller context
+    DelegateToExistingAgentAction, # This is the new one for delegating to a separate top-level agent
+    # AgentOneTask,
+    RecallAction,    
+    ChangeAgentStateAction,
+    MessageAction,
+    PlanAction,               # NEW
+    PlanResponseAction,       # NEW
+)
+
+ACTION_TYPE_TO_CLASS = {action_class.action: action_class for action_class in actions}  # type: ignore[attr-defined]
+
+
+def handle_action_deprecated_args(args: dict[str, Any]) -> dict[str, Any]:
+    # keep_prompt has been deprecated in https://github.com/All-Hands-AI/OpenHands/pull/4881
+    if 'keep_prompt' in args:
+        args.pop('keep_prompt')
+
+    # Handle translated_ipython_code deprecation
+    if 'translated_ipython_code' in args:
+        code = args.pop('translated_ipython_code')
+
+        # Check if it's a file_editor call using a prefix check for efficiency
+        file_editor_prefix = 'print(file_editor(**'
+        if (
+            code is not None
+            and code.startswith(file_editor_prefix)
+            and code.endswith('))')
+        ):
+            try:
+                # Extract and evaluate the dictionary string
+                import ast
+
+                # Extract the dictionary string between the prefix and the closing parentheses
+                dict_str = code[len(file_editor_prefix) : -2]  # Remove prefix and '))'
+                file_args = ast.literal_eval(dict_str)
+
+                # Update args with the extracted file editor arguments
+                args.update(file_args)
+            except (ValueError, SyntaxError):
+                # If parsing fails, just remove the translated_ipython_code
+                pass
+
+        if args.get('command') == 'view':
+            args.pop(
+                'command'
+            )  # "view" will be translated to FileReadAction which doesn't have a command argument
+
+    return args
+
+
+def action_from_dict(action: dict) -> Action:
+    if not isinstance(action, dict):
+        raise LLMMalformedActionError('action must be a dictionary')
+    action = action.copy()
+    if 'action' not in action:
+        raise LLMMalformedActionError(f"'action' key is not found in {action=}")
+    if not isinstance(action['action'], str):
+        raise LLMMalformedActionError(
+            f"'{action['action']=}' is not defined. Available actions: {ACTION_TYPE_TO_CLASS.keys()}"
+        )
+    action_class = ACTION_TYPE_TO_CLASS.get(action['action'])
+    if action_class is None:
+        # Fallback for classes that might not use the `action` field as key (like DelegateToExistingAgentAction if it had a unique type)
+        # However, since DelegateToExistingAgentAction reuses ActionType.DELEGATE, this direct check is okay.
+        # If it had its own action type string, we'd rely purely on ACTION_TYPE_TO_CLASS.
+        # For now, the current logic will correctly pick it up if its .action attribute matches an existing key.
+        # If DelegateToExistingAgentAction had a *unique* ActionType string, this block would be more relevant.
+        pass # Current ACTION_TYPE_TO_CLASS handles it if .action strings are distinct or reused correctly
+
+    if action_class is None: # Re-check after any potential fallback logic if added
+        raise LLMMalformedActionError(
+            f"'{action['action']=}' is not defined. Available actions: {ACTION_TYPE_TO_CLASS.keys()}"
+        )
+        
+    args = action.get('args', {})
+    # Remove timestamp from args if present
+    timestamp = args.pop('timestamp', None)
+
+    # compatibility for older event streams
+    # is_confirmed has been renamed to confirmation_state
+    is_confirmed = args.pop('is_confirmed', None)
+    if is_confirmed is not None:
+        args['confirmation_state'] = is_confirmed
+
+    # images_urls has been renamed to image_urls
+    if 'images_urls' in args:
+        args['image_urls'] = args.pop('images_urls')
+
+    # handle deprecated args
+    args = handle_action_deprecated_args(args)
+
+    try:
+        # Special handling if the class is DelegateToExistingAgentAction to ensure correct arg parsing
+        # This is only strictly necessary if its __init__ signature differs significantly from other
+        # actions that might share the same ActionType string and can't be solely distinguished by it.
+        # Given it's a distinct class, direct instantiation is generally fine.
+        if action_class == DelegateToExistingAgentAction:
+            # Assuming args like target_agent_name, task_input are directly in `args` from the dict
+            pass # Standard **args will pick them up if keys match constructor params
+
+        decoded_action = action_class(**args)
+        if 'timeout' in action:
+            blocking = args.get('blocking', False)
+            decoded_action.set_hard_timeout(action['timeout'], blocking=blocking)
+
+        # Set timestamp if it was provided
+        if timestamp:
+            decoded_action._timestamp = timestamp # type: ignore [attr-defined]
+
+    except TypeError as e:
+        raise LLMMalformedActionError(
+            f'action={action} has the wrong arguments for class {action_class.__name__}: {str(e)}'
+        )
+    assert isinstance(decoded_action, Action)        
+    return decoded_action
+'''
+# openhands\events\serialization\__init__.py:-
+'''
+from openhands.events.serialization.action import (
+    action_from_dict,
+)
+from openhands.events.serialization.event import (
+    event_from_dict,
+    event_to_dict,
+    event_to_trajectory,
+)
+from openhands.events.serialization.observation import (
+    observation_from_dict,
+)
+
+__all__ = [
+    'action_from_dict',
+    'event_from_dict',
+    'event_to_dict',
+    'event_to_trajectory',
+    'observation_from_dict',
+]
+
+'''
+# openhands\events\serialization\observation.py:-
+'''
+import copy
+from typing import Any
+
+from openhands.events.event import RecallType
+from openhands.events.observation.agent import (
+    AgentCondensationObservation,
+    AgentStateChangedObservation,
+    AgentThinkObservation,
+    MicroagentKnowledge,
+    RecallObservation,
+)
+from openhands.events.observation.browse import BrowserOutputObservation
+from openhands.events.observation.commands import (
+    CmdOutputMetadata,
+    CmdOutputObservation,
+    IPythonRunCellObservation,
+)
+from openhands.events.observation.delegate import AgentDelegateObservation
+from openhands.events.observation.empty import (
+    NullObservation,
+)
+from openhands.events.observation.error import ErrorObservation
+from openhands.events.observation.files import (
+    FileEditObservation,
+    FileReadObservation,
+    FileWriteObservation,
+)
+from openhands.events.observation.observation import Observation
+from openhands.events.observation.reject import UserRejectObservation
+from openhands.events.observation.success import SuccessObservation
+from openhands.events.observation.inter_agent import InterAgentDelegateObservation # New Import
+
+observations = (
+    NullObservation,
+    CmdOutputObservation,
+    IPythonRunCellObservation,
+    BrowserOutputObservation,
+    FileReadObservation,
+    FileWriteObservation,
+    FileEditObservation,
+    AgentDelegateObservation, # Original for internal sub-tasking
+    InterAgentDelegateObservation, # New for delegation between top-level agents
+    SuccessObservation,
+    ErrorObservation,
+    AgentStateChangedObservation,
+    UserRejectObservation,
+    AgentCondensationObservation,
+    AgentThinkObservation,
+    RecallObservation,
+)
+
+OBSERVATION_TYPE_TO_CLASS = {
+    observation_class.observation: observation_class  # type: ignore[attr-defined]
+    for observation_class in observations
+}
+
+
+def _update_cmd_output_metadata(
+    metadata: dict[str, Any] | CmdOutputMetadata | None, **kwargs: Any
+) -> dict[str, Any] | CmdOutputMetadata:
+    """Update the metadata of a CmdOutputObservation.
+
+    If metadata is None, create a new CmdOutputMetadata instance.
+    If metadata is a dict, update the dict.
+    If metadata is a CmdOutputMetadata instance, update the instance.
+    """ # noqa: D402
+    if metadata is None:
+        return CmdOutputMetadata(**kwargs)
+
+    if isinstance(metadata, dict):
+        metadata.update(**kwargs)
+    elif isinstance(metadata, CmdOutputMetadata):
+        for key, value in kwargs.items():
+            setattr(metadata, key, value)
+    return metadata
+
+
+def handle_observation_deprecated_extras(extras: dict) -> dict:
+    # These are deprecated in https://github.com/All-Hands-AI/OpenHands/pull/4881
+    if 'exit_code' in extras:
+        extras['metadata'] = _update_cmd_output_metadata(
+            extras.get('metadata', None), exit_code=extras.pop('exit_code')
+        )
+    if 'command_id' in extras:
+        extras['metadata'] = _update_cmd_output_metadata(
+            extras.get('metadata', None), pid=extras.pop('command_id')
+        )
+
+    # formatted_output_and_error has been deprecated in https://github.com/All-Hands-AI/OpenHands/pull/6671
+    if 'formatted_output_and_error' in extras:
+        extras.pop('formatted_output_and_error')
+    return extras
+
+
+def observation_from_dict(observation: dict) -> Observation:
+    observation_dict = observation.copy()
+    if 'observation' not in observation_dict:
+        raise KeyError(f"'observation' key is not found in {observation_dict=}")
+    
+    observation_type_str = observation_dict['observation']
+    observation_class = OBSERVATION_TYPE_TO_CLASS.get(observation_type_str)
+    
+    if observation_class is None:
+        raise KeyError(
+            f"'{observation_type_str=}' is not defined. Available observations: {OBSERVATION_TYPE_TO_CLASS.keys()}"
+        )
+        
+    observation_dict.pop('observation')
+    observation_dict.pop('message', None) # Pop message as it's a property
+    content = observation_dict.pop('content', '')
+    extras = copy.deepcopy(observation_dict.pop('extras', {}))
+
+    extras = handle_observation_deprecated_extras(extras)
+
+    # convert metadata to CmdOutputMetadata if it is a dict
+    if observation_class is CmdOutputObservation:
+        if 'metadata' in extras and isinstance(extras['metadata'], dict):
+            extras['metadata'] = CmdOutputMetadata(**extras['metadata']) # type: ignore
+        elif 'metadata' in extras and isinstance(extras['metadata'], CmdOutputMetadata):
+            pass # Already an instance
+        else:
+            extras['metadata'] = CmdOutputMetadata() # type: ignore
+
+    if observation_class is RecallObservation:
+        # handle the Enum conversion
+        if 'recall_type' in extras:
+            extras['recall_type'] = RecallType(extras['recall_type'])
+
+        # convert dicts in microagent_knowledge to MicroagentKnowledge objects
+        if 'microagent_knowledge' in extras and isinstance(
+            extras['microagent_knowledge'], list
+        ):
+            extras['microagent_knowledge'] = [
+                MicroagentKnowledge(**item) if isinstance(item, dict) else item
+                for item in extras['microagent_knowledge']
+            ]
+    
+    # For InterAgentDelegateObservation, ensure its specific fields are in extras.
+    # Since both AgentDelegateObservation and InterAgentDelegateObservation might use ObservationType.DELEGATE,
+    # the deserializer might pick AgentDelegateObservation first if it appears earlier in the `observations` tuple
+    # and has compatible args. A more robust way is to have unique observation type strings.
+    # For now, we rely on the `extras` dict containing the right fields for the intended class.
+    # The current `event_from_dict` and `observation_from_dict` logic will try to instantiate the class
+    # found via `OBSERVATION_TYPE_TO_CLASS[observation_type_str]` with `content` and `**extras`.
+    # If `InterAgentDelegateObservation` is chosen, fields like `original_delegator_agent_name` must be in `extras`.
+
+    obs = observation_class(content=content, **extras)
+    assert isinstance(obs, Observation)
+    return obs
+'''
+
+# openhands\events\action\__init__.py:-
+'''
+from openhands.events.action.action import Action, ActionConfirmationStatus
+from openhands.events.action.agent import (
+    AgentDelegateAction,
+    AgentOneTask,
+    AgentFinishAction,
+    AgentRejectAction,
+    AgentThinkAction,
+    ChangeAgentStateAction,
+    RecallAction,
+)
+from openhands.events.action.browse import BrowseInteractiveAction, BrowseURLAction
+from openhands.events.action.commands import CmdRunAction, IPythonRunCellAction
+from openhands.events.action.empty import NullAction
+from openhands.events.action.files import (
+    FileEditAction,
+    FileReadAction,
+    FileWriteAction,
+)
+from openhands.events.action.message import MessageAction
+from openhands.events.action.inter_agent import DelegateToExistingAgentAction
+from openhands.events.action.plan import PlanAction, PlanResponseAction
+
+__all__ = [
+    'Action',
+    'NullAction',
+    'CmdRunAction',
+    'BrowseURLAction',
+    'BrowseInteractiveAction',
+    'DelegateToExistingAgentAction',
+    'FileReadAction',
+    'FileWriteAction',
+    'FileEditAction',
+    'AgentFinishAction',
+    'AgentRejectAction',
+    'AgentDelegateAction',
+    'AgentOneTask',
+    'ChangeAgentStateAction',
+    'IPythonRunCellAction',
+    'MessageAction',
+    'ActionConfirmationStatus',
+    'AgentThinkAction',
+    'RecallAction',
+    'PlanAction',
+    'PlanResponseAction',
+]
+
+'''
+# openhands\events\action\agent.py:-
+'''
+from dataclasses import dataclass, field
+from enum import Enum
+from typing import Any
+
+from openhands.core.schema import ActionType
+from openhands.events.action.action import Action
+from openhands.events.event import RecallType
+
+@dataclass
+class ChangeAgentStateAction(Action):
+    """Fake action, just to notify the client that a task state has changed."""
+
+    agent_state: str
+    thought: str = ''
+    action: str = ActionType.CHANGE_AGENT_STATE
+
+    @property
+    def message(self) -> str:
+        return f'Agent state changed to {self.agent_state}'
+
+
+
+class AgentFinishTaskCompleted(Enum):
+    FALSE = 'false'
+    PARTIAL = 'partial'
+    TRUE = 'true'
+
+
+@dataclass
+class AgentFinishAction(Action):
+    """An action where the agent finishes the task.
+
+    Attributes:
+        final_thought (str): The message to send to the user.
+        task_completed (enum): Whether the agent believes the task has been completed.
+        outputs (dict): The other outputs of the agent, for instance "content".
+        thought (str): The agent's explanation of its actions.
+        action (str): The action type, namely ActionType.FINISH.
+    """
+
+    final_thought: str = ''
+    task_completed: AgentFinishTaskCompleted | None = None
+    outputs: dict[str, Any] = field(default_factory=dict)
+    thought: str = ''
+    action: str = ActionType.FINISH
+    for_agent: bool = False
+
+    @property
+    def message(self) -> str:
+        if self.thought != '':
+            return self.thought
+        return "All done! What's next on the agenda?"
+
+
+@dataclass
+class AgentThinkAction(Action):
+    """An action where the agent logs a thought.
+
+    Attributes:
+        thought (str): The agent's explanation of its actions.
+        action (str): The action type, namely ActionType.THINK.
+    """
+
+    thought: str = ''
+    action: str = ActionType.THINK
+
+    @property
+    def message(self) -> str:
+        return f'I am thinking...: {self.thought}'
+
+
+@dataclass
+class AgentRejectAction(Action):
+    outputs: dict = field(default_factory=dict)
+    thought: str = ''
+    action: str = ActionType.REJECT
+
+    @property
+    def message(self) -> str:
+        msg: str = 'Task is rejected by the agent.'
+        if 'reason' in self.outputs:
+            msg += ' Reason: ' + self.outputs['reason']
+        return msg
+
+
+@dataclass
+class AgentDelegateAction(Action):
+    agent: str
+    inputs: dict
+    role: str | None = None  # Optional role name when an agent exposes multiple roles
+    thought: str = ''
+    action: str = ActionType.DELEGATE
+
+    @property
+    def message(self) -> str:
+        return f"I'm asking {self.agent} for help with this task."
+
+
+
+@dataclass
+class RecallAction(Action):
+    """This action is used for retrieving content, e.g., from the global directory or user workspace."""
+
+    recall_type: RecallType
+    query: str = ''
+    thought: str = ''
+    action: str = ActionType.RECALL
+
+    @property
+    def message(self) -> str:
+        return f'Retrieving content for: {self.query[:50]}'
+
+    def __str__(self) -> str:
+        ret = '**RecallAction**\n'
+        ret += f'QUERY: {self.query[:50]}'
+        return ret
+    
+
+@dataclass
+class AgentOneTask(Action):
+    agent: str
+    inputs: dict
+    thought: str = ''
+    action: str = ActionType.DELEGATE
+'''
+# openhands\events\action\browse.py:-
+'''
+from dataclasses import dataclass
+from typing import ClassVar
+
+from openhands.core.schema import ActionType
+from openhands.events.action.action import Action, ActionSecurityRisk
+
+
+@dataclass
+class BrowseURLAction(Action):
+    url: str
+    thought: str = ''
+    action: str = ActionType.BROWSE
+    runnable: ClassVar[bool] = True
+    security_risk: ActionSecurityRisk | None = None
+
+    @property
+    def message(self) -> str:
+        return f'I am browsing the URL: {self.url}'
+
+    def __str__(self) -> str:
+        ret = '**BrowseURLAction**\n'
+        if self.thought:
+            ret += f'THOUGHT: {self.thought}\n'
+        ret += f'URL: {self.url}'
+        return ret
+
+
+@dataclass
+class BrowseInteractiveAction(Action):
+    browser_actions: str
+    thought: str = ''
+    browsergym_send_msg_to_user: str = ''
+    action: str = ActionType.BROWSE_INTERACTIVE
+    runnable: ClassVar[bool] = True
+    security_risk: ActionSecurityRisk | None = None
+
+    @property
+    def message(self) -> str:
+        return (
+            f'I am interacting with the browser:\n' f'```\n{self.browser_actions}\n```'
+        )
+
+    def __str__(self) -> str:
+        ret = '**BrowseInteractiveAction**\n'
+        if self.thought:
+            ret += f'THOUGHT: {self.thought}\n'
+        ret += f'BROWSER_ACTIONS: {self.browser_actions}'
+        return ret
+
+'''
+<my_files>
+
+
+<other_app_componet>
+frontend\src\components\workbench\Preview.tsx:-
+'''
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import type { PreviewInfo } from '#/lib/stores/previews';
+import openHandsAPI from '#/api/open-hands';
+import { useSelector } from 'react-redux';
+import { RootState } from '#/store';
+import AgentState from '#/types/AgentState';
+import { ArrowLeft, ArrowRight, RotateCw } from 'lucide-react';
+import { PortDropdown } from './PortDropdown';
+
+export const Preview = memo(() => {
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const hasSelectedPreview = useRef(false);
+  const [apps, setApps] = useState<PreviewInfo[]>([]);
+  const [activePreviewIndex, setActivePreviewIndex] = useState<number | null>(null);
+  const [isPortDropdownOpen, setIsPortDropdownOpen] = useState(false);
+
+  const [loading, setLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
+  const [previewInitialized, setPreviewInitialized] = useState(false);
+
+  const [canGoBack, setCanGoBack] = useState(false);
+  const [canGoForward, setCanGoForward] = useState(false);
+
+  const agentState = useSelector((state: RootState) => state.agent.curAgentState);
+
+  const retryCountRef = useRef(0);
+  const retryTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const maxRetries = 5;
+  const retryDelay = 3000;
+
+
+  // Helper to create a "kooder:3000" style URL for the input
+    const getFriendlyUrl = (fullUrl: string) => {
+    try {
+        const url = new URL(fullUrl);
+        return `kooder:${url.port}`;
+    } catch {
+      return 'kooder:';
+    }
+  };
+  // Function to extract path and querystring from a full URL
+    const getPathAndQuery = (fullUrl: string) => {
+      try {
+        const url = new URL(fullUrl);
+        return `${url.pathname}${url.search}${url.hash}`;
+      } catch (error) {
+      return '/';
+    }
+    }
+  // 1) Only fetch running apps if agent is APP_RUNNING
+  const fetchRunningApps = useCallback(async () => {
+    if (agentState !== AgentState.APP_RUNNING) return;
+
+    setLoading(true);
+    setError(null);
+    try {
+      const fetchedApps = await openHandsAPI.getRunningApps();
+      setApps(fetchedApps);
+      if (fetchedApps.length > 0) {
+        setPreviewInitialized(true);
+      }
+      // If we just got new apps and haven't chosen a preview yet
+      if (fetchedApps.length > 0 && activePreviewIndex === null) {
+        setActivePreviewIndex(0);
+      } else if (fetchedApps.length === 0) {
+        setActivePreviewIndex(null);
+      }
+      retryCountRef.current = 0;
+    } catch (err: any) {
+      console.error('Failed to fetch running applications:', err);
+      if (err.message === "Runtime not initialized") {
+        setError("Runtime is not yet initialized. Please try again later.");
+      } else {
+        setError("Failed to load running applications.");
+      }
+      if (retryCountRef.current < maxRetries) {
+        retryTimeoutRef.current = setTimeout(fetchRunningApps, retryDelay);
+      } else {
+        setError("Unable to fetch running applications after multiple attempts.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [agentState, activePreviewIndex]);
+
+  // 2) Kick off fetch when we become APP_RUNNING
+  useEffect(() => {
+    if (agentState === AgentState.APP_RUNNING) {
+      fetchRunningApps();
+    }
+    return () => {
+      if (retryTimeoutRef.current) {
+        clearTimeout(retryTimeoutRef.current);
+      }
+    };
+  }, [fetchRunningApps, agentState]);
+
+  // The currently active Preview info
+  const activePreview = activePreviewIndex !== null ? apps[activePreviewIndex] : undefined;
+
+  // 3) Keep a local copy of the displayed URL in <input> and for <iframe>
+  const [url, setUrl] = useState<string>(activePreview ? getFriendlyUrl(activePreview.baseUrl) : 'kooder:');
+  const [route, setRoute] = useState<string>('/');
+  const [iframeUrl, setIframeUrl] = useState<string>(activePreview ? activePreview.baseUrl : '');
+
+  // Update URL or reset when activePreview changes
+  useEffect(() => {
+    if (activePreview) {
+       setUrl(getFriendlyUrl(activePreview.baseUrl));
+      setIframeUrl(activePreview.baseUrl);
+      setRoute(getPathAndQuery(activePreview.baseUrl));
+    } else {
+      setUrl('kooder:');
+      setIframeUrl('');
+      setRoute('/');
+    }
+  }, [activePreview]);
+
+    // Validate if user tries to type in the address bar
+    const validateUrl = useCallback((value: string) => {
+      if (value === '') return false;
+      try {
+          return value.startsWith('kooder:');
+        } catch {
+          return false;
+        }
+      }, []);
+
+  // This reloads just the iframe's URL
+  const reloadIframe = () => {
+    if (iframeRef.current) {
+      iframeRef.current.src = iframeRef.current.src;
+    }
+  };
+
+  // Back and forward for the iframe
+  const handleGoBack = () => {
+    if (iframeRef.current?.contentWindow) {
+      iframeRef.current.contentWindow.history.back();
+      setCanGoForward(true);
+    }
+  };
+  const handleGoForward = () => {
+    if (iframeRef.current?.contentWindow) {
+      iframeRef.current.contentWindow.history.forward();
+    }
+  };
+
+  // Track changes inside the iframe, e.g. user navigates
+  const handleIframeLoad = () => {
+    if (iframeRef.current) {
+      try {
+        const frameWindow = iframeRef.current.contentWindow;
+        if (frameWindow) {
+          const currentUrl = frameWindow.location.href;
+          setRoute(getPathAndQuery(currentUrl))
+          setCanGoBack(frameWindow.history.length > 1);
+          setCanGoForward(false);
+        }
+      } catch (err) {
+        console.error('Error accessing iframe history:', err);
+      }
+    }
+  };
+
+  // If iframe fails to load
+  const handleIframeError = () => {
+    console.error('Failed to load preview at:', iframeUrl);
+  };
+
+  // 4) Callback when user selects a port from the PortDropdown
+  const handlePortSelect = (index: number) => {
+    setActivePreviewIndex(index);
+    setIsPortDropdownOpen(false);
+    hasSelectedPreview.current = true;
+    const selectedApp = apps[index];
+    if (selectedApp) {
+      setIframeUrl(selectedApp.baseUrl);
+      setRoute(getPathAndQuery(selectedApp.baseUrl))
+       setUrl(getFriendlyUrl(selectedApp.baseUrl));
     }
   };
 
   return (
-    <div
-      className={cn(
-        "text-sm text-neutral-400",
-        path === selectedPath && "bg-gray-700",
-      )}
-    >
-      <button
-        type={isDirectory ? "button" : "submit"}
-        name="file"
-        value={path}
-        onClick={handleClick}
-        className="flex items-center justify-between w-full px-1"
-      >
-        <Filename
-          name={filename}
-          type={isDirectory ? "folder" : "file"}
-          isOpen={isOpen}
+    <div className="w-full h-full flex flex-col">
+      {/* If user clicks outside the dropdown, close it */}
+      {isPortDropdownOpen && (
+        <div
+          className="z-iframe-overlay w-full h-full absolute"
+          onClick={() => setIsPortDropdownOpen(false)}
         />
+      )}
+
+      {/* Address Bar */}
+      <div className="bg-[#171717] p-2 flex items-center gap-1.5">
+        {/* Go Back */}
+        <button
+          onClick={handleGoBack}
+          disabled={!canGoBack}
+          className={`p-2 rounded hover:bg-[rgba(255,255,255,0.1)] ${!canGoBack ? 'opacity-50 cursor-not-allowed' : ''}`}
+          title="Go back"
+        >
+          <ArrowLeft size={20} className="text-[#A3A3A3]" />
+        </button>
+
+        {/* Go Forward */}
+        <button
+          onClick={handleGoForward}
+          disabled={!canGoForward}
+          className={`p-2 rounded hover:bg-[rgba(255,255,255,0.1)] ${!canGoForward ? 'opacity-50 cursor-not-allowed' : ''}`}
+          title="Go forward"
+        >
+          <ArrowRight size={20} className="text-[#A3A3A3]" />
+        </button>
+        
+        {/* Reload iframe */}
+        <button
+          onClick={reloadIframe}
+          className="p-2 rounded hover:bg-[rgba(255,255,255,0.1)]"
+          title="Reload the preview"
+        >
+          <RotateCw size={20} className="text-[#A3A3A3]" />
+        </button>
+
+         {/* 5) Use the new PortDropdown for showing "kooder:" + the port pill */}
+         {apps.length > 0 && (
+            <div className="flex items-center flex-grow bg-[#0A0A0A] border-[#333333] text-[#A3A3A3] rounded-full  hover:bg-[rgba(255,255,255,0.05)] focus-within:bg-[#0A0A0A] focus-within:border-[#2BA6FF] focus-within:text-white">
+               <PortDropdown
+                  activePreviewIndex={activePreviewIndex !== null ? activePreviewIndex : 0}
+                  setActivePreviewIndex={handlePortSelect}
+                  isDropdownOpen={isPortDropdownOpen}
+                  setIsDropdownOpen={setIsPortDropdownOpen}
+                  setHasSelectedPreview={(value: boolean) => {
+                  hasSelectedPreview.current = value;
+                  }}
+                  previews={apps}
+                />
+               {/* Our address input field */}
+                <input
+                  ref={inputRef}
+                   className="bg-transparent outline-none px-3 py-1 text-sm"
+                  type="text"
+                  value={`${route}`}
+                   onKeyDown={(event) => {
+                    if(event.key === 'Enter' && validateUrl(url)){
+                      setIframeUrl(`${url}${route}`)
+                      inputRef.current?.blur();
+                    }
+                   }}
+                 readOnly
+                />
+          </div>
+        )}
+      </div>
+
+      {/* Main Preview Content */}
+      <div className="flex-1 border-t border-[#333333]">
+        {/* If not loaded and no apps, show a message */}
+        {apps.length === 0 && !loading && !previewInitialized && (
+          <div className="flex w-full h-full justify-center items-center bg-[#171717]">
+            <p className="text-[#A3A3A3]">
+              {agentState === AgentState.APP_RUNNING
+                ? "No applications are currently running."
+                : "Application is not running yet."}
+            </p>
+          </div>
+        )}
+
+        {loading && (
+          <div className="flex w-full h-full justify-center items-center bg-[#171717]">
+            <p className="text-[#A3A3A3]">Loading previews...</p>
+          </div>
+        )}
+
+        {!loading && error && (
+          <div className="flex w-full h-full justify-center items-center bg-[#171717]">
+            <p className="text-[#EF4444]">{error}</p>
+          </div>
+        )}
+
+        {!loading && !error && apps.length === 0 && previewInitialized && (
+          <div className="flex w-full h-full justify-center items-center bg-[#171717]">
+            <p className="text-[#A3A3A3]">No running apps found.</p>
+          </div>
+        )}
+
+        {apps.length > 0 && activePreview?.ready && (
+          <iframe
+            ref={iframeRef}
+            className="border-none w-full h-full bg-[#171717]"
+            src={iframeUrl}
+            onError={handleIframeError}
+            onLoad={handleIframeLoad}
+            allow="accelerometer; camera; encrypted-media; geolocation; gyroscope; microphone; midi; clipboard-read; clipboard-write"
+            sandbox="allow-same-origin allow-forms allow-scripts allow-popups allow-modals allow-downloads"
+          />
+        )}
+
+        {apps.length > 0 && !activePreview?.ready && (
+          <div className="flex w-full h-full justify-center items-center bg-[#171717]">
+            <p className="text-[#A3A3A3]">Loading preview...</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+});
+'''
+frontend\src\components\workbench\PortDropdown.tsx:-
+'''
+// src/components/workbench/PortDropdown.tsx
+import { memo, useEffect, useRef } from 'react';
+import type { PreviewInfo } from '#/lib/stores/previews';
+
+interface PortDropdownProps {
+  activePreviewIndex: number;
+  setActivePreviewIndex: (index: number) => void;
+  isDropdownOpen: boolean;
+  setIsDropdownOpen: (value: boolean) => void;
+  setHasSelectedPreview: (value: boolean) => void;
+  previews: PreviewInfo[];
+}
+
+export const PortDropdown = memo(({
+  activePreviewIndex,
+  setActivePreviewIndex,
+  isDropdownOpen,
+  setIsDropdownOpen,
+  setHasSelectedPreview,
+  previews,
+}: PortDropdownProps) => {
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  // Sort previews by port in ascending order, preserving original index
+  const sortedPreviews = previews
+    .map((previewInfo, index) => ({ ...previewInfo, originalIndex: index }))
+    .sort((a, b) => a.port - b.port);
+
+  // The currently active port number (or undefined if none is active)
+  const activePort = previews[activePreviewIndex]?.port;
+
+  // Close dropdown if user clicks outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setIsDropdownOpen(false);
+      }
+    };
+
+    if (isDropdownOpen) {
+      window.addEventListener('mousedown', handleClickOutside);
+    } else {
+      window.removeEventListener('mousedown', handleClickOutside);
+    }
+
+    return () => {
+      window.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [isDropdownOpen, setIsDropdownOpen]);
+
+  return (
+    <div className="relative z-port-dropdown" ref={dropdownRef}>
+      {/* 
+        Clickable "kooder:" + port label. 
+        - "kooder:" is plain text.
+        - The port is highlighted in a small 'pill'.
+        - The chevron indicates there's a dropdown. 
+      */}
+      <button
+        type="button"
+        onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+        className="flex items-center space-x-1"
+      >
+        <span className="text-neutral-400">kooder:</span>
+        <span className="flex items-center px-2 py-1 bg-neutral-700 rounded-md text-white hover:bg-neutral-600">
+          {activePort ?? 'Select Port'}
+          <svg
+            className="ml-1 h-4 w-4 text-white"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            viewBox="0 0 24 24"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </span>
       </button>
 
-      {isOpen && paths && (
-        <div className="ml-5">
-          {paths.map((child, index) => (
-            <TreeNode key={index} path={child} />
+      {isDropdownOpen && (
+        <div className="absolute right-0 mt-2 bg-[#171717] border border-[#333333] rounded shadow-sm min-w-[140px] dropdown-animation">
+          <div className="px-4 py-2 border-b border-[#333333] text-sm font-semibold text-white">
+            Running Apps
+          </div>
+          {sortedPreviews.map((preview) => (
+            <div
+              key={preview.port}
+              className="flex items-center px-4 py-2 cursor-pointer hover:bg-[rgba(255,255,255,0.1)]"
+              onClick={() => {
+                setActivePreviewIndex(preview.originalIndex);
+                setIsDropdownOpen(false);
+                setHasSelectedPreview(true);
+              }}
+            >
+              <span
+                className={
+                  activePreviewIndex === preview.originalIndex
+                    ? 'text-[#2BA6FF]' // highlight the active item
+                    : 'text-[rgba(255,255,255,0.5)] hover:text-white'
+                }
+              >
+                {preview.process
+                  ? `${preview.process} (Port: ${preview.port})`
+                  : `Port: ${preview.port}`}
+              </span>
+            </div>
           ))}
         </div>
       )}
     </div>
   );
+});
+
+'''
+frontend\src\lib\stores\previews.ts:-
+'''
+// lib/stores/previews.ts
+
+import { atom } from 'nanostores';
+
+export interface PreviewInfo {
+  port: number;
+  ready: boolean;
+  baseUrl: string;
+  process?: string; // Optional property
+  pid?: number;     // Optional property
 }
 
-export default React.memo(TreeNode);
+export class PreviewsStore {
 
-'''
+  previews = atom<PreviewInfo[]>([]);
 
-### frontend\tailwind.config.js:-
-'''
-/** @type {import('tailwindcss').Config} */
-import { heroui } from "@heroui/react";
-import typography from "@tailwindcss/typography";
-export default {
-  content: [
-    "./src/**/*.{js,ts,jsx,tsx}",
-    "./node_modules/@heroui/theme/dist/**/*.{js,ts,jsx,tsx}",
-  ],
-  theme: {
-    extend: {
-      colors: {
-        border: 'hsl(var(--border))',
-        input: 'hsl(var(--input))',
-        ring: 'hsl(var(--ring))',
-        background: 'hsl(var(--background))',
-        'background-subtle': 'hsl(var(--background-subtle))',
-        foreground: 'hsl(var(--foreground))',
-        primary: {
-          DEFAULT: 'hsl(var(--primary))',
-          foreground: 'hsl(var(--primary-foreground))',
-        },
-        secondary: {
-          DEFAULT: 'hsl(var(--secondary))',
-          foreground: 'hsl(var(--secondary-foreground))',
-        },
-        destructive: {
-          DEFAULT: 'hsl(var(--destructive))',
-          foreground: 'hsl(var(--destructive-foreground))',
-        },
-        muted: {
-          DEFAULT: 'hsl(var(--muted))',
-          foreground: 'hsl(var(--muted-foreground))',
-        },
-        accent: {
-          DEFAULT: 'hsl(var(--accent))',
-          foreground: 'hsl(var(--accent-foreground))',
-        },
-        popover: {
-          DEFAULT: 'hsl(var(--popover))',
-          foreground: 'hsl(var(--popover-foreground))',
-        },
-        card: {
-          DEFAULT: 'hsl(var(--card))',
-          foreground: 'hsl(var(--card-foreground))',
-        },
-        gray: {
-          100: '#f7fafc',
-          200: '#edf2f7',
-          300: '#e2e8f0',
-          400: '#cbd5e0',
-          500: '#a0aec0',
-          600: '#718096',
-          700: '#4a5568',
-          800: '#2d3748',
-          900: '#1a202c',
-        },
-      },
-      borderRadius: {
-        lg: `var(--radius)`,
-        md: `calc(var(--radius) - 2px)`,
-        sm: 'calc(var(--radius) - 4px)',
-      },
-    },
-  },
-  darkMode: "class",
-  plugins: [
-    heroui(),
-    typography,
-  ],
-};
-'''
+ 
 
-### frontend\src\tailwind.css:-
-'''
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
 
-@layer base {
-  :root {
-    --background: 0 0% 100%;
-    --foreground: 240 10% 3.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 240 10% 3.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 240 10% 3.9%;
-    --primary: 240 5.9% 10%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 240 4.8% 95.9%;
-    --secondary-foreground: 240 5.9% 10%;
-    --muted: 240 4.8% 95.9%;
-    --muted-foreground: 240 3.8% 46.1%;
-    --accent: 240 4.8% 95.9%;
-    --accent-foreground: 240 5.9% 10%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 240 5.9% 90%;
-    --input: 240 5.9% 90%;
-    --ring: 240 10% 3.9%;
-    --radius: 0.5rem;
-  }
-
-  .dark {
-    --background: 240 3% 6%;
-    --foreground: 0 0% 98%;
-    --card: 240 10% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 240 10% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 240 5.9% 10%;
-    --secondary: 240 3.7% 15.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 0%;
-    --muted-foreground: 240 5% 64.9%;
-    --accent: 240 3.7% 15.9%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 240 3.7% 15.9%;
-    --input: 240 3.7% 15.9%;
-    --ring: 240 4.9% 83.9%;
-    --background-subtle: 240 3% 8%;
-  }
 }
 '''
 
-### frontend\src\index.css:-
-'''
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
-@layer base {
-  body {
-    @apply bg-muted text-foreground;
-    font-family: "Geist Sans", sans-serif;
-  }
-}
-
-/* Custom scrollbar to match V0 design */
-.custom-scrollbar::-webkit-scrollbar {
-  width: 8px;
-}
-
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background-color: hsl(var(--border));
-  border-radius: 10px;
-  background-clip: content-box;
-  border: 3px solid transparent;
-}
-
-.custom-scrollbar {
-  scrollbar-width: thin;
-  scrollbar-color: hsl(var(--border)) transparent;
-}
-
-code {
-  font-family: "Geist Mono", Menlo, Monaco, Consolas, "Courier New", monospace;
-}
-
-.markdown-body code {
-  padding: 0.2em 0.4em;
-  margin: 0;
-  font-size: 85%;
-  white-space: break-spaces;
-  background-color: hsl(var(--secondary));
-  border-radius: 4px;
-  color: hsl(var(--secondary-foreground));
-  border: 1px solid hsl(var(--border));
-  letter-spacing: -0.2px;
-}
-
-.markdown-body pre code {
-  padding: 0;
-  background-color: inherit;
-}
-
-.markdown-body {
-  white-space: pre-wrap; /* Handles line breaks */
-}
-
-.markdown-body th {
-  text-align: left;
-}
-
-.markdown-body td {
-  padding: 0.1rem 1rem;
-}
-'''
-</my_files> 
+</other_app_componet>

@@ -144,6 +144,41 @@
   @apply bg-transparent text-gray-500;
 }
 
+/* Modern tab container styling */
+.tab-container {
+  @apply flex items-center bg-muted rounded-lg p-1 gap-1;
+}
+
+.modern-tab {
+  @apply flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-all cursor-pointer;
+  @apply text-gray-600 hover:text-gray-900 hover:bg-background/60;
+}
+
+.modern-tab[data-active="true"] {
+  @apply bg-background text-gray-900 shadow-sm;
+}
+
+.modern-tab[data-active="false"] {
+  @apply text-gray-500;
+}
+
+/* Segmented control styles */
+.segmented-container {
+  @apply bg-black rounded-md p-0.5 flex gap-0.5;
+}
+
+.segmented-tab {
+  @apply px-2 py-1 rounded text-muted-foreground cursor-pointer transition-all flex items-center gap-1.5 text-xs border-none font-medium;
+}
+
+.segmented-tab.active {
+  @apply bg-gray-900 text-black;
+}
+
+.segmented-tab:not(.active):hover {
+  @apply text-foreground bg-background/60;
+}
+
 code {
   font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, "Roboto Mono", Menlo, Monaco, Consolas, "Liberation Mono", "DejaVu Sans Mono", "Courier New", monospace;
 }

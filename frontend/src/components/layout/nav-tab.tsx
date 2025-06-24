@@ -19,10 +19,8 @@ export function NavTab({
       end
       className={({ isActive }) =>
         cn(
-          "flex items-center px-3 gap-2 border-b-2 h-full",
-          isActive
-            ? "text-foreground border-foreground"
-            : "text-muted-foreground border-transparent hover:text-foreground",
+          "segmented-tab",
+          isActive && "active"
         )
       }
     >

@@ -32,8 +32,8 @@ export function SubmitButton({
         "inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
         // Dynamic background based on hasText prop
         hasText 
-          ? "bg-white text-gray-900 hover:bg-gray-100 border border-gray-200" 
-          : "bg-gray-900 text-background hover:bg-gray-700",
+          ? "bg-white text-black hover:bg-gray-100 border border-gray-200" 
+          : "bg-primary text-primary-foreground hover:bg-primary/90",
         "h-7 w-7",
         buttonAttributes?.className
       )}
@@ -43,7 +43,7 @@ export function SubmitButton({
       <ArrowSendIcon 
         className={cn(
           "h-4 w-4 transition-colors",
-          hasText ? "[&>path]:!fill-black" : "[&>path]:!fill-white"
+          hasText ? "[&>path]:!fill-black" : "[&>path]:!fill-current"
         )}
       />
     </button>

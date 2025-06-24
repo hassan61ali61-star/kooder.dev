@@ -1,16 +1,11 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { FaServer } from "react-icons/fa";
-import { VscChevronDown, VscChevronUp } from "react-icons/vsc";
 
 import CodeIcon from "#/icons/code.svg?react";
-import GlobeIcon from "#/icons/globe.svg?react";
-import ListIcon from "#/icons/list-type-number.svg?react";
 import { I18nKey } from "#/i18n/declaration";
 import { FilesProvider } from "#/context/files";
 import { TerminalStatusLabel } from "#/components/features/terminal/terminal-status-label";
-import { ServedAppLabel } from "#/components/layout/served-app-label";
 import { NavTab } from "#/components/layout/nav-tab";
 import { cn } from "#/utils/utils";
 
@@ -23,10 +18,10 @@ export function Workspace({ Terminal, secrets }: WorkspaceProps) {
   const { t } = useTranslation();
   const location = useLocation();
   const [isTerminalOpen, setIsTerminalOpen] = useState(true);
-  const [terminalHeight, setTerminalHeight] = useState(300);
+  const [terminalHeight, setTerminalHeight] = useState(200);
   const [isResizing, setIsResizing] = useState(false);
   const [startY, setStartY] = useState(0);
-  const [startHeight, setStartHeight] = useState(300);
+  const [startHeight, setStartHeight] = useState(200);
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Check if we're on the workspace tab (not on 'served' route)
@@ -83,7 +78,12 @@ export function Workspace({ Terminal, secrets }: WorkspaceProps) {
     {
       label: "Preview",
       to: "served",
-      icon: <GlobeIcon width={16} height={16} />,
+      icon: (
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path fillRule="evenodd" clipRule="evenodd" d="M2 3C1.44772 3 1 3.44772 1 4V12C1 12.5523 1.44772 13 2 13H14C14.5523 13 15 12.5523 15 12V4C15 3.44772 14.5523 3 14 3H2ZM2.5 4.5H13.5V11.5H2.5V4.5Z" fill="currentColor"/>
+          <path d="M4 6H12V10H4V6Z" fill="currentColor"/>
+        </svg>
+      ),
     },
   ];
 
@@ -92,27 +92,24 @@ export function Workspace({ Terminal, secrets }: WorkspaceProps) {
       ref={containerRef} 
       className="material-medium sticky top-0 h-full min-w-[420px] text-sm z-10 bg-background border border-border rounded-lg shadow-[0_2px_2px_0_rgba(0,0,0,0.04),0_8px_8px_-8px_rgba(0,0,0,0.04)] flex flex-col overflow-hidden"
     >
-      {/* Header with tabs - matching v0 design */}
-      <div className="flex h-12 w-full shrink-0 items-center justify-between gap-2 px-2 bg-background border-b border-border">
-        <div className="flex min-w-0 flex-1 flex-row items-center gap-1.5">
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <div className="relative flex w-fit min-w-0 flex-1 items-center gap-2 overflow-x-auto">
-                {labels.map(({ label: l, to, icon }) => (
-                  <NavTab 
-                    key={to} 
-                    to={to} 
-                    label={l} 
-                    icon={icon}
-                  />
-                ))}
-              </div>
-            </div>
+      {/* Header with tabs - redesigned tab boxes */}
+      <div className="flex h-9 w-full shrink-0 items-center justify-between gap-2 px-3 bg-background border-b border-border">
+        <div className="flex items-center gap-2">
+          {/* Tab container with proper tab styling */}
+          <div className="segmented-container">
+            {labels.map(({ label: l, to, icon }) => (
+              <NavTab 
+                key={to} 
+                to={to} 
+                label={l} 
+                icon={icon}
+              />
+            ))}
           </div>
         </div>
         
         {/* Header actions */}
-        <div className="flex w-fit items-center justify-end gap-1">
+        {/* <div className="flex w-fit items-center justify-end gap-1">
           <div className="flex items-center gap-1.5">
             <button className="v0-button v0-button-ghost size-7 rounded-md px-0 text-gray-500">
               <svg data-testid="geist-icon" height="16" strokeLinejoin="round" viewBox="0 0 16 16" width="16" style={{color: "currentcolor"}}>
@@ -120,7 +117,7 @@ export function Workspace({ Terminal, secrets }: WorkspaceProps) {
               </svg>
             </button>
           </div>
-        </div>
+        </div> */}
       </div>
 
       {/* Main content area */}
@@ -179,7 +176,7 @@ export function Workspace({ Terminal, secrets }: WorkspaceProps) {
                     <button className="v0-button v0-button-ghost h-6 px-2 text-xs rounded-lg text-gray-500">
                       {isTerminalOpen ? (
                         <svg data-testid="geist-icon" height="16" strokeLinejoin="round" viewBox="0 0 16 16" width="16" style={{color: "currentcolor"}}>
-                          <path fillRule="evenodd" clipRule="evenodd" d="M8.7071 3.14644C8.31657 2.75591 7.68341 2.75592 7.29288 3.14644L3.46966 6.96966L2.93933 7.49999L3.99999 8.56065L4.53032 8.03032L7.99999 4.56065L11.4697 8.03032L12 8.56065L13.0607 7.49999L12.5303 6.96966L8.7071 3.14644ZM8.7071 8.14644C8.31657 7.75592 7.68341 7.75592 7.29288 8.14644L3.46966 11.9697L2.93933 12.5L3.99999 13.5607L4.53032 13.0303L7.99999 9.56065L11.4697 13.0303L12 13.5607L13.0607 12.5L12.5303 11.9697L8.7071 8.14644Z" fill="currentColor"></path>
+                          <path fillRule="evenodd" clipRule="evenodd" d="M8.7071 3.14644C8.31657 2.75591 7.68341 2.75592 7.29288 3.14644L3.46966 6.96966L2.93933 7.49999L3.99999 8.56065L4.53032 8.03032L7.99999 4.56065L11.4697 8.03032L12 8.56065L13.0607 7.49999L12.5303 6.96966L8.7071 3.14644Z" fill="currentColor"></path>
                         </svg>
                       ) : (
                         <svg data-testid="geist-icon" height="16" strokeLinejoin="round" viewBox="0 0 16 16" width="16" style={{color: "currentcolor"}}>
