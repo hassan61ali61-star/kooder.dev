@@ -1,7 +1,7 @@
-/* FILE STATUS: COMPLETE
+/* FILE STATUS: UPDATED
  * Path: frontend/src/api/open-hands.ts
- * Action: UPDATE
- * Changes: [Removed old auth/user API methods, Imported SuggestedTask type]
+ * Action: ADD PREVIEW METHODS
+ * Changes: [Added preview functionality methods to existing OpenHands class]
  */
 import {
   SaveFileSuccessResponse,
@@ -15,10 +15,13 @@ import {
   ResultSet,
   GetTrajectoryResponse,
   GitHubRepository,
-  SuggestedTask, // <-- Added this import
-} from "./open-hands.types"; // Ensure types exist or are adjusted
+  SuggestedTask,
+  // Add preview types
+  PreviewInfo,
+  RunningAppsResponse,
+  AppStatusResponse,
+} from "./open-hands.types";
 import { openHands } from "./open-hands-axios";
-// Ensure types match updated backend models (no tokens)
 import { ApiSettings, PostApiSettings } from "#/types/settings";
 
 class OpenHands {
@@ -92,6 +95,45 @@ class OpenHands {
     return data;
   }
 
+  // === Preview / Running Apps ===
+  static async getRunningApps(conversationId: string): Promise<PreviewInfo[]> {
+    const url = `/api/conversations/${conversationId}/running-apps`;
+    try {
+      const { data } = await openHands.get<RunningAppsResponse>(url);
+      return data.apps || [];
+    } catch (error: any) {
+      // Handle specific error cases
+      if (error.response?.status === 404) {
+        return []; // No running apps found
+      }
+      if (error.response?.status === 500) {
+        throw new Error("Runtime not initialized or unavailable");
+      }
+      throw new Error(`Failed to fetch running apps: ${error.message}`);
+    }
+  }
+
+  static async getAppStatus(
+    conversationId: string,
+    port: number,
+  ): Promise<AppStatusResponse> {
+    const url = `/api/conversations/${conversationId}/running-apps/${port}/status`;
+    try {
+      const { data } = await openHands.get<AppStatusResponse>(url);
+      return data;
+    } catch (error: any) {
+      if (error.response?.status === 404) {
+        return {
+          port,
+          ready: false,
+          baseUrl: null,
+          error: "App not found on this port",
+        };
+      }
+      throw new Error(`Failed to get app status for port ${port}: ${error.message}`);
+    }
+  }
+
   // === Feedback ===
   static async submitFeedback(
     conversationId: string,
@@ -101,8 +143,6 @@ class OpenHands {
     const { data } = await openHands.post<FeedbackResponse>(url, feedback);
     return data;
   }
-
-  // REMOVED OLD AUTH METHODS
 
   // === Workspace / Runtime ===
   static async getWorkspaceZip(conversationId: string): Promise<Blob> {
@@ -165,7 +205,7 @@ class OpenHands {
   ): Promise<Conversation> {
     const body = {
       selected_repository: selectedRepository,
-      selected_branch: undefined, // Assuming branch selection happens later or differently
+      selected_branch: undefined,
       initial_user_msg: initialUserMsg,
       image_urls: imageUrls,
       replay_json: replayJson,
@@ -196,10 +236,10 @@ class OpenHands {
     settings: Partial<PostApiSettings>,
   ): Promise<boolean> {
     const response = await openHands.post("/api/settings", settings);
-    return response.status === 200; // Or check response body if needed
+    return response.status === 200;
   }
 
-  // === Billing (Keep if needed) ===
+  // === Billing ===
   static async createCheckoutSession(amount: number): Promise<string> {
     const { data } = await openHands.post(
       "/api/billing/create-checkout-session",
@@ -222,7 +262,7 @@ class OpenHands {
     return data.credits;
   }
 
-  // === GitHub API (Keep, relies on backend using provider tokens) ===
+  // === GitHub API ===
   static async getGitHubUserInstallationIds(): Promise<number[]> {
     const response = await openHands.get<number[]>("/api/github/installations");
     return response.data;
@@ -262,10 +302,6 @@ class OpenHands {
     );
     return response.data;
   }
-
-  // === GitLab API (Add similar methods if needed) ===
-  // static async getGitLabRepositories(...) { ... }
-  // static async searchGitLabRepositories(...) { ... }
 }
 
 export default OpenHands;

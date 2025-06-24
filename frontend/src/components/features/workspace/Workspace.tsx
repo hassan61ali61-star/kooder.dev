@@ -1,3 +1,4 @@
+// frontend/src/components/features/workspace/Workspace.tsx
 import React, { useState, useRef, useCallback, useEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -26,6 +27,7 @@ export function Workspace({ Terminal, secrets }: WorkspaceProps) {
 
   // Check if we're on the workspace tab (not on 'served' route)
   const isWorkspaceTab = !location.pathname.includes('served');
+  const isPreviewTab = location.pathname.includes('served');
 
   const startResizing = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
@@ -107,17 +109,6 @@ export function Workspace({ Terminal, secrets }: WorkspaceProps) {
             ))}
           </div>
         </div>
-        
-        {/* Header actions */}
-        {/* <div className="flex w-fit items-center justify-end gap-1">
-          <div className="flex items-center gap-1.5">
-            <button className="v0-button v0-button-ghost size-7 rounded-md px-0 text-gray-500">
-              <svg data-testid="geist-icon" height="16" strokeLinejoin="round" viewBox="0 0 16 16" width="16" style={{color: "currentcolor"}}>
-                <path fillRule="evenodd" clipRule="evenodd" d="M8.75 1V1.75V8.68934L10.7197 6.71967L11.25 6.18934L12.3107 7.25L11.7803 7.78033L8.70711 10.8536C8.31658 11.2441 7.68342 11.2441 7.29289 10.8536L4.21967 7.78033L3.68934 7.25L4.75 6.18934L5.28033 6.71967L7.25 8.68934V1.75V1H8.75ZM13.5 9.25V13.5H2.5V9.25V8.5H1V9.25V14C1 14.5523 1.44771 15 2 15H14C14.5523 15 15 14.5523 15 14V9.25V8.5H13.5V9.25Z" fill="currentColor"></path>
-              </svg>
-            </button>
-          </div>
-        </div> */}
       </div>
 
       {/* Main content area */}
@@ -127,9 +118,13 @@ export function Workspace({ Terminal, secrets }: WorkspaceProps) {
           isWorkspaceTab ? "flex-1" : "flex-1" // Take full height when terminal is hidden
         )}>
           <div className="relative size-full min-h-0 flex-1 border-t border-border overflow-hidden">
-            <FilesProvider>
+            {isWorkspaceTab ? (
+              <FilesProvider>
+                <Outlet />
+              </FilesProvider>
+            ) : (
               <Outlet />
-            </FilesProvider>
+            )}
           </div>
         </div>
         
@@ -163,17 +158,17 @@ export function Workspace({ Terminal, secrets }: WorkspaceProps) {
               <div className="bg-muted relative flex size-full flex-col">
                 {/* Console header */}
                 <div 
-                  className="flex h-9 w-full shrink-0 cursor-pointer items-center justify-between hover:text-gray-900 border-b border-border"
+                  className="flex h-9 w-full shrink-0 cursor-pointer items-center justify-between hover:text-foreground border-b border-border"
                   onClick={() => setIsTerminalOpen(!isTerminalOpen)}
                 >
-                  <div className="flex items-center gap-1.5 px-3 text-sm text-gray-500 transition-all group-hover:text-gray-900">
+                  <div className="flex items-center gap-1.5 px-3 text-sm text-muted-foreground transition-all group-hover:text-foreground">
                     <svg data-testid="geist-icon" height="16" strokeLinejoin="round" viewBox="0 0 16 16" width="16" style={{color: "currentcolor"}}>
                       <path fillRule="evenodd" clipRule="evenodd" d="M1.5 2.5H14.5V12.5C14.5 13.0523 14.0523 13.5 13.5 13.5H2.5C1.94772 13.5 1.5 13.0523 1.5 12.5V2.5ZM0 1H1.5H14.5H16V2.5V12.5C16 13.8807 14.8807 15 13.5 15H2.5C1.11929 15 0 13.8807 0 12.5V2.5V1ZM4 11.1339L4.44194 10.6919L6.51516 8.61872C6.85687 8.27701 6.85687 7.72299 6.51517 7.38128L4.44194 5.30806L4 4.86612L3.11612 5.75L3.55806 6.19194L5.36612 8L3.55806 9.80806L3.11612 10.25L4 11.1339ZM8 9.75494H8.6225H11.75H12.3725V10.9999H11.75H8.6225H8V9.75494Z" fill="currentColor"></path>
                     </svg>
                     <TerminalStatusLabel />
                   </div>
                   <div className="flex gap-0.5 pr-2">
-                    <button className="v0-button v0-button-ghost h-6 px-2 text-xs rounded-lg text-gray-500">
+                    <button className="v0-button v0-button-ghost h-6 px-2 text-xs rounded-lg text-muted-foreground">
                       {isTerminalOpen ? (
                         <svg data-testid="geist-icon" height="16" strokeLinejoin="round" viewBox="0 0 16 16" width="16" style={{color: "currentcolor"}}>
                           <path fillRule="evenodd" clipRule="evenodd" d="M8.7071 3.14644C8.31657 2.75591 7.68341 2.75592 7.29288 3.14644L3.46966 6.96966L2.93933 7.49999L3.99999 8.56065L4.53032 8.03032L7.99999 4.56065L11.4697 8.03032L12 8.56065L13.0607 7.49999L12.5303 6.96966L8.7071 3.14644Z" fill="currentColor"></path>
@@ -200,7 +195,7 @@ export function Workspace({ Terminal, secrets }: WorkspaceProps) {
                           </div>
                         ) : (
                           <div className="flex h-full items-center justify-center p-4">
-                            <div className="text-center text-sm text-gray-500">Terminal collapsed</div>
+                            <div className="text-center text-sm text-muted-foreground">Terminal collapsed</div>
                           </div>
                         )}
                       </div>

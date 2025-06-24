@@ -1,9 +1,9 @@
-/* FILE STATUS: COMPLETE
+/* FILE STATUS: UPDATED
  * Path: frontend/src/api/open-hands.types.ts
- * Action: UPDATE
- * Changes: [Added GitHubRepository interface definition, Added TaskType enum and SuggestedTask interface]
+ * Action: ADD PREVIEW TYPES
+ * Changes: [Added PreviewInfo, RunningAppsResponse, and AppStatusResponse interfaces for preview functionality]
  */
-import { ProjectStatus } from "#/components/features/conversation-panel/conversation-state-indicator"; // Adjust path if needed
+import { ProjectStatus } from "#/components/features/conversation-panel/conversation-state-indicator";
 
 export interface ErrorResponse {
   error: string;
@@ -30,10 +30,6 @@ export interface FeedbackResponse {
   body: FeedbackBodyResponse;
 }
 
-// Removed: export interface GitHubAccessTokenResponse { access_token: string; } - Obsolete
-
-// Removed: export interface AuthenticationResponse { ... } - Obsolete
-
 export interface Feedback {
   version: string;
   email: string;
@@ -46,7 +42,7 @@ export interface Feedback {
 export interface GetConfigResponse {
   APP_MODE: "saas" | "oss";
   APP_SLUG?: string;
-  GITHUB_CLIENT_ID: string; // Still needed for GitHub App installation links? Review usage.
+  GITHUB_CLIENT_ID: string;
   POSTHOG_CLIENT_KEY: string;
   STRIPE_PUBLISHABLE_KEY?: string;
   FEATURE_FLAGS: {
@@ -65,8 +61,6 @@ export interface GetTrajectoryResponse {
   error?: string;
 }
 
-// Removed: export interface AuthenticateResponse { ... } - Obsolete
-
 export interface Conversation {
   conversation_id: string;
   title: string;
@@ -81,19 +75,47 @@ export interface ResultSet<T> {
   next_page_id: string | null;
 }
 
-// Added GitHubRepository definition with merged adjustments
-export interface GitHubRepository {
-  id: number;
-  full_name: string; // e.g., "openai/gpt-3"
-  stargazers_count?: number | null; // Updated to allow null values
-  html_url?: string; // URL to the repo on GitHub (from original)
-  description?: string | null; // Description from the original definition
-  link_header?: string | null; // Added from the adjusted file (if you parse link headers client-side)
-  // Add other fields as needed, e.g., owner, language, updated_at, etc.
+// === Preview / Running Apps Types ===
+export interface PreviewInfo {
+  port: number;
+  ready: boolean;
+  baseUrl: string;
+  host?: string;
+  process?: string;
+  pid?: number;
+  command?: string;
+  framework?: string;
+  detected_at?: number;
+  container_port?: number; // For Docker environments
 }
 
-// Keep GitHubUser if needed elsewhere (e.g., for type safety if user metadata resembles this structure)
-// But it's not fetched directly via API anymore.
+export interface RunningAppsResponse {
+  apps: PreviewInfo[];
+  count: number;
+  error?: string;
+}
+
+export interface AppStatusResponse {
+  port: number;
+  ready: boolean;
+  baseUrl: string | null;
+  process?: string;
+  pid?: number;
+  command?: string;
+  framework?: string;
+  error?: string;
+}
+
+// === GitHub Types ===
+export interface GitHubRepository {
+  id: number;
+  full_name: string;
+  stargazers_count?: number | null;
+  html_url?: string;
+  description?: string | null;
+  link_header?: string | null;
+}
+
 export interface GitHubUser {
   id: number;
   login: string;
@@ -119,5 +141,3 @@ export interface SuggestedTask {
   issue_number: number;
   title: string;
 }
-
-// ... other existing types can be added here if needed ...
