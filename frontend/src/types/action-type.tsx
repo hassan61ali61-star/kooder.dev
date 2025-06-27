@@ -44,6 +44,9 @@ enum ActionType {
 
   // NEW: Plan response  
   PLAN_RESPONSE = "plan_response",
+ 
+  APP_IS_RUNNING = "app_is_running"
+
 }
 
 export default ActionType;

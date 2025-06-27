@@ -7,6 +7,7 @@ from openhands.events.action.agent import (
     AgentThinkAction,
     ChangeAgentStateAction,
     RecallAction,
+    AppIsRunning,
 )
 from openhands.events.action.browse import BrowseInteractiveAction, BrowseURLAction
 from openhands.events.action.commands import CmdRunAction, IPythonRunCellAction
@@ -42,4 +43,5 @@ __all__ = [
     'RecallAction',
     'PlanAction',
     'PlanResponseAction',
+    'AppIsRunning',
 ]

@@ -229,7 +229,7 @@ class ConversationMemory:
                     content=[TextContent(text=message_text)],
                 )
             ]
-
+        
         # create a regular message from an event
         elif isinstance(
             action,

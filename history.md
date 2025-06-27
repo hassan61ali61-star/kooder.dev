@@ -1,125 +1,70 @@
 # Backend Implementation Task: Preview System for Kooder Workspace
 
 ## 🎯 **Objective**
-Implement a comprehensive backend system that automatically detects and monitors running web applications (React, Django, Flask, etc.) and provides real-time updates to the frontend via WebSocket events and REST API endpoints.
+Implement a backend system that tracks running web applications and provides this information to the frontend.
 
-## 📋 **Context & Requirements**
+## 📋 **Requirements**
 
-### **Frontend Integration Points**
-The frontend preview system is **already complete** and expects:
+### **1. Agent Signal Input**
+- Agents will use the existing `AppIsRunning` action to signal when they start/stop servers
+- The action should accept at minimum:
+  - `app_is_running`: boolean (true = started, false = stopped)
+  - `port`: optional integer (the port number when starting)
 
-**API Endpoints:**
-- `GET /api/conversations/{conversation_id}/running-apps` - Returns list of detected running applications
-- `GET /api/conversations/{conversation_id}/running-apps/{port}/status` - Returns status of specific app on given port
+### **2. API Endpoint**
+Provide an endpoint that returns currently running applications:
+- Path: `GET /api/conversations/{conversation_id}/running-apps`
+- Response should include for each app:
+  - Port number
+  - Preview URL using format: `https://{port}.kooder.dev`
 
-**WebSocket Events:**
-- `app_status_update` - Broadcast when app list changes (with full apps array)
-- `app_started` - Notify when new app detected 
-- `app_stopped` - Notify when app stops
+### **3. Real-time Updates**
+When the list of running apps changes, broadcast an update through the EXISTING WebSocket connection (do not create new connections).
 
-**Data Structure Expected:**
-```typescript
-interface PreviewInfo {
-  port: number;
-  ready: boolean;
-  baseUrl: string;
-  host?: string;
-  process?: string;
-  pid?: number;
-  command?: string;
-  framework?: string;  // React, Django, Flask, etc.
-  detected_at?: number;
-  container_port?: number;
-}
-```
+## 🏗️ **Constraints & Context**
 
-### **User Workflow**
-- Users **do NOT manually start applications**
-- Users **ask the AI agent** to start web servers (e.g., "start a React development server")
-- Agent uses tools like **cmd tool** to execute commands like `npm start`, `python manage.py runserver`, etc.
-- Backend should **automatically detect** when these applications become available
-- Preview system shows detected apps **in real-time**
+### **Technical Constraints**
+- Must use the existing WebSocket infrastructure (available via `Session.send()`)
+- Must integrate with existing agent session architecture
+- No external dependencies beyond Python standard library
+- No background scanning or monitoring needed
 
-### **Detection Requirements**
+### **Architecture Context**
+- Each conversation has a `Session` which has an `AgentSession`
+- AgentSession has `planner_event_stream` and `executor_event_stream`
+- Both agent types can start servers, so monitor both streams
+- The conversation object is available in API request handlers via `request.state.conversation`
 
-**Framework Intelligence:**
-- Detect common development frameworks by analyzing running processes
-- Support: React, Vue, Angular, Django, Flask, Express, Streamlit, Next.js, etc.
-- Identify framework from process names, command patterns, and port associations
+### **Simplicity Requirements**
+- Trust agent signals - no verification needed
+- If agent says app is running, it's running
+- If agent says app stopped, remove ALL apps (agent will re-signal any still running)
+- No process detection, port scanning, or HTTP checks required
 
-**Port Monitoring:**
-- Scan the running ports.
-- Check port accessibility and responsiveness
-- Handle both Docker and local runtime environments
+## ✅ **Success Criteria**
+1. Frontend can get list of running apps via API
+2. Frontend receives updates when apps start/stop
+3. Preview URLs use the `https://{port}.kooder.dev` format
+4. Zero new WebSocket connections created
+5. Minimal code and complexity
 
-**Real-time Monitoring:**
-- Continuous background monitoring of application status
-- Detect when apps start/stop automatically
-- Broadcast changes immediately via WebSocket
-- Efficient monitoring without performance impact
+## 📝 **Integration Points**
+You'll need to:
+1. Create the preview tracking service
+2. Create the API route
+3. Integrate with AgentSession to monitor events
+4. Ensure the Session can broadcast preview updates
+5. Make the preview tracker accessible to API handlers
 
-### **Integration Requirements**
+## 💡 **Implementation Freedom**
+You have full freedom to:
+- Design the internal data structures
+- Choose how to organize the code
+- Decide on class/method names
+- Implement error handling as you see fit
+- Add logging where appropriate
 
-**Session Integration:**
-- Integrate with existing session management system
-- Per-conversation app monitoring
-- Proper cleanup when sessions end
-
-**WebSocket Integration:**
-- Use existing WebSocket infrastructure
-- Broadcast to specific conversation participants
-- Handle connection management and reconnection
-
-**Runtime Integration:**
-- Work with existing runtime system (Docker, local, etc.)
-- Handle container port mappings
-- Support different runtime environments
-
-**Agent Integration:**
-- React to agent command executions
-- Understand when agents start web servers
-- Provide feedback about application availability
-
-## 🔧 **Technical Considerations**
-
-**Performance:**
-- Efficient port scanning and process detection
-- Non-blocking monitoring that doesn't affect agent performance
-- Proper resource cleanup and memory management
-
-**Error Handling:**
-- Graceful degradation when detection fails
-- Proper error reporting to frontend
-- Retry mechanisms for transient failures
-
-**Security:**
-- Safe process information exposure
-- Proper permission handling for port scanning
-- Container isolation respect
-
-
-## 📊 **Success Criteria**
-
-1. **Automatic Detection**: Applications started by agent commands are detected within 2-5 seconds
-2. **Real-time Updates**: Frontend receives immediate WebSocket notifications of app changes
-3. **Framework Recognition**: Common frameworks are properly identified and labeled
-4. **Reliable Monitoring**: System accurately tracks app lifecycle (start/stop/restart)
-5. **Performance**: Monitoring has minimal impact on overall system performance
-6. **Integration**: Seamlessly works with existing session, WebSocket, and runtime systems
-
-## 🏗️ **Architecture Notes**
-
-The system should leverage existing OpenHands infrastructure:
-- Use established patterns for API endpoints and WebSocket events
-- Follow existing event serialization patterns
-- Integrate with current agent controller architecture
-- Respect existing session and runtime management
-
-Consider the multi-agent architecture and ensure the preview system works correctly across different agent types and delegation scenarios.
-
-## 🚀 **Expected Outcome**
-
-A robust backend system that automatically discovers and monitors web applications, providing users with seamless preview capabilities directly integrated into their Kooder workspace, with real-time updates and intelligent framework detection.
+The only requirement is that it meets the functional requirements with minimal complexity.
 
 
 <frontend_files>
@@ -1505,6 +1450,512 @@ async def get_hosts(request: Request):
             },
         )
 '''
+# openhands\server\session\agent_session.py:-
+'''
+# /* FILE STATUS: COMPLETE
+#  * Path: openhands/server/session/agent_session.py
+#  * Action: REPLACE
+#  * Changes: [Updated _create_controller to accept and pass other_agent_streams.
+#  *           Modified start method to provide other_agent_streams when creating controllers.]
+#  */
+import asyncio
+import time
+from logging import LoggerAdapter
+from types import MappingProxyType
+from typing import Callable, cast, List, Optional, Dict
+
+from openhands.controller import AgentController
+from openhands.controller.agent import Agent
+from openhands.controller.state.state import State
+from openhands.core.config import AgentConfig, AppConfig, LLMConfig
+from openhands.core.exceptions import AgentRuntimeUnavailableError
+from openhands.core.logger import OpenHandsLoggerAdapter
+from openhands.core.schema.agent import AgentState
+from openhands.events.action import ChangeAgentStateAction, MessageAction
+from openhands.events.event import EventSource
+from openhands.events.stream import EventStream 
+from openhands.integrations.provider import PROVIDER_TOKEN_TYPE, ProviderHandler
+from openhands.memory.memory import Memory
+from openhands.microagent.microagent import BaseMicroAgent
+from openhands.runtime import DockerRuntime
+from openhands.runtime.base import Runtime
+# from openhands.runtime.impl.remote.remote_runtime import RemoteRuntime
+from openhands.security import SecurityAnalyzer, options
+from openhands.storage.files import FileStore
+from openhands.utils.async_utils import EXECUTOR, call_sync_from_async
+from openhands.utils.shutdown_listener import should_continue
+
+WAIT_TIME_BEFORE_CLOSE = 90
+WAIT_TIME_BEFORE_CLOSE_INTERVAL = 5
+
+
+class AgentSession:
+    sid: str
+    user_id: str | None
+    file_store: FileStore
+    
+    # Event Streams for different agents
+    planner_event_stream: EventStream
+    executor_event_stream: EventStream
+    
+    # Controllers for different agents
+    planner_controller: Optional[AgentController] = None
+    executor_controller: Optional[AgentController] = None
+    
+    # Shared components
+    memory: Optional[Memory] = None
+    runtime: Optional[Runtime] = None
+    security_analyzer: Optional[SecurityAnalyzer] = None # TODO: How will this interact with multiple streams? For now, primary.
+
+    # Primary stream/controller for some session-level ops (e.g. initial messages, overall state)
+    # In this setup, Planner is considered the primary.
+    event_stream: EventStream # Alias to planner_event_stream
+    controller: Optional[AgentController] = None # Alias to planner_controller
+
+    _starting: bool = False
+    _started_at: float = 0
+    _closed: bool = False
+    loop: Optional[asyncio.AbstractEventLoop] = None
+    logger: LoggerAdapter
+    _status_callback: Optional[Callable]
+
+    def __init__(
+        self,
+        sid: str,
+        user_id: str | None,
+        file_store: FileStore,
+        status_callback: Optional[Callable] = None,
+    ):
+        self.sid = sid
+        self.user_id = user_id
+        self.file_store = file_store
+        self._status_callback = status_callback
+        
+        self.logger = OpenHandsLoggerAdapter(
+            extra={'session_id': sid, 'user_id': user_id or 'global'}
+        )
+
+        self.planner_event_stream = EventStream(sid, file_store, user_id, agent_name="KooderAgent")
+        self.executor_event_stream = EventStream(sid, file_store, user_id, agent_name="ExecutorAgent")
+
+        # Alias primary stream/controller for convenience and minimal changes to some existing logic
+        self.event_stream = self.planner_event_stream 
+        # self.controller will be aliased after planner_controller is created in start()
+
+        self.loop = asyncio.get_event_loop() # Get loop in init
+
+    async def start(
+        self,
+        runtime_name: str,
+        config: AppConfig,
+        planner_agent: Agent, # Specific agent instance for the planner
+        executor_agent: Agent, # Specific agent instance for the executor
+        max_iterations: int,
+        git_provider_tokens: Optional[PROVIDER_TOKEN_TYPE] = None,
+        max_budget_per_task: Optional[float] = None,
+        agent_to_llm_config: Optional[dict[str, LLMConfig]] = None,
+        agent_configs: Optional[dict[str, AgentConfig]] = None,
+        selected_repository: Optional[str] = None,
+        selected_branch: Optional[str] = None,
+        initial_message: Optional[MessageAction] = None,
+    ):
+        if self.planner_controller or self.executor_controller or self.runtime:
+            raise RuntimeError(
+                'Session already started. You need to close this session and start a new one.'
+            )
+
+        if self._closed:
+            self.logger.warning('Session closed before starting')
+            return
+        
+        self._starting = True
+        started_at_wall = time.time()
+        started_at_perf = time.perf_counter()
+        self._started_at = started_at_wall
+        
+        self.logger.info(f"🔍kooder_debugging: AgentSession.start() initiated for sid={self.sid}")
+        
+        finished_planner_setup = False
+        finished_executor_setup = False
+        runtime_connected = False
+        
+        # List of all event streams for shared components
+        all_event_streams = [self.planner_event_stream, self.executor_event_stream]
+        self.logger.info(f"🔍kooder_debugging: Created {len(all_event_streams)} event streams")
+
+        try:
+            # Security Analyzer might need to subscribe to multiple streams or a combined one.
+            # For now, let's assume it's tied to the primary (planner) stream if it's used.
+            # self._create_security_analyzer(config.security.security_analyzer, self.planner_event_stream)
+
+            # Runtime creation timing
+            t_runtime_start = time.perf_counter()
+            self.logger.info(f"🔍kooder_debugging: Starting runtime creation...")
+            
+            # Runtime needs to listen to events from all agents that can issue commands.
+            # The `agent` parameter here is for sandbox plugin configuration. Planner's plugins are used.
+            runtime_connected = await self._create_runtime(
+                runtime_name=runtime_name,
+                config=config,
+                agent=planner_agent, 
+                event_streams=all_event_streams, # Pass all streams
+                git_provider_tokens=git_provider_tokens,
+                selected_repository=selected_repository,
+                selected_branch=selected_branch,
+            )
+            runtime_init_duration = time.perf_counter() - t_runtime_start
+            self.logger.info(f"🔍kooder_debugging: Runtime creation finished in {runtime_init_duration:.3f}s, connected={runtime_connected}")
+            self.logger.info(
+                '[Performance] Runtime initialization finished in %.3f seconds',
+                runtime_init_duration,
+            )
+
+            if runtime_connected and self.runtime:
+                # Memory creation timing
+                t_memory_start = time.perf_counter()
+                self.logger.info(f"🔍kooder_debugging: Starting memory creation...")
+                
+                # Memory needs to listen to recall actions from all agents.
+                memory_creation_task = self._create_memory(
+                    event_streams=all_event_streams, # Pass all streams
+                    selected_repository=selected_repository,
+                    repo_directory=selected_repository.split('/')[-1] if selected_repository else None,
+                )
+                
+                # Controller creation timing
+                t_controllers_start = time.perf_counter()
+                self.logger.info(f"🔍kooder_debugging: Starting controller creation...")
+                
+                # Create Planner Controller
+                # For Phase 1, state restoration is global and applies to Planner.
+                planner_initial_state = self._maybe_restore_state()
+                
+                # Define other_agent_streams for Planner
+                planner_other_streams = {"ExecutorAgent": self.executor_event_stream}
+                
+                t_planner_start = time.perf_counter()
+                planner_controller_task = call_sync_from_async(
+                    self._create_controller,
+                    agent=planner_agent,
+                    event_stream=self.planner_event_stream, # Planner's own stream
+                    confirmation_mode=config.security.confirmation_mode,
+                    max_iterations=max_iterations, # Max iterations is per-session for now
+                    max_budget_per_task=max_budget_per_task,
+                    agent_to_llm_config=agent_to_llm_config,
+                    agent_configs=agent_configs,
+                    initial_state=planner_initial_state, # Planner gets potentially restored state
+                    controller_id_suffix="KooderAgent", # Use agent name for suffix
+                    other_agent_streams=planner_other_streams # Pass other streams
+                )
+
+                # Create Executor Controller
+                # Executor starts with a fresh state in Phase 1.
+                # Define other_agent_streams for Executor
+                executor_other_streams = {"KooderAgent": self.planner_event_stream}
+                
+                t_executor_start = time.perf_counter()
+                executor_controller_task = call_sync_from_async(
+                    self._create_controller,
+                    agent=executor_agent,
+                    event_stream=self.executor_event_stream, # Executor's own stream
+                    confirmation_mode=config.security.confirmation_mode, # Use global config for now
+                    max_iterations=max_iterations,
+                    max_budget_per_task=max_budget_per_task,
+                    agent_to_llm_config=agent_to_llm_config,
+                    agent_configs=agent_configs,
+                    initial_state=None, # Executor starts fresh
+                    controller_id_suffix="ExecutorAgent", # Use agent name for suffix
+                    other_agent_streams=executor_other_streams # Pass other streams
+                )
+                
+                self.logger.info(f"🔍kooder_debugging: Planner controller task created in {time.perf_counter() - t_planner_start:.3f}s")
+                self.logger.info(f"🔍kooder_debugging: Executor controller task created in {time.perf_counter() - t_executor_start:.3f}s")
+                
+                # Wait for all components
+                t_gather_start = time.perf_counter()
+                self.logger.info(f"🔍kooder_debugging: Waiting for memory and controllers to complete...")
+                
+                # Wait for memory and both controllers
+                created_memory, created_planner_controller, created_executor_controller = await asyncio.gather(
+                    memory_creation_task,
+                    planner_controller_task,
+                    executor_controller_task,
+                )
+                
+                gather_duration = time.perf_counter() - t_gather_start
+                memory_duration = time.perf_counter() - t_memory_start
+                controllers_duration = time.perf_counter() - t_controllers_start
+                
+                self.logger.info(f"🔍kooder_debugging: Memory creation completed in {memory_duration:.3f}s")
+                self.logger.info(f"🔍kooder_debugging: Controllers creation completed in {controllers_duration:.3f}s")
+                self.logger.info(f"🔍kooder_debugging: Async gather completed in {gather_duration:.3f}s")
+                
+                self.logger.info(
+                    '[Performance] Controllers & Memory ready in %.3f seconds',
+                    controllers_duration,
+                )
+
+                self.memory = created_memory
+                self.planner_controller = created_planner_controller
+                self.executor_controller = created_executor_controller
+                
+                # Alias primary controller
+                self.controller = self.planner_controller 
+                finished_planner_setup = True
+                finished_executor_setup = True
+                self.logger.info(f"🔍kooder_debugging: All components initialized successfully")
+
+            else: # Runtime not connected
+                self.memory = None
+                self.planner_controller = None
+                self.executor_controller = None
+                self.logger.warning(
+                    'Runtime did not connect. Controllers and Memory will not be initialized.'
+                )
+                self.logger.info(f"🔍kooder_debugging: Runtime not connected - skipping memory and controller initialization")
+
+            if not self._closed: # If session not closed during setup
+                # Initial message handling
+                t_initial_msg_start = time.perf_counter()
+                # Initial message and state change go to the primary agent (Planner)
+                if initial_message:
+                    self.planner_event_stream.add_event(initial_message, EventSource.USER)
+                    self.planner_event_stream.add_event(
+                        ChangeAgentStateAction(AgentState.RUNNING, ''),
+                        EventSource.ENVIRONMENT,
+                    )
+                    self.logger.info(f"🔍kooder_debugging: Added initial message to planner stream")
+                else:
+                    self.planner_event_stream.add_event(
+                        ChangeAgentStateAction(AgentState.AWAITING_USER_INPUT, ''),
+                        EventSource.ENVIRONMENT,
+                    )
+                    self.logger.info(f"🔍kooder_debugging: Set planner to awaiting user input")
+                
+                initial_msg_duration = time.perf_counter() - t_initial_msg_start
+                self.logger.info(f"🔍kooder_debugging: Initial message handling completed in {initial_msg_duration:.3f}s")
+        finally:
+            self._starting = False
+            total_start_duration = time.perf_counter() - started_at_perf
+            success = (
+                runtime_connected
+                and finished_planner_setup
+                and finished_executor_setup
+                and bool(self.memory)
+            )
+            self.logger.info(f"🔍kooder_debugging: AgentSession.start() COMPLETE | success={success} | total={total_start_duration:.3f}s")
+            self.logger.info(
+                '[Performance] AgentSession start complete | success=%s | total=%.3f seconds',
+                success,
+                total_start_duration,
+            )
+
+    async def close(self):
+        self.logger.warning(f"==> AgentSession.close() called for sid={self.sid}")
+        if self._closed:
+            return
+        self._closed = True
+        self.logger.info(f"Closing AgentSession {self.sid}...")
+
+        while self._starting and should_continue():
+            self.logger.debug(f'Waiting for AgentSession {self.sid} initialization to finish before closing...')
+            await asyncio.sleep(WAIT_TIME_BEFORE_CLOSE_INTERVAL)
+            if time.time() > self._started_at + WAIT_TIME_BEFORE_CLOSE:
+                self.logger.error(f'Waited too long for AgentSession {self.sid} initialization to finish.')
+                break
+        
+        # Close event streams
+        if self.planner_event_stream:
+            self.planner_event_stream.close()
+        if self.executor_event_stream:
+            self.executor_event_stream.close()
+
+        # Close controllers
+        controllers_to_close = {
+            "planner_controller": self.planner_controller,
+            "executor_controller": self.executor_controller,
+        }
+        for name, controller_instance in controllers_to_close.items():
+            if controller_instance:
+                try:
+                    end_state = controller_instance.get_state() # This is a State object
+                    if end_state:
+                         # State saving path needs to be controller-specific if states are separate
+                         # For now, using session_id (self.sid) means they might overwrite or use the same file
+                         # if not managed carefully. The `agent_name` in State helps differentiate if loaded.
+                         # However, AgentSession._maybe_restore_state currently only loads one state file.
+                         # This needs to be addressed if separate state persistence per agent is required.
+                         # For Phase 2A, let's assume state saving is still primarily for the Planner via self.sid.
+                         if name == "planner_controller": # Only save planner's state for now, or make it controller_id specific
+                            end_state.save_to_session(self.sid, self.file_store, self.user_id) 
+                    await controller_instance.close()
+                    self.logger.debug(f"Closed {name} for session {self.sid}")
+                except Exception as e:
+                    self.logger.error(f"Error closing {name} for session {self.sid}: {e}", exc_info=True)
+
+        if self.runtime:
+            await call_sync_from_async(self.runtime.close) # Assuming runtime.close() can be sync
+            self.logger.debug(f"Closed runtime for session {self.sid}")
+
+
+        if self.security_analyzer:
+            await self.security_analyzer.close()
+            self.logger.debug(f"Closed security_analyzer for session {self.sid}")
+        
+        self.logger.info(f"AgentSession {self.sid} closed.")
+
+    def _create_security_analyzer(self, security_analyzer_name: Optional[str], event_stream_for_analyzer: EventStream):
+        # Associates security analyzer with a specific stream (e.g., primary/planner)
+        if security_analyzer_name:
+            self.logger.debug(f'Using security analyzer: {security_analyzer_name} on stream for {event_stream_for_analyzer.agent_name}')
+            self.security_analyzer = options.SecurityAnalyzers.get(
+                security_analyzer_name, SecurityAnalyzer
+            )(event_stream_for_analyzer) # Pass the specific stream
+
+    async def _create_runtime(
+        self,
+        runtime_name: str,
+        config: AppConfig,
+        agent: Agent, # Agent for plugin configuration
+        event_streams: List[EventStream], # List of streams for runtime to subscribe to
+        git_provider_tokens: Optional[PROVIDER_TOKEN_TYPE] = None,
+        selected_repository: Optional[str] = None,
+        selected_branch: Optional[str] = None,
+    ) -> bool:
+        if self.runtime:
+            raise RuntimeError('Runtime already created')
+
+        provider_handler = ProviderHandler(
+            provider_tokens=git_provider_tokens or cast(PROVIDER_TOKEN_TYPE, MappingProxyType({}))
+        )
+        env_vars = await provider_handler.get_env_vars(expose_secrets=True)
+        
+        # Runtime is initialized with ALL event_streams it needs to listen to
+        self.runtime = DockerRuntime( # Assuming DockerRuntime, adjust if other types
+            config=config,
+            event_streams=event_streams, 
+            user_id=self.user_id,
+            sid=self.sid,
+            plugins=agent.sandbox_plugins, # Plugins from one representative agent (e.g., Planner)
+            status_callback=self._status_callback,
+            headless_mode=False, 
+            attach_to_existing=False,
+            env_vars=env_vars,
+        )
+        
+        try:
+            await self.runtime.connect()
+        except AgentRuntimeUnavailableError as e:
+            self.logger.error(f'Runtime initialization failed: {e}')
+            if self._status_callback:
+                self._status_callback('error', 'STATUS$ERROR_RUNTIME_DISCONNECTED', str(e))
+            return False
+
+        if selected_repository and git_provider_tokens:
+            await call_sync_from_async(
+                self.runtime.clone_repo, git_provider_tokens, selected_repository, selected_branch
+            )
+            await call_sync_from_async(self.runtime.maybe_run_setup_script)
+        return True
+
+    def _create_controller(
+        self,
+        agent: Agent, 
+        event_stream: EventStream, # Specific event stream for this controller
+        confirmation_mode: bool,
+        max_iterations: int,
+        max_budget_per_task: Optional[float],
+        agent_to_llm_config: Optional[dict[str, LLMConfig]],
+        agent_configs: Optional[dict[str, AgentConfig]],
+        initial_state: Optional[State], # Can be None for fresh state
+        controller_id_suffix: str = "", # To make controller SID unique if needed for logging/tracking
+        other_agent_streams: Optional[Dict[str, EventStream]] = None # New parameter
+    ) -> AgentController:
+        if not self.runtime: # Ensure runtime is up
+            raise RuntimeError('Runtime must be initialized before agent controllers')
+
+        # Construct a unique ID for this controller instance, e.g., "session123-KooderAgent"
+        # This sid is passed to AgentController and can be used for its State's session_id if states are per-controller.
+        controller_instance_id = f"{self.sid}-{controller_id_suffix}" 
+
+        # Controller is initialized with ITS OWN agent-specific event_stream
+        controller = AgentController(
+            sid=controller_instance_id, # Pass unique ID for this controller 
+            agent=agent,
+            event_stream=event_stream, 
+            max_iterations=max_iterations,
+            max_budget_per_task=max_budget_per_task,
+            agent_to_llm_config=agent_to_llm_config,
+            agent_configs=agent_configs,
+            confirmation_mode=confirmation_mode,
+            headless_mode=False, 
+            status_callback=self._status_callback,
+            initial_state=initial_state, # Use provided initial state
+            other_agent_streams=other_agent_streams or {} # Pass other streams here
+        )
+        self.logger.info(f"Created controller ({controller_instance_id}) for agent: {agent.name} using its event stream (agent: {event_stream.agent_name})")
+        return controller
+
+    async def _create_memory(
+        self, 
+        event_streams: List[EventStream], # List of streams for memory to subscribe to
+        selected_repository: Optional[str], 
+        repo_directory: Optional[str]
+    ) -> Memory:
+        # Memory is initialized with ALL event_streams it needs to listen to
+        memory = Memory(
+            event_streams=event_streams, 
+            sid=self.sid, # Memory is session-global for now
+            status_callback=self._status_callback,
+        )
+
+        if self.runtime:
+            memory.set_runtime_info(self.runtime)
+            microagents: list[BaseMicroAgent] = await call_sync_from_async(
+                self.runtime.get_microagents_from_selected_repo, selected_repository
+            )
+            memory.load_user_workspace_microagents(microagents)
+            if selected_repository and repo_directory:
+                memory.set_repository_info(selected_repository, repo_directory)
+        
+        stream_names = [s.agent_name for s in event_streams if s.agent_name]
+        self.logger.info(f"Created memory instance listening to event streams for agents: {stream_names}")
+        return memory
+
+    def _maybe_restore_state(self) -> Optional[State]:
+        restored_state = None
+        try:
+            # For Phase 2A, this still loads a single session-global state file.
+            # This state is intended for the Planner. Executor starts fresh.
+            # If agent-specific state files are needed, this logic (and State.restore_from_session pathing)
+            # would need to use a controller-specific ID.
+            restored_state = State.restore_from_session(self.sid, self.file_store, self.user_id)
+            if restored_state:
+                self.logger.info(f'Restored global state from session: {self.sid}. This will be used for KooderAgent.')
+        except FileNotFoundError:
+             self.logger.info(f'No global state file found for session {self.sid}. KooderAgent will start with a fresh state.')
+        except Exception as e:
+            # It's normal for state to not be found on first run.
+            # Check primary stream (Planner's) for existing events to decide if warning is needed.
+            if self.planner_event_stream.get_latest_event_id() > -1:
+                self.logger.warning(f'Global state could not be restored for session {self.sid}: {e}', exc_info=True)
+            else:
+                self.logger.debug(f'No prior events in Planner\'s stream, no global state to restore for session {self.sid}.')
+        return restored_state
+
+    def get_state(self) -> Optional[AgentState]:
+        # Returns the state of the primary (Planner) controller
+        if self.planner_controller and self.planner_controller.state:
+            return self.planner_controller.state.agent_state
+        # Fallback logic if planner_controller isn't ready or has no state
+        if time.time() > self._started_at + WAIT_TIME_BEFORE_CLOSE and not self._starting :
+            return AgentState.ERROR
+        return AgentState.LOADING # Default if no controller state available yet
+
+    def is_closed(self) -> bool:
+        return self._closed
+'''
+
 # openhands\server\session\session.py:-
 '''
 
@@ -3227,714 +3678,12 @@ class AgentController:
         return next((e for e in stream_to_check.get_events(start_id=current_start_id) \
                        if isinstance(e, MessageAction) and e.source == EventSource.USER), None)
 '''
-# openhands\events\event.py:-
-'''
-from dataclasses import dataclass
-from datetime import datetime
-from enum import Enum
 
-from openhands.events.tool import ToolCallMetadata
-from openhands.llm.metrics import Metrics
-
-
-class EventSource(str, Enum):
-    AGENT = 'agent'
-    USER = 'user'
-    AGENT_TO_AGENT = 'agent_to_agent'
-    ENVIRONMENT = 'environment'
-
-
-class FileEditSource(str, Enum):
-    LLM_BASED_EDIT = 'llm_based_edit'
-    OH_ACI = 'oh_aci'  # openhands-aci
-
-
-class FileReadSource(str, Enum):
-    OH_ACI = 'oh_aci'  # openhands-aci
-    DEFAULT = 'default'
-
-
-class RecallType(str, Enum):
-    """The type of information that can be retrieved from microagents."""
-
-    WORKSPACE_CONTEXT = 'workspace_context'
-    """Workspace context (repo instructions, runtime, etc.)"""
-
-    KNOWLEDGE = 'knowledge'
-    """A knowledge microagent."""
-
-
-@dataclass
-class Event:
-    INVALID_ID = -1
-
-    @property
-    def message(self) -> str | None:
-        if hasattr(self, '_message'):
-            msg = getattr(self, '_message')
-            return str(msg) if msg is not None else None
-        return ''
-
-    @property
-    def id(self) -> int:
-        if hasattr(self, '_id'):
-            id_val = getattr(self, '_id')
-            return int(id_val) if id_val is not None else Event.INVALID_ID
-        return Event.INVALID_ID
-
-    @property
-    def timestamp(self) -> str | None:
-        if hasattr(self, '_timestamp') and isinstance(self._timestamp, str):
-            ts = getattr(self, '_timestamp')
-            return str(ts) if ts is not None else None
-        return None
-
-    @timestamp.setter
-    def timestamp(self, value: datetime) -> None:
-        if isinstance(value, datetime):
-            self._timestamp = value.isoformat()
-
-    @property
-    def source(self) -> EventSource | None:
-        if hasattr(self, '_source'):
-            src = getattr(self, '_source')
-            return EventSource(src) if src is not None else None
-        return None
-
-    @property
-    def cause(self) -> int | None:
-        if hasattr(self, '_cause'):
-            cause_val = getattr(self, '_cause')
-            return int(cause_val) if cause_val is not None else None
-        return None
-
-    @property
-    def timeout(self) -> float | None:
-        if hasattr(self, '_timeout'):
-            timeout_val = getattr(self, '_timeout')
-            return float(timeout_val) if timeout_val is not None else None
-        return None
-
-    def set_hard_timeout(self, value: float | None, blocking: bool = True) -> None:
-        """Set the timeout for the event.
-
-        NOTE, this is a hard timeout, meaning that the event will be blocked
-        until the timeout is reached.
-        """
-        self._timeout = value
-        if value is not None and value > 600:
-            from openhands.core.logger import openhands_logger as logger
-
-            logger.warning(
-                'Timeout greater than 600 seconds may not be supported by '
-                'the runtime. Consider setting a lower timeout.'
-            )
-
-        # Check if .blocking is an attribute of the event
-        if hasattr(self, 'blocking'):
-            # .blocking needs to be set to True if .timeout is set
-            self.blocking = blocking
-
-    # optional metadata, LLM call cost of the edit
-    @property
-    def llm_metrics(self) -> Metrics | None:
-        if hasattr(self, '_llm_metrics'):
-            metrics = getattr(self, '_llm_metrics')
-            return metrics if isinstance(metrics, Metrics) else None
-        return None
-
-    @llm_metrics.setter
-    def llm_metrics(self, value: Metrics) -> None:
-        self._llm_metrics = value
-
-    # optional field, metadata about the tool call, if the event has a tool call
-    @property
-    def tool_call_metadata(self) -> ToolCallMetadata | None:
-        if hasattr(self, '_tool_call_metadata'):
-            metadata = getattr(self, '_tool_call_metadata')
-            return metadata if isinstance(metadata, ToolCallMetadata) else None
-        return None
-
-    @tool_call_metadata.setter
-    def tool_call_metadata(self, value: ToolCallMetadata) -> None:
-        self._tool_call_metadata = value
-        
-    # optional field, the id of the response from the LLM
-    @property
-    def response_id(self) -> str | None:
-        if hasattr(self, '_response_id'):
-            return self._response_id  # type: ignore[attr-defined]
-        return None
-
-    @response_id.setter
-    def response_id(self, value: str) -> None:
-        self._response_id = value
-'''
-# openhands\events\serialization\event.py:-
-'''
-from dataclasses import asdict
-from datetime import datetime
-from enum import Enum
-from typing import Any
-
-from pydantic import BaseModel
-
-from openhands.events import Event, EventSource
-from openhands.events.serialization.action import action_from_dict
-from openhands.events.serialization.observation import observation_from_dict
-from openhands.events.serialization.utils import remove_fields
-from openhands.events.tool import ToolCallMetadata
-from openhands.llm.metrics import Cost, Metrics, ResponseLatency, TokenUsage
-
-# TODO: move `content` into `extras`
-TOP_KEYS = [
-    'id',
-    'timestamp',
-    'source',
-    'message',
-    'cause',
-    'action',
-    'observation',
-    'tool_call_metadata',
-    'llm_metrics',
-]
-UNDERSCORE_KEYS = [
-    'id',
-    'timestamp',
-    'source',
-    'cause',
-    'tool_call_metadata',
-    'llm_metrics',
-]
-
-DELETE_FROM_TRAJECTORY_EXTRAS = {
-    'dom_object',
-    'axtree_object',
-    'active_page_index',
-    'last_browser_action',
-    'last_browser_action_error',
-    'focused_element_bid',
-    'extra_element_properties',
-}
-
-DELETE_FROM_TRAJECTORY_EXTRAS_AND_SCREENSHOTS = DELETE_FROM_TRAJECTORY_EXTRAS | {
-    'screenshot',
-    'set_of_marks',
-}
-
-
-def event_from_dict(data: dict[str, Any]) -> 'Event':
-    evt: Event
-    if 'action' in data:
-        evt = action_from_dict(data)
-    elif 'observation' in data:
-        evt = observation_from_dict(data)
-    else:
-        raise ValueError(f'Unknown event type: {data}')
-    for key in UNDERSCORE_KEYS:
-        if key in data:
-            value = data[key]
-            if key == 'timestamp' and isinstance(value, datetime):
-                value = value.isoformat()
-            if key == 'source':
-                value = EventSource(value)
-            if key == 'tool_call_metadata':
-                value = ToolCallMetadata(**value)
-            if key == 'llm_metrics':
-                metrics = Metrics()
-                if isinstance(value, dict):
-                    metrics.accumulated_cost = value.get('accumulated_cost', 0.0)
-                    for cost in value.get('costs', []):
-                        metrics._costs.append(Cost(**cost))
-                    metrics.response_latencies = [
-                        ResponseLatency(**latency)
-                        for latency in value.get('response_latencies', [])
-                    ]
-                    metrics.token_usages = [
-                        TokenUsage(**usage) for usage in value.get('token_usages', [])
-                    ]
-                value = metrics
-            setattr(evt, '_' + key, value)
-    return evt
-
-
-def _convert_pydantic_to_dict(obj: BaseModel | dict) -> dict:
-    if isinstance(obj, BaseModel):
-        return obj.model_dump()
-    return obj
-
-
-def event_to_dict(event: 'Event') -> dict:
-    props = asdict(event)
-    d = {}
-    for key in TOP_KEYS:
-        if hasattr(event, key) and getattr(event, key) is not None:
-            d[key] = getattr(event, key)
-        elif hasattr(event, f'_{key}') and getattr(event, f'_{key}') is not None:
-            d[key] = getattr(event, f'_{key}')
-        if key == 'id' and d.get('id') == -1:
-            d.pop('id', None)
-        if key == 'timestamp' and 'timestamp' in d:
-            if isinstance(d['timestamp'], datetime):
-                d['timestamp'] = d['timestamp'].isoformat()
-        if key == 'source' and 'source' in d:
-            d['source'] = d['source'].value
-        if key == 'recall_type' and 'recall_type' in d:
-            d['recall_type'] = d['recall_type'].value
-        if key == 'tool_call_metadata' and 'tool_call_metadata' in d:
-            d['tool_call_metadata'] = d['tool_call_metadata'].model_dump()
-        if key == 'llm_metrics' and 'llm_metrics' in d:
-            d['llm_metrics'] = d['llm_metrics'].get()
-        props.pop(key, None)
-    if 'security_risk' in props and props['security_risk'] is None:
-        props.pop('security_risk')
-    if 'action' in d:
-        d['args'] = props
-        if event.timeout is not None:
-            d['timeout'] = event.timeout
-    elif 'observation' in d:
-        d['content'] = props.pop('content', '')
-
-        # props is a dict whose values can include a complex object like an instance of a BaseModel subclass
-        # such as CmdOutputMetadata
-        # we serialize it along with the rest
-        # we also handle the Enum conversion for RecallObservation
-        d['extras'] = {
-            k: (v.value if isinstance(v, Enum) else _convert_pydantic_to_dict(v))
-            for k, v in props.items()
-        }
-        # Include success field for CmdOutputObservation
-        if hasattr(event, 'success'):
-            d['success'] = event.success
-    else:
-        raise ValueError('Event must be either action or observation')
-    return d
-
-
-def event_to_trajectory(event: 'Event', include_screenshots: bool = False) -> dict:
-    d = event_to_dict(event)
-    if 'extras' in d:
-        remove_fields(
-            d['extras'],
-            DELETE_FROM_TRAJECTORY_EXTRAS
-            if include_screenshots
-            else DELETE_FROM_TRAJECTORY_EXTRAS_AND_SCREENSHOTS,
-        )
-    return d
-
-
-def truncate_content(content: str | None, max_chars: int | None = None) -> str:
-    """Truncate the middle of the observation content if it is too long.
-
-    * Accepts **None** and treats it as an empty string to avoid TypeErrors.
-    * If *max_chars* is negative or *None*, no truncation is performed.
-    """
-    # ─── Defensive guard ────────────────────────────────────────────────────────
-    if content is None:
-        content = ""  # avoids len(None) TypeError while preserving semantics
-
-    if max_chars is None or len(content) <= max_chars or max_chars < 0:
-        return content
-
-    # truncate the middle and include a message to the LLM about it
-    half = max_chars // 2
-    return (
-        content[:half]
-        + '\n[... Observation truncated due to length ...]\n'
-        + content[-half:]
-    )
-
-'''
-
-# openhands\events\serialization\action.py:-
-'''
-import re
-from typing import Any
-from openhands.core.exceptions import LLMMalformedActionError
-from openhands.events.action.action import Action
-from openhands.events.action.agent import (
-    AgentDelegateAction,
-    # AgentOneTask,
-    AgentFinishAction,
-    AgentRejectAction,
-    AgentThinkAction,
-    ChangeAgentStateAction,
-    RecallAction,
-)
-from openhands.events.action.browse import BrowseInteractiveAction, BrowseURLAction
-from openhands.events.action.commands import (
-    CmdRunAction,
-    IPythonRunCellAction,
-)
-from openhands.events.action.empty import NullAction
-from openhands.events.action.files import (
-    FileEditAction,
-    FileReadAction,
-    FileWriteAction,
-)
-from openhands.events.action.message import MessageAction
-from openhands.events.action.inter_agent import DelegateToExistingAgentAction # New Import
-from openhands.events.action.plan import PlanAction, PlanResponseAction   # NEW
-
-actions = (
-    NullAction,
-    CmdRunAction,
-    IPythonRunCellAction,
-    BrowseURLAction,
-    BrowseInteractiveAction,
-    FileReadAction,
-    FileWriteAction,
-    FileEditAction,
-    AgentThinkAction,
-    AgentFinishAction,
-    AgentRejectAction,
-    AgentDelegateAction, # This is the original one for sub-tasking within the same controller context
-    DelegateToExistingAgentAction, # This is the new one for delegating to a separate top-level agent
-    # AgentOneTask,
-    RecallAction,    
-    ChangeAgentStateAction,
-    MessageAction,
-    PlanAction,               # NEW
-    PlanResponseAction,       # NEW
-)
-
-ACTION_TYPE_TO_CLASS = {action_class.action: action_class for action_class in actions}  # type: ignore[attr-defined]
-
-
-def handle_action_deprecated_args(args: dict[str, Any]) -> dict[str, Any]:
-    # keep_prompt has been deprecated in https://github.com/All-Hands-AI/OpenHands/pull/4881
-    if 'keep_prompt' in args:
-        args.pop('keep_prompt')
-
-    # Handle translated_ipython_code deprecation
-    if 'translated_ipython_code' in args:
-        code = args.pop('translated_ipython_code')
-
-        # Check if it's a file_editor call using a prefix check for efficiency
-        file_editor_prefix = 'print(file_editor(**'
-        if (
-            code is not None
-            and code.startswith(file_editor_prefix)
-            and code.endswith('))')
-        ):
-            try:
-                # Extract and evaluate the dictionary string
-                import ast
-
-                # Extract the dictionary string between the prefix and the closing parentheses
-                dict_str = code[len(file_editor_prefix) : -2]  # Remove prefix and '))'
-                file_args = ast.literal_eval(dict_str)
-
-                # Update args with the extracted file editor arguments
-                args.update(file_args)
-            except (ValueError, SyntaxError):
-                # If parsing fails, just remove the translated_ipython_code
-                pass
-
-        if args.get('command') == 'view':
-            args.pop(
-                'command'
-            )  # "view" will be translated to FileReadAction which doesn't have a command argument
-
-    return args
-
-
-def action_from_dict(action: dict) -> Action:
-    if not isinstance(action, dict):
-        raise LLMMalformedActionError('action must be a dictionary')
-    action = action.copy()
-    if 'action' not in action:
-        raise LLMMalformedActionError(f"'action' key is not found in {action=}")
-    if not isinstance(action['action'], str):
-        raise LLMMalformedActionError(
-            f"'{action['action']=}' is not defined. Available actions: {ACTION_TYPE_TO_CLASS.keys()}"
-        )
-    action_class = ACTION_TYPE_TO_CLASS.get(action['action'])
-    if action_class is None:
-        # Fallback for classes that might not use the `action` field as key (like DelegateToExistingAgentAction if it had a unique type)
-        # However, since DelegateToExistingAgentAction reuses ActionType.DELEGATE, this direct check is okay.
-        # If it had its own action type string, we'd rely purely on ACTION_TYPE_TO_CLASS.
-        # For now, the current logic will correctly pick it up if its .action attribute matches an existing key.
-        # If DelegateToExistingAgentAction had a *unique* ActionType string, this block would be more relevant.
-        pass # Current ACTION_TYPE_TO_CLASS handles it if .action strings are distinct or reused correctly
-
-    if action_class is None: # Re-check after any potential fallback logic if added
-        raise LLMMalformedActionError(
-            f"'{action['action']=}' is not defined. Available actions: {ACTION_TYPE_TO_CLASS.keys()}"
-        )
-        
-    args = action.get('args', {})
-    # Remove timestamp from args if present
-    timestamp = args.pop('timestamp', None)
-
-    # compatibility for older event streams
-    # is_confirmed has been renamed to confirmation_state
-    is_confirmed = args.pop('is_confirmed', None)
-    if is_confirmed is not None:
-        args['confirmation_state'] = is_confirmed
-
-    # images_urls has been renamed to image_urls
-    if 'images_urls' in args:
-        args['image_urls'] = args.pop('images_urls')
-
-    # handle deprecated args
-    args = handle_action_deprecated_args(args)
-
-    try:
-        # Special handling if the class is DelegateToExistingAgentAction to ensure correct arg parsing
-        # This is only strictly necessary if its __init__ signature differs significantly from other
-        # actions that might share the same ActionType string and can't be solely distinguished by it.
-        # Given it's a distinct class, direct instantiation is generally fine.
-        if action_class == DelegateToExistingAgentAction:
-            # Assuming args like target_agent_name, task_input are directly in `args` from the dict
-            pass # Standard **args will pick them up if keys match constructor params
-
-        decoded_action = action_class(**args)
-        if 'timeout' in action:
-            blocking = args.get('blocking', False)
-            decoded_action.set_hard_timeout(action['timeout'], blocking=blocking)
-
-        # Set timestamp if it was provided
-        if timestamp:
-            decoded_action._timestamp = timestamp # type: ignore [attr-defined]
-
-    except TypeError as e:
-        raise LLMMalformedActionError(
-            f'action={action} has the wrong arguments for class {action_class.__name__}: {str(e)}'
-        )
-    assert isinstance(decoded_action, Action)        
-    return decoded_action
-'''
-# openhands\events\serialization\__init__.py:-
-'''
-from openhands.events.serialization.action import (
-    action_from_dict,
-)
-from openhands.events.serialization.event import (
-    event_from_dict,
-    event_to_dict,
-    event_to_trajectory,
-)
-from openhands.events.serialization.observation import (
-    observation_from_dict,
-)
-
-__all__ = [
-    'action_from_dict',
-    'event_from_dict',
-    'event_to_dict',
-    'event_to_trajectory',
-    'observation_from_dict',
-]
-
-'''
-# openhands\events\serialization\observation.py:-
-'''
-import copy
-from typing import Any
-
-from openhands.events.event import RecallType
-from openhands.events.observation.agent import (
-    AgentCondensationObservation,
-    AgentStateChangedObservation,
-    AgentThinkObservation,
-    MicroagentKnowledge,
-    RecallObservation,
-)
-from openhands.events.observation.browse import BrowserOutputObservation
-from openhands.events.observation.commands import (
-    CmdOutputMetadata,
-    CmdOutputObservation,
-    IPythonRunCellObservation,
-)
-from openhands.events.observation.delegate import AgentDelegateObservation
-from openhands.events.observation.empty import (
-    NullObservation,
-)
-from openhands.events.observation.error import ErrorObservation
-from openhands.events.observation.files import (
-    FileEditObservation,
-    FileReadObservation,
-    FileWriteObservation,
-)
-from openhands.events.observation.observation import Observation
-from openhands.events.observation.reject import UserRejectObservation
-from openhands.events.observation.success import SuccessObservation
-from openhands.events.observation.inter_agent import InterAgentDelegateObservation # New Import
-
-observations = (
-    NullObservation,
-    CmdOutputObservation,
-    IPythonRunCellObservation,
-    BrowserOutputObservation,
-    FileReadObservation,
-    FileWriteObservation,
-    FileEditObservation,
-    AgentDelegateObservation, # Original for internal sub-tasking
-    InterAgentDelegateObservation, # New for delegation between top-level agents
-    SuccessObservation,
-    ErrorObservation,
-    AgentStateChangedObservation,
-    UserRejectObservation,
-    AgentCondensationObservation,
-    AgentThinkObservation,
-    RecallObservation,
-)
-
-OBSERVATION_TYPE_TO_CLASS = {
-    observation_class.observation: observation_class  # type: ignore[attr-defined]
-    for observation_class in observations
-}
-
-
-def _update_cmd_output_metadata(
-    metadata: dict[str, Any] | CmdOutputMetadata | None, **kwargs: Any
-) -> dict[str, Any] | CmdOutputMetadata:
-    """Update the metadata of a CmdOutputObservation.
-
-    If metadata is None, create a new CmdOutputMetadata instance.
-    If metadata is a dict, update the dict.
-    If metadata is a CmdOutputMetadata instance, update the instance.
-    """ # noqa: D402
-    if metadata is None:
-        return CmdOutputMetadata(**kwargs)
-
-    if isinstance(metadata, dict):
-        metadata.update(**kwargs)
-    elif isinstance(metadata, CmdOutputMetadata):
-        for key, value in kwargs.items():
-            setattr(metadata, key, value)
-    return metadata
-
-
-def handle_observation_deprecated_extras(extras: dict) -> dict:
-    # These are deprecated in https://github.com/All-Hands-AI/OpenHands/pull/4881
-    if 'exit_code' in extras:
-        extras['metadata'] = _update_cmd_output_metadata(
-            extras.get('metadata', None), exit_code=extras.pop('exit_code')
-        )
-    if 'command_id' in extras:
-        extras['metadata'] = _update_cmd_output_metadata(
-            extras.get('metadata', None), pid=extras.pop('command_id')
-        )
-
-    # formatted_output_and_error has been deprecated in https://github.com/All-Hands-AI/OpenHands/pull/6671
-    if 'formatted_output_and_error' in extras:
-        extras.pop('formatted_output_and_error')
-    return extras
-
-
-def observation_from_dict(observation: dict) -> Observation:
-    observation_dict = observation.copy()
-    if 'observation' not in observation_dict:
-        raise KeyError(f"'observation' key is not found in {observation_dict=}")
-    
-    observation_type_str = observation_dict['observation']
-    observation_class = OBSERVATION_TYPE_TO_CLASS.get(observation_type_str)
-    
-    if observation_class is None:
-        raise KeyError(
-            f"'{observation_type_str=}' is not defined. Available observations: {OBSERVATION_TYPE_TO_CLASS.keys()}"
-        )
-        
-    observation_dict.pop('observation')
-    observation_dict.pop('message', None) # Pop message as it's a property
-    content = observation_dict.pop('content', '')
-    extras = copy.deepcopy(observation_dict.pop('extras', {}))
-
-    extras = handle_observation_deprecated_extras(extras)
-
-    # convert metadata to CmdOutputMetadata if it is a dict
-    if observation_class is CmdOutputObservation:
-        if 'metadata' in extras and isinstance(extras['metadata'], dict):
-            extras['metadata'] = CmdOutputMetadata(**extras['metadata']) # type: ignore
-        elif 'metadata' in extras and isinstance(extras['metadata'], CmdOutputMetadata):
-            pass # Already an instance
-        else:
-            extras['metadata'] = CmdOutputMetadata() # type: ignore
-
-    if observation_class is RecallObservation:
-        # handle the Enum conversion
-        if 'recall_type' in extras:
-            extras['recall_type'] = RecallType(extras['recall_type'])
-
-        # convert dicts in microagent_knowledge to MicroagentKnowledge objects
-        if 'microagent_knowledge' in extras and isinstance(
-            extras['microagent_knowledge'], list
-        ):
-            extras['microagent_knowledge'] = [
-                MicroagentKnowledge(**item) if isinstance(item, dict) else item
-                for item in extras['microagent_knowledge']
-            ]
-    
-    # For InterAgentDelegateObservation, ensure its specific fields are in extras.
-    # Since both AgentDelegateObservation and InterAgentDelegateObservation might use ObservationType.DELEGATE,
-    # the deserializer might pick AgentDelegateObservation first if it appears earlier in the `observations` tuple
-    # and has compatible args. A more robust way is to have unique observation type strings.
-    # For now, we rely on the `extras` dict containing the right fields for the intended class.
-    # The current `event_from_dict` and `observation_from_dict` logic will try to instantiate the class
-    # found via `OBSERVATION_TYPE_TO_CLASS[observation_type_str]` with `content` and `**extras`.
-    # If `InterAgentDelegateObservation` is chosen, fields like `original_delegator_agent_name` must be in `extras`.
-
-    obs = observation_class(content=content, **extras)
-    assert isinstance(obs, Observation)
-    return obs
-'''
-
-# openhands\events\action\__init__.py:-
-'''
-from openhands.events.action.action import Action, ActionConfirmationStatus
-from openhands.events.action.agent import (
-    AgentDelegateAction,
-    AgentOneTask,
-    AgentFinishAction,
-    AgentRejectAction,
-    AgentThinkAction,
-    ChangeAgentStateAction,
-    RecallAction,
-)
-from openhands.events.action.browse import BrowseInteractiveAction, BrowseURLAction
-from openhands.events.action.commands import CmdRunAction, IPythonRunCellAction
-from openhands.events.action.empty import NullAction
-from openhands.events.action.files import (
-    FileEditAction,
-    FileReadAction,
-    FileWriteAction,
-)
-from openhands.events.action.message import MessageAction
-from openhands.events.action.inter_agent import DelegateToExistingAgentAction
-from openhands.events.action.plan import PlanAction, PlanResponseAction
-
-__all__ = [
-    'Action',
-    'NullAction',
-    'CmdRunAction',
-    'BrowseURLAction',
-    'BrowseInteractiveAction',
-    'DelegateToExistingAgentAction',
-    'FileReadAction',
-    'FileWriteAction',
-    'FileEditAction',
-    'AgentFinishAction',
-    'AgentRejectAction',
-    'AgentDelegateAction',
-    'AgentOneTask',
-    'ChangeAgentStateAction',
-    'IPythonRunCellAction',
-    'MessageAction',
-    'ActionConfirmationStatus',
-    'AgentThinkAction',
-    'RecallAction',
-    'PlanAction',
-    'PlanResponseAction',
-]
-
-'''
 # openhands\events\action\agent.py:-
 '''
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any
+from typing import Any, Optional
 
 from openhands.core.schema import ActionType
 from openhands.events.action.action import Action
@@ -4056,61 +3805,29 @@ class AgentOneTask(Action):
     inputs: dict
     thought: str = ''
     action: str = ActionType.DELEGATE
-'''
-# openhands\events\action\browse.py:-
-'''
-from dataclasses import dataclass
-from typing import ClassVar
-
-from openhands.core.schema import ActionType
-from openhands.events.action.action import Action, ActionSecurityRisk
-
-
+    
 @dataclass
-class BrowseURLAction(Action):
-    url: str
-    thought: str = ''
-    action: str = ActionType.BROWSE
-    runnable: ClassVar[bool] = True
-    security_risk: ActionSecurityRisk | None = None
-
+class AppIsRunning(Action):
+    """Action to notify that an application is starting or stopping.
+    
+    Attributes:
+        app_is_running (bool): True when starting, False when stopping
+        port (Optional[int]): Port number (e.g., 3000)
+        action (str): The action type, namely ActionType.DELEGATE
+    """
+    app_is_running: bool = True
+    port: Optional[int] = None
+    action: str = ActionType.APP_RUNNING  
     @property
     def message(self) -> str:
-        return f'I am browsing the URL: {self.url}'
-
-    def __str__(self) -> str:
-        ret = '**BrowseURLAction**\n'
-        if self.thought:
-            ret += f'THOUGHT: {self.thought}\n'
-        ret += f'URL: {self.url}'
-        return ret
-
-
-@dataclass
-class BrowseInteractiveAction(Action):
-    browser_actions: str
-    thought: str = ''
-    browsergym_send_msg_to_user: str = ''
-    action: str = ActionType.BROWSE_INTERACTIVE
-    runnable: ClassVar[bool] = True
-    security_risk: ActionSecurityRisk | None = None
-
-    @property
-    def message(self) -> str:
-        return (
-            f'I am interacting with the browser:\n' f'```\n{self.browser_actions}\n```'
-        )
-
-    def __str__(self) -> str:
-        ret = '**BrowseInteractiveAction**\n'
-        if self.thought:
-            ret += f'THOUGHT: {self.thought}\n'
-        ret += f'BROWSER_ACTIONS: {self.browser_actions}'
-        return ret
-
+        if self.app_is_running and self.port:
+            return f'Application started on port {self.port}'
+        elif not self.app_is_running:
+            return 'Application stopped'
+        else:
+            return 'Application status changed'
+        
 '''
-
-
 # openhands\runtime\base.py:-
 '''
 import asyncio
@@ -4823,449 +4540,6 @@ class Runtime(FileEditRuntimeMixin):
     def additional_agent_instructions(self) -> str:
         return ''
 '''
-# openhands\runtime\impl\action_execution\action_execution_client.py:-
-'''
-import os
-import tempfile
-import threading
-from abc import abstractmethod
-from pathlib import Path
-from typing import Any, List, TYPE_CHECKING 
-from zipfile import ZipFile
-
-import httpcore
-import httpx
-from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
-
-from openhands.core.config import AppConfig
-from openhands.core.exceptions import (
-    AgentRuntimeTimeoutError,
-)
-from openhands.core.logger import openhands_logger as logger
-from openhands.events import EventStream
-from openhands.events.action import (
-    ActionConfirmationStatus,
-    AgentThinkAction,
-    BrowseInteractiveAction,
-    BrowseURLAction,
-    CmdRunAction,
-    FileEditAction,
-    FileReadAction,
-    FileWriteAction,
-    IPythonRunCellAction,
-)
-from openhands.events.action.action import Action
-from openhands.events.action.files import FileEditSource
-from openhands.events.observation import (
-    AgentThinkObservation,
-    ErrorObservation,
-    NullObservation,
-    Observation,
-    UserRejectObservation,
-)
-from openhands.events.serialization import event_to_dict, observation_from_dict
-from openhands.events.serialization.action import ACTION_TYPE_TO_CLASS
-from openhands.integrations.provider import PROVIDER_TOKEN_TYPE
-from openhands.runtime.base import Runtime
-from openhands.runtime.plugins import PluginRequirement
-from openhands.runtime.utils.request import send_request
-from openhands.utils.http_session import HttpSession
-from openhands.utils.tenacity_stop import stop_if_should_exit
-
-if TYPE_CHECKING:
-    from openhands.events.stream import EventStream as EventStreamType
-
-def _is_retryable_check_alive_error(exception):
-    return isinstance(
-        exception, (httpx.RemoteProtocolError, httpcore.RemoteProtocolError)
-    )
-
-def _is_recoverable_error(error: Exception) -> bool:
-    """Check if error should be silently sent to LLM instead of stopping system."""
-    
-    error_msg_lower = str(error).lower()
-    
-    # Recoverable errors - send to LLM silently
-    recoverable_patterns = [
-        'tree_sitter',           # Missing syntax highlighting packages
-        'language not supported',
-        'language css is not supported',
-        'module not found',      # Missing optional modules  
-        'import error',          # Import issues for optional features
-        'no module named',
-        'syntax error',          # Code syntax issues
-        'invalid syntax',
-        'indentation error',
-    ]
-    
-    if any(pattern in error_msg_lower for pattern in recoverable_patterns):
-        return True
-        
-    # Critical errors that should stop system
-    critical_patterns = [
-        'permission denied',
-        'connection refused', 
-        'no space left on device',
-        'out of memory',
-        'cannot allocate memory',
-    ]
-    
-    if any(pattern in error_msg_lower for pattern in critical_patterns):
-        return False
-        
-    # Check error types
-    critical_error_types = (
-        httpx.NetworkError,
-        httpcore.RemoteProtocolError,
-        ConnectionError,
-    )
-    
-    if isinstance(error, critical_error_types):
-        return False
-        
-    # Default to recoverable - let LLM handle unknown errors
-    return True
-
-
-class ActionExecutionClient(Runtime):
-    """Base class for runtimes that interact with the action execution server.
-
-    This class contains shared logic between DockerRuntime and RemoteRuntime
-    for interacting with the HTTP server defined in action_execution_server.py.
-    """
-
-    def __init__(
-        self,
-        config: AppConfig,
-        event_streams: List["EventStreamType"],
-        user_id: str,        
-        sid: str = 'default',
-        plugins: list[PluginRequirement] | None = None,
-        env_vars: dict[str, str] | None = None,
-        status_callback: Any | None = None,
-        attach_to_existing: bool = False,
-        headless_mode: bool = True,
-        git_provider_tokens: PROVIDER_TOKEN_TYPE | None = None,
-        ):
-        logger.info(f"🔍 RUNTIME_DEBUG: ActionExecutionClient.__init__ called for sid={sid}")
-        self.session = HttpSession()
-        self.action_semaphore = threading.Semaphore(1)  # Ensure one action at a time
-        self._runtime_initialized: bool = False
-        self._runtime_closed: bool = False
-        self._vscode_token: str | None = None  # initial dummy value
-        super().__init__(
-            config,
-            event_streams,
-            user_id,
-            sid,
-            plugins,
-            env_vars,
-            status_callback,
-            attach_to_existing,
-            headless_mode,
-            git_provider_tokens,            
-        )
-        logger.info(f"🔍 RUNTIME_DEBUG: ActionExecutionClient.__init__ completed")
-
-    @abstractmethod
-    def _get_action_execution_server_host(self) -> str:
-        pass
-
-    def _send_action_server_request(
-        self,
-        method: str,
-        url: str,
-        **kwargs,
-    ) -> httpx.Response:
-        """Send a request to the action execution server.
-
-        Args:
-            method: HTTP method (GET, POST, etc.)
-            url: URL to send the request to
-            **kwargs: Additional arguments to pass to requests.request()
-
-        Returns:
-            Response from the server
-
-        Raises:
-            AgentRuntimeError: If the request fails
-        """
-        logger.info(f"🔍 RUNTIME_DEBUG: _send_action_server_request {method} {url}")
-        try:
-            response = send_request(self.session, method, url, **kwargs)
-            logger.info(f"🔍 RUNTIME_DEBUG: _send_action_server_request completed successfully, status: {response.status_code}")
-            return response
-        except Exception as e:
-            logger.info(f"🔍 RUNTIME_DEBUG: _send_action_server_request failed: {type(e).__name__}: {str(e)}")
-            raise
-
-    @retry(
-        retry=retry_if_exception(_is_retryable_check_alive_error),
-        stop=stop_after_attempt(5) | stop_if_should_exit(),
-        wait=wait_exponential(multiplier=1, min=4, max=15),
-    )
-    def check_if_alive(self) -> None:
-        logger.info(f"🔍 RUNTIME_DEBUG: check_if_alive called")
-        response = self._send_action_server_request(
-            'GET',
-            f'{self._get_action_execution_server_host()}/alive',
-            timeout=5,
-        )
-        assert response.is_closed
-        logger.info(f"🔍 RUNTIME_DEBUG: check_if_alive completed")
-
-    def list_files(self, path: str | None = None) -> list[str]:
-        """List files in the sandbox.
-
-        If path is None, list files in the sandbox's initial working directory (e.g., /workspace).
-        """
-        logger.info(f"🔍 RUNTIME_DEBUG: list_files called with path={path}")
-
-        try:
-            data = {}
-            if path is not None:
-                data['path'] = path
-
-            response = self._send_action_server_request(
-                'POST',
-                f'{self._get_action_execution_server_host()}/list_files',
-                json=data,
-                timeout=10,
-            )
-            assert response.is_closed
-            response_json = response.json()
-            assert isinstance(response_json, list)
-            logger.info(f"🔍 RUNTIME_DEBUG: list_files completed, found {len(response_json)} files")
-            return response_json
-        except httpx.TimeoutException:
-            logger.info(f"🔍 RUNTIME_DEBUG: list_files timeout")
-            raise TimeoutError('List files operation timed out')
-        except Exception as e:
-            logger.info(f"🔍 RUNTIME_DEBUG: list_files failed: {type(e).__name__}: {str(e)}")
-            raise
-
-    def copy_from(self, path: str) -> Path:
-        """Zip all files in the sandbox and return as a stream of bytes."""
-        logger.info(f"🔍 RUNTIME_DEBUG: copy_from called with path={path}")
-
-        try:
-            params = {'path': path}
-            with self.session.stream(
-                'GET',
-                f'{self._get_action_execution_server_host()}/download_files',
-                params=params,
-                timeout=30,
-            ) as response:
-                with tempfile.NamedTemporaryFile(
-                    suffix='.zip', delete=False
-                ) as temp_file:
-                    for chunk in response.iter_bytes():
-                        temp_file.write(chunk)
-                    temp_file.flush()
-                    result_path = Path(temp_file.name)
-                    logger.info(f"🔍 RUNTIME_DEBUG: copy_from completed, saved to {result_path}")
-                    return result_path
-        except httpx.TimeoutException:
-            logger.info(f"🔍 RUNTIME_DEBUG: copy_from timeout")
-            raise TimeoutError('Copy operation timed out')
-        except Exception as e:
-            logger.info(f"🔍 RUNTIME_DEBUG: copy_from failed: {type(e).__name__}: {str(e)}")
-            raise
-
-    def copy_to(
-        self, host_src: str, sandbox_dest: str, recursive: bool = False
-    ) -> None:
-        logger.info(f"🔍 RUNTIME_DEBUG: copy_to called: {host_src} -> {sandbox_dest}, recursive={recursive}")
-        
-        if not os.path.exists(host_src):
-            logger.info(f"🔍 RUNTIME_DEBUG: copy_to source file not found: {host_src}")
-            raise FileNotFoundError(f'Source file {host_src} does not exist')
-
-        try:
-            if recursive:
-                with tempfile.NamedTemporaryFile(
-                    suffix='.zip', delete=False
-                ) as temp_zip:
-                    temp_zip_path = temp_zip.name
-
-                with ZipFile(temp_zip_path, 'w') as zipf:
-                    for root, _, files in os.walk(host_src):
-                        for file in files:
-                            file_path = os.path.join(root, file)
-                            arcname = os.path.relpath(
-                                file_path, os.path.dirname(host_src)
-                            )
-                            zipf.write(file_path, arcname)
-
-                upload_data = {'file': open(temp_zip_path, 'rb')}
-            else:
-                upload_data = {'file': open(host_src, 'rb')}
-
-            params = {'destination': sandbox_dest, 'recursive': str(recursive).lower()}
-
-            response = self._send_action_server_request(
-                'POST',
-                f'{self._get_action_execution_server_host()}/upload_file',
-                files=upload_data,
-                params=params,
-                timeout=300,
-            )
-            logger.info(f"🔍 RUNTIME_DEBUG: copy_to completed successfully, response: {response.text}")
-            self.log(
-                'debug',
-                f'Copy completed: host:{host_src} -> runtime:{sandbox_dest}. Response: {response.text}',
-            )
-        except Exception as e:
-            logger.info(f"🔍 RUNTIME_DEBUG: copy_to failed: {type(e).__name__}: {str(e)}")
-            raise
-        finally:
-            if recursive:
-                os.unlink(temp_zip_path)
-            self.log(
-                'debug', f'Copy completed: host:{host_src} -> runtime:{sandbox_dest}'
-            )
-
-    def get_vscode_token(self) -> str:
-        logger.info(f"🔍 RUNTIME_DEBUG: get_vscode_token called, vscode_enabled={self.vscode_enabled}")
-        
-        if self.vscode_enabled and self._runtime_initialized:
-            if self._vscode_token is not None:  # cached value
-                logger.info(f"🔍 RUNTIME_DEBUG: get_vscode_token returning cached token")
-                return self._vscode_token
-            response = self._send_action_server_request(
-                'GET',
-                f'{self._get_action_execution_server_host()}/vscode/connection_token',
-                timeout=10,
-            )
-            response_json = response.json()
-            assert isinstance(response_json, dict)
-            if response_json['token'] is None:
-                logger.info(f"🔍 RUNTIME_DEBUG: get_vscode_token got null token")
-                return ''
-            self._vscode_token = response_json['token']
-            logger.info(f"🔍 RUNTIME_DEBUG: get_vscode_token got new token")
-            return response_json['token']
-        else:
-            logger.info(f"🔍 RUNTIME_DEBUG: get_vscode_token returning empty (not enabled or not initialized)")
-            return ''
-
-    def send_action_for_execution(self, action: Action) -> Observation:
-        logger.info(f"🔍 RUNTIME_DEBUG: send_action_for_execution called for {action.action}")
-        
-        if (
-            isinstance(action, FileEditAction)
-            and action.impl_source == FileEditSource.LLM_BASED_EDIT
-        ):
-            logger.info(f"🔍 RUNTIME_DEBUG: Using LLM-based edit for FileEditAction")
-            return self.llm_based_edit(action)
-
-        # set timeout to default if not set
-        if action.timeout is None:
-            # We don't block the command if this is a default timeout action
-            action.set_hard_timeout(self.config.sandbox.timeout, blocking=False)
-
-        with self.action_semaphore:
-            if not action.runnable:
-                logger.info(f"🔍 RUNTIME_DEBUG: Action not runnable in send_action_for_execution")
-                if isinstance(action, AgentThinkAction):
-                    return AgentThinkObservation('Your thought has been logged.')
-                return NullObservation('')
-                
-            if (
-                hasattr(action, 'confirmation_state')
-                and action.confirmation_state
-                == ActionConfirmationStatus.AWAITING_CONFIRMATION
-            ):
-                logger.info(f"🔍 RUNTIME_DEBUG: Action awaiting confirmation in send_action_for_execution")
-                return NullObservation('')
-                
-            action_type = action.action  # type: ignore[attr-defined]
-            if action_type not in ACTION_TYPE_TO_CLASS:
-                logger.info(f"🔍 RUNTIME_DEBUG: Invalid action type in send_action_for_execution: {action_type}")
-                raise ValueError(f'Action {action_type} does not exist.')
-                
-            if not hasattr(self, action_type):
-                logger.info(f"🔍 RUNTIME_DEBUG: Unsupported action in send_action_for_execution: {action_type}")
-                return ErrorObservation(
-                    f'Action {action_type} is not supported in the current runtime.',
-                    error_id='AGENT_ERROR$BAD_ACTION',
-                )
-                
-            if (
-                getattr(action, 'confirmation_state', None)
-                == ActionConfirmationStatus.REJECTED
-            ):
-                logger.info(f"🔍 RUNTIME_DEBUG: Action rejected in send_action_for_execution")
-                return UserRejectObservation(
-                    'Action has been rejected by the user! Waiting for further user input.'
-                )
-
-            assert action.timeout is not None
-
-            try:
-                logger.info(f"🔍 RUNTIME_DEBUG: Sending HTTP request to action execution server")
-                response = self._send_action_server_request(
-                    'POST',
-                    f'{self._get_action_execution_server_host()}/execute_action',
-                    json={'action': event_to_dict(action)},
-                    # wait a few more seconds to get the timeout error from client side
-                    timeout=action.timeout + 5,
-                )
-                assert response.is_closed
-                output = response.json()
-                obs = observation_from_dict(output)
-                obs._cause = action.id  # type: ignore[attr-defined]
-                logger.info(f"🔍 RUNTIME_DEBUG: Got response from server, observation type: {type(obs).__name__}")
-                return obs
-                
-            except httpx.TimeoutException:
-                logger.info(f"🔍 RUNTIME_DEBUG: HTTP timeout in send_action_for_execution")
-                raise AgentRuntimeTimeoutError(
-                    f'Runtime failed to return execute_action before the requested timeout of {action.timeout}s'
-                )
-            except Exception as e:
-                logger.info(f"🔍 RUNTIME_DEBUG: Exception in send_action_for_execution: {type(e).__name__}: {str(e)}")
-                raise  # Re-raise to be handled at higher level
-
-    def run(self, action: CmdRunAction) -> Observation:
-        logger.info(f"🔍 RUNTIME_DEBUG: run(CmdRunAction) called")
-        return self.send_action_for_execution(action)
-
-    def run_ipython(self, action: IPythonRunCellAction) -> Observation:
-        logger.info(f"🔍 RUNTIME_DEBUG: run_ipython called")
-        return self.send_action_for_execution(action)
-
-    def read(self, action: FileReadAction) -> Observation:
-        logger.info(f"🔍 RUNTIME_DEBUG: read called")
-        return self.send_action_for_execution(action)
-
-    def write(self, action: FileWriteAction) -> Observation:
-        logger.info(f"🔍 RUNTIME_DEBUG: write called")
-        return self.send_action_for_execution(action)
-
-    def edit(self, action: FileEditAction) -> Observation:
-        logger.info(f"🔍 RUNTIME_DEBUG: edit called")
-        return self.send_action_for_execution(action)
-
-    def browse(self, action: BrowseURLAction) -> Observation:
-        logger.info(f"🔍 RUNTIME_DEBUG: browse called")
-        return self.send_action_for_execution(action)
-
-    def browse_interactive(self, action: BrowseInteractiveAction) -> Observation:
-        logger.info(f"🔍 RUNTIME_DEBUG: browse_interactive called")
-        return self.send_action_for_execution(action)
-
-    def close(self) -> None:
-        logger.info(f"🔍 RUNTIME_DEBUG: close called")
-        # Make sure we don't close the session multiple times
-        # Can happen in evaluation
-        if self._runtime_closed:
-            logger.info(f"🔍 RUNTIME_DEBUG: close already called, skipping")
-            return
-        self._runtime_closed = True
-        self.session.close()
-        logger.info(f"🔍 RUNTIME_DEBUG: close completed")
-'''
 # openhands\runtime\impl\docker\docker_runtime.py:-
 '''
 from functools import lru_cache
@@ -5749,909 +5023,7 @@ class DockerRuntime(ActionExecutionClient):
         finally:
             docker_client.close()
 '''
-# openhands\runtime\action_execution_server.py:-
-'''
-# /* FILE STATUS: PARTIAL
-#  * Path: openhands/runtime/action_execution_server.py
-#  * Action: UPDATE
-#  * Lines: 160-230
-#  * Changes: [Refactored ainit for better parallelization of initialization steps]
-#  */
-import argparse
-import asyncio
-import base64
-import mimetypes
-import os
-import shutil
-import tempfile
-import time
-import traceback
-from contextlib import asynccontextmanager
-from pathlib import Path
-from zipfile import ZipFile
 
-from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile
-from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
-from fastapi.security import APIKeyHeader
-from openhands_aci.editor.editor import OHEditor
-from openhands_aci.editor.exceptions import ToolError
-from openhands_aci.editor.results import ToolResult
-from openhands_aci.utils.diff import get_diff
-from pydantic import BaseModel
-from starlette.background import BackgroundTask
-from starlette.exceptions import HTTPException as StarletteHTTPException
-from uvicorn import run
-
-from openhands.core.exceptions import BrowserUnavailableException
-from openhands.core.logger import openhands_logger as logger
-from openhands.events.action import (
-    Action,
-    BrowseInteractiveAction,
-    BrowseURLAction,
-    CmdRunAction,
-    FileEditAction,
-    FileReadAction,
-    FileWriteAction,
-    IPythonRunCellAction,
-)
-from openhands.events.event import FileEditSource, FileReadSource
-from openhands.events.observation import (
-    CmdOutputObservation,
-    ErrorObservation,
-    FileEditObservation,
-    FileReadObservation,
-    FileWriteObservation,
-    IPythonRunCellObservation,
-    Observation,
-)
-from openhands.events.serialization import event_from_dict, event_to_dict
-from openhands.runtime.browser import browse
-from openhands.runtime.browser.browser_env import BrowserEnv
-from openhands.runtime.plugins import ALL_PLUGINS, JupyterPlugin, Plugin, VSCodePlugin
-from openhands.runtime.utils.bash import BashSession
-from openhands.runtime.utils.file_viewer import generate_file_viewer_html
-from openhands.runtime.utils.files import insert_lines, read_lines
-from openhands.runtime.utils.memory_monitor import MemoryMonitor
-from openhands.runtime.utils.runtime_init import init_user_and_working_directory
-from openhands.runtime.utils.system_stats import get_system_stats
-from openhands.utils.async_utils import call_sync_from_async, wait_all
-
-
-class ActionRequest(BaseModel):
-    action: dict
-
-
-ROOT_GID = 0
-
-SESSION_API_KEY = os.environ.get('SESSION_API_KEY')
-api_key_header = APIKeyHeader(name='X-Session-API-Key', auto_error=False)
-
-
-def verify_api_key(api_key: str = Depends(api_key_header)):
-    if SESSION_API_KEY and api_key != SESSION_API_KEY:
-        raise HTTPException(status_code=403, detail='Invalid API Key')
-    return api_key
-
-
-def _execute_file_editor(
-    editor: OHEditor,
-    command: str,
-    path: str,
-    file_text: str | None = None,
-    view_range: list[int] | None = None,
-    old_str: str | None = None,
-    new_str: str | None = None,
-    insert_line: int | None = None,
-    enable_linting: bool = False,
-) -> tuple[str, tuple[str | None, str | None]]:
-    """Execute file editor command and handle exceptions.
-
-    Args:
-        editor: The OHEditor instance
-        command: Editor command to execute
-        path: File path
-        file_text: Optional file text content
-        view_range: Optional view range tuple (start, end)
-        old_str: Optional string to replace
-        new_str: Optional replacement string
-        insert_line: Optional line number for insertion
-        enable_linting: Whether to enable linting
-
-    Returns:
-        tuple: A tuple containing the output string and a tuple of old and new file content
-    """
-    result: ToolResult | None = None
-    try:
-        result = editor(
-            command=command,
-            path=path,
-            file_text=file_text,
-            view_range=view_range,
-            old_str=old_str,
-            new_str=new_str,
-            insert_line=insert_line,
-            enable_linting=enable_linting,
-        )
-    except ToolError as e:
-        result = ToolResult(error=e.message)
-
-    if result.error:
-        return f'ERROR:\n{result.error}', (None, None)
-
-    if not result.output:
-        logger.warning(f'No output from file_editor for {path}')
-        return '', (None, None)
-
-    return result.output, (result.old_content, result.new_content)
-
-
-class ActionExecutor:
-    """ActionExecutor is running inside docker sandbox.
-    It is responsible for executing actions received from OpenHands backend and producing observations.
-    """
-
-    def __init__(
-        self,
-        plugins_to_load: list[Plugin],
-        work_dir: str,
-        username: str,
-        user_id: int,
-        browsergym_eval_env: str | None,
-    ) -> None:
-        self.plugins_to_load = plugins_to_load
-        self._initial_cwd = work_dir
-        self.username = username
-        self.user_id = user_id
-        _updated_user_id = init_user_and_working_directory(
-            username=username, user_id=self.user_id, initial_cwd=work_dir
-        )
-        if _updated_user_id is not None:
-            self.user_id = _updated_user_id
-
-        self.bash_session: BashSession | None = None
-        self.lock = asyncio.Lock()
-        self.plugins: dict[str, Plugin] = {}
-        self.file_editor = OHEditor(workspace_root=self._initial_cwd)
-        self.browser: BrowserEnv | None = None
-        self.browser_init_task: asyncio.Task | None = None
-        self.browsergym_eval_env = browsergym_eval_env
-        self.start_time = time.time()
-        self.last_execution_time = self.start_time
-        self._initialized = False
-
-        self.max_memory_gb: int | None = None
-        if _override_max_memory_gb := os.environ.get('RUNTIME_MAX_MEMORY_GB', None):
-            self.max_memory_gb = int(_override_max_memory_gb)
-            logger.info(
-                f'Setting max memory to {self.max_memory_gb}GB (according to the RUNTIME_MAX_MEMORY_GB environment variable)'
-            )
-        else:
-            logger.info('No max memory limit set, using all available system memory')
-
-        self.memory_monitor = MemoryMonitor(
-            enable=os.environ.get('RUNTIME_MEMORY_MONITOR', 'False').lower()
-            in ['true', '1', 'yes']
-        )
-        self.memory_monitor.start_monitoring()
-
-    @property
-    def initial_cwd(self):
-        return self._initial_cwd
-
-    async def _init_browser_async(self):
-        """Initialize the browser asynchronously."""
-        logger.debug('Initializing browser asynchronously')
-        try:
-            self.browser = BrowserEnv(self.browsergym_eval_env)
-            logger.debug('Browser initialized asynchronously')
-        except Exception as e:
-            logger.error(f'Failed to initialize browser: {e}')
-            self.browser = None
-
-    async def _ensure_browser_ready(self):
-        """Ensure the browser is ready for use."""
-        if self.browser is None:
-            if self.browser_init_task is None:
-                # Start browser initialization if it hasn't been started
-                self.browser_init_task = asyncio.create_task(self._init_browser_async())
-            elif self.browser_init_task.done():
-                # If the task is done but browser is still None, restart initialization
-                self.browser_init_task = asyncio.create_task(self._init_browser_async())
-
-            # Wait for browser to be initialized
-            if self.browser_init_task:
-                logger.debug('Waiting for browser to be ready...')
-                await self.browser_init_task
-
-            # Check if browser was successfully initialized
-            if self.browser is None:
-                raise BrowserUnavailableException('Browser initialization failed')
-
-        # If we get here, the browser is ready
-        logger.debug('Browser is ready')
-    
-    async def ainit(self):
-        logger.debug('Starting ActionExecutor initialization...')
-        # Create BashSession instance (cheap)
-        self.bash_session = BashSession(
-            work_dir=self._initial_cwd,
-            username=self.username,
-            no_change_timeout_seconds=int(
-                os.environ.get('NO_CHANGE_TIMEOUT_SECONDS', 5)
-            ),
-            max_memory_mb=self.max_memory_gb * 1024 if self.max_memory_gb else None,
-        )
-
-        # Start browser initialization in the background. Its completion will be awaited
-        # by _ensure_browser_ready when a browser action is actually requested.
-        # self.browser_init_task = asyncio.create_task(self._init_browser_async())
-        # logger.debug('Browser initialization started in background')
-
-        # Initialize bash session (synchronous, run in executor thread)
-        # This is done first as plugins might depend on its state (e.g., CWD for Jupyter)
-        await call_sync_from_async(self.bash_session.initialize)
-        # logger.debug('Bash session initialized')
- 
-        # Initialize plugins in parallel
-        # The timeout in wait_all is for the entire group of plugin initializations
-        await wait_all(
-            (self._init_plugin(plugin) for plugin in self.plugins_to_load),
-            timeout=60, 
-        )
-        # logger.debug('All plugins initialized')
-
-        # Post-plugin initialization steps (can be parallelized if independent)
-        post_plugin_tasks = []
-
-        # This is a temporary workaround for AgentSkills with Jupyter
-        # TODO: refactor AgentSkills to be part of JupyterPlugin
-        # if 'agent_skills' in self.plugins and 'jupyter' in self.plugins:
-        #     logger.debug('Adding AgentSkills initialization to post-plugin tasks')
-        #     post_plugin_tasks.append(
-        #         self.run_ipython(
-        #             IPythonRunCellAction(
-        #                 code='from openhands.runtime.plugins.agent_skills.agentskills import *\n'
-        #             )
-        #         )
-        #     )
-
-        logger.debug('Adding bash command initialization to post-plugin tasks')
-        post_plugin_tasks.append(self._init_bash_commands())
-
-        if post_plugin_tasks:
-            # logger.debug(f'Running {len(post_plugin_tasks)} post-plugin initialization tasks in parallel...')
-            await asyncio.gather(*post_plugin_tasks)
-            # logger.debug('Post-plugin initialization tasks completed')
-        else:
-            logger.debug('No post-plugin initialization tasks to run.')
-
-        # logger.debug('Runtime client initialized.')
-        self._initialized = True
-
-    @property
-    def initialized(self) -> bool:
-        return self._initialized
-
-    async def _init_plugin(self, plugin: Plugin):
-        assert self.bash_session is not None
-        logger.debug(f'Initializing plugin: {plugin.name}')
-        await plugin.initialize(self.username) # Assuming plugin.initialize is async
-        self.plugins[plugin.name] = plugin
-        logger.debug(f'Plugin {plugin.name} initialized.')
-
-        # Special handling for Jupyter CWD after its own initialization
-        if isinstance(plugin, JupyterPlugin):
-            logger.debug(f'Setting initial CWD for Jupyter plugin to: {self.bash_session.cwd}')
-            # Ensure Jupyter starts in the same CWD as bash
-            # This run_ipython call itself handles CWD syncing internally if needed.
-            await self.run_ipython(
-                IPythonRunCellAction(
-                    code=f'import os; os.chdir("{self.bash_session.cwd}")'
-                )
-            )
-            logger.debug(f'Jupyter plugin CWD synchronized with bash CWD: {self.bash_session.cwd}')
-
-
-    async def _init_bash_commands(self):
-        INIT_COMMANDS = [
-            'git config --file ./.git_config user.name "openhands" && git config --file ./.git_config user.email "openhands@all-hands.dev" && alias git="git --no-pager" && export GIT_CONFIG=$(pwd)/.git_config'
-            if os.environ.get('LOCAL_RUNTIME_MODE') == '1'
-            else 'git config --global user.name "openhands" && git config --global user.email "openhands@all-hands.dev" && alias git="git --no-pager"'
-        ]
-        logger.debug(f'Initializing by running {len(INIT_COMMANDS)} bash commands...')
-        for command_idx, command in enumerate(INIT_COMMANDS):
-            action = CmdRunAction(command=command)
-            action.set_hard_timeout(300) # Generous timeout for init commands
-            logger.debug(f'Executing init command ({command_idx + 1}/{len(INIT_COMMANDS)}): {command}')
-            obs = await self.run(action) # self.run handles CmdRunAction
-            # Ensure it's a CmdOutputObservation, not ErrorObservation, etc.
-            if not isinstance(obs, CmdOutputObservation):
-                logger.error(f"Init command failed or returned unexpected observation type: {command}. Observation: {obs}")
-                # Potentially raise an error or handle as critical failure
-                # For now, just log and continue as original code did not hard fail here
-                continue
-
-            logger.debug(
-                f'Init command ({command_idx + 1}/{len(INIT_COMMANDS)}) output (exit code: {obs.exit_code}): {obs.content}'
-            )
-            if obs.exit_code != 0:
-                logger.warning(f"Init command '{command}' exited with non-zero code: {obs.exit_code}. Output: {obs.content}")
-                # Continue as per original logic, but log a warning
-        logger.debug('Bash init commands completed')
-
-    async def run_action(self, action) -> Observation:
-        async with self.lock:
-            action_type = action.action
-            logger.debug(f'Running action:\n{action}')
-            observation = await getattr(self, action_type)(action)
-            logger.debug(f'Action output:\n{observation}')
-            return observation
-
-    async def run(
-        self, action: CmdRunAction
-    ) -> CmdOutputObservation | ErrorObservation:
-        assert self.bash_session is not None
-        obs = await call_sync_from_async(self.bash_session.execute, action)
-        return obs
-
-    async def run_ipython(self, action: IPythonRunCellAction) -> Observation:
-        assert self.bash_session is not None
-        if 'jupyter' in self.plugins:
-            _jupyter_plugin: JupyterPlugin = self.plugins['jupyter']  # type: ignore
-            # This is used to make AgentSkills in Jupyter aware of the
-            # current working directory in Bash
-            jupyter_cwd = getattr(self, '_jupyter_cwd', None)
-            if self.bash_session.cwd != jupyter_cwd:
-                logger.debug(
-                    f'{self.bash_session.cwd} != {jupyter_cwd} -> reset Jupyter PWD'
-                )
-                reset_jupyter_cwd_code = (
-                    f'import os; os.chdir("{self.bash_session.cwd}")'
-                )
-                _aux_action = IPythonRunCellAction(code=reset_jupyter_cwd_code)
-                _reset_obs: IPythonRunCellObservation = await _jupyter_plugin.run(
-                    _aux_action
-                )
-                logger.debug(
-                    f'Changed working directory in IPython to: {self.bash_session.cwd}. Output: {_reset_obs}'
-                )
-                self._jupyter_cwd = self.bash_session.cwd
-
-            obs: IPythonRunCellObservation = await _jupyter_plugin.run(action)
-            obs.content = obs.content.rstrip()
-
-            if action.include_extra:
-                obs.content += (
-                    f'\n[Jupyter current working directory: {self.bash_session.cwd}]'
-                )
-                obs.content += f'\n[Jupyter Python interpreter: {_jupyter_plugin.python_interpreter_path}]'
-            return obs
-        else:
-            raise RuntimeError(
-                'JupyterRequirement not found. Unable to run IPython action.'
-            )
-
-    def _resolve_path(self, path: str, working_dir: str) -> str:
-        filepath = Path(path)
-        if not filepath.is_absolute():
-            return str(Path(working_dir) / filepath)
-        return str(filepath)
-
-    async def read(self, action: FileReadAction) -> Observation:
-        assert self.bash_session is not None
-        if action.impl_source == FileReadSource.OH_ACI:
-            result_str, _ = _execute_file_editor(
-                self.file_editor,
-                command='view',
-                path=action.path,
-                view_range=action.view_range,
-            )
-
-            return FileReadObservation(
-                content=result_str,
-                path=action.path,
-                impl_source=FileReadSource.OH_ACI,
-            )
-
-        # NOTE: the client code is running inside the sandbox,
-        # so there's no need to check permission
-        working_dir = self.bash_session.cwd
-        filepath = self._resolve_path(action.path, working_dir)
-        try:
-            if filepath.lower().endswith(('.png', '.jpg', '.jpeg', '.bmp', '.gif')):
-                with open(filepath, 'rb') as file:  # noqa: ASYNC101
-                    image_data = file.read()
-                    encoded_image = base64.b64encode(image_data).decode('utf-8')
-                    mime_type, _ = mimetypes.guess_type(filepath)
-                    if mime_type is None:
-                        mime_type = 'image/png'  # default to PNG if mime type cannot be determined
-                    encoded_image = f'data:{mime_type};base64,{encoded_image}'
-
-                return FileReadObservation(path=filepath, content=encoded_image)
-            elif filepath.lower().endswith('.pdf'):
-                with open(filepath, 'rb') as file:  # noqa: ASYNC101
-                    pdf_data = file.read()
-                    encoded_pdf = base64.b64encode(pdf_data).decode('utf-8')
-                    encoded_pdf = f'data:application/pdf;base64,{encoded_pdf}'
-                return FileReadObservation(path=filepath, content=encoded_pdf)
-            elif filepath.lower().endswith(('.mp4', '.webm', '.ogg')):
-                with open(filepath, 'rb') as file:  # noqa: ASYNC101
-                    video_data = file.read()
-                    encoded_video = base64.b64encode(video_data).decode('utf-8')
-                    mime_type, _ = mimetypes.guess_type(filepath)
-                    if mime_type is None:
-                        mime_type = 'video/mp4'  # default to MP4 if MIME type cannot be determined
-                    encoded_video = f'data:{mime_type};base64,{encoded_video}'
-
-                return FileReadObservation(path=filepath, content=encoded_video)
-
-            with open(filepath, 'r', encoding='utf-8') as file:  # noqa: ASYNC101
-                lines = read_lines(file.readlines(), action.start, action.end)
-        except FileNotFoundError:
-            return ErrorObservation(
-                f'File not found: {filepath}. Your current working directory is {working_dir}.'
-            )
-        except UnicodeDecodeError:
-            return ErrorObservation(f'File could not be decoded as utf-8: {filepath}.')
-        except IsADirectoryError:
-            return ErrorObservation(
-                f'Path is a directory: {filepath}. You can only read files'
-            )
-
-        code_view = ''.join(lines)
-        return FileReadObservation(path=filepath, content=code_view)
-
-    async def write(self, action: FileWriteAction) -> Observation:
-        assert self.bash_session is not None
-        working_dir = self.bash_session.cwd
-        filepath = self._resolve_path(action.path, working_dir)
-
-        insert = action.content.split('\n')
-        if not os.path.exists(os.path.dirname(filepath)):
-            os.makedirs(os.path.dirname(filepath))
-
-        file_exists = os.path.exists(filepath)
-        if file_exists:
-            file_stat = os.stat(filepath)
-        else:
-            file_stat = None
-
-        mode = 'w' if not file_exists else 'r+'
-        try:
-            with open(filepath, mode, encoding='utf-8') as file:  # noqa: ASYNC101
-                if mode != 'w':
-                    all_lines = file.readlines()
-                    new_file = insert_lines(insert, all_lines, action.start, action.end)
-                else:
-                    new_file = [i + '\n' for i in insert]
-
-                file.seek(0)
-                file.writelines(new_file)
-                file.truncate()
-
-        except FileNotFoundError:
-            return ErrorObservation(f'File not found: {filepath}')
-        except IsADirectoryError:
-            return ErrorObservation(
-                f'Path is a directory: {filepath}. You can only write to files'
-            )
-        except UnicodeDecodeError:
-            return ErrorObservation(f'File could not be decoded as utf-8: {filepath}')
-
-        # Attempt to handle file permissions
-        try:
-            if file_exists:
-                assert file_stat is not None
-                # restore the original file permissions if the file already exists
-                os.chmod(filepath, file_stat.st_mode)
-                os.chown(filepath, file_stat.st_uid, file_stat.st_gid)
-            else:
-                # set the new file permissions if the file is new
-                os.chmod(filepath, 0o664)
-                os.chown(filepath, self.user_id, self.user_id)
-        except PermissionError as e:
-            return ErrorObservation(
-                f'File {filepath} written, but failed to change ownership and permissions: {e}'
-            )
-        return FileWriteObservation(content='', path=filepath)
-
-    async def edit(self, action: FileEditAction) -> Observation:
-        assert action.impl_source == FileEditSource.OH_ACI
-        result_str, (old_content, new_content) = _execute_file_editor(
-            self.file_editor,
-            command=action.command,
-            path=action.path,
-            file_text=action.file_text,
-            old_str=action.old_str,
-            new_str=action.new_str,
-            insert_line=action.insert_line,
-            enable_linting=False,
-        )
-
-        return FileEditObservation(
-            content=result_str,
-            path=action.path,
-            old_content=action.old_str,
-            new_content=action.new_str,
-            impl_source=FileEditSource.OH_ACI,
-            diff=get_diff(
-                old_contents=old_content or '',
-                new_contents=new_content or '',
-                filepath=action.path,
-            ),
-        )
-
-    async def browse(self, action: BrowseURLAction) -> Observation:
-        await self._ensure_browser_ready()
-        return await browse(action, self.browser)
-
-    async def browse_interactive(self, action: BrowseInteractiveAction) -> Observation:
-        await self._ensure_browser_ready()
-        return await browse(action, self.browser)
-
-    def close(self):
-        self.memory_monitor.stop_monitoring()
-        if self.bash_session is not None:
-            self.bash_session.close()
-        if self.browser is not None:
-            self.browser.close()
-
-
-if __name__ == '__main__':
-    parser = argparse.ArgumentParser()
-    parser.add_argument('port', type=int, help='Port to listen on')
-    parser.add_argument('--working-dir', type=str, help='Working directory')
-    parser.add_argument('--plugins', type=str, help='Plugins to initialize', nargs='+')
-    parser.add_argument(
-        '--username', type=str, help='User to run as', default='openhands'
-    )
-    parser.add_argument('--user-id', type=int, help='User ID to run as', default=1000)
-    parser.add_argument(
-        '--browsergym-eval-env',
-        type=str,
-        help='BrowserGym environment used for browser evaluation',
-        default=None,
-    )
-    # example: python client.py 8000 --working-dir /workspace --plugins JupyterRequirement
-    args = parser.parse_args()
-
-    port_path = '/tmp/oh-server-url'
-    os.makedirs(os.path.dirname(port_path), exist_ok=True)
-    with open(port_path, 'w') as f:
-        f.write(f'http://127.0.0.1:{args.port}')
-
-    plugins_to_load: list[Plugin] = []
-    if args.plugins:
-        for plugin in args.plugins:
-            if plugin not in ALL_PLUGINS:
-                raise ValueError(f'Plugin {plugin} not found')
-            plugins_to_load.append(ALL_PLUGINS[plugin]())  # type: ignore
-
-    client: ActionExecutor | None = None
-
-    @asynccontextmanager
-    async def lifespan(app: FastAPI):
-        global client
-        client = ActionExecutor(
-            plugins_to_load,
-            work_dir=args.working_dir,
-            username=args.username,
-            user_id=args.user_id,
-            browsergym_eval_env=args.browsergym_eval_env,
-        )
-        await client.ainit()
-        yield
-        # Clean up & release the resources
-        client.close()
-
-    app = FastAPI(lifespan=lifespan)
-
-    # TODO below 3 exception handlers were recommended by Sonnet.
-    # Are these something we should keep?
-    @app.exception_handler(Exception)
-    async def global_exception_handler(request: Request, exc: Exception):
-        logger.exception('Unhandled exception occurred:')
-        return JSONResponse(
-            status_code=500,
-            content={'detail': 'An unexpected error occurred. Please try again later.'},
-        )
-
-    @app.exception_handler(StarletteHTTPException)
-    async def http_exception_handler(request: Request, exc: StarletteHTTPException):
-        logger.error(f'HTTP exception occurred: {exc.detail}')
-        return JSONResponse(status_code=exc.status_code, content={'detail': exc.detail})
-
-    @app.exception_handler(RequestValidationError)
-    async def validation_exception_handler(
-        request: Request, exc: RequestValidationError
-    ):
-        logger.error(f'Validation error occurred: {exc}')
-        return JSONResponse(
-            status_code=422,
-            content={'detail': 'Invalid request parameters', 'errors': exc.errors()},
-        )
-
-    @app.middleware('http')
-    async def authenticate_requests(request: Request, call_next):
-        if request.url.path != '/alive' and request.url.path != '/server_info':
-            try:
-                verify_api_key(request.headers.get('X-Session-API-Key'))
-            except HTTPException as e:
-                return JSONResponse(
-                    status_code=e.status_code, content={'detail': e.detail}
-                )
-        response = await call_next(request)
-        return response
-
-    @app.get('/server_info')
-    async def get_server_info():
-        assert client is not None
-        current_time = time.time()
-        uptime = current_time - client.start_time
-        idle_time = current_time - client.last_execution_time
-
-        response = {
-            'uptime': uptime,
-            'idle_time': idle_time,
-            'resources': get_system_stats(),
-        }
-        logger.info('Server info endpoint response: %s', response)
-        return response
-
-    @app.post('/execute_action')
-    async def execute_action(action_request: ActionRequest):
-        assert client is not None
-        try:
-            action = event_from_dict(action_request.action)
-            if not isinstance(action, Action):
-                raise HTTPException(status_code=400, detail='Invalid action type')
-            client.last_execution_time = time.time()
-            observation = await client.run_action(action)
-            return event_to_dict(observation)
-        except Exception as e:
-            logger.error(f'Error while running /execute_action: {str(e)}')
-            raise HTTPException(
-                status_code=500,
-                detail=traceback.format_exc(),
-            )
-
-    @app.post('/upload_file')
-    async def upload_file(
-        file: UploadFile, destination: str = '/', recursive: bool = False
-    ):
-        assert client is not None
-
-        try:
-            # Ensure the destination directory exists
-            if not os.path.isabs(destination):
-                raise HTTPException(
-                    status_code=400, detail='Destination must be an absolute path'
-                )
-
-            full_dest_path = destination
-            if not os.path.exists(full_dest_path):
-                os.makedirs(full_dest_path, exist_ok=True)
-
-            if recursive or file.filename.endswith('.zip'):
-                # For recursive uploads, we expect a zip file
-                if not file.filename.endswith('.zip'):
-                    raise HTTPException(
-                        status_code=400, detail='Recursive uploads must be zip files'
-                    )
-
-                zip_path = os.path.join(full_dest_path, file.filename)
-                with open(zip_path, 'wb') as buffer:  # noqa: ASYNC101
-                    shutil.copyfileobj(file.file, buffer)
-
-                # Extract the zip file
-                shutil.unpack_archive(zip_path, full_dest_path)
-                os.remove(zip_path)  # Remove the zip file after extraction
-
-                logger.debug(
-                    f'Uploaded file {file.filename} and extracted to {destination}'
-                )
-            else:
-                # For single file uploads
-                file_path = os.path.join(full_dest_path, file.filename)
-                with open(file_path, 'wb') as buffer:  # noqa: ASYNC101
-                    shutil.copyfileobj(file.file, buffer)
-                logger.debug(f'Uploaded file {file.filename} to {destination}')
-
-            return JSONResponse(
-                content={
-                    'filename': file.filename,
-                    'destination': destination,
-                    'recursive': recursive,
-                },
-                status_code=200,
-            )
-
-        except Exception as e:
-            raise HTTPException(status_code=500, detail=str(e))
-
-    @app.get('/download_files')
-    def download_file(path: str):
-        logger.debug('Downloading files')
-        try:
-            if not os.path.isabs(path):
-                raise HTTPException(
-                    status_code=400, detail='Path must be an absolute path'
-                )
-
-            if not os.path.exists(path):
-                raise HTTPException(status_code=404, detail='File not found')
-
-            with tempfile.NamedTemporaryFile(suffix='.zip', delete=False) as temp_zip:
-                with ZipFile(temp_zip, 'w') as zipf:
-                    for root, _, files in os.walk(path):
-                        for file in files:
-                            file_path = os.path.join(root, file)
-                            zipf.write(
-                                file_path, arcname=os.path.relpath(file_path, path)
-                            )
-                return FileResponse(
-                    path=temp_zip.name,
-                    media_type='application/zip',
-                    filename=f'{os.path.basename(path)}.zip',
-                    background=BackgroundTask(lambda: os.unlink(temp_zip.name)),
-                )
-
-        except Exception as e:
-            raise HTTPException(status_code=500, detail=str(e))
-
-    @app.get('/alive')
-    async def alive():
-        if client is None or not client.initialized:
-            return {'status': 'not initialized'}
-        return {'status': 'ok'}
-
-    # ================================
-    # VSCode-specific operations
-    # ================================
-
-    @app.get('/vscode/connection_token')
-    async def get_vscode_connection_token():
-        assert client is not None
-        if 'vscode' in client.plugins:
-            plugin: VSCodePlugin = client.plugins['vscode']  # type: ignore
-            return {'token': plugin.vscode_connection_token}
-        else:
-            return {'token': None}
-
-    # ================================
-    # File-specific operations for UI
-    # ================================
-
-    @app.post('/list_files')
-    async def list_files(request: Request):
-        """List files in the specified path.
-
-        This function retrieves a list of files from the agent's runtime file store,
-        excluding certain system and hidden files/directories.
-
-        To list files:
-        ```sh
-        curl http://localhost:3000/api/list-files
-        ```
-
-        Args:
-            request (Request): The incoming request object.
-            path (str, optional): The path to list files from. Defaults to '/'.
-
-        Returns:
-            list: A list of file names in the specified path.
-
-        Raises:
-            HTTPException: If there's an error listing the files.
-        """
-        assert client is not None
-
-        # get request as dict
-        request_dict = await request.json()
-        path = request_dict.get('path', None)
-
-        # Get the full path of the requested directory
-        if path is None:
-            full_path = client.initial_cwd
-        elif os.path.isabs(path):
-            full_path = path
-        else:
-            full_path = os.path.join(client.initial_cwd, path)
-
-        if not os.path.exists(full_path):
-            # if user just removed a folder, prevent server error 500 in UI
-            return []
-
-        try:
-            # Check if the directory exists
-            if not os.path.exists(full_path) or not os.path.isdir(full_path):
-                return []
-
-            entries = os.listdir(full_path)
-
-            # Separate directories and files
-            directories = []
-            files = []
-            for entry in entries:
-                # Remove leading slash and any parent directory components
-                entry_relative = entry.lstrip('/').split('/')[-1]
-
-                # Construct the full path by joining the base path with the relative entry path
-                full_entry_path = os.path.join(full_path, entry_relative)
-                if os.path.exists(full_entry_path):
-                    is_dir = os.path.isdir(full_entry_path)
-                    if is_dir:
-                        # add trailing slash to directories
-                        # required by FE to differentiate directories and files
-                        entry = entry.rstrip('/') + '/'
-                        directories.append(entry)
-                    else:
-                        files.append(entry)
-
-            # Sort directories and files separately
-            directories.sort(key=lambda s: s.lower())
-            files.sort(key=lambda s: s.lower())
-
-            # Combine sorted directories and files
-            sorted_entries = directories + files
-            return sorted_entries
-
-        except Exception as e:
-            logger.error(f'Error listing files: {e}')
-            return []
-
-    @app.get('/view')
-    async def view_file(path: str, request: Request):
-        """View a file using an embedded viewer.
-
-        Args:
-            path (str): The absolute path of the file to view.
-            request (Request): The FastAPI request object.
-
-        Returns:
-            HTMLResponse: An HTML page with an appropriate viewer for the file.
-        """
-        # Security check: Only allow requests from localhost
-        client_host = request.client.host if request.client else None
-        if client_host not in ['127.0.0.1', 'localhost', '::1']:
-            logger.warning(f'Unauthorized file view attempt from {client_host}')
-            return HTMLResponse(
-                content='<h1>Access Denied</h1><p>This endpoint is only accessible from localhost</p>',
-                status_code=403,
-            )
-
-        if not os.path.isabs(path):
-            return HTMLResponse(
-                content=f'<h1>Error: Path must be absolute</h1><p>{path}</p>',
-                status_code=400,
-            )
-
-        if not os.path.exists(path):
-            return HTMLResponse(
-                content=f'<h1>Error: File not found</h1><p>{path}</p>', status_code=404
-            )
-
-        if os.path.isdir(path):
-            return HTMLResponse(
-                content=f'<h1>Error: Path is a directory</h1><p>{path}</p>',
-                status_code=400,
-            )
-
-        try:
-            html_content = generate_file_viewer_html(path)
-            return HTMLResponse(content=html_content)
-
-        except Exception as e:
-            logger.error(f'Error serving file viewer: {str(e)}')
-            return HTMLResponse(
-                content=f'<h1>Error viewing file</h1><p>{path}</p><p>{str(e)}</p>',
-                status_code=500,
-            )
-
-    logger.debug(f'Starting action execution API on port {args.port}')
-    run(app, host='0.0.0.0', port=args.port)
-'''
 # openhands\server\routes\conversation.py:-
 '''
 from fastapi import APIRouter, Request, status
@@ -6748,365 +5120,425 @@ async def get_hosts(request: Request):
             },
         )
 '''
-# openhands/core/schema.py/__init__.py:-
+# openhands\agenthub\kooder\kooder_agent.py(Part of the file):-
 '''
-from openhands.core.schema.action import ActionType
-from openhands.core.schema.agent import AgentState, OT_Agent
-from openhands.core.schema.observation import ObservationType
+def step(self, state: State) -> Action:
+        """Performs one step using the Kooder Agent.
+        This includes gathering info on previous steps and prompting the model to make a command to execute.
 
-__all__ = [
-    'ActionType',
-    'ObservationType',
-    'AgentState',
-    'OT_Agent',
-]
+        Returns various action types depending on the agent's decision.
+        """
+        # Continue with pending actions if any
+        if self.pending_actions:
+            action_to_return = self.pending_actions.popleft()
+            logger.info(f"🔍plan_debugging: Returning pending action: {type(action_to_return).__name__}. Remaining pending: {len(self.pending_actions)}")
+            return action_to_return
 
+        # if we're done, go back
+        latest_user_message = state.get_last_user_message()
+        if latest_user_message and latest_user_message.content.strip() == '/exit':
+            return AgentFinishAction()
+
+        # Set up for microagent loop
+        current_state = state
+        micro_agent_result = None
+        max_micro_agent_calls = 5  # Safety limit to prevent infinite loops
+        micro_agent_count = 0
+
+        while micro_agent_count < max_micro_agent_calls:
+            # prepare what we want to send to the LLM
+            messages = self._get_messages(current_state)
+            logger.info(f"🔍plan_debugging: KooderAgent.step about to call LLM. Number of messages: {len(messages)}. Last message: {messages[-1] if messages else 'None'}")
+            
+            # If we have a result from a microagent, append it to messages
+            if micro_agent_result:
+                messages.append(
+                    Message(
+                        role="assistant",
+                        content=[TextContent(text=f"[Result from delegated_agent]: {micro_agent_result}")],
+                    )
+                )
+                # Reset for next iteration
+                micro_agent_result = None
+            
+            params: dict = {
+                'messages': self.llm.format_messages_for_llm(messages),
+            }
+            params['tools'] = self.tools
+            params['extra_body'] = {'metadata': current_state.to_llm_metadata(agent_name=self.name)}
+            
+            response = self.llm.completion(**params)
+            actions = kooder_function_calling.response_to_actions(response)
+            logger.info(f"🔍plan_debugging: LLM response parsed into {len(actions)} actions: {[type(a).__name__ for a in actions]}")
+
+            # If the LLM returns a plan, we only take the FIRST plan and stop processing further actions from this response.
+            # This is a safeguard against the LLM returning multiple plans and causing a loop.
+            plan_actions = [action for action in actions if isinstance(action, PlanAction)]
+            if plan_actions:
+                if len(plan_actions) > 1:
+                    logger.warning(f"🔍plan_debugging: LLM returned {len(plan_actions)} plans. Using the first and discarding the rest.")
+                
+                # We only queue the first plan action
+                first_plan = plan_actions[0]
+                logger.info(f"🔍plan_debugging: Appending to pending_actions: {type(first_plan).__name__}")
+                self.pending_actions.append(first_plan)
+                
+                # Since we have a plan, we break out of the micro-agent loop.
+                # The plan will be returned in the next call to step().
+                break
+
+            # Check if there's an AgentOneTask action
+            agent_one_task = None
+            for action in actions:
+                if isinstance(action, AgentOneTask):
+                    agent_one_task = action
+                    break
+                else:
+                    logger.info(f"🔍plan_debugging: Appending to pending_actions: {type(action).__name__}")
+                    self.pending_actions.append(action)
+            
+            # If no AgentOneTask found, exit the loop
+            if not agent_one_task:
+                break
+                
+            # Execute the microagent and get its result
+            logger.info(f"Executing microagent {agent_one_task.agent} for task: {agent_one_task.inputs}")
+            micro_agent_result = self._execute_micro_agent(agent_one_task, current_state)
+            # Add microagent interaction to state history
+            micro_task_message = MessageAction(
+                content=f"[Delegated to microagent {agent_one_task.agent}]: {agent_one_task.inputs}",
+            )
+            micro_result_message = MessageAction(
+                content=f"[Microagent result]: {micro_agent_result}",
+            )
+            current_state.history.append(micro_task_message)
+            current_state.history.append(micro_result_message)
+            
+            micro_agent_count += 1
+        
+        return self.pending_actions.popleft() if self.pending_actions else AgentFinishAction()
 '''
-# openhands\core\schema\action.py:-
+# openhands\agenthub\kooder\function_calling.py:-
 '''
-from enum import Enum
+"""This file contains the function calling implementation for different actions.
+
+This is similar to the functionality of `KooderResponseParser`.
+"""
+
+import json
+
+from litellm import ( # type: ignore
+    ChatCompletionToolParam,
+    ModelResponse,
+)
+from openhands.core.logger import openhands_logger as logger
+
+from openhands.agenthub.kooder.tools import (
+    ForMediaDescriberTool,
+    ForCodeRetrivalTool,
+    FinishTool,
+    Planner_For_ExecutorTool,
+    For_UserTool,
+    CmdRunTool,
+    LLMBasedFileEditTool,
+    Create_str_replace_editor_tool,
+    APP_Is_Running,
+)
+from openhands.core.exceptions import (
+    FunctionCallNotExistsError,
+    FunctionCallValidationError,
+)
+from openhands.events.action import (
+    Action,
+    MessageAction,
+    AgentOneTask,
+    AgentDelegateAction,
+    AgentFinishAction,
+    DelegateToExistingAgentAction,
+    CmdRunAction,
+    AppIsRunning,
+)
+from openhands.events.action.files import FileEditAction, FileReadAction
+from openhands.events.action.plan import PlanAction
+from openhands.events.event import FileEditSource, FileReadSource
+from openhands.events.tool import ToolCallMetadata
+from openhands.core.schema import OT_Agent
+
+def combine_thought(action: Action, thought: str) -> Action:
+    if not hasattr(action, 'thought'):
+        return action
+    if thought and action.thought:
+        action.thought = f'{thought}\n{action.thought}'
+    elif thought:
+        action.thought = thought
+    return action
 
 
-class ActionType(str, Enum):
-    MESSAGE = 'message'
-    """Represents a message.
-    """
+def response_to_actions(response: ModelResponse) -> list[Action]:
+    actions: list[Action] = []
+    assert len(response.choices) == 1, 'Only one choice is supported for now'
+    choice = response.choices[0]
+    assistant_msg = choice.message
+    if hasattr(assistant_msg, 'tool_calls') and assistant_msg.tool_calls:
+        # Check if there's assistant_msg.content. If so, add it to the thought
+        thought = ''
+        if isinstance(assistant_msg.content, str):
+            thought = assistant_msg.content
+        elif isinstance(assistant_msg.content, list):
+            for msg in assistant_msg.content:
+                if msg['type'] == 'text':
+                    thought += msg['text']
 
-    START = 'start'
-    """Starts a new development task OR send chat from the user. Only sent by the client.
-    """
+        # Process each tool call to OpenHands action
+        for i, tool_call in enumerate(assistant_msg.tool_calls):
+            action: Action
+            try:
+                arguments = json.loads(tool_call.function.arguments)
+            except json.decoder.JSONDecodeError as e:
+                raise RuntimeError(
+                    f'Failed to parse tool call arguments: {tool_call.function.arguments}'
+                ) from e
 
-    READ = 'read'
-    """Reads the content of a file.
-    """
+            # ================================================
+            # ForClarificationsTool (User)
+            # ================================================
+            if tool_call.function.name == For_UserTool['function']['name']:
+                logger.info(f"🔍plan_debugging: Creating PlanAction from tool call: {arguments}")
+                action = PlanAction(
+                    phases=arguments['phases'],
+                    wait_for_response=True,
+                )
+                
+            elif tool_call.function.name == Planner_For_ExecutorTool['function']['name']:
+                # logger.info('inside Planner_For_ExecutorTool tooooooooooooooooooooooooooooooooooooooooollllllll')
+                # action = AgentDelegateAction(
+                #     agent='ExecutorAgent',
+                #     inputs=arguments,
+                #     role=arguments['role']
+                # )
+                if arguments['role'] != 'General_Executor':                
+                    action = DelegateToExistingAgentAction(
+                        target_agent_name='ExecutorAgent', # Explicitly specify the target
+                        task_input=arguments,  # The 'arguments' dict becomes the task_input
+                        thought=arguments.get('thought', '') # Optional: if your tool provides a thought
+                    )
+                    logger.info(f"Creating DelegateToExistingAgentAction for ExecutorAgent with inputs: {arguments}")
+                
+                else:
+                    action = AgentDelegateAction(
+                        agent='ExecutorAgent',
+                        inputs=arguments,
+                        role='General_Executor'
+                    )
+            
+            # ================================================
+            # CmdRunTool (Bash)
+            # ================================================
+            elif tool_call.function.name == CmdRunTool['function']['name']:
+                if 'command' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "command" in tool call {tool_call.function.name}'
+                    )
+                # convert is_input to boolean
+                is_input = arguments.get('is_input', 'false') == 'true'
+                action = CmdRunAction(command=arguments['command'], is_input=is_input)
+                
+            # ================================================
+            # AppIsRunning
+            # ================================================    
+            elif tool_call.function.name == APP_Is_Running['function']['name']:
+                action = AppIsRunning(app_is_running=arguments['app_is_running'],port=arguments.get('port', None)
+)
+            
+            # ================================================
+            # LLMBasedFileEditTool (LLM-based file editor, deprecated)
+            # ================================================
+            elif tool_call.function.name == LLMBasedFileEditTool['function']['name']:
+                if 'path' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "path" in tool call {tool_call.function.name}'
+                    )
+                if 'content' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "content" in tool call {tool_call.function.name}'
+                    )
+                action = FileEditAction(
+                    path=arguments['path'],
+                    content=arguments['content'],
+                    start=arguments.get('start', 1),
+                    end=arguments.get('end', -1),
+                    impl_source=FileEditSource.LLM_BASED_EDIT
+                )
+                
+            # ================================================
+            # create_str_replace_editor_tool
+            # ================================================
+            elif (
+                tool_call.function.name
+                == Create_str_replace_editor_tool['function']['name']
+            ):
+                if 'command' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "command" in tool call {tool_call.function.name}'
+                    )
+                if 'path' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "path" in tool call {tool_call.function.name}'
+                    )
+                path = arguments['path']
+                command = arguments['command']
+                other_kwargs = {
+                    k: v for k, v in arguments.items() if k not in ['command', 'path']
+                }
 
-    WRITE = 'write'
-    """Writes the content to a file.
-    """
+                if command == 'view':
+                    action = FileReadAction(
+                        path=path,
+                        impl_source=FileReadSource.OH_ACI,
+                        view_range=other_kwargs.get('view_range', None),
+                    )
+                else:
+                    if 'view_range' in other_kwargs:
+                        # Remove view_range from other_kwargs since it is not needed for FileEditAction
+                        other_kwargs.pop('view_range')
+                    action = FileEditAction(
+                        path=path,
+                        command=command,
+                        impl_source=FileEditSource.OH_ACI,
+                        **other_kwargs,
+                    )
+                    
+            # ================================================
+            # AgentFinishAction
+            # ================================================
+            elif tool_call.function.name == FinishTool['function']['name']:
+                action = AgentFinishAction(
+                    final_thought=arguments.get('message', ''),
+                    task_completed=arguments.get('task_completed', None),
+                )
 
-    EDIT = 'edit'
-    """Edits a file by providing a draft.
-    """
+            # ================================================
+            # AgentThinkAction
+            # ================================================
+            elif tool_call.function.name == ForMediaDescriberTool['function']['name']:
+                if 'media_type' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "code" in tool call {tool_call.function.name}'
+                    )
+                action = AgentOneTask(
+                    agent=OT_Agent.MEDIA_AGENT,
+                    inputs=arguments,
+                )
 
-    RUN = 'run'
-    """Runs a command.
-    """
+            # ================================================
+            # CodeRetrivalTool
+            # ================================================
+            elif tool_call.function.name == ForCodeRetrivalTool['function']['name']:
+                action = AgentDelegateAction(
+                    agent='CodeSeekerAgent',
+                    inputs=arguments,
+                )
 
-    RUN_IPYTHON = 'run_ipython'
-    """Runs a IPython cell.
-    """
+            # # ================================================
+            # # ForPlannerTool
+            # # ================================================
+            # elif tool_call.function.name == ForPlannerTool['function']['name']:
+            #     logger.info('inside the ExecutorAgent')
+            #     action = AgentDelegateAction(
+            #         agent='PlannerAgent',
+            #         inputs=arguments,
+            #     )
 
-    BROWSE = 'browse'
-    """Opens a web page.
-    """
 
-    BROWSE_INTERACTIVE = 'browse_interactive'
-    """Interact with the browser instance.
-    """
 
-    DELEGATE = 'delegate'
-    """Delegates a task to another agent.
-    """
+            
+            else:
+                raise FunctionCallNotExistsError(
+                    f'Tool {tool_call.function.name} is not registered. (arguments: {arguments}). Please check the tool name and retry with an existing tool.'
+                )
 
-    DELEGATE_TO_EXISTING_AGENT = 'delegate_to_existing_agent'
+            # We only add thought to the first action
+            if i == 0:
+                action = combine_thought(action, thought)
+            # Add metadata for tool calling
+            action.tool_call_metadata = ToolCallMetadata(
+                tool_call_id=tool_call.id,
+                function_name=tool_call.function.name,
+                model_response=response,
+                total_calls_in_response=len(assistant_msg.tool_calls),
+            )
+            actions.append(action)
+    else:
+        actions.append(
+            MessageAction(
+                content=str(assistant_msg.content) if assistant_msg.content else '',
+                wait_for_response=True,
+            )
+        )
+    # Add response id to actions
+    # This will ensure we can match both actions without tool calls (e.g. MessageAction)
+    # and actions with tool calls (e.g. CmdRunAction,  IPythonRunCellAction, etc.)
+    # with the token usage data
+    for action in actions:
+        action.response_id = response.id
 
-    THINK = 'think'
-    """Logs a thought.
-    """
+    logger.info(f"🔍plan_debugging: response_to_actions created {len(actions)} actions total: {[type(a).__name__ for a in actions]}")
+    assert len(actions) >= 1
+    return actions
 
-    FINISH = 'finish'
-    """If you're absolutely certain that you've completed your task and have tested your work,
-    use the finish action to stop working.
-    """
 
-    REJECT = 'reject'
-    """If you're absolutely certain that you cannot complete the task with given requirements,
-    use the reject action to stop working.
-    """
+def get_tools(
+) -> list[ChatCompletionToolParam]:
 
-    NULL = 'null'
-
-    PAUSE = 'pause'
-
-    """Pauses the task.
-    """
-
-    RESUME = 'resume'
-    """Resumes the task.
-    """
-
-    STOP = 'stop'
-    """Stops the task. Must send a start action to restart a new task.
-    """
-
-    CHANGE_AGENT_STATE = 'change_agent_state'
-
-    PUSH = 'push'
-    """Push a branch to github."""
-
-    SEND_PR = 'send_pr'
-    """Send a PR to github."""
-
-    RECALL = 'recall'
-    """Retrieves content from a user workspace, microagent, or other source."""
-    
-    PLAN = 'plan'
-    """Presents a structured plan to the user for approval/rejection."""
-    
-    PLAN_RESPONSE = 'plan_response'
-    """User's response to a plan (confirmed/rejected with feedback)."""
+    tools = [
+        ForMediaDescriberTool,
+        # ForCodeRetrivalTool,
+        Planner_For_ExecutorTool,
+        For_UserTool,
+        # CmdRunTool,
+        FinishTool,
+        # Create_str_replace_editor_tool,
+        APP_Is_Running,
+    ]    
+    return tools
 '''
-# openhands\core\schema\agent.py:-
+# openhands\agenthub\kooder\tools\running_apps.py:-
 '''
-from enum import Enum
+from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChunk  # type: ignore
 
-
-class AgentState(str, Enum):
-    LOADING = 'loading'
-    """The agent is loading.
-    """
-
-    RUNNING = 'running'
-    """The agent is running.
-    """
-
-    AWAITING_USER_INPUT = 'awaiting_user_input'
-    """The agent is awaiting user input.
-    """
-
-    PAUSED = 'paused'
-    """The agent is paused.
-    """
-
-    STOPPED = 'stopped'
-    """The agent is stopped.
-    """
-
-    FINISHED = 'finished'
-    """The agent is finished with the current task.
-    """
-
-    REJECTED = 'rejected'
-    """The agent rejects the task.
-    """
-
-    ERROR = 'error'
-    """An error occurred during the task.
-    """
-
-    AWAITING_USER_CONFIRMATION = 'awaiting_user_confirmation'
-    """The agent is awaiting user confirmation.
-    """
-
-    AWAITING_DELEGATE_RESPONSE = "awaiting_delegate_response"
-    
-    USER_CONFIRMED = 'user_confirmed'
-    """The user confirmed the agent's action.
-    """
-
-    USER_REJECTED = 'user_rejected'
-    """The user rejected the agent's action.
-    """
-
-    RATE_LIMITED = 'rate_limited'
-    """The agent is rate limited.
-    """
-
-
-class OT_Agent(str,Enum):
-    MEDIA_AGENT = 'medai_agent'
-    
-'''
-# openhands\core\schema\observation.py:-
-'''
-from enum import Enum
-
-
-class ObservationType(str, Enum):
-    READ = 'read'
-    """The content of a file
-    """
-
-    WRITE = 'write'
-
-    EDIT = 'edit'
-
-    BROWSE = 'browse'
-    """The HTML content of a URL
-    """
-
-    RUN = 'run'
-    """The output of a command
-    """
-
-    RUN_IPYTHON = 'run_ipython'
-    """Runs a IPython cell.
-    """
-
-    CHAT = 'chat'
-    """A message from the user
-    """
-
-    DELEGATE = 'delegate'
-    """The result of a task delegated to another agent
-    """
-    INTER_AGENT_DELEGATE_RESULT= 'INTER_AGENT_DELEGATE_RESULT'
-    
-    MESSAGE = 'message'
-
-    ERROR = 'error'
-
-    SUCCESS = 'success'
-
-    NULL = 'null'
-
-    THINK = 'think'
-
-    AGENT_STATE_CHANGED = 'agent_state_changed'
-
-    USER_REJECTED = 'user_rejected'
-
-    CONDENSE = 'condense'
-    """Result of a condensation operation."""
-
-    RECALL = 'recall'
-    """Result of a recall operation. This can be the workspace context, a microagent, or other types of information."""
-'''
-
-# openhands/events/observation/agent.py:-
-'''
-from dataclasses import dataclass, field
-
-from openhands.core.schema import ObservationType
-from openhands.events.event import RecallType
-from openhands.events.observation.observation import Observation
-
-
-@dataclass
-class AgentStateChangedObservation(Observation):
-    """This data class represents the result from delegating to another agent"""
-
-    agent_state: str
-    reason: str = ''    
-    observation: str = ObservationType.AGENT_STATE_CHANGED
-
-    @property
-    def message(self) -> str:
-        return ''
-
-
-@dataclass
-class AgentCondensationObservation(Observation):
-    """The output of a condensation action."""
-
-    observation: str = ObservationType.CONDENSE
-
-    @property
-    def message(self) -> str:
-        return self.content
-
-
-@dataclass
-class AgentThinkObservation(Observation):
-    """The output of a think action.
-
-    In practice, this is a no-op, since it will just reply a static message to the agent
-    acknowledging that the thought has been logged.
-    """
-
-    observation: str = ObservationType.THINK
-
-    @property
-    def message(self) -> str:
-        return self.content
-
-
-@dataclass
-class MicroagentKnowledge:
-    """
-    Represents knowledge from a triggered microagent.
-
-    Attributes:
-        name: The name of the microagent that was triggered
-        trigger: The word that triggered this microagent
-        content: The actual content/knowledge from the microagent
-    """
-
-    name: str
-    trigger: str
-    content: str
-
-
-@dataclass
-class RecallObservation(Observation):
-    """The retrieval of content from a microagent or more microagents."""
-
-    recall_type: RecallType
-    observation: str = ObservationType.RECALL
-
-    # workspace context
-    repo_name: str = ''
-    repo_directory: str = ''
-    repo_instructions: str = ''
-    runtime_hosts: dict[str, int] = field(default_factory=dict)
-    additional_agent_instructions: str = ''
-    date: str = ''
-
-    # knowledge
-    microagent_knowledge: list[MicroagentKnowledge] = field(default_factory=list)
-    """
-    A list of MicroagentKnowledge objects, each containing information from a triggered microagent.
-
-    Example:
-    [
-        MicroagentKnowledge(
-            name="python_best_practices",
-            trigger="python",
-            content="Always use virtual environments for Python projects."
+APP_Is_Running = ChatCompletionToolParam(
+    type='function',
+    function=ChatCompletionToolParamFunctionChunk(
+        name='run_apps',
+        description=(
+            "Use this function to indicate that the application is fully running "
+            "without errors or immediate termination. If the dev server has started "
+            "successfully and remains active, call this function with `app_is_running=True`. "
+            "If errors are detected or the process stops quickly, do not return this function."
         ),
-        MicroagentKnowledge(
-            name="git_workflow",
-            trigger="git",
-            content="Create a new branch for each feature or bugfix."
-        )
-    ]
-    """
+        parameters={
+            'type': 'object',
+            'properties': {
+                'app_is_running': {
+                    'type': 'boolean',
+                    'description': (
+                        "Set to True only after confirming the app or dev server "
+                        "started successfully with no errors and is still running. "
+                        "Otherwise, do not call or return this."
+                    ),
+                },
+                'port': {
+                    'type': 'integer',
+                    'description': (
+                        "Optional port number on which the application is running, "
+                        "e.g., 3000."
+                    ),
+                },
+            },
+            'required': ['app_is_running'],
+        },
+    ),
+)
 
-    @property
-    def message(self) -> str:
-        return (
-            'Added workspace context'
-            if self.recall_type == RecallType.WORKSPACE_CONTEXT
-            else 'Added microagent knowledge'
-        )
-
-    def __str__(self) -> str:
-        # Build a string representation
-        fields = []
-        if self.recall_type == RecallType.WORKSPACE_CONTEXT:
-            fields.extend(
-                [
-                    f'recall_type={self.recall_type}',
-                    f'repo_name={self.repo_name}',
-                    f'repo_instructions={self.repo_instructions[:20]}...',
-                    f'runtime_hosts={self.runtime_hosts}',
-                    f'additional_agent_instructions={self.additional_agent_instructions[:20]}...',
-                    f'date={self.date}',
-                ]
-            )
-        else:
-            fields.extend(
-                [
-                    f'recall_type={self.recall_type}',
-                ]
-            )
-        if self.microagent_knowledge:
-            fields.extend(
-                [
-                    f'microagent_knowledge={", ".join([m.name for m in self.microagent_knowledge])}',
-                ]
-            )
-
-        return f'**RecallObservation**\n{", ".join(fields)}'
 '''
 </backend_files>

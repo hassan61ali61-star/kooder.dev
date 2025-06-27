@@ -1,7 +1,7 @@
-/* FILE STATUS: UPDATED
+/* FILE STATUS: SIMPLIFIED
  * Path: frontend/src/api/open-hands.types.ts
- * Action: ADD PREVIEW TYPES
- * Changes: [Added PreviewInfo, RunningAppsResponse, and AppStatusResponse interfaces for preview functionality]
+ * Action: SIMPLIFY PREVIEW TYPES
+ * Changes: [Simplified preview types for agent-driven app management]
  */
 import { ProjectStatus } from "#/components/features/conversation-panel/conversation-state-indicator";
 
@@ -75,35 +75,10 @@ export interface ResultSet<T> {
   next_page_id: string | null;
 }
 
-// === Preview / Running Apps Types ===
-export interface PreviewInfo {
-  port: number;
-  ready: boolean;
-  baseUrl: string;
-  host?: string;
-  process?: string;
-  pid?: number;
-  command?: string;
-  framework?: string;
-  detected_at?: number;
-  container_port?: number; // For Docker environments
-}
-
-export interface RunningAppsResponse {
-  apps: PreviewInfo[];
-  count: number;
-  error?: string;
-}
-
-export interface AppStatusResponse {
-  port: number;
-  ready: boolean;
-  baseUrl: string | null;
-  process?: string;
-  pid?: number;
-  command?: string;
-  framework?: string;
-  error?: string;
+// === Preview / Running Apps Types (Simplified) ===
+export interface AppIsRunningEvent {
+  app_is_running: boolean;
+  port?: number;
 }
 
 // === GitHub Types ===

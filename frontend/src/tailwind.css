@@ -301,3 +301,54 @@ code {
 .markdown-body td {
   padding: 0.1rem 1rem;
 }
+
+/* Enhanced Sidebar Styles - Add to your existing tailwind.css */
+
+/* Sidebar-specific utilities */
+.sidebar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--alpha-400)) transparent;
+}
+
+.sidebar::-webkit-scrollbar {
+  width: 4px;
+}
+
+.sidebar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar::-webkit-scrollbar-thumb {
+  background-color: rgba(var(--alpha-400));
+  border-radius: 2px;
+}
+
+.sidebar::-webkit-scrollbar-thumb:hover {
+  background-color: hsl(var(--gray-400));
+}
+
+/* V0-inspired sidebar animations */
+.sidebar-transition {
+  transition-property: width, padding;
+  transition-duration: 300ms;
+  transition-timing-function: cubic-bezier(0.31, 0.1, 0.08, 0.96);
+  will-change: width, padding;
+}
+
+/* Resize handle */
+.resize-handle {
+  cursor: col-resize;
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+}
+
+.resize-handle:hover {
+  background-color: hsl(var(--gray-300));
+}
+
+/* Override styles for dark theme */
+.dark .sidebar {
+  scrollbar-color: rgba(var(--alpha-400)) transparent;
+}

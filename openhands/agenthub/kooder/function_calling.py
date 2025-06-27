@@ -20,6 +20,7 @@ from openhands.agenthub.kooder.tools import (
     CmdRunTool,
     LLMBasedFileEditTool,
     Create_str_replace_editor_tool,
+    APP_Is_Running,
 )
 from openhands.core.exceptions import (
     FunctionCallNotExistsError,
@@ -33,6 +34,7 @@ from openhands.events.action import (
     AgentFinishAction,
     DelegateToExistingAgentAction,
     CmdRunAction,
+    AppIsRunning,
 )
 from openhands.events.action.files import FileEditAction, FileReadAction
 from openhands.events.action.plan import PlanAction
@@ -110,7 +112,6 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
             # ================================================
             # CmdRunTool (Bash)
             # ================================================
-
             elif tool_call.function.name == CmdRunTool['function']['name']:
                 if 'command' not in arguments:
                     raise FunctionCallValidationError(
@@ -119,6 +120,13 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                 # convert is_input to boolean
                 is_input = arguments.get('is_input', 'false') == 'true'
                 action = CmdRunAction(command=arguments['command'], is_input=is_input)
+                
+            # ================================================
+            # AppIsRunning
+            # ================================================    
+            elif tool_call.function.name == APP_Is_Running['function']['name']:
+                action = AppIsRunning(app_is_running=arguments['app_is_running'],port=arguments.get('port', None)
+)
             
             # ================================================
             # LLMBasedFileEditTool (LLM-based file editor, deprecated)
@@ -268,5 +276,6 @@ def get_tools(
         # CmdRunTool,
         FinishTool,
         # Create_str_replace_editor_tool,
+        APP_Is_Running,
     ]    
     return tools

@@ -93,13 +93,9 @@ else:
 
 # Define allowed origins for Socket.IO connections
 allowed_origins = [
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
     "https://kooder.dev",
     "https://www.kooder.dev",
     "https://*.kooder.dev",
-    "http://kooder.dev",
-    "*",  # Use "*" for development - remove in production
 ]
 
 # Create Socket.IO server with proper configuration

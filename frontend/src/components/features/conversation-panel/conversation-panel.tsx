@@ -3,6 +3,7 @@ import { NavLink, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
 import { ConversationCard } from "./conversation-card";
+import { SidebarConversationItem } from "./sidebar-conversation-item";
 import { useUserConversations } from "#/hooks/query/use-user-conversations";
 import { useDeleteConversation } from "#/hooks/mutation/use-delete-conversation";
 import { ConfirmDeleteModal } from "./confirm-delete-modal";
@@ -10,30 +11,23 @@ import { LoadingSpinner } from "#/components/shared/loading-spinner";
 import { useUpdateConversation } from "#/hooks/mutation/use-update-conversation";
 import { useEndSession } from "#/hooks/use-end-session";
 import { ExitConversationModal } from "./exit-conversation-modal";
-import { useClickOutsideElement } from "#/hooks/use-click-outside-element";
+import { cn } from "#/utils/utils";
 
 interface ConversationPanelProps {
   onClose: () => void;
+  embedded?: boolean; // New prop to handle embedded vs overlay mode
 }
 
-export function ConversationPanel({ onClose }: ConversationPanelProps) {
+export function ConversationPanel({ onClose, embedded = false }: ConversationPanelProps) {
   const { t } = useTranslation();
   const { conversationId: cid } = useParams();
   const endSession = useEndSession();
-  const ref = useClickOutsideElement<HTMLDivElement>(onClose);
 
-  const [confirmDeleteModalVisible, setConfirmDeleteModalVisible] =
-    React.useState(false);
-  const [
-    confirmExitConversationModalVisible,
-    setConfirmExitConversationModalVisible,
-  ] = React.useState(false);
-  const [selectedConversationId, setSelectedConversationId] = React.useState<
-    string | null
-  >(null);
+  const [confirmDeleteModalVisible, setConfirmDeleteModalVisible] = React.useState(false);
+  const [confirmExitConversationModalVisible, setConfirmExitConversationModalVisible] = React.useState(false);
+  const [selectedConversationId, setSelectedConversationId] = React.useState<string | null>(null);
 
   const { data: conversations, isFetching, error } = useUserConversations();
-
   const { mutate: deleteConversation } = useDeleteConversation();
   const { mutate: updateConversation } = useUpdateConversation();
 
@@ -57,11 +51,7 @@ export function ConversationPanel({ onClose }: ConversationPanelProps) {
     }
   };
 
-  const handleChangeTitle = (
-    conversationId: string,
-    oldTitle: string,
-    newTitle: string,
-  ) => {
+  const handleChangeTitle = (conversationId: string, oldTitle: string, newTitle: string) => {
     if (oldTitle !== newTitle)
       updateConversation({
         id: conversationId,
@@ -69,9 +59,84 @@ export function ConversationPanel({ onClose }: ConversationPanelProps) {
       });
   };
 
+  // Embedded version (for within sidebar)
+  if (embedded) {
+    return (
+      <div className="h-full flex flex-col overflow-hidden">
+        <div className="flex-1 overflow-y-auto custom-scrollbar">
+          {isFetching && (
+            <div className="flex justify-center items-center py-8">
+              <LoadingSpinner size="small" />
+            </div>
+          )}
+          
+          {error && (
+            <div className="flex flex-col items-center justify-center py-8 px-2">
+              <p className="text-danger text-sm text-center">{error.message}</p>
+            </div>
+          )}
+          
+          {conversations?.length === 0 && !isFetching && (
+            <div className="flex flex-col items-center justify-center py-8 px-2">
+              <p className="text-gray-400 text-sm text-center">
+                {t(I18nKey.CONVERSATION$NO_CONVERSATIONS)}
+              </p>
+            </div>
+          )}
+          
+          {conversations?.map((project) => (
+            <NavLink
+              key={project.conversation_id}
+              to={`/conversations/${project.conversation_id}`}
+              onClick={onClose}
+              className="block"
+            >
+              {({ isActive }) => (
+                <SidebarConversationItem
+                  isActive={isActive}
+                  onDelete={() => handleDeleteProject(project.conversation_id)}
+                  onChangeTitle={(title) =>
+                    handleChangeTitle(project.conversation_id, project.title, title)
+                  }
+                  title={project.title}
+                  selectedRepository={project.selected_repository}
+                  lastUpdatedAt={project.last_updated_at}
+                  createdAt={project.created_at}
+                  status={project.status}
+                  conversationId={project.conversation_id}
+                />
+              )}
+            </NavLink>
+          ))}
+        </div>
+
+        {/* Modals */}
+        {confirmDeleteModalVisible && (
+          <ConfirmDeleteModal
+            onConfirm={() => {
+              handleConfirmDelete();
+              setConfirmDeleteModalVisible(false);
+            }}
+            onCancel={() => setConfirmDeleteModalVisible(false)}
+          />
+        )}
+
+        {confirmExitConversationModalVisible && (
+          <ExitConversationModal
+            onConfirm={() => {
+              endSession();
+              onClose();
+            }}
+            onClose={() => setConfirmExitConversationModalVisible(false)}
+          />
+        )}
+      </div>
+    );
+  }
+
+  // Original overlay version (for backward compatibility)
   return (
     <div
-      ref={ref}
       data-testid="conversation-panel"
       className="w-[350px] h-full border border-neutral-700 bg-base-secondary rounded-xl overflow-y-auto absolute"
     >

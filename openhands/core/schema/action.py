@@ -89,3 +89,5 @@ class ActionType(str, Enum):
     
     PLAN_RESPONSE = 'plan_response'
     """User's response to a plan (confirmed/rejected with feedback)."""
+    
+    APP_IS_RUNNING = 'app_is_running'

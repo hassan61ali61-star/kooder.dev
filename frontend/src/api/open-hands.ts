@@ -1,7 +1,7 @@
-/* FILE STATUS: UPDATED
+/* FILE STATUS: SIMPLIFIED
  * Path: frontend/src/api/open-hands.ts
- * Action: ADD PREVIEW METHODS
- * Changes: [Added preview functionality methods to existing OpenHands class]
+ * Action: REMOVE PREVIEW API METHODS
+ * Changes: [Removed preview API methods since agent signals directly via WebSocket]
  */
 import {
   SaveFileSuccessResponse,
@@ -16,10 +16,6 @@ import {
   GetTrajectoryResponse,
   GitHubRepository,
   SuggestedTask,
-  // Add preview types
-  PreviewInfo,
-  RunningAppsResponse,
-  AppStatusResponse,
 } from "./open-hands.types";
 import { openHands } from "./open-hands-axios";
 import { ApiSettings, PostApiSettings } from "#/types/settings";
@@ -93,45 +89,6 @@ class OpenHands {
     >(url, formData);
     if ("error" in data) throw new Error(data.error);
     return data;
-  }
-
-  // === Preview / Running Apps ===
-  static async getRunningApps(conversationId: string): Promise<PreviewInfo[]> {
-    const url = `/api/conversations/${conversationId}/running-apps`;
-    try {
-      const { data } = await openHands.get<RunningAppsResponse>(url);
-      return data.apps || [];
-    } catch (error: any) {
-      // Handle specific error cases
-      if (error.response?.status === 404) {
-        return []; // No running apps found
-      }
-      if (error.response?.status === 500) {
-        throw new Error("Runtime not initialized or unavailable");
-      }
-      throw new Error(`Failed to fetch running apps: ${error.message}`);
-    }
-  }
-
-  static async getAppStatus(
-    conversationId: string,
-    port: number,
-  ): Promise<AppStatusResponse> {
-    const url = `/api/conversations/${conversationId}/running-apps/${port}/status`;
-    try {
-      const { data } = await openHands.get<AppStatusResponse>(url);
-      return data;
-    } catch (error: any) {
-      if (error.response?.status === 404) {
-        return {
-          port,
-          ready: false,
-          baseUrl: null,
-          error: "App not found on this port",
-        };
-      }
-      throw new Error(`Failed to get app status for port ${port}: ${error.message}`);
-    }
   }
 
   // === Feedback ===

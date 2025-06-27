@@ -1,7 +1,8 @@
 // frontend/src/components/features/workspace/Workspace.tsx
 import React, { useState, useRef, useCallback, useEffect } from "react";
-import { Outlet, useLocation } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { useSelector, useDispatch } from "react-redux";
 
 import CodeIcon from "#/icons/code.svg?react";
 import { I18nKey } from "#/i18n/declaration";
@@ -9,6 +10,7 @@ import { FilesProvider } from "#/context/files";
 import { TerminalStatusLabel } from "#/components/features/terminal/terminal-status-label";
 import { NavTab } from "#/components/layout/nav-tab";
 import { cn } from "#/utils/utils";
+import { selectShouldAutoNavigate, clearAutoNavigate } from "#/state/preview-slice";
 
 interface WorkspaceProps {
   Terminal: React.LazyExoticComponent<(props: { secrets: string[] }) => React.ReactElement>;
@@ -18,6 +20,12 @@ interface WorkspaceProps {
 export function Workspace({ Terminal, secrets }: WorkspaceProps) {
   const { t } = useTranslation();
   const location = useLocation();
+  const navigate = useNavigate();
+  const dispatch = useDispatch();
+  
+  // Listen for auto-navigation trigger
+  const shouldAutoNavigate = useSelector(selectShouldAutoNavigate);
+  
   const [isTerminalOpen, setIsTerminalOpen] = useState(true);
   const [terminalHeight, setTerminalHeight] = useState(200);
   const [isResizing, setIsResizing] = useState(false);
@@ -28,6 +36,16 @@ export function Workspace({ Terminal, secrets }: WorkspaceProps) {
   // Check if we're on the workspace tab (not on 'served' route)
   const isWorkspaceTab = !location.pathname.includes('served');
   const isPreviewTab = location.pathname.includes('served');
+
+  // Auto-navigate to preview when shouldAutoNavigate becomes true
+  useEffect(() => {
+    if (shouldAutoNavigate && isWorkspaceTab) {
+      console.log('Auto-navigating to preview tab due to app start');
+      navigate('served');
+      // Clear the auto-navigate flag after navigation
+      dispatch(clearAutoNavigate());
+    }
+  }, [shouldAutoNavigate, isWorkspaceTab, navigate, dispatch]);
 
   const startResizing = useCallback((e: React.MouseEvent) => {
     e.preventDefault();

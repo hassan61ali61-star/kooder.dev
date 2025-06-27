@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any
+from typing import Any, Optional
 
 from openhands.core.schema import ActionType
 from openhands.events.action.action import Action
@@ -122,3 +122,24 @@ class AgentOneTask(Action):
     inputs: dict
     thought: str = ''
     action: str = ActionType.DELEGATE
+    
+@dataclass
+class AppIsRunning(Action):
+    """Action to notify that an application is starting or stopping.
+    
+    Attributes:
+        app_is_running (bool): True when starting, False when stopping
+        port (Optional[int]): Port number (e.g., 3000)
+        action (str): The action type, namely ActionType.DELEGATE
+    """
+    app_is_running: bool = True
+    port: Optional[int] = None
+    action: str = ActionType.APP_IS_RUNNING  
+    @property
+    def message(self) -> str:
+        if self.app_is_running and self.port:
+            return f'Application started on port {self.port}'
+        elif not self.app_is_running:
+            return 'Application stopped'
+        else:
+            return 'Application status changed'

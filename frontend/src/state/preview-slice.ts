@@ -1,92 +1,106 @@
 // frontend/src/state/preview-slice.ts
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
-import { PreviewInfo } from '#/api/open-hands.types';
+
+interface RunningApp {
+  port: number;
+  isRunning: boolean;
+  startedAt: string;
+}
 
 interface PreviewState {
-  previews: PreviewInfo[];
-  activePreviewIndex: number | null;
-  loading: boolean;
+  runningApps: Record<number, RunningApp>; // port -> app info
+  activePort: number | null;
   error: string | null;
+  shouldAutoNavigate: boolean; // Flag to trigger auto-navigation
 }
 
 const initialState: PreviewState = {
-  previews: [],
-  activePreviewIndex: null,
-  loading: false,
+  runningApps: {},
+  activePort: null,
   error: null,
+  shouldAutoNavigate: false,
 };
 
 const previewSlice = createSlice({
   name: 'preview',
   initialState,
   reducers: {
-    setLoading: (state, action: PayloadAction<boolean>) => {
-      state.loading = action.payload;
-    },
     setError: (state, action: PayloadAction<string | null>) => {
       state.error = action.payload;
     },
-    setPreviews: (state, action: PayloadAction<PreviewInfo[]>) => {
-      state.previews = action.payload;
-      // Auto-select first app if none selected and apps are available
-      if (action.payload.length > 0 && state.activePreviewIndex === null) {
-        state.activePreviewIndex = 0;
-      } else if (action.payload.length === 0) {
-        state.activePreviewIndex = null;
-      }
-    },
-    setActivePreviewIndex: (state, action: PayloadAction<number | null>) => {
-      state.activePreviewIndex = action.payload;
-    },
-    addPreview: (state, action: PayloadAction<PreviewInfo>) => {
-      const existingIndex = state.previews.findIndex(
-        (app) => app.port === action.payload.port
-      );
-      if (existingIndex === -1) {
-        state.previews.push(action.payload);
-        // Auto-select if it's the first app
-        if (state.previews.length === 1) {
-          state.activePreviewIndex = 0;
-        }
-      } else {
-        // Update existing app
-        state.previews[existingIndex] = action.payload;
-      }
-    },
-    removePreview: (state, action: PayloadAction<number>) => {
-      const portToRemove = action.payload;
-      const indexToRemove = state.previews.findIndex(
-        (app) => app.port === portToRemove
-      );
+    
+    appStarted: (state, action: PayloadAction<{ port: number; autoNavigate?: boolean }>) => {
+      const { port, autoNavigate = true } = action.payload;
+      state.runningApps[port] = {
+        port,
+        isRunning: true,
+        startedAt: new Date().toISOString(),
+      };
       
-      if (indexToRemove !== -1) {
-        state.previews.splice(indexToRemove, 1);
-        
-        // Adjust active index if needed
-        if (state.activePreviewIndex === indexToRemove) {
-          // If we removed the active preview, select the first available or null
-          state.activePreviewIndex = state.previews.length > 0 ? 0 : null;
-        } else if (state.activePreviewIndex !== null && state.activePreviewIndex > indexToRemove) {
-          // Shift active index down if we removed an app before the active one
-          state.activePreviewIndex -= 1;
-        }
+      // Auto-select first app if none selected
+      if (state.activePort === null) {
+        state.activePort = port;
+      }
+      
+      // Trigger auto-navigation if requested
+      if (autoNavigate) {
+        state.shouldAutoNavigate = true;
+      }
+      
+      state.error = null;
+    },
+    
+    appStopped: (state, action: PayloadAction<{ port: number }>) => {
+      const { port } = action.payload;
+      delete state.runningApps[port];
+      
+      // If we stopped the active app, select another or null
+      if (state.activePort === port) {
+        const remainingPorts = Object.keys(state.runningApps).map(Number);
+        state.activePort = remainingPorts.length > 0 ? remainingPorts[0] : null;
       }
     },
-    clearPreviews: (state) => {
-      state.previews = [];
-      state.activePreviewIndex = null;
+    
+    setActivePort: (state, action: PayloadAction<number | null>) => {
+      // Only allow setting active port if the app is actually running
+      const port = action.payload;
+      if (port === null || state.runningApps[port]) {
+        state.activePort = port;
+      }
+    },
+    
+    clearAutoNavigate: (state) => {
+      state.shouldAutoNavigate = false;
+    },
+    
+    clearAllApps: (state) => {
+      state.runningApps = {};
+      state.activePort = null;
+      state.shouldAutoNavigate = false;
     },
   },
 });
 
 export const {
-  setLoading,
   setError,
-  setPreviews,
-  setActivePreviewIndex,
-  addPreview,
-  removePreview,
-  clearPreviews,
+  appStarted,
+  appStopped,
+  setActivePort,
+  clearAutoNavigate,
+  clearAllApps,
 } = previewSlice.actions;
+
+// Selectors
+export const selectRunningApps = (state: { preview: PreviewState }) => 
+  Object.values(state.preview.runningApps);
+
+export const selectActiveApp = (state: { preview: PreviewState }) => 
+  state.preview.activePort ? state.preview.runningApps[state.preview.activePort] : null;
+
+export const selectActivePort = (state: { preview: PreviewState }) => 
+  state.preview.activePort;
+
+export const selectShouldAutoNavigate = (state: { preview: PreviewState }) => 
+  state.preview.shouldAutoNavigate;
 
 export default previewSlice.reducer;

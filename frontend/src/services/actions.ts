@@ -13,6 +13,7 @@ import { setCode, setActiveFilepath } from "#/state/code-slice";
 import { appendJupyterInput } from "#/state/jupyter-slice";
 import { setCurStatusMessage } from "#/state/status-slice";
 import { setMetrics } from "#/state/metrics-slice";
+import { appStarted, appStopped } from "#/state/preview-slice"; // Add this import
 import store from "#/store";
 import ActionType from "#/types/action-type";
 import {
@@ -147,6 +148,35 @@ const messageActions = {
       }));
     } else {
       console.warn('PlanResponseAction received without a valid message_id in args.');
+    }
+  },
+  // NEW: Handler for AppIsRunning action with auto-navigation
+  [ActionType.APP_IS_RUNNING]: (message: ActionMessage) => {
+    const { app_is_running, port } = message.args;
+    
+    if (typeof app_is_running !== 'boolean') {
+      console.warn('AppIsRunning action received with invalid app_is_running value:', app_is_running);
+      return;
+    }
+
+    if (app_is_running) {
+      // App started
+      if (typeof port === 'number' && port > 0) {
+        // Dispatch with autoNavigate flag set to true for new apps
+        store.dispatch(appStarted({ port, autoNavigate: true }));
+        store.dispatch(addAssistantMessage(`Application started on port ${port}. Switching to preview tab to show the running application.`));
+      } else {
+        console.warn('AppIsRunning action for app start received without valid port:', port);
+      }
+    } else {
+      // App stopped
+      if (typeof port === 'number' && port > 0) {
+        store.dispatch(appStopped({ port }));
+        store.dispatch(addAssistantMessage(`Application on port ${port} has been stopped.`));
+      } else {
+        // If no port specified for stop, we could clear all apps, but that might be too aggressive
+        console.warn('AppIsRunning action for app stop received without valid port:', port);
+      }
     }
   },
 };
