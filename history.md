@@ -1,1456 +1,745 @@
-# Backend Implementation Task: Preview System for Kooder Workspace
+I have the system that was run only one agent and only one EventStream for this agent and now I asked LLM to adjust this to make two agent with two eventstream for example at the begging with only Kooder agent and its eventsteam, Now there are two agents Kooder and executor and Eventstream for kooder and Eventstream for Executor.
 
-## 🎯 **Objective**
-Implement a backend system that tracks running web applications and provides this information to the frontend.
-
-## 📋 **Requirements**
-
-### **1. Agent Signal Input**
-- Agents will use the existing `AppIsRunning` action to signal when they start/stop servers
-- The action should accept at minimum:
-  - `app_is_running`: boolean (true = started, false = stopped)
-  - `port`: optional integer (the port number when starting)
-
-### **2. API Endpoint**
-Provide an endpoint that returns currently running applications:
-- Path: `GET /api/conversations/{conversation_id}/running-apps`
-- Response should include for each app:
-  - Port number
-  - Preview URL using format: `https://{port}.kooder.dev`
-
-### **3. Real-time Updates**
-When the list of running apps changes, broadcast an update through the EXISTING WebSocket connection (do not create new connections).
-
-## 🏗️ **Constraints & Context**
-
-### **Technical Constraints**
-- Must use the existing WebSocket infrastructure (available via `Session.send()`)
-- Must integrate with existing agent session architecture
-- No external dependencies beyond Python standard library
-- No background scanning or monitoring needed
-
-### **Architecture Context**
-- Each conversation has a `Session` which has an `AgentSession`
-- AgentSession has `planner_event_stream` and `executor_event_stream`
-- Both agent types can start servers, so monitor both streams
-- The conversation object is available in API request handlers via `request.state.conversation`
-
-### **Simplicity Requirements**
-- Trust agent signals - no verification needed
-- If agent says app is running, it's running
-- If agent says app stopped, remove ALL apps (agent will re-signal any still running)
-- No process detection, port scanning, or HTTP checks required
-
-## ✅ **Success Criteria**
-1. Frontend can get list of running apps via API
-2. Frontend receives updates when apps start/stop
-3. Preview URLs use the `https://{port}.kooder.dev` format
-4. Zero new WebSocket connections created
-5. Minimal code and complexity
-
-## 📝 **Integration Points**
-You'll need to:
-1. Create the preview tracking service
-2. Create the API route
-3. Integrate with AgentSession to monitor events
-4. Ensure the Session can broadcast preview updates
-5. Make the preview tracker accessible to API handlers
-
-## 💡 **Implementation Freedom**
-You have full freedom to:
-- Design the internal data structures
-- Choose how to organize the code
-- Decide on class/method names
-- Implement error handling as you see fit
-- Add logging where appropriate
-
-The only requirement is that it meets the functional requirements with minimal complexity.
+Now I have many issues,
+First Issue now I don't see the new conversation in the conversations I don't know why I'll give you picture to show you I only see two conversations from the old setup(Only one agent)(this mean everything is working and the new conversation opens but its not in the conversation list), For this reason I'll give you backend file to inspect the problem i'll not give you the backend because I didn't adjust them to run two agents
 
 
-<frontend_files>
-
-# frontend/src/state/preview-slice.ts:-
+My Opinon:-
 '''
-// frontend/src/state/preview-slice.ts
-import { createSlice, PayloadAction } from '@reduxjs/toolkit';
-import { PreviewInfo } from '#/api/open-hands.types';
-
-interface PreviewState {
-  previews: PreviewInfo[];
-  activePreviewIndex: number | null;
-  loading: boolean;
-  error: string | null;
-}
-
-const initialState: PreviewState = {
-  previews: [],
-  activePreviewIndex: null,
-  loading: false,
-  error: null,
-};
-
-const previewSlice = createSlice({
-  name: 'preview',
-  initialState,
-  reducers: {
-    setLoading: (state, action: PayloadAction<boolean>) => {
-      state.loading = action.payload;
-    },
-    setError: (state, action: PayloadAction<string | null>) => {
-      state.error = action.payload;
-    },
-    setPreviews: (state, action: PayloadAction<PreviewInfo[]>) => {
-      state.previews = action.payload;
-      // Auto-select first app if none selected and apps are available
-      if (action.payload.length > 0 && state.activePreviewIndex === null) {
-        state.activePreviewIndex = 0;
-      } else if (action.payload.length === 0) {
-        state.activePreviewIndex = null;
-      }
-    },
-    setActivePreviewIndex: (state, action: PayloadAction<number | null>) => {
-      state.activePreviewIndex = action.payload;
-    },
-    addPreview: (state, action: PayloadAction<PreviewInfo>) => {
-      const existingIndex = state.previews.findIndex(
-        (app) => app.port === action.payload.port
-      );
-      if (existingIndex === -1) {
-        state.previews.push(action.payload);
-        // Auto-select if it's the first app
-        if (state.previews.length === 1) {
-          state.activePreviewIndex = 0;
-        }
-      } else {
-        // Update existing app
-        state.previews[existingIndex] = action.payload;
-      }
-    },
-    removePreview: (state, action: PayloadAction<number>) => {
-      const portToRemove = action.payload;
-      const indexToRemove = state.previews.findIndex(
-        (app) => app.port === portToRemove
-      );
-      
-      if (indexToRemove !== -1) {
-        state.previews.splice(indexToRemove, 1);
-        
-        // Adjust active index if needed
-        if (state.activePreviewIndex === indexToRemove) {
-          // If we removed the active preview, select the first available or null
-          state.activePreviewIndex = state.previews.length > 0 ? 0 : null;
-        } else if (state.activePreviewIndex !== null && state.activePreviewIndex > indexToRemove) {
-          // Shift active index down if we removed an app before the active one
-          state.activePreviewIndex -= 1;
-        }
-      }
-    },
-    clearPreviews: (state) => {
-      state.previews = [];
-      state.activePreviewIndex = null;
-    },
-  },
-});
-
-export const {
-  setLoading,
-  setError,
-  setPreviews,
-  setActivePreviewIndex,
-  addPreview,
-  removePreview,
-  clearPreviews,
-} = previewSlice.actions;
-
-export default previewSlice.reducer;
-'''
-# frontend/src/components/features/preview/Preview.tsx:-
-'''
-// frontend/src/components/features/preview/Preview.tsx
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { FaArrowLeft, FaArrowRight, FaRedo, FaExternalLinkAlt } from 'react-icons/fa';
-import { useSelector, useDispatch } from 'react-redux';
-import { PortDropdown } from './PortDropdown';
-import { useWsClient } from '#/context/ws-client-provider';
-import { useConversation } from '#/context/conversation-context';
-import OpenHands from '#/api/open-hands';
-import { PreviewInfo } from '#/api/open-hands.types';
-import { RootState } from '#/store';
-import {
-  setPreviews,
-  setActivePreviewIndex,
-  setLoading,
-  setError,
-} from '#/state/preview-slice';
-
-export function Preview() {
-  const iframeRef = useRef<HTMLIFrameElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const hasSelectedPreview = useRef(false);
-  
-  // Use Redux instead of context
-  const dispatch = useDispatch();
-  const { previews, activePreviewIndex, loading, error } = useSelector(
-    (state: RootState) => state.preview
-  );
-  
-  const { events, send } = useWsClient();
-  const { conversationId } = useConversation();
-  
-  const [isPortDropdownOpen, setIsPortDropdownOpen] = useState(false);
-  const [canGoBack, setCanGoBack] = useState(false);
-  const [canGoForward, setCanGoForward] = useState(false);
-  const [refreshKey, setRefreshKey] = useState(0);
-
-  const retryCountRef = useRef(0);
-  const retryTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const maxRetries = 5;
-  const retryDelay = 3000;
-
-  // Helper to create a "kooder:3000" style URL for the input
-  const getFriendlyUrl = (fullUrl: string) => {
-    try {
-      const url = new URL(fullUrl);
-      return `kooder:${url.port}`;
-    } catch {
-      return 'kooder:';
-    }
-  };
-
-  // Function to extract path and querystring from a full URL
-  const getPathAndQuery = (fullUrl: string) => {
-    try {
-      const url = new URL(fullUrl);
-      return `${url.pathname}${url.search}${url.hash}`;
-    } catch (error) {
-      return '/';
-    }
-  };
-
-  // Fetch running apps from the API
-  const fetchRunningApps = useCallback(async () => {
-    if (!conversationId) {
-      dispatch(setError('No conversation ID available'));
-      return;
-    }
-
-    dispatch(setLoading(true));
-    dispatch(setError(null));
-    
-    try {
-      const apps = await OpenHands.getRunningApps(conversationId);
-      dispatch(setPreviews(apps));
-      retryCountRef.current = 0;
-    } catch (err: any) {
-      console.error('Failed to fetch running applications:', err);
-      dispatch(setError(err.message || "Failed to load running applications."));
-      
-      if (retryCountRef.current < maxRetries) {
-        retryCountRef.current++;
-        retryTimeoutRef.current = setTimeout(fetchRunningApps, retryDelay);
-      }
-    } finally {
-      dispatch(setLoading(false));
-    }
-  }, [conversationId, dispatch]);
-
-  // Listen for WebSocket events related to running apps
-  useEffect(() => {
-    if (!events.length) return;
-    
-    const latestEvent = events[events.length - 1];
-    if (latestEvent && typeof latestEvent === 'object') {
-      // Handle app start/stop events
-      if ('type' in latestEvent && latestEvent.type === 'app_status_update') {
-        const appEvent = latestEvent as any;
-        if (appEvent.apps && Array.isArray(appEvent.apps)) {
-          const previewInfos: PreviewInfo[] = appEvent.apps.map((app: any) => ({
-            port: app.port || 3000,
-            ready: app.ready !== false,
-            baseUrl: app.baseUrl || `http://localhost:${app.port}`,
-            process: app.process || app.name || `App on port ${app.port}`,
-            pid: app.pid,
-            host: app.host || 'localhost',
-            command: app.command,
-            framework: app.framework,
-            detected_at: app.detected_at,
-            container_port: app.container_port,
-          }));
-          dispatch(setPreviews(previewInfos));
-          dispatch(setError(null));
-        }
-      }
-      
-      // Handle individual app events
-      if ('observation' in latestEvent && latestEvent.observation === 'cmd_output') {
-        const cmdEvent = latestEvent as any;
-        const content = cmdEvent.content || '';
-        
-        // Look for server start patterns and refresh apps list
-        const serverPatterns = [
-          /server.*(?:running|listening|started).*(?:port|:)\s*(\d+)/i,
-          /listening.*(?:port|:)\s*(\d+)/i,
-          /development server.*(\d+)/i,
-          /local:\s*http:\/\/.*:(\d+)/i,
-        ];
-        
-        const hasServerStart = serverPatterns.some(pattern => pattern.test(content));
-        if (hasServerStart) {
-          // Delay to allow server to fully start
-          setTimeout(fetchRunningApps, 2000);
-        }
-      }
-    }
-  }, [events, dispatch, fetchRunningApps]);
-
-  // Initial fetch and periodic refresh
-  useEffect(() => {
-    fetchRunningApps();
-    
-    // Set up periodic refresh
-    const interval = setInterval(fetchRunningApps, 10000); // Refresh every 10 seconds
-    
-    return () => {
-      clearInterval(interval);
-      if (retryTimeoutRef.current) {
-        clearTimeout(retryTimeoutRef.current);
-      }
-    };
-  }, [fetchRunningApps]);
-
-  // The currently active Preview info
-  const activePreview = activePreviewIndex !== null ? previews[activePreviewIndex] : undefined;
-
-  // Keep a local copy of the displayed URL in <input> and for <iframe>
-  const [url, setUrl] = useState<string>(activePreview ? getFriendlyUrl(activePreview.baseUrl) : 'kooder:');
-  const [route, setRoute] = useState<string>('/');
-  const [iframeUrl, setIframeUrl] = useState<string>(activePreview ? activePreview.baseUrl : '');
-
-  // Update URL or reset when activePreview changes
-  useEffect(() => {
-    if (activePreview) {
-      setUrl(getFriendlyUrl(activePreview.baseUrl));
-      setIframeUrl(activePreview.baseUrl);
-      setRoute(getPathAndQuery(activePreview.baseUrl));
-    } else {
-      setUrl('kooder:');
-      setIframeUrl('');
-      setRoute('/');
-    }
-  }, [activePreview]);
-
-  // Validate if user tries to type in the address bar
-  const validateUrl = useCallback((value: string) => {
-    if (value === '') return false;
-    try {
-      return value.startsWith('kooder:');
-    } catch {
-      return false;
-    }
-  }, []);
-
-  // This reloads just the iframe's URL
-  const reloadIframe = () => {
-    setRefreshKey(prev => prev + 1);
-    if (iframeRef.current) {
-      iframeRef.current.src = iframeRef.current.src;
-    }
-  };
-
-  // Back and forward for the iframe
-  const handleGoBack = () => {
-    if (iframeRef.current?.contentWindow) {
-      try {
-        iframeRef.current.contentWindow.history.back();
-        setCanGoForward(true);
-      } catch (error) {
-        console.error('Error navigating back:', error);
-      }
-    }
-  };
-
-  const handleGoForward = () => {
-    if (iframeRef.current?.contentWindow) {
-      try {
-        iframeRef.current.contentWindow.history.forward();
-      } catch (error) {
-        console.error('Error navigating forward:', error);
-      }
-    }
-  };
-
-  // Track changes inside the iframe, e.g. user navigates
-  const handleIframeLoad = () => {
-    if (iframeRef.current) {
-      try {
-        const frameWindow = iframeRef.current.contentWindow;
-        if (frameWindow) {
-          const currentUrl = frameWindow.location.href;
-          setRoute(getPathAndQuery(currentUrl));
-          setCanGoBack(frameWindow.history.length > 1);
-          setCanGoForward(false);
-        }
-      } catch (err) {
-        // Cross-origin restrictions might prevent access
-        console.debug('Cannot access iframe history due to cross-origin restrictions');
-      }
-    }
-  };
-
-  // If iframe fails to load
-  const handleIframeError = () => {
-    console.error('Failed to load preview at:', iframeUrl);
-    dispatch(setError('Failed to load preview'));
-  };
-
-  // Callback when user selects a port from the PortDropdown
-  const handlePortSelect = (index: number) => {
-    dispatch(setActivePreviewIndex(index));
-    setIsPortDropdownOpen(false);
-    hasSelectedPreview.current = true;
-    const selectedApp = previews[index];
-    if (selectedApp) {
-      setIframeUrl(selectedApp.baseUrl);
-      setRoute(getPathAndQuery(selectedApp.baseUrl));
-      setUrl(getFriendlyUrl(selectedApp.baseUrl));
-    }
-  };
-
-  // Open in new tab
-  const openInNewTab = () => {
-    if (iframeUrl) {
-      window.open(iframeUrl, '_blank');
-    }
-  };
-
-  return (
-    <div className="w-full h-full flex flex-col bg-background">
-      {/* If user clicks outside the dropdown, close it */}
-      {isPortDropdownOpen && (
-        <div
-          className="fixed inset-0 z-40"
-          onClick={() => setIsPortDropdownOpen(false)}
-        />
-      )}
-
-      {/* Address Bar - Always visible */}
-      <div className="bg-background p-2 flex items-center gap-1.5 border-b border-border">
-        {/* Go Back */}
-        <button
-          onClick={handleGoBack}
-          disabled={!canGoBack || previews.length === 0}
-          className={`p-2 rounded hover:bg-accent ${(!canGoBack || previews.length === 0) ? 'opacity-50 cursor-not-allowed' : ''}`}
-          title="Go back"
-        >
-          <FaArrowLeft size={16} className="text-muted-foreground" />
-        </button>
-
-        {/* Go Forward */}
-        <button
-          onClick={handleGoForward}
-          disabled={!canGoForward || previews.length === 0}
-          className={`p-2 rounded hover:bg-accent ${(!canGoForward || previews.length === 0) ? 'opacity-50 cursor-not-allowed' : ''}`}
-          title="Go forward"
-        >
-          <FaArrowRight size={16} className="text-muted-foreground" />
-        </button>
-        
-        {/* Reload iframe */}
-        <button
-          onClick={reloadIframe}
-          disabled={previews.length === 0}
-          className={`p-2 rounded hover:bg-accent ${previews.length === 0 ? 'opacity-50 cursor-not-allowed' : ''}`}
-          title="Reload the preview"
-        >
-          <FaRedo size={16} className="text-muted-foreground" />
-        </button>
-
-        {/* Open in new tab */}
-        <button
-          onClick={openInNewTab}
-          disabled={!iframeUrl || previews.length === 0}
-          className={`p-2 rounded hover:bg-accent ${(!iframeUrl || previews.length === 0) ? 'opacity-50 cursor-not-allowed' : ''}`}
-          title="Open in new tab"
-        >
-          <FaExternalLinkAlt size={16} className="text-muted-foreground" />
-        </button>
-
-        {/* Address bar - Always visible, shows placeholder when no apps */}
-        <div className="flex items-center flex-grow bg-muted border border-border text-muted-foreground rounded-full hover:bg-accent focus-within:bg-background focus-within:border-blue-500 focus-within:text-foreground">
-          {previews.length > 0 ? (
-            <>
-              <PortDropdown
-                activePreviewIndex={activePreviewIndex !== null ? activePreviewIndex : 0}
-                setActivePreviewIndex={handlePortSelect}
-                isDropdownOpen={isPortDropdownOpen}
-                setIsDropdownOpen={setIsPortDropdownOpen}
-                setHasSelectedPreview={(value: boolean) => {
-                  hasSelectedPreview.current = value;
-                }}
-                previews={previews}
-              />
-              {/* Our address input field */}
-              <input
-                ref={inputRef}
-                className="bg-transparent outline-none px-3 py-1 text-sm flex-1"
-                type="text"
-                value={route}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' && validateUrl(url)) {
-                    const port = url.replace('kooder:', '');
-                    const newUrl = `http://localhost:${port}${route}`;
-                    setIframeUrl(newUrl);
-                    inputRef.current?.blur();
-                  }
-                }}
-                onChange={(e) => setRoute(e.target.value)}
-                placeholder="/path"
-              />
-            </>
-          ) : (
-            /* Placeholder address bar when no apps */
-            <div className="flex items-center px-3 py-1 text-sm flex-1">
-              <span className="text-gray-400">kooder:</span>
-              <span className="ml-1 text-muted-foreground italic">No running applications</span>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Main Preview Content */}
-      <div className="flex-1 border-t border-border">
-        {loading && (
-          <div className="flex w-full h-full justify-center items-center bg-background">
-            <div className="text-center">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500 mx-auto mb-2"></div>
-              <p className="text-muted-foreground">Loading previews...</p>
-            </div>
-          </div>
-        )}
-
-        {!loading && error && (
-          <div className="flex w-full h-full justify-center items-center bg-background">
-            <div className="text-center">
-              <p className="text-red-500 mb-2">{error}</p>
-              <button 
-                onClick={() => {
-                  dispatch(setError(null));
-                  fetchRunningApps();
-                }}
-                className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
-              >
-                Retry
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* No apps placeholder - show preview interface with helpful message */}
-        {!loading && !error && previews.length === 0 && (
-          <div className="flex w-full h-full justify-center items-center bg-background relative">
-            {/* Subtle background pattern to indicate it's a preview area */}
-            <div className="absolute inset-0 opacity-5">
-              <div className="w-full h-full" 
-                   style={{
-                     backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23666' fill-opacity='0.1'%3E%3Ccircle cx='30' cy='30' r='2'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
-                   }}>
-              </div>
-            </div>
-            
-            <div className="text-center z-10 max-w-md mx-auto px-6">
-              <div className="mb-4">
-                <svg 
-                  className="mx-auto h-16 w-16 text-muted-foreground/50" 
-                  fill="none" 
-                  viewBox="0 0 24 24" 
-                  stroke="currentColor"
-                >
-                  <path 
-                    strokeLinecap="round" 
-                    strokeLinejoin="round" 
-                    strokeWidth={1.5} 
-                    d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" 
-                  />
-                </svg>
-              </div>
-              
-              <h3 className="text-lg font-medium text-foreground mb-2">
-                Preview Ready
-              </h3>
-              
-              <p className="text-muted-foreground mb-4">
-                Start a web server in your project and it will automatically appear here.
-              </p>
-              
-              <div className="text-sm text-muted-foreground/75 space-y-1">
-                <p>Supported frameworks:</p>
-                <p className="font-mono text-xs">
-                  React • Vue • Django • Flask • Express • Streamlit
-                </p>
-              </div>
-              
-              <div className="mt-6 p-3 bg-muted/50 rounded-lg border border-border/50">
-                <p className="text-xs text-muted-foreground">
-                  💡 Try: <code className="bg-background px-1 py-0.5 rounded text-blue-600">npm start</code> or <code className="bg-background px-1 py-0.5 rounded text-blue-600">python manage.py runserver</code>
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Active app preview */}
-        {previews.length > 0 && activePreview?.ready && (
-          <iframe
-            key={refreshKey}
-            ref={iframeRef}
-            className="border-none w-full h-full bg-background"
-            src={iframeUrl}
-            onError={handleIframeError}
-            onLoad={handleIframeLoad}
-            allow="accelerometer; camera; encrypted-media; geolocation; gyroscope; microphone; midi; clipboard-read; clipboard-write"
-            sandbox="allow-same-origin allow-forms allow-scripts allow-popups allow-modals allow-downloads"
-            title="Application Preview"
-          />
-        )}
-
-        {/* App loading state */}
-        {previews.length > 0 && !activePreview?.ready && (
-          <div className="flex w-full h-full justify-center items-center bg-background">
-            <div className="text-center">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500 mx-auto mb-2"></div>
-              <p className="text-muted-foreground">Starting application...</p>
-              {activePreview && (
-                <p className="text-sm text-muted-foreground/75 mt-1">
-                  {activePreview.process} on port {activePreview.port}
-                </p>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-'''
-# frontend/src/api/open-hands.types.ts (preview types section):-
-'''
-/* FILE STATUS: UPDATED
- * Path: frontend/src/api/open-hands.types.ts
- * Action: ADD PREVIEW TYPES
- * Changes: [Added PreviewInfo, RunningAppsResponse, and AppStatusResponse interfaces for preview functionality]
- */
-import { ProjectStatus } from "#/components/features/conversation-panel/conversation-state-indicator";
-
-export interface ErrorResponse {
-  error: string;
-}
-
-export interface SaveFileSuccessResponse {
-  message: string;
-}
-
-export interface FileUploadSuccessResponse {
-  message: string;
-  uploaded_files: string[];
-  skipped_files: { name: string; reason: string }[];
-}
-
-export interface FeedbackBodyResponse {
-  message: string;
-  feedback_id: string;
-  password: string;
-}
-
-export interface FeedbackResponse {
-  statusCode: number;
-  body: FeedbackBodyResponse;
-}
-
-export interface Feedback {
-  version: string;
-  email: string;
-  token: string;
-  polarity: "positive" | "negative";
-  permissions: "public" | "private";
-  trajectory: unknown[];
-}
-
-export interface GetConfigResponse {
-  APP_MODE: "saas" | "oss";
-  APP_SLUG?: string;
-  GITHUB_CLIENT_ID: string;
-  POSTHOG_CLIENT_KEY: string;
-  STRIPE_PUBLISHABLE_KEY?: string;
-  FEATURE_FLAGS: {
-    ENABLE_BILLING: boolean;
-    HIDE_LLM_SETTINGS: boolean;
-  };
-}
-
-export interface GetVSCodeUrlResponse {
-  vscode_url: string | null;
-  error?: string;
-}
-
-export interface GetTrajectoryResponse {
-  trajectory: unknown[] | null;
-  error?: string;
-}
-
-export interface Conversation {
-  conversation_id: string;
-  title: string;
-  selected_repository: string | null;
-  last_updated_at: string;
-  created_at: string;
-  status: ProjectStatus;
-}
-
-export interface ResultSet<T> {
-  results: T[];
-  next_page_id: string | null;
-}
-
-// === Preview / Running Apps Types ===
-export interface PreviewInfo {
-  port: number;
-  ready: boolean;
-  baseUrl: string;
-  host?: string;
-  process?: string;
-  pid?: number;
-  command?: string;
-  framework?: string;
-  detected_at?: number;
-  container_port?: number; // For Docker environments
-}
-
-export interface RunningAppsResponse {
-  apps: PreviewInfo[];
-  count: number;
-  error?: string;
-}
-
-export interface AppStatusResponse {
-  port: number;
-  ready: boolean;
-  baseUrl: string | null;
-  process?: string;
-  pid?: number;
-  command?: string;
-  framework?: string;
-  error?: string;
-}
-
-// === GitHub Types ===
-export interface GitHubRepository {
-  id: number;
-  full_name: string;
-  stargazers_count?: number | null;
-  html_url?: string;
-  description?: string | null;
-  link_header?: string | null;
-}
-
-export interface GitHubUser {
-  id: number;
-  login: string;
-  avatar_url: string;
-  company?: string | null;
-  name?: string | null;
-  email?: string | null;
-}
-
-// Corresponds to TaskType enum in Python
-export enum TaskType {
-  MERGE_CONFLICTS = "MERGE_CONFLICTS",
-  FAILING_CHECKS = "FAILING_CHECKS",
-  UNRESOLVED_COMMENTS = "UNRESOLVED_COMMENTS",
-  OPEN_ISSUE = "OPEN_ISSUE",
-  OPEN_PR = "OPEN_PR",
-}
-
-// Corresponds to SuggestedTask model in Python
-export interface SuggestedTask {
-  task_type: TaskType;
-  repo: string;
-  issue_number: number;
-  title: string;
-}
-'''
-# frontend/src/api/open-hands.ts (preview methods section):-
-'''
-/* FILE STATUS: UPDATED
- * Path: frontend/src/api/open-hands.ts
- * Action: ADD PREVIEW METHODS
- * Changes: [Added preview functionality methods to existing OpenHands class]
- */
-import {
-  SaveFileSuccessResponse,
-  FileUploadSuccessResponse,
-  Feedback,
-  FeedbackResponse,
-  ErrorResponse,
-  GetConfigResponse,
-  GetVSCodeUrlResponse,
-  Conversation,
-  ResultSet,
-  GetTrajectoryResponse,
-  GitHubRepository,
-  SuggestedTask,
-  // Add preview types
-  PreviewInfo,
-  RunningAppsResponse,
-  AppStatusResponse,
-} from "./open-hands.types";
-import { openHands } from "./open-hands-axios";
-import { ApiSettings, PostApiSettings } from "#/types/settings";
-
-class OpenHands {
-  // === Options ===
-  static async getModels(): Promise<string[]> {
-    const { data } = await openHands.get<string[]>("/api/options/models");
-    return data;
-  }
-
-  static async getAgents(): Promise<string[]> {
-    const { data } = await openHands.get<string[]>("/api/options/agents");
-    return data;
-  }
-
-  static async getSecurityAnalyzers(): Promise<string[]> {
-    const { data } = await openHands.get<string[]>(
-      "/api/options/security-analyzers",
-    );
-    return data;
-  }
-
-  static async getConfig(): Promise<GetConfigResponse> {
-    const { data } = await openHands.get<GetConfigResponse>(
-      "/api/options/config",
-    );
-    return data;
-  }
-
-  // === Conversation Files ===
-  static async getFiles(
-    conversationId: string,
-    path?: string,
-  ): Promise<string[]> {
-    const url = `/api/conversations/${conversationId}/list-files`;
-    const { data } = await openHands.get<string[]>(url, { params: { path } });
-    return data;
-  }
-
-  static async getFile(conversationId: string, path: string): Promise<string> {
-    const url = `/api/conversations/${conversationId}/select-file`;
-    const { data } = await openHands.get<{ code: string }>(url, {
-      params: { file: path },
-    });
-    return data.code;
-  }
-
-  static async saveFile(
-    conversationId: string,
-    path: string,
-    content: string,
-  ): Promise<SaveFileSuccessResponse> {
-    const url = `/api/conversations/${conversationId}/save-file`;
-    const { data } = await openHands.post<
-      SaveFileSuccessResponse | ErrorResponse
-    >(url, { filePath: path, content });
-    if ("error" in data) throw new Error(data.error);
-    return data;
-  }
-
-  static async uploadFiles(
-    conversationId: string,
-    files: File[],
-  ): Promise<FileUploadSuccessResponse> {
-    const url = `/api/conversations/${conversationId}/upload-files`;
-    const formData = new FormData();
-    files.forEach((file) => formData.append("files", file));
-    const { data } = await openHands.post<
-      FileUploadSuccessResponse | ErrorResponse
-    >(url, formData);
-    if ("error" in data) throw new Error(data.error);
-    return data;
-  }
-
-  // === Preview / Running Apps ===
-  static async getRunningApps(conversationId: string): Promise<PreviewInfo[]> {
-    const url = `/api/conversations/${conversationId}/running-apps`;
-    try {
-      const { data } = await openHands.get<RunningAppsResponse>(url);
-      return data.apps || [];
-    } catch (error: any) {
-      // Handle specific error cases
-      if (error.response?.status === 404) {
-        return []; // No running apps found
-      }
-      if (error.response?.status === 500) {
-        throw new Error("Runtime not initialized or unavailable");
-      }
-      throw new Error(`Failed to fetch running apps: ${error.message}`);
-    }
-  }
-
-  static async getAppStatus(
-    conversationId: string,
-    port: number,
-  ): Promise<AppStatusResponse> {
-    const url = `/api/conversations/${conversationId}/running-apps/${port}/status`;
-    try {
-      const { data } = await openHands.get<AppStatusResponse>(url);
-      return data;
-    } catch (error: any) {
-      if (error.response?.status === 404) {
-        return {
-          port,
-          ready: false,
-          baseUrl: null,
-          error: "App not found on this port",
-        };
-      }
-      throw new Error(`Failed to get app status for port ${port}: ${error.message}`);
-    }
-  }
-
-  // === Feedback ===
-  static async submitFeedback(
-    conversationId: string,
-    feedback: Feedback,
-  ): Promise<FeedbackResponse> {
-    const url = `/api/conversations/${conversationId}/submit-feedback`;
-    const { data } = await openHands.post<FeedbackResponse>(url, feedback);
-    return data;
-  }
-
-  // === Workspace / Runtime ===
-  static async getWorkspaceZip(conversationId: string): Promise<Blob> {
-    const url = `/api/conversations/${conversationId}/zip-directory`;
-    const response = await openHands.get(url, { responseType: "blob" });
-    return response.data;
-  }
-
-  static async getVSCodeUrl(
-    conversationId: string,
-  ): Promise<GetVSCodeUrlResponse> {
-    const { data } = await openHands.get<GetVSCodeUrlResponse>(
-      `/api/conversations/${conversationId}/vscode-url`,
-    );
-    return data;
-  }
-
-  static async getRuntimeId(
-    conversationId: string,
-  ): Promise<{ runtime_id: string }> {
-    const { data } = await openHands.get<{ runtime_id: string }>(
-      `/api/conversations/${conversationId}/config`,
-    );
-    return data;
-  }
-
-  static async getTrajectory(
-    conversationId: string,
-  ): Promise<GetTrajectoryResponse> {
-    const { data } = await openHands.get<GetTrajectoryResponse>(
-      `/api/conversations/${conversationId}/trajectory`,
-    );
-    return data;
-  }
-
-  // === Conversation Management ===
-  static async getUserConversations(): Promise<Conversation[]> {
-    const { data } = await openHands.get<ResultSet<Conversation>>(
-      "/api/conversations?limit=9",
-    );
-    return data.results;
-  }
-
-  static async deleteUserConversation(conversationId: string): Promise<void> {
-    await openHands.delete(`/api/conversations/${conversationId}`);
-  }
-
-  static async updateUserConversation(
-    conversationId: string,
-    conversation: Partial<Omit<Conversation, "conversation_id">>,
-  ): Promise<void> {
-    await openHands.patch(`/api/conversations/${conversationId}`, conversation);
-  }
-
-  static async createConversation(
-    selectedRepository?: string,
-    initialUserMsg?: string,
-    imageUrls?: string[],
-    replayJson?: string,
-  ): Promise<Conversation> {
-    const body = {
-      selected_repository: selectedRepository,
-      selected_branch: undefined,
-      initial_user_msg: initialUserMsg,
-      image_urls: imageUrls,
-      replay_json: replayJson,
-    };
-    const { data } = await openHands.post<Conversation>(
-      "/api/conversations",
-      body,
-    );
-    return data;
-  }
-
-  static async getConversation(
-    conversationId: string,
-  ): Promise<Conversation | null> {
-    const { data } = await openHands.get<Conversation | null>(
-      `/api/conversations/${conversationId}`,
-    );
-    return data;
-  }
-
-  // === Settings ===
-  static async getSettings(): Promise<ApiSettings> {
-    const { data } = await openHands.get<ApiSettings>("/api/settings");
-    return data;
-  }
-
-  static async saveSettings(
-    settings: Partial<PostApiSettings>,
-  ): Promise<boolean> {
-    const response = await openHands.post("/api/settings", settings);
-    return response.status === 200;
-  }
-
-  // === Billing ===
-  static async createCheckoutSession(amount: number): Promise<string> {
-    const { data } = await openHands.post(
-      "/api/billing/create-checkout-session",
-      { amount },
-    );
-    return data.redirect_url;
-  }
-
-  static async createBillingSessionResponse(): Promise<string> {
-    const { data } = await openHands.post(
-      "/api/billing/create-customer-setup-session",
-    );
-    return data.redirect_url;
-  }
-
-  static async getBalance(): Promise<string> {
-    const { data } = await openHands.get<{ credits: string }>(
-      "/api/billing/credits",
-    );
-    return data.credits;
-  }
-
-  // === GitHub API ===
-  static async getGitHubUserInstallationIds(): Promise<number[]> {
-    const response = await openHands.get<number[]>("/api/github/installations");
-    return response.data;
-  }
-
-  static async searchGitHubRepositories(
-    query: string,
-    per_page = 5,
-  ): Promise<GitHubRepository[]> {
-    const response = await openHands.get<GitHubRepository[]>(
-      "/api/github/search/repositories",
-      {
-        params: { query, per_page },
-      },
-    );
-    return response.data;
-  }
-
-  static async getGitHubRepositories(
-    page = 1,
-    per_page = 10,
-    sort = "pushed",
-    installation_id?: number,
-  ): Promise<GitHubRepository[]> {
-    const response = await openHands.get<GitHubRepository[]>(
-      "/api/github/repositories",
-      {
-        params: { page, per_page, sort, installation_id },
-      },
-    );
-    return response.data;
-  }
-
-  static async getSuggestedGitHubTasks(): Promise<SuggestedTask[]> {
-    const response = await openHands.get<SuggestedTask[]>(
-      "/api/github/suggested-tasks",
-    );
-    return response.data;
-  }
-}
-
-export default OpenHands;
-'''
-# frontend/src/routes/_oh.app/hooks/use-handle-ws-events.ts:-
-'''
-// frontend/src/routes/_oh.app/hooks/use-handle-ws-events.ts
-import React from "react";
-import { useDispatch } from "react-redux";
-import { useWsClient } from "#/context/ws-client-provider";
-import { generateAgentStateChangeEvent } from "#/services/agent-state-service";
-import { addErrorMessage } from "#/state/chat-slice";
-import { setPreviews, addPreview, removePreview } from "#/state/preview-slice";
-import { AgentState } from "#/types/agent-state";
-import { ErrorObservation } from "#/types/core/observations";
-import { useEndSession } from "../../../hooks/use-end-session";
-import { displayErrorToast } from "#/utils/custom-toast-handlers";
-import { PreviewInfo } from "#/api/open-hands.types";
-
-interface ServerError {
-  error: boolean | string;
-  message: string;
-  [key: string]: unknown;
-}
-
-const isServerError = (data: object): data is ServerError => "error" in data;
-
-const isErrorObservation = (data: object): data is ErrorObservation =>
-  "observation" in data && data.observation === "error";
-
-export const useHandleWSEvents = () => {
-  const { events, send } = useWsClient();
-  const endSession = useEndSession();
-  const dispatch = useDispatch();
-
-  React.useEffect(() => {
-    if (!events.length) {
-      return;
-    }
-    const event = events[events.length - 1];
-
-    if (isServerError(event)) {
-      if (event.error_code === 401) {
-        displayErrorToast("Session expired.");
-        endSession();
-        return;
-      }
-
-      if (typeof event.error === "string") {
-        displayErrorToast(event.error);
-      } else {
-        displayErrorToast(event.message);
-      }
-      return;
-    }
-
-    if (event.type === "error") {
-      const message: string = `${event.message}`;
-      if (message.startsWith("Agent reached maximum")) {
-        // We set the agent state to paused here - if the user clicks resume, it auto updates the max iterations
-        send(generateAgentStateChangeEvent(AgentState.PAUSED));
-      }
-    }
-
-    if (isErrorObservation(event)) {
-      dispatch(
-        addErrorMessage({
-          id: event.extras?.error_id,
-          message: event.message,
-        }),
-      );
-    }
-
-    // Handle preview-related WebSocket events
-    if (typeof event === 'object' && event !== null) {
-      // Handle app status updates
-      if ('type' in event && event.type === 'app_status_update') {
-        const appEvent = event as any;
-        if (appEvent.apps && Array.isArray(appEvent.apps)) {
-          const previewInfos: PreviewInfo[] = appEvent.apps.map((app: any) => ({
-            port: app.port || 3000,
-            ready: app.ready !== false,
-            baseUrl: app.baseUrl || `http://localhost:${app.port || 3000}`,
-            process: app.process || app.name || `App on port ${app.port}`,
-            pid: app.pid,
-            host: app.host || 'localhost',
-            command: app.command,
-            framework: app.framework,
-            detected_at: app.detected_at,
-            container_port: app.container_port,
-          }));
-          dispatch(setPreviews(previewInfos));
-        }
-      }
-      
-      // Handle individual app started events
-      if ('type' in event && event.type === 'app_started') {
-        const appEvent = event as any;
-        if (appEvent.app) {
-          const newApp: PreviewInfo = {
-            port: appEvent.app.port || 3000,
-            ready: true,
-            baseUrl: appEvent.app.baseUrl || `http://localhost:${appEvent.app.port || 3000}`,
-            process: appEvent.app.process || appEvent.app.name || `App on port ${appEvent.app.port}`,
-            pid: appEvent.app.pid,
-            host: appEvent.app.host || 'localhost',
-            command: appEvent.app.command,
-            framework: appEvent.app.framework,
-            detected_at: appEvent.app.detected_at,
-            container_port: appEvent.app.container_port,
-          };
-          dispatch(addPreview(newApp));
-        }
-      }
-      
-      // Handle individual app stopped events
-      if ('type' in event && event.type === 'app_stopped') {
-        const appEvent = event as any;
-        if (appEvent.port) {
-          dispatch(removePreview(appEvent.port));
-        }
-      }
-      
-      // Handle command output that might indicate server starts
-      if ('observation' in event && event.observation === 'cmd_output') {
-        const cmdEvent = event as any;
-        const content = cmdEvent.content || '';
-        
-        // Look for common patterns that indicate a server has started
-        const serverPatterns = [
-          /server.*(?:running|listening|started).*(?:port|:)\s*(\d+)/i,
-          /listening.*(?:port|:)\s*(\d+)/i,
-          /development server.*(\d+)/i,
-          /local:\s*http:\/\/.*:(\d+)/i,
-          /server.*http:\/\/.*:(\d+)/i
-        ];
-        
-        for (const pattern of serverPatterns) {
-          const match = content.match(pattern);
-          if (match && match[1]) {
-            const port = parseInt(match[1], 10);
-            if (port && port > 1000 && port < 65535) {
-              // Detected a server start, but we should wait for the backend to send proper app_status_update
-              console.log(`Detected potential server on port ${port} from command output`);
-              // The backend monitoring will pick this up and send proper events
-            }
-          }
-        }
-      }
-    }
-  }, [events.length, send, endSession, dispatch]);
-};
-'''
-# frontend/src/store.ts (showing preview reducer integration):-
-'''
-import { combineReducers, configureStore } from "@reduxjs/toolkit";
-import agentReducer from "./state/agent-slice";
-import browserReducer from "./state/browser-slice";
-import chatReducer from "./state/chat-slice";
-import codeReducer from "./state/code-slice";
-import fileStateReducer from "./state/file-state-slice";
-import initialQueryReducer from "./state/initial-query-slice";
-import commandReducer from "./state/command-slice";
-import { jupyterReducer } from "./state/jupyter-slice";
-import securityAnalyzerReducer from "./state/security-analyzer-slice";
-import statusReducer from "./state/status-slice";
-import metricsReducer from "./state/metrics-slice";
-import previewReducer from "./state/preview-slice"; // Add this import
-
-export const rootReducer = combineReducers({
-  fileState: fileStateReducer,
-  initialQuery: initialQueryReducer,
-  browser: browserReducer,
-  chat: chatReducer,
-  code: codeReducer,
-  cmd: commandReducer,
-  agent: agentReducer,
-  jupyter: jupyterReducer,
-  securityAnalyzer: securityAnalyzerReducer,
-  status: statusReducer,
-  metrics: metricsReducer,
-  preview: previewReducer, // Add this line
-});
-
-const store = configureStore({
-  reducer: rootReducer,
-});
-
-export type RootState = ReturnType<typeof store.getState>;
-export type AppStore = typeof store;
-export type AppDispatch = typeof store.dispatch;
-
-export default store;
-'''
-</frontend_files>
-
-<backend_files>
-# openhands\server\app.py:-
-'''
-# /* FILE STATUS: COMPLETE
-#  * Path: openhands/server/app.py
-#  * Action: REPLACE
-#  * Changes: [Added billing router import and include]
-#  */
-
-import warnings
-from contextlib import asynccontextmanager
-
-from openhands.server import shared
-
-with warnings.catch_warnings():
-    warnings.simplefilter('ignore')
-
-from fastapi import FastAPI
-
-import openhands.agenthub  # noqa F401 (registers agents)
-from openhands import __version__
-
-# Import individual routers
-from openhands.server.routes.conversation import app as conversation_api_router
-from openhands.server.routes.feedback import app as feedback_api_router
-from openhands.server.routes.files import app as files_api_router
-from openhands.server.routes.github import app as github_api_router
-from openhands.server.routes.manage_conversations import app as manage_conversation_api_router
-from openhands.server.routes.public import app as public_api_router
-from openhands.server.routes.security import app as security_api_router
-from openhands.server.routes.settings import app as settings_router
-from openhands.server.routes.trajectory import app as trajectory_router
-from openhands.server.routes.billing import app as billing_api_router
-
-
-from openhands.server.shared import conversation_manager # Assuming conversation_manager needs lifespan
-
-# Lifespan manager (no changes needed here assuming conversation_manager is correct)
-@asynccontextmanager
-async def _lifespan(app: FastAPI):
-    # Use getattr to safely access __aenter__ if conversation_manager exists
-    cm = getattr(shared, 'conversation_manager', None)
-    if cm and hasattr(cm, '__aenter__'):
-         async with cm: # Use async with if available
-             yield
-    else:
-        yield # Proceed without manager context if not applicable
-
-# Create FastAPI app instance
-app = FastAPI(
-    title='OpenHands',
-    description='OpenHands: Code Less, Make More',
-    version=__version__,
-    lifespan=_lifespan,
-)
-
-# Health check endpoint
-@app.get('/health')
-async def health():
-    return {'status': 'OK'} # Return JSON for health checks usually
-
-# Include all the necessary routers
-app.include_router(public_api_router)
-app.include_router(files_api_router)
-app.include_router(security_api_router)
-app.include_router(feedback_api_router)
-app.include_router(conversation_api_router)
-app.include_router(manage_conversation_api_router)
-app.include_router(settings_router)
-app.include_router(github_api_router)
-app.include_router(trajectory_router)
-app.include_router(billing_api_router)
+I think the problem happened when I added a agent and the location file adjusted to serve many agents. For this reason you must look at stream.py and location.py and file_conversation_store.py and standalone_conversation.py origainl and adjusted to detect the source of the problem
 '''
 
-# openhands\server\routes\conversation.py:-
-'''
-from fastapi import APIRouter, Request, status
-from fastapi.responses import JSONResponse
+Instructions:-
+1. If anyfile is missing or reqired ask me the file before you start to adjust the files to see the big picture.
+2. I gave you the current file and if you need any files before adjustments to see it give me its name.
 
+Logs:-
+'''
+05:06:16 - openhands:INFO: server_config.py:76 - No specific config class specified. Using default ServerConfig.
+05:06:16 - openhands:INFO: server_config.py:89 - Running in mode: AppMode.SAAS
+05:06:16 - openhands:INFO: server_config.py:90 - Loaded server config: ServerConfig
+05:06:16 - openhands:INFO: shared.py:79 - Using Redis client manager: master.kr-redis.05uotg.use1.cache.amazonaws.com:6379
+05:06:16 - openhands:INFO: shared.py:87 - Successfully created Redis client manager
+Server initialized for asgi.
+INFO:engineio.server:Server initialized for asgi.
+05:06:16 - openhands:INFO: server_config.py:76 - No specific config class specified. Using default ServerConfig.
+05:06:16 - openhands:INFO: server_config.py:89 - Running in mode: AppMode.SAAS
+05:06:16 - openhands:INFO: server_config.py:90 - Loaded server config: ServerConfig
+05:06:16 - openhands:INFO: shared.py:79 - Using Redis client manager: master.kr-redis.05uotg.use1.cache.amazonaws.com:6379
+05:06:16 - openhands:INFO: shared.py:87 - Successfully created Redis client manager
+Server initialized for asgi.
+INFO:engineio.server:Server initialized for asgi.
+05:06:17 - openhands:INFO: server_config.py:76 - No specific config class specified. Using default ServerConfig.
+05:06:17 - openhands:INFO: server_config.py:89 - Running in mode: AppMode.SAAS
+05:06:17 - openhands:INFO: server_config.py:90 - Loaded server config: ServerConfig
+05:06:17 - openhands:INFO: server_config.py:76 - No specific config class specified. Using default ServerConfig.
+05:06:17 - openhands:INFO: server_config.py:89 - Running in mode: AppMode.SAAS
+05:06:17 - openhands:INFO: server_config.py:90 - Loaded server config: ServerConfig
+05:06:17 - openhands:INFO: shared.py:79 - Using Redis client manager: master.kr-redis.05uotg.use1.cache.amazonaws.com:6379
+05:06:17 - openhands:INFO: shared.py:87 - Successfully created Redis client manager
+Server initialized for asgi.
+INFO:engineio.server:Server initialized for asgi.
+05:06:17 - openhands:INFO: shared.py:79 - Using Redis client manager: master.kr-redis.05uotg.use1.cache.amazonaws.com:6379
+05:06:17 - openhands:INFO: shared.py:87 - Successfully created Redis client manager
+05:06:25 - openhands:INFO: manage_conversations.py:450 - Initializing new conversation
+05:06:25 - openhands:INFO: manage_conversations.py:144 - Creating conversation
+05:06:26 - openhands:INFO: manage_conversations.py:268 - CREATE | sid=7c8527f77630465eb4b0b02656c824a4 user_id=aa756de0-2da6-410c-88bb-b8df870b26c5
+05:06:26 - openhands:INFO: manage_conversations.py:284 - New conversation ID: 7c8527f77630465eb4b0b02656c824a4
+05:06:26 - openhands:INFO: manage_conversations.py:312 - Saving metadata for conversation 7c8527f77630465eb4b0b02656c824a4
+05:06:26 - openhands:INFO: manage_conversations.py:343 - Starting agent loop for conversation 7c8527f77630465eb4b0b02656c824a4
+05:06:27 - openhands:INFO: stream.py:394 - Subscribed server/server-KooderAgent to event stream for sid=7c8527f77630465eb4b0b02656c824a4, agent=KooderAgent
+05:06:27 - openhands:INFO: stream.py:394 - Subscribed server/server-ExecutorAgent to event stream for sid=7c8527f77630465eb4b0b02656c824a4, agent=ExecutorAgent
+05:06:27 - openhands:INFO: stream.py:394 - Subscribed server/updated_at_callback_id to event stream for sid=7c8527f77630465eb4b0b02656c824a4, agent=KooderAgent
+05:06:27 - openhands:INFO: manage_conversations.py:395 - Finished initializing conversation 7c8527f77630465eb4b0b02656c824a4
+05:06:27 - openhands:INFO: session.py:155 - Using LLM gemini/gemini-2.5-pro-preview-06-05 for KooderAgent and ExecutorAgent
+05:06:27 - openhands:INFO: executor_agent.py:56 - TOOLS loaded for ExecutorAgent: execute_bash, finish, edit_file
+05:06:27 - openhands:INFO: executor_agent.py:59 - Rollllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllle of the agent is FullStack_Executor.
+05:06:27 - openhands:INFO: agent_session.py:122 - 🔍kooder_debugging: AgentSession.start() initiated for sid=7c8527f77630465eb4b0b02656c824a4
+05:06:27 - openhands:INFO: agent_session.py:130 - 🔍kooder_debugging: Created 2 event streams
+05:06:27 - openhands:INFO: agent_session.py:139 - 🔍kooder_debugging: Starting runtime creation...
+05:06:27 - openhands:INFO: action_execution_client.py:123 - 🔍 RUNTIME_DEBUG: ActionExecutionClient.__init__ called for sid=7c8527f77630465eb4b0b02656c824a4
+05:06:27 - openhands:INFO: stream.py:394 - Subscribed runtime/runtime-KooderAgent to event stream for sid=7c8527f77630465eb4b0b02656c824a4, agent=KooderAgent
+05:06:27 - openhands:INFO: base.py:127 - Runtime subscribed to event stream for agent: KooderAgent with callback_id: runtime-KooderAgent
+05:06:27 - openhands:INFO: stream.py:394 - Subscribed runtime/runtime-ExecutorAgent to event stream for sid=7c8527f77630465eb4b0b02656c824a4, agent=ExecutorAgent
+05:06:27 - openhands:INFO: base.py:127 - Runtime subscribed to event stream for agent: ExecutorAgent with callback_id: runtime-ExecutorAgent
+05:06:27 - openhands:INFO: action_execution_client.py:141 - 🔍 RUNTIME_DEBUG: ActionExecutionClient.__init__ completed
+05:06:29 - openhands:INFO: action_execution_client.py:123 - 🔍 RUNTIME_DEBUG: ActionExecutionClient.__init__ called for sid=7c8527f77630465eb4b0b02656c824a4
+05:06:29 - openhands:INFO: stream.py:394 - Subscribed runtime/runtime-KooderAgent to event stream for sid=7c8527f77630465eb4b0b02656c824a4, agent=KooderAgent
+05:06:29 - openhands:INFO: base.py:127 - Runtime subscribed to event stream for agent: KooderAgent with callback_id: runtime-KooderAgent
+05:06:29 - openhands:INFO: stream.py:394 - Subscribed runtime/runtime-ExecutorAgent to event stream for sid=7c8527f77630465eb4b0b02656c824a4, agent=ExecutorAgent
+05:06:29 - openhands:INFO: base.py:127 - Runtime subscribed to event stream for agent: ExecutorAgent with callback_id: runtime-ExecutorAgent
+05:06:29 - openhands:INFO: action_execution_client.py:141 - 🔍 RUNTIME_DEBUG: ActionExecutionClient.__init__ completed
+q900FtZqTFJMUBp6AAAB is entering room room:7c8527f77630465eb4b0b02656c824a4 [/]
+INFO:socketio.server:q900FtZqTFJMUBp6AAAB is entering room room:7c8527f77630465eb4b0b02656c824a4 [/]
+05:06:29 - openhands:INFO: stream.py:394 - Subscribed server/server-KooderAgent to event stream for sid=7c8527f77630465eb4b0b02656c824a4, agent=KooderAgent
+05:06:29 - openhands:INFO: stream.py:394 - Subscribed server/server-ExecutorAgent to event stream for sid=7c8527f77630465eb4b0b02656c824a4, agent=ExecutorAgent
+05:06:29 - openhands:INFO: stream.py:394 - Subscribed server/updated_at_callback_id to event stream for sid=7c8527f77630465eb4b0b02656c824a4, agent=KooderAgent
+05:06:29 - openhands:INFO: action_execution_client.py:181 - 🔍 RUNTIME_DEBUG: check_if_alive called
+05:06:29 - openhands:INFO: action_execution_client.py:166 - 🔍 RUNTIME_DEBUG: _send_action_server_request GET http://host.docker.internal:37049/alive
+05:06:29 - openhands:INFO: action_execution_client.py:172 - 🔍 RUNTIME_DEBUG: _send_action_server_request failed: ConnectError: [Errno 111] Connection refused
+05:06:30 - openhands:INFO: session.py:155 - Using LLM gemini/gemini-2.5-pro-preview-06-05 for KooderAgent and ExecutorAgent
+05:06:30 - openhands:INFO: executor_agent.py:56 - TOOLS loaded for ExecutorAgent: execute_bash, finish, edit_file
+05:06:30 - openhands:INFO: executor_agent.py:59 - Rollllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllle of the agent is FullStack_Executor.
+05:06:30 - openhands:INFO: agent_session.py:122 - 🔍kooder_debugging: AgentSession.start() initiated for sid=7c8527f77630465eb4b0b02656c824a4
+05:06:30 - openhands:INFO: agent_session.py:130 - 🔍kooder_debugging: Created 2 event streams
+05:06:30 - openhands:INFO: agent_session.py:139 - 🔍kooder_debugging: Starting runtime creation...
+05:06:30 - openhands:INFO: action_execution_client.py:123 - 🔍 RUNTIME_DEBUG: ActionExecutionClient.__init__ called for sid=7c8527f77630465eb4b0b02656c824a4
+05:06:30 - openhands:INFO: stream.py:394 - Subscribed runtime/runtime-KooderAgent to event stream for sid=7c8527f77630465eb4b0b02656c824a4, agent=KooderAgent
+05:06:30 - openhands:INFO: base.py:127 - Runtime subscribed to event stream for agent: KooderAgent with callback_id: runtime-KooderAgent
+05:06:30 - openhands:INFO: stream.py:394 - Subscribed runtime/runtime-ExecutorAgent to event stream for sid=7c8527f77630465eb4b0b02656c824a4, agent=ExecutorAgent
+05:06:30 - openhands:INFO: base.py:127 - Runtime subscribed to event stream for agent: ExecutorAgent with callback_id: runtime-ExecutorAgent
+05:06:30 - openhands:INFO: action_execution_client.py:141 - 🔍 RUNTIME_DEBUG: ActionExecutionClient.__init__ completed
+emitting event "oh_event" to room:7c8527f77630465eb4b0b02656c824a4 [/]
+INFO:socketio.server:emitting event "oh_event" to room:7c8527f77630465eb4b0b02656c824a4 [/]
+05:06:30 - openhands:INFO: action_execution_client.py:181 - 🔍 RUNTIME_DEBUG: check_if_alive called
+05:06:30 - openhands:INFO: action_execution_client.py:166 - 🔍 RUNTIME_DEBUG: _send_action_server_request GET http://host.docker.internal:37049/alive
+05:06:30 - openhands:INFO: action_execution_client.py:172 - 🔍 RUNTIME_DEBUG: _send_action_server_request failed: ConnectError: [Errno 111] Connection refused
+0Xu6DP0Tw
+05:06:42 - openhands:INFO: agent_session.py:153 - 🔍kooder_debugging: Runtime creation finished in 12.205s, connected=True
+05:06:42 - openhands:INFO: agent_session.py:154 - [Performance] Runtime initialization finished in 12.205 seconds
+05:06:42 - openhands:INFO: agent_session.py:162 - 🔍kooder_debugging: Starting memory creation...
+05:06:42 - openhands:INFO: agent_session.py:173 - 🔍kooder_debugging: Starting controller creation...
+05:06:42 - openhands:INFO: state.py:146 - No state file found for session 7c8527f77630465eb4b0b02656c824a4. A new state will be created.
+05:06:42 - openhands:INFO: agent_session.py:482 - No global state file found for session 7c8527f77630465eb4b0b02656c824a4. KooderAgent will start with a fresh state.
+05:06:42 - openhands:INFO: agent_session.py:217 - 🔍kooder_debugging: Planner controller task created in 0.000s
+05:06:42 - openhands:INFO: agent_session.py:218 - 🔍kooder_debugging: Executor controller task created in 0.000s
+05:06:42 - openhands:INFO: agent_session.py:222 - 🔍kooder_debugging: Waiting for memory and controllers to complete...
+05:06:42 - openhands:INFO: stream.py:394 - Subscribed memory/memory-KooderAgent to event stream for sid=7c8527f77630465eb4b0b02656c824a4, agent=KooderAgent
+05:06:42 - openhands:INFO: memory.py:67 - Memory subscribed to event stream for agent: KooderAgent with callback_id: memory-KooderAgent
+05:06:42 - openhands:INFO: stream.py:394 - Subscribed memory/memory-ExecutorAgent to event stream for sid=7c8527f77630465eb4b0b02656c824a4, agent=ExecutorAgent
+05:06:42 - openhands:INFO: memory.py:67 - Memory subscribed to event stream for agent: ExecutorAgent with callback_id: memory-ExecutorAgent
+05:06:42 - openhands:INFO: base.py:499 - [runtime 7c8527f77630465eb4b0b02656c824a4] Selected repo: None, loading microagents from /workspace/.openhands/microagents (inside runtime)
+05:06:42 - openhands:INFO: stream.py:394 - Subscribed agent_controller/7c8527f77630465eb4b0b02656c824a4-KooderAgent to event stream for sid=7c8527f77630465eb4b0b02656c824a4, agent=KooderAgent
+emitting event "oh_event" to room:7c8527f77630465eb4b0b02656c824a4 [/]
+INFO:socketio.server:emitting event "oh_event" to room:7c8527f77630465eb4b0b02656c824a4 [/]
+05:06:42 - openhands:INFO: action_execution_client.py:412 - 🔍 RUNTIME_DEBUG: read called
+0Xu6DP0TwxIptfFZAAAA: Sending packet MESSAGE data 2["oh_event",{"status_update":true,"type":"info","id":" ","message":""}]
+INFO:engineio.server:0Xu6DP0TwxIptfFZAAAA: Sending packet MESSAGE data 2["oh_event",{"status_update":true,"type":"info","id":" ","message":""}]
+05:06:42 - openhands:INFO: stream.py:394 - Subscribed agent_controller/7c8527f77630465eb4b0b02656c824a4-ExecutorAgent to event stream for sid=7c8527f77630465eb4b0b02656c824a4, agent=ExecutorAgent
+05:06:42 - openhands:INFO: agent_controller.py:161 - AgentController 7c8527f77630465eb4b0b02656c824a4-KooderAgent for agent KooderAgent subscribed to its event stream KooderAgent
+05:06:42 - openhands:INFO: action_execution_client.py:326 - 🔍 RUNTIME_DEBUG: send_action_for_execution called for ActionType.READ
+05:06:42 - openhands:INFO: agent_controller.py:161 - AgentController 7c8527f77630465eb4b0b02656c824a4-ExecutorAgent for agent ExecutorAgent subscribed to its event stream ExecutorAgent
+05:06:42 - openhands:INFO: action_execution_client.py:379 - 🔍 RUNTIME_DEBUG: Sending HTTP request to action execution server
+05:06:42 - openhands:INFO: agent_session.py:442 - Created controller (7c8527f77630465eb4b0b02656c824a4-ExecutorAgent) for agent: ExecutorAgent using its event stream (agent: ExecutorAgent)
+05:06:42 - openhands:INFO: action_execution_client.py:166 - 🔍 RUNTIME_DEBUG: _send_action_server_request POST http://host.docker.internal:37049/execute_action
+05:06:42 - openhands:INFO: agent_session.py:442 - Created controller (7c8527f77630465eb4b0b02656c824a4-KooderAgent) for agent: KooderAgent using its event stream (agent: KooderAgent)
+05:06:42 - openhands:INFO: action_execution_client.py:169 - 🔍 RUNTIME_DEBUG: _send_action_server_request completed successfully, status: 200
+05:06:42 - openhands:INFO: memory.py:240 - Loading user workspace microagents: []
+05:06:42 - openhands:INFO: agent_session.py:468 - Created memory instance listening to event streams for agents: ['KooderAgent', 'ExecutorAgent']
+05:06:42 - openhands:INFO: agent_session.py:235 - 🔍kooder_debugging: Memory creation completed in 0.626s
+05:06:42 - openhands:INFO: agent_session.py:236 - 🔍kooder_debugging: Controllers creation completed in 0.624s
+05:06:42 - openhands:INFO: agent_session.py:237 - 🔍kooder_debugging: Async gather completed in 0.308s
+05:06:42 - openhands:INFO: agent_session.py:239 - [Performance] Controllers & Memory ready in 0.624 seconds
+05:06:42 - openhands:INFO: agent_session.py:252 - 🔍kooder_debugging: All components initialized successfully
+05:06:43 - openhands:INFO: agent_session.py:279 - 🔍kooder_debugging: Set planner to awaiting user input
+05:06:43 - openhands:INFO: agent_session.py:282 - 🔍kooder_debugging: Initial message handling completed in 0.201s
+05:06:43 - openhands:INFO: agent_session.py:292 - 🔍kooder_debugging: AgentSession.start() COMPLETE | success=True | total=13.043s
+05:06:43 - openhands:INFO: agent_session.py:293 - [Performance] AgentSession start complete | success=True | total=13.043 seconds
+emitting event "oh_event" to room:7c8527f77630465eb4b0b02656c824a4 [/]
+INFO:socketio.server:emitting event "oh_event" to room:7c8527f77630465eb4b0b02656c824a4 [/]
+05:06:43 - openhands:INFO: manage_conversations.py:663 - Auto-generating title for conversation 7c8527f77630465eb4b0b02656c824a4
+05:06:43 - openhands:INFO: agent_controller.py:871 - [Agent Controller 7c8527f77630465eb4b0b02656c824a4-KooderAgent (KooderAgent)] Setting agent(KooderAgent) state from AgentState.LOADING to AgentState.AWAITING_USER_INPUT
+05:06:43 - openhands:INFO: agent_session.py:153 - 🔍kooder_debugging: Runtime creation finished in 16.082s, connected=True
+05:06:43 - openhands:INFO: agent_session.py:154 - [Performance] Runtime initialization finished in 16.082 seconds
+05:06:43 - openhands:INFO: agent_session.py:162 - 🔍kooder_debugging: Starting memory creation...
+05:06:43 - openhands:INFO: agent_session.py:173 - 🔍kooder_debugging: Starting controller creation...
+05:06:43 - openhands:INFO: state.py:146 - No state file found for session 7c8527f77630465eb4b0b02656c824a4. A new state will be created.
+05:06:43 - openhands:INFO: agent_session.py:482 - No global state file found for session 7c8527f77630465eb4b0b02656c824a4. KooderAgent will start with a fresh state.
+05:06:43 - openhands:INFO: agent_session.py:217 - 🔍kooder_debugging: Planner controller task created in 0.000s
+05:06:43 - openhands:INFO: agent_session.py:218 - 🔍kooder_debugging: Executor controller task created in 0.000s
+05:06:43 - openhands:INFO: agent_session.py:222 - 🔍kooder_debugging: Waiting for memory and controllers to complete...
+05:06:43 - openhands:INFO: stream.py:394 - Subscribed memory/memory-KooderAgent to event stream for sid=7c8527f77630465eb4b0b02656c824a4, agent=KooderAgent
+05:06:43 - openhands:INFO: memory.py:67 - Memory subscribed to event stream for agent: KooderAgent with callback_id: memory-KooderAgent
+05:06:43 - openhands:INFO: stream.py:394 - Subscribed memory/memory-ExecutorAgent to event stream for sid=7c8527f77630465eb4b0b02656c824a4, agent=ExecutorAgent
+05:06:43 - openhands:INFO: memory.py:67 - Memory subscribed to event stream for agent: ExecutorAgent with callback_id: memory-ExecutorAgent
+05:06:43 - openhands:INFO: base.py:499 - [runtime 7c8527f77630465eb4b0b02656c824a4] Selected repo: None, loading microagents from /workspace/.openhands/microagents (inside runtime)
+emitting event "oh_event" to room:7c8527f77630465eb4b0b02656c824a4 [/]
+05:06:43 - openhands:INFO: stream.py:394 - Subscribed agent_controller/7c8527f77630465eb4b0b02656c824a4-KooderAgent to event stream for sid=7c8527f77630465eb4b0b02656c824a4, agent=KooderAgent
+INFO:socketio.server:emitting event "oh_event" to room:7c8527f77630465eb4b0b02656c824a4 [/]
+05:06:43 - openhands:INFO: stream.py:394 - Subscribed agent_controller/7c8527f77630465eb4b0b02656c824a4-ExecutorAgent to event stream for sid=7c8527f77630465eb4b0b02656c824a4, agent=ExecutorAgent
+05:06:48 - openhands:INFO: function_calling.py:263 - 🔍plan_debugging: response_to_actions created 1 actions total: ['MessageAction']
+05:06:48 - openhands:INFO: kooder_agent.py:129 - 🔍plan_debugging: LLM response parsed into 1 actions: ['MessageAction']
+05:06:48 - openhands:INFO: kooder_agent.py:154 - 🔍plan_debugging: Appending to pending_actions: MessageAction
+05:06:50 - openhands:INFO: action_execution_client.py:123 - 🔍 RUNTIME_DEBUG: ActionExecutionClient.__init__ called for sid=7c8527f77630465eb4b0b02656c824a4
+05:06:50 - openhands:INFO: stream.py:394 - Subscribed runtime/runtime-KooderAgent to event stream for sid=7c8527f77630465eb4b0b02656c824a4, agent=KooderAgent
+05:06:50 - openhands:INFO: base.py:127 - Runtime subscribed to event stream for agent: KooderAgent with callback_id: runtime-KooderAgent
+05:06:50 - openhands:INFO: stream.py:394 - Subscribed runtime/runtime-ExecutorAgent to event stream for sid=7c8527f77630465eb4b0b02656c824a4, agent=ExecutorAgent
+INFO:     172.18.0.1:36156 - "GET /api/conversations/7c8527f77630465eb4b0b02656c824a4/list-files HTTP/1.1" 200 OK
+INFO:     172.18.0.1:36144 - "GET /api/conversations?limit=9 HTTP/1.1" 200 OK
+'''
+
+<files>
+### openhands\controller\state\state.py:-
+'''
+import base64
+import os
+import pickle
+from dataclasses import dataclass, field
+from enum import Enum
+from typing import Any
+
+import openhands
+from openhands.controller.state.task import RootTask
 from openhands.core.logger import openhands_logger as logger
-from openhands.runtime.base import Runtime
+from openhands.core.schema import AgentState
+from openhands.events.action import (
+    MessageAction,
+)
+from openhands.events.action.agent import AgentFinishAction
+from openhands.events.event import Event, EventSource
+from openhands.llm.metrics import Metrics
+from openhands.storage.files import FileStore
+from openhands.storage.locations import get_conversation_agent_state_filename
 
-app = APIRouter(prefix='/api/conversations/{conversation_id}')
+
+class TrafficControlState(str, Enum):
+    # default state, no rate limiting
+    NORMAL = 'normal'
+
+    # task paused due to traffic control
+    THROTTLING = 'throttling'
+
+    # traffic control is temporarily paused
+    PAUSED = 'paused'
 
 
-@app.get('/config')
-async def get_remote_runtime_config(request: Request):
-    """Retrieve the runtime configuration.
+RESUMABLE_STATES = [
+    AgentState.RUNNING,
+    AgentState.PAUSED,
+    AgentState.AWAITING_USER_INPUT,
+    AgentState.FINISHED,
+]
 
-    Currently, this is the session ID and runtime ID (if available).
+
+@dataclass
+class State:
     """
-    runtime = request.state.conversation.runtime
-    runtime_id = runtime.runtime_id if hasattr(runtime, 'runtime_id') else None
-    session_id = runtime.sid if hasattr(runtime, 'sid') else None
-    return JSONResponse(
-        content={
-            'runtime_id': runtime_id,
-            'session_id': session_id,
+    Represents the running state of an agent in the OpenHands system, saving data of its operation and memory.
+
+    - Multi-agent/delegate state:
+      - store the task (conversation between the agent and the user)
+      - the subtask (conversation between an agent and the user or another agent)
+      - global and local iterations
+      - delegate levels for multi-agent interactions
+      - almost stuck state
+
+    - Running state of an agent:
+      - current agent state (e.g., LOADING, RUNNING, PAUSED)
+      - traffic control state for rate limiting
+      - confirmation mode
+      - the last error encountered
+
+    - Data for saving and restoring the agent:
+      - save to and restore from a session
+      - serialize with pickle and base64
+
+    - Save / restore data about message history
+      - start and end IDs for events in agent's history
+      - summaries and delegate summaries
+
+    - Metrics:
+      - global metrics for the current task
+      - local metrics for the current subtask
+
+    - Extra data:
+      - additional task-specific data
+    """
+
+    root_task: RootTask = field(default_factory=RootTask)
+    session_id: str = '' # This will be the unique controller_id (e.g. session_id-AgentName)
+    agent_name: str = "" # Name of the agent this state belongs to
+    # global iteration for the current task
+    iteration: int = 0
+    # local iteration for the current subtask
+    local_iteration: int = 0
+    # max number of iterations for the current task
+    max_iterations: int = 100
+    confirmation_mode: bool = False
+    history: list[Event] = field(default_factory=list)
+    inputs: dict = field(default_factory=dict)
+    outputs: dict = field(default_factory=dict)
+    agent_state: AgentState = AgentState.LOADING
+    resume_state: AgentState | None = None
+    traffic_control_state: TrafficControlState = TrafficControlState.NORMAL
+    # global metrics for the current task
+    metrics: Metrics = field(default_factory=Metrics)
+    # local metrics for the current subtask
+    local_metrics: Metrics = field(default_factory=Metrics)
+    # root agent has level 0, and every delegate increases the level by one
+    delegate_level: int = 0
+    # start_id and end_id track the range of events in history
+    start_id: int = -1
+    end_id: int = -1
+    # truncation_id tracks where to load history after context window truncation
+    truncation_id: int = -1
+
+    delegates: dict[tuple[int, int], tuple[str, str]] = field(default_factory=dict) # For original sub-delegation
+    delegated_by_agent_name: str | None = None # For new inter-agent delegation: stores name of agent who delegated TO this agent
+    # NOTE: This will never be used by the controller, but it can be used by different
+    # evaluation tasks to store extra data needed to track the progress/state of the task.
+    extra_data: dict[str, Any] = field(default_factory=dict)
+    last_error: str = ''
+
+    def save_to_session(self, sid: str, file_store: FileStore, user_id: str | None):
+        # For Phase 2, state is still saved per-session (sid), not per-agent-controller yet.
+        # If agent-specific state files are needed, sid here would need to be the unique controller_id
+        # or a new function like get_controller_specific_state_filename(controller_id, user_id)
+        pickled = pickle.dumps(self)
+        logger.debug(f'Saving state for agent {self.agent_name} in session {sid}, state: {self.agent_state}')
+        encoded = base64.b64encode(pickled).decode('utf-8')
+        try:
+            # Currently uses session_id (original sid) for path. If state becomes controller-specific,
+            # this pathing (and restore) needs to use the controller's unique ID.
+            # For now, assumes one state file per session, primarily for the Planner.
+            file_store.write(
+                get_conversation_agent_state_filename(sid, user_id), encoded
+            )
+        except Exception as e:
+            logger.error(f'Failed to save state for agent {self.agent_name} in session {sid}: {e}')
+            raise e
+
+    @staticmethod
+    def restore_from_session(
+        sid: str, file_store: FileStore, user_id: str | None
+    ) -> 'State':
+        """
+        Restores the state from the previously saved session.
+        """
+
+        state: State
+        try:
+            # Pathing currently uses session_id. See note in save_to_session.
+            encoded = file_store.read(
+                get_conversation_agent_state_filename(sid, user_id)
+            )
+            pickled = base64.b64decode(encoded)
+            state = pickle.loads(pickled)
+            logger.info(f"State restored for session {sid}. Agent name in state: {state.agent_name if hasattr(state, 'agent_name') else 'N/A'}")
+        except FileNotFoundError:
+            logger.info(f'No state file found for session {sid}. A new state will be created.')
+            # This should not re-raise FileNotFoundError if it's okay for state to be missing.
+            # The caller (AgentSession._maybe_restore_state) handles this gracefully.
+            raise # Re-raise so caller knows it wasn't found
+        except Exception as e:
+            logger.error(f'Could not restore state from session {sid}: {e}', exc_info=True)
+            raise e
+
+        # update state
+        if state.agent_state in RESUMABLE_STATES:
+            state.resume_state = state.agent_state
+        else:
+            state.resume_state = None
+
+        # first state after restore
+        state.agent_state = AgentState.LOADING
+        return state
+
+    def __getstate__(self):
+        # don't pickle history, it will be restored from the event stream
+        state = self.__dict__.copy()
+        state['history'] = []
+        return state
+
+    def __setstate__(self, state):
+        self.__dict__.update(state)
+
+        # make sure we always have the attribute history
+        if not hasattr(self, 'history'):
+            self.history = []
+        if not hasattr(self, 'agent_name'): self.agent_name = "" # ensure new field exists
+        if not hasattr(self, 'delegated_by_agent_name'): self.delegated_by_agent_name = None # ensure new field exists
+
+
+    def get_current_user_intent(self) -> tuple[str | None, list[str] | None]:
+        """Returns the latest user message and image(if provided) that appears after a FinishAction, or the first (the task) if nothing was finished yet."""
+        last_user_message = None
+        last_user_message_image_urls: list[str] | None = []
+        for event in reversed(self.history):
+            if isinstance(event, MessageAction) and event.source == 'user':
+                last_user_message = event.content
+                last_user_message_image_urls = event.image_urls # May be None
+            elif isinstance(event, AgentFinishAction):
+                if last_user_message is not None:
+                    return last_user_message, last_user_message_image_urls
+
+        return last_user_message, last_user_message_image_urls
+
+    def get_last_agent_message(self) -> MessageAction | None:
+        for event in reversed(self.history):
+            if isinstance(event, MessageAction) and event.source == EventSource.AGENT:
+                return event
+        return None
+
+    def get_last_user_message(self) -> MessageAction | None:
+        for event in reversed(self.history):
+            if isinstance(event, MessageAction) and event.source == EventSource.USER:
+                return event
+        return None
+    
+    def to_llm_metadata(self, agent_name: str | None = None) -> dict[str, Any]:
+        """Returns the LLM metadata for the current state."""
+        return {
+            'session_id': self.session_id,
+            'agent_name': agent_name,
         }
-    )
-
-
-@app.get('/vscode-url')
-async def get_vscode_url(request: Request):
-    """Get the VSCode URL.
-
-    This endpoint allows getting the VSCode URL.
-
-    Args:
-        request (Request): The incoming FastAPI request object.
-
-    Returns:
-        JSONResponse: A JSON response indicating the success of the operation.
-    """
-    try:
-        runtime: Runtime = request.state.conversation.runtime
-        # logger.info(f'Runtime type: {type(runtime)}')
-        # logger.info(f'Runtime VSCode URL: {runtime.vscode_url}')
-        return JSONResponse(
-            status_code=status.HTTP_200_OK, content={'vscode_url': runtime.vscode_url}
-        )
-    except Exception as e:
-        logger.error(f'Error getting VSCode URL: {e}')
-        return JSONResponse(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            content={
-                'vscode_url': None,
-                'error': f'Error getting VSCode URL: {e}',
-            },
-        )
-
-
-@app.get('/web-hosts')
-async def get_hosts(request: Request):
-    """Get the hosts used by the runtime.
-
-    This endpoint allows getting the hosts used by the runtime.
-
-    Args:
-        request (Request): The incoming FastAPI request object.
-
-    Returns:
-        JSONResponse: A JSON response indicating the success of the operation.
-    """
-    try:
-        if not hasattr(request.state, 'conversation'):
-            return JSONResponse(
-                status_code=500,
-                content={'error': 'No conversation found in request state'},
-            )
-
-        if not hasattr(request.state.conversation, 'runtime'):
-            return JSONResponse(
-                status_code=500, content={'error': 'No runtime found in conversation'}
-            )
-
-        runtime: Runtime = request.state.conversation.runtime
-        # logger.info(f'Runtime type: {type(runtime)}')
-        # logger.info(f'Runtime hosts: {runtime.web_hosts}')
-        return JSONResponse(status_code=200, content={'hosts': runtime.web_hosts})
-    except Exception as e:
-        logger.error(f'Error getting runtime hosts: {e}')
-        return JSONResponse(
-            status_code=500,
-            content={
-                'hosts': None,
-                'error': f'Error getting runtime hosts: {e}',
-            },
-        )
 '''
-# openhands\server\session\agent_session.py:-
+### openhands/server/session/session.py:-
+'''
+
+import asyncio
+import time
+from copy import deepcopy
+from logging import LoggerAdapter
+
+from openhands.events.action.plan import PlanResponseAction
+import socketio
+
+from openhands.controller.agent import Agent
+from openhands.core.config import AppConfig, LLMConfig
+from openhands.core.config.condenser_config import (
+    LLMSummarizingCondenserConfig,
+)
+from openhands.core.logger import OpenHandsLoggerAdapter
+from openhands.core.schema import AgentState
+from openhands.events.action import MessageAction, NullAction
+from openhands.events.event import Event, EventSource
+from openhands.events.observation import (
+    AgentStateChangedObservation,
+    CmdOutputObservation,
+    NullObservation,
+)
+from openhands.events.observation.error import ErrorObservation
+from openhands.events.serialization import event_from_dict, event_to_dict
+from openhands.events.stream import EventStreamSubscriber, EventStream
+from openhands.llm.llm import LLM
+from openhands.server.session.agent_session import AgentSession
+from openhands.server.session.conversation_init_data import ConversationInitData
+from openhands.server.settings import Settings
+from openhands.storage.files import FileStore
+from openhands.core.logger import openhands_logger as logger
+
+ROOM_KEY = 'room:{sid}'
+
+
+class Session:
+    sid: str
+    sio: socketio.AsyncServer | None
+    last_active_ts: int = 0
+    is_alive: bool = True
+    agent_session: AgentSession
+    loop: asyncio.AbstractEventLoop
+    config: AppConfig
+    file_store: FileStore
+    user_id: str | None
+    logger: LoggerAdapter
+
+    def __init__(
+        self,
+        sid: str,
+        config: AppConfig,
+        file_store: FileStore,
+        sio: socketio.AsyncServer | None,
+        user_id: str | None,
+    ):
+        self.sid = sid
+        self.sio = sio
+        self.last_active_ts = int(time.time())
+        self.file_store = file_store
+        self.logger = OpenHandsLoggerAdapter(extra={'session_id': sid, 'user_id': user_id or 'global'})
+        self.agent_session = AgentSession(
+            sid,
+            user_id,
+            file_store,
+            status_callback=self.queue_status_message,
+        )
+        # Session subscribes to the primary agent's (Planner) event stream for UI updates
+        # agent_session.event_stream is an alias for agent_session.planner_event_stream
+        self.agent_session.event_stream.subscribe(
+            EventStreamSubscriber.SERVER, self.on_event, f"{EventStreamSubscriber.SERVER.value}-KooderAgent"
+        )
+        # If server needs to react to Executor events for UI, subscribe here too:
+        self.agent_session.executor_event_stream.subscribe(
+            EventStreamSubscriber.SERVER, self.on_event, f"{EventStreamSubscriber.SERVER.value}-ExecutorAgent"
+        )
+
+        # Copying this means that when we update variables they are not applied to the shared global configuration!
+        self.config = deepcopy(config)
+        self.loop = asyncio.get_event_loop()
+        self.user_id = user_id
+
+    async def close(self):
+        self.logger.warning(f"==> Session.close() called for sid={self.sid}")
+        self.logger.info(f"Closing server session {self.sid}")
+        if self.sio:
+            try:
+                await self.sio.emit(
+                    'oh_event',
+                    event_to_dict(
+                        AgentStateChangedObservation('', AgentState.STOPPED.value, '')
+                    ),
+                    to=ROOM_KEY.format(sid=self.sid),
+                )
+            except Exception as e:
+                self.logger.error(
+                    f"Error emitting STOPPED event during session close for {self.sid}: {e}",
+                    exc_info=True,
+                )
+
+        self.is_alive = False
+        await self.agent_session.close()
+        self.logger.info(f"Server session {self.sid} closed successfully.")
+
+    async def initialize_agent(
+        self, settings: Settings, initial_message: MessageAction | None
+    ):
+        # Add event to the primary (Planner) agent's stream
+        self.agent_session.planner_event_stream.add_event(
+            AgentStateChangedObservation('', AgentState.LOADING, ''),
+            EventSource.ENVIRONMENT,
+        )
+        self.config.security.confirmation_mode = (
+            self.config.security.confirmation_mode
+            if settings.confirmation_mode is None
+            else settings.confirmation_mode
+        )
+        self.config.security.security_analyzer = (
+            settings.security_analyzer or self.config.security.security_analyzer
+        )
+        self.config.sandbox.base_container_image = (
+            settings.sandbox_base_container_image
+            or self.config.sandbox.base_container_image
+        )
+        self.config.sandbox.runtime_container_image = (
+            settings.sandbox_runtime_container_image
+            if settings.sandbox_base_container_image
+            or settings.sandbox_runtime_container_image
+            else self.config.sandbox.runtime_container_image
+        )
+        max_iterations = settings.max_iterations or self.config.max_iterations
+
+        default_llm_config = self.config.get_llm_config() # Gets default LLM config
+        if default_llm_config:
+            default_llm_config.model = settings.llm_model or default_llm_config.model # Fallback to existing model
+            default_llm_config.api_key = settings.llm_api_key or default_llm_config.api_key
+            default_llm_config.base_url = settings.llm_base_url or default_llm_config.base_url
+        else:
+            # Create a new LLMConfig if default is not found, though get_llm_config usually provides one
+            default_llm_config = LLMConfig(
+                model=settings.llm_model or "", 
+                api_key=settings.llm_api_key, 
+                base_url=settings.llm_base_url
+            )
+            self.logger.warning("Default LLM config not found, created a new one based on settings.")
+
+
+        # Both Planner and Executor use the same LLM (llm2)
+        planner_executor_llm = LLM(
+            config=self.config.get_llm_config("llm2"),
+            retry_listener=self._notify_on_llm_retry,
+        )
+        
+        # Log the LLMs being used for transparency
+        self.logger.info(f'Using LLM {planner_executor_llm.config.model} for KooderAgent and ExecutorAgent')
+
+        # Agent configurations
+        planner_agent_config = self.config.get_agent_config("KooderAgent")
+        executor_agent_config = self.config.get_agent_config("ExecutorAgent")
+
+        # Create condensers if needed
+        if settings.enable_default_condenser:
+            # Use the kooder LLM for condenser
+            default_condenser_config = LLMSummarizingCondenserConfig(
+                llm_config=default_llm_config.config, keep_first=3, max_size=40
+            )
+            self.logger.info(f'Enabling default condenser: {default_condenser_config}')
+            planner_agent_config.condenser = default_condenser_config
+            executor_agent_config.condenser = default_condenser_config
+
+        # Instantiate Agents
+        # The original code used Agent.get_cls("KooderAgent") and Agent.get_cls("KooderAgent")
+        # We will assume "KooderAgent" is the primary planner role.
+        # And "ExecutorAgent" is the new executor role.
+        try:
+            planner_agent_instance = Agent.get_cls("KooderAgent")(planner_executor_llm, planner_agent_config)
+            executor_agent_instance = Agent.get_cls("ExecutorAgent")(planner_executor_llm, executor_agent_config)
+        except Exception as e:
+            self.logger.error(f"Failed to instantiate agents: {e}", exc_info=True)
+            await self.send_error(f"Failed to create agents: {e.__class__.__name__}")
+            return
+        
+        git_provider_tokens = None
+        selected_repository = None
+        selected_branch = None
+        if isinstance(settings, ConversationInitData):
+            git_provider_tokens = settings.git_provider_tokens
+            selected_repository = settings.selected_repository
+            selected_branch = settings.selected_branch
+
+        try:
+            await self.agent_session.start(
+                runtime_name=self.config.runtime,
+                config=self.config,
+                planner_agent=planner_agent_instance,
+                executor_agent=executor_agent_instance,
+                max_iterations=max_iterations,
+                max_budget_per_task=self.config.max_budget_per_task,
+                agent_to_llm_config=self.config.get_agent_to_llm_config_map(),
+                agent_configs=self.config.get_agent_configs(),
+                git_provider_tokens=git_provider_tokens,
+                selected_repository=selected_repository,
+                selected_branch=selected_branch,
+                initial_message=initial_message,
+            )
+        except Exception as e:
+            self.logger.exception(f'Error creating agent_session: {e}')
+            err_class = e.__class__.__name__
+            await self.send_error(f'Failed to create agent session: {err_class}')
+            return
+
+    def _notify_on_llm_retry(self, retries: int, max_retries: int) -> None:
+        msg_id = 'STATUS$LLM_RETRY'
+        self.queue_status_message(
+            'info', msg_id, f'Retrying LLM request, {retries} / {max_retries}'
+        )
+
+    # This on_event is tied to the stream it's subscribed to (Planner's by default)
+    def on_event(self, event: Event, originating_stream: EventStream):
+        # Log which stream this event came from if needed for debugging server-side logic
+        # logger.debug(f"Server received event from agent: {originating_stream.agent_name}, event_id: {event.id}, type: {type(event).__name__}")
+        
+        # Ensure _on_event is called within the correct loop if Session has its own
+        # or if the callback is from a different thread's loop.
+        # Using create_task on self.loop which should be the main asyncio loop for the Session.
+        if self.loop and not self.loop.is_closed():
+            self.loop.create_task(self._on_event(event, originating_stream))
+        else:
+            logger.error("Session event loop is not available or closed. Cannot process event.")
+
+    # Modified to accept originating_stream for context, though primarily forwards to client
+    async def _on_event(self, event: Event, originating_stream: EventStream): 
+        if isinstance(event, NullAction) or isinstance(event, NullObservation):
+            return
+
+        # Standard event forwarding to client
+        # UI might need enhancement to understand events from different agents if not already handled
+        # For now, all AGENT/USER/ENV events are generically passed.
+        event_dict_to_send = event_to_dict(event)
+
+        # If the event source is ENVIRONMENT and it's a CmdOutput or AgentStateChanged, UI expects AGENT source
+        if event.source == EventSource.ENVIRONMENT and isinstance(event, (CmdOutputObservation, AgentStateChangedObservation)):
+            event_dict_to_send['source'] = EventSource.AGENT.value # Ensure value for serialization
+        # ErrorObservations are also presented as if from AGENT to UI
+        elif isinstance(event, ErrorObservation):
+            event_dict_to_send['source'] = EventSource.AGENT.value
+        
+        # If source isn't already a string value, convert it
+        if 'source' in event_dict_to_send and isinstance(event_dict_to_send['source'], EventSource):
+             event_dict_to_send['source'] = event_dict_to_send['source'].value
+
+        await self.send(event_dict_to_send)
+
+        if (
+            isinstance(event, AgentStateChangedObservation)
+            and event.agent_state == AgentState.ERROR
+        ):
+            self.logger.info(
+                f'Agent status error on stream {originating_stream.agent_name or "unknown"}',
+                extra={'signal': 'agent_status_error'}
+            )
+
+    async def dispatch(self, data: dict):
+        
+         # ADD: Handle plan responses BEFORE trying event_from_dict
+        if data.get("type") == "plan_response":
+            plan_resp = PlanResponseAction(
+                message_id   = str(data.get("messageId")),
+                response_type= data.get("response"),   # "confirmed" or "rejected"
+                feedback     = data.get("feedback", "")
+            )
+
+            # forward to the planner stream
+            self.agent_session.planner_event_stream.add_event(
+                plan_resp, EventSource.USER
+            )
+
+            return
+        
+        event = event_from_dict(data.copy())
+        
+        
+        # User messages from dispatch go to the primary (Planner) agent's stream
+        # And primary (Planner) controller for image validation.
+        primary_controller = self.agent_session.planner_controller 
+
+        if isinstance(event, MessageAction) and event.image_urls:
+            if primary_controller:
+                if primary_controller.agent.llm.config.disable_vision:
+                    await self.send_error(
+                        'Support for images is disabled for this model, try without an image.'
+                    )
+                    return
+                if not primary_controller.agent.llm.vision_is_active():
+                    await self.send_error(
+                        'Model does not support image upload, change to a different model or try without an image.'
+                    )
+                    return
+            else:
+                 await self.send_error('Agent controller not ready for image validation.')
+                 return
+        
+        # Add user-dispatched events to the Planner's stream
+        self.agent_session.planner_event_stream.add_event(event, EventSource.USER)
+
+    async def send(self, data: dict[str, object]):
+        if asyncio.get_running_loop() != self.loop:
+            if self.loop and not self.loop.is_closed():
+                 self.loop.create_task(self._send(data))
+            return
+        await self._send(data)
+
+    async def _send(self, data: dict[str, object]) -> bool:
+        try:
+            if not self.is_alive: return False
+            if self.sio:
+                await self.sio.emit('oh_event', data, to=ROOM_KEY.format(sid=self.sid))
+            await asyncio.sleep(0.001)
+            self.last_active_ts = int(time.time())
+            return True
+        except RuntimeError as e:
+            self.logger.error(f'Error sending data to websocket for {self.sid}: {str(e)}')
+            self.is_alive = False
+            return False
+
+    async def send_error(self, message: str):
+        await self.send({'error': True, 'message': message})
+
+    async def _send_status_message(self, msg_type: str, id_str: str, message: str):
+        if msg_type == 'error':
+            # This status message might relate to a specific agent. 
+            # For now, it sets the primary (Planner) controller to ERROR state.
+            # This might need refinement if Executor errors should be handled differently at session level.
+            primary_controller = self.agent_session.planner_controller 
+            if primary_controller is not None and not self.agent_session.is_closed():
+                # Check if controller itself is closed if it has such a method, or rely on agent_session.is_closed()
+                await primary_controller.set_agent_state_to(AgentState.ERROR)
+            self.logger.info(
+                'Agent status error (primary controller)',
+                extra={'signal': 'agent_status_error'},
+            )
+        await self.send(
+            {'status_update': True, 'type': msg_type, 'id': id_str, 'message': message}
+        )
+
+    def queue_status_message(self, msg_type: str, id_str: str, message: str):
+        if self.loop and not self.loop.is_closed():
+            asyncio.run_coroutine_threadsafe(
+                self._send_status_message(msg_type, id_str, message), self.loop
+            )
+        else:
+            logger.error("Session event loop not available for queue_status_message.")
+'''
+
+### openhands/server/session/agent_session.py:-
 '''
 # /* FILE STATUS: COMPLETE
 #  * Path: openhands/server/session/agent_session.py
@@ -1953,3592 +1242,3658 @@ class AgentSession:
         return AgentState.LOADING # Default if no controller state available yet
 
     def is_closed(self) -> bool:
-        return self._closed
+        return self._closed'''
+### openhands/server/session/conversation_init_data.py:-
 '''
+from pydantic import Field
 
-# openhands\server\session\session.py:-
-'''
-
-import asyncio
-import time
-from copy import deepcopy
-from logging import LoggerAdapter
-
-from openhands.events.action.plan import PlanResponseAction
-import socketio
-
-from openhands.controller.agent import Agent
-from openhands.core.config import AppConfig, LLMConfig
-from openhands.core.config.condenser_config import (
-    LLMSummarizingCondenserConfig,
-)
-from openhands.core.logger import OpenHandsLoggerAdapter
-from openhands.core.schema import AgentState
-from openhands.events.action import MessageAction, NullAction
-from openhands.events.event import Event, EventSource
-from openhands.events.observation import (
-    AgentStateChangedObservation,
-    CmdOutputObservation,
-    NullObservation,
-)
-from openhands.events.observation.error import ErrorObservation
-from openhands.events.serialization import event_from_dict, event_to_dict
-from openhands.events.stream import EventStreamSubscriber, EventStream
-from openhands.llm.llm import LLM
-from openhands.server.session.agent_session import AgentSession
-from openhands.server.session.conversation_init_data import ConversationInitData
+from openhands.integrations.provider import PROVIDER_TOKEN_TYPE
 from openhands.server.settings import Settings
+
+
+class ConversationInitData(Settings):
+    """
+    Session initialization data for the web environment - a deep copy of the global config is made and then overridden with this data.
+    """
+
+    git_provider_tokens: PROVIDER_TOKEN_TYPE | None = Field(default=None, frozen=True)
+    selected_repository: str | None = Field(default=None)
+    selected_branch: str | None = Field(default=None)
+    
+    model_config = {
+         'arbitrary_types_allowed': True,
+     }
+'''
+### openhands/server/session/conversation.py:-
+'''
+import asyncio
+
+from openhands.core.config import AppConfig
+from openhands.events.stream import EventStream
+from openhands.runtime import get_runtime_cls
+from openhands.runtime.base import Runtime
+from openhands.security import SecurityAnalyzer, options
 from openhands.storage.files import FileStore
-from openhands.core.logger import openhands_logger as logger
-
-ROOM_KEY = 'room:{sid}'
+from openhands.utils.async_utils import call_sync_from_async
 
 
-class Session:
+class Conversation:
     sid: str
-    sio: socketio.AsyncServer | None
-    last_active_ts: int = 0
-    is_alive: bool = True
-    agent_session: AgentSession
-    loop: asyncio.AbstractEventLoop
-    config: AppConfig
     file_store: FileStore
-    user_id: str | None
-    logger: LoggerAdapter
+    planner_event_stream: EventStream
+    executor_event_stream: EventStream
+    runtime: Runtime
+    security_analyzer: SecurityAnalyzer | None = None
 
     def __init__(
-        self,
-        sid: str,
-        config: AppConfig,
-        file_store: FileStore,
-        sio: socketio.AsyncServer | None,
-        user_id: str | None,
+        self, sid: str, file_store: FileStore, config: AppConfig, user_id: str | None
     ):
         self.sid = sid
-        self.sio = sio
-        self.last_active_ts = int(time.time())
+        self.config = config
         self.file_store = file_store
-        self.logger = OpenHandsLoggerAdapter(extra={'session_id': sid, 'user_id': user_id or 'global'})
-        self.agent_session = AgentSession(
-            sid,
-            user_id,
-            file_store,
-            status_callback=self.queue_status_message,
-        )
-        # Session subscribes to the primary agent's (Planner) event stream for UI updates
-        # agent_session.event_stream is an alias for agent_session.planner_event_stream
-        self.agent_session.event_stream.subscribe(
-            EventStreamSubscriber.SERVER, self.on_event, f"{EventStreamSubscriber.SERVER.value}-KooderAgent"
-        )
-        # If server needs to react to Executor events for UI, subscribe here too:
-        self.agent_session.executor_event_stream.subscribe(
-            EventStreamSubscriber.SERVER, self.on_event, f"{EventStreamSubscriber.SERVER.value}-ExecutorAgent"
-        )
-
-        # Copying this means that when we update variables they are not applied to the shared global configuration!
-        self.config = deepcopy(config)
-        self.loop = asyncio.get_event_loop()
         self.user_id = user_id
-
-    async def close(self):
-        self.logger.warning(f"==> Session.close() called for sid={self.sid}")
-        self.logger.info(f"Closing server session {self.sid}")
-        if self.sio:
-            try:
-                await self.sio.emit(
-                    'oh_event',
-                    event_to_dict(
-                        AgentStateChangedObservation('', AgentState.STOPPED.value, '')
-                    ),
-                    to=ROOM_KEY.format(sid=self.sid),
-                )
-            except Exception as e:
-                self.logger.error(
-                    f"Error emitting STOPPED event during session close for {self.sid}: {e}",
-                    exc_info=True,
-                )
-
-        self.is_alive = False
-        await self.agent_session.close()
-        self.logger.info(f"Server session {self.sid} closed successfully.")
-
-    async def initialize_agent(
-        self, settings: Settings, initial_message: MessageAction | None
-    ):
-        # Add event to the primary (Planner) agent's stream
-        self.agent_session.planner_event_stream.add_event(
-            AgentStateChangedObservation('', AgentState.LOADING, ''),
-            EventSource.ENVIRONMENT,
-        )
-        self.config.security.confirmation_mode = (
-            self.config.security.confirmation_mode
-            if settings.confirmation_mode is None
-            else settings.confirmation_mode
-        )
-        self.config.security.security_analyzer = (
-            settings.security_analyzer or self.config.security.security_analyzer
-        )
-        self.config.sandbox.base_container_image = (
-            settings.sandbox_base_container_image
-            or self.config.sandbox.base_container_image
-        )
-        self.config.sandbox.runtime_container_image = (
-            settings.sandbox_runtime_container_image
-            if settings.sandbox_base_container_image
-            or settings.sandbox_runtime_container_image
-            else self.config.sandbox.runtime_container_image
-        )
-        max_iterations = settings.max_iterations or self.config.max_iterations
-
-        default_llm_config = self.config.get_llm_config() # Gets default LLM config
-        if default_llm_config:
-            default_llm_config.model = settings.llm_model or default_llm_config.model # Fallback to existing model
-            default_llm_config.api_key = settings.llm_api_key or default_llm_config.api_key
-            default_llm_config.base_url = settings.llm_base_url or default_llm_config.base_url
-        else:
-            # Create a new LLMConfig if default is not found, though get_llm_config usually provides one
-            default_llm_config = LLMConfig(
-                model=settings.llm_model or "", 
-                api_key=settings.llm_api_key, 
-                base_url=settings.llm_base_url
-            )
-            self.logger.warning("Default LLM config not found, created a new one based on settings.")
-
-
-        # Both Planner and Executor use the same LLM (llm2)
-        planner_executor_llm = LLM(
-            config=self.config.get_llm_config("llm2"),
-            retry_listener=self._notify_on_llm_retry,
-        )
         
-        # Log the LLMs being used for transparency
-        self.logger.info(f'Using LLM {planner_executor_llm.config.model} for KooderAgent and ExecutorAgent')
-
-        # Agent configurations
-        planner_agent_config = self.config.get_agent_config("KooderAgent")
-        executor_agent_config = self.config.get_agent_config("ExecutorAgent")
-
-        # Create condensers if needed
-        if settings.enable_default_condenser:
-            # Use the kooder LLM for condenser
-            default_condenser_config = LLMSummarizingCondenserConfig(
-                llm_config=default_llm_config.config, keep_first=3, max_size=40
-            )
-            self.logger.info(f'Enabling default condenser: {default_condenser_config}')
-            planner_agent_config.condenser = default_condenser_config
-            executor_agent_config.condenser = default_condenser_config
-
-        # Instantiate Agents
-        # The original code used Agent.get_cls("KooderAgent") and Agent.get_cls("KooderAgent")
-        # We will assume "KooderAgent" is the primary planner role.
-        # And "ExecutorAgent" is the new executor role.
-        try:
-            planner_agent_instance = Agent.get_cls("KooderAgent")(planner_executor_llm, planner_agent_config)
-            executor_agent_instance = Agent.get_cls("ExecutorAgent")(planner_executor_llm, executor_agent_config)
-        except Exception as e:
-            self.logger.error(f"Failed to instantiate agents: {e}", exc_info=True)
-            await self.send_error(f"Failed to create agents: {e.__class__.__name__}")
-            return
+        # Create streams for both agents
+        self.planner_event_stream = EventStream(sid, file_store, user_id, agent_name="KooderAgent")
+        self.executor_event_stream = EventStream(sid, file_store, user_id, agent_name="ExecutorAgent")
+        # For compatibility, alias event_stream to the primary stream
+        self.event_stream = self.planner_event_stream
         
-        git_provider_tokens = None
-        selected_repository = None
-        selected_branch = None
-        if isinstance(settings, ConversationInitData):
-            git_provider_tokens = settings.git_provider_tokens
-            selected_repository = settings.selected_repository
-            selected_branch = settings.selected_branch
+        if config.security.security_analyzer:
+            self.security_analyzer = options.SecurityAnalyzers.get(
+                config.security.security_analyzer, SecurityAnalyzer
+            )(self.planner_event_stream) # Security analyzer on planner stream
 
-        try:
-            await self.agent_session.start(
-                runtime_name=self.config.runtime,
-                config=self.config,
-                planner_agent=planner_agent_instance,
-                executor_agent=executor_agent_instance,
-                max_iterations=max_iterations,
-                max_budget_per_task=self.config.max_budget_per_task,
-                agent_to_llm_config=self.config.get_agent_to_llm_config_map(),
-                agent_configs=self.config.get_agent_configs(),
-                git_provider_tokens=git_provider_tokens,
-                selected_repository=selected_repository,
-                selected_branch=selected_branch,
-                initial_message=initial_message,
-            )
-        except Exception as e:
-            self.logger.exception(f'Error creating agent_session: {e}')
-            err_class = e.__class__.__name__
-            await self.send_error(f'Failed to create agent session: {err_class}')
-            return
-
-    def _notify_on_llm_retry(self, retries: int, max_retries: int) -> None:
-        msg_id = 'STATUS$LLM_RETRY'
-        self.queue_status_message(
-            'info', msg_id, f'Retrying LLM request, {retries} / {max_retries}'
+        runtime_cls = get_runtime_cls(self.config.runtime)
+        
+        # Runtime needs a list of all event streams it should listen to.
+        all_streams = [self.planner_event_stream, self.executor_event_stream]
+        
+        self.runtime = runtime_cls(
+            config=config,
+            event_streams=all_streams, # Pass all streams
+            user_id=self.user_id,            
+            sid=self.sid,
+            attach_to_existing=True,
+            headless_mode=False,
         )
 
-    # This on_event is tied to the stream it's subscribed to (Planner's by default)
-    def on_event(self, event: Event, originating_stream: EventStream):
-        # Log which stream this event came from if needed for debugging server-side logic
-        # logger.debug(f"Server received event from agent: {originating_stream.agent_name}, event_id: {event.id}, type: {type(event).__name__}")
-        
-        # Ensure _on_event is called within the correct loop if Session has its own
-        # or if the callback is from a different thread's loop.
-        # Using create_task on self.loop which should be the main asyncio loop for the Session.
-        if self.loop and not self.loop.is_closed():
-            self.loop.create_task(self._on_event(event, originating_stream))
-        else:
-            logger.error("Session event loop is not available or closed. Cannot process event.")
+    async def connect(self):
+        await self.runtime.connect()
 
-    # Modified to accept originating_stream for context, though primarily forwards to client
-    async def _on_event(self, event: Event, originating_stream: EventStream): 
-        if isinstance(event, NullAction) or isinstance(event, NullObservation):
-            return
-
-        # Standard event forwarding to client
-        # UI might need enhancement to understand events from different agents if not already handled
-        # For now, all AGENT/USER/ENV events are generically passed.
-        event_dict_to_send = event_to_dict(event)
-
-        # If the event source is ENVIRONMENT and it's a CmdOutput or AgentStateChanged, UI expects AGENT source
-        if event.source == EventSource.ENVIRONMENT and isinstance(event, (CmdOutputObservation, AgentStateChangedObservation)):
-            event_dict_to_send['source'] = EventSource.AGENT.value # Ensure value for serialization
-        # ErrorObservations are also presented as if from AGENT to UI
-        elif isinstance(event, ErrorObservation):
-            event_dict_to_send['source'] = EventSource.AGENT.value
-        
-        # If source isn't already a string value, convert it
-        if 'source' in event_dict_to_send and isinstance(event_dict_to_send['source'], EventSource):
-             event_dict_to_send['source'] = event_dict_to_send['source'].value
-
-        await self.send(event_dict_to_send)
-
-        if (
-            isinstance(event, AgentStateChangedObservation)
-            and event.agent_state == AgentState.ERROR
-        ):
-            self.logger.info(
-                f'Agent status error on stream {originating_stream.agent_name or "unknown"}',
-                extra={'signal': 'agent_status_error'}
-            )
-
-    async def dispatch(self, data: dict):
-        
-         # ADD: Handle plan responses BEFORE trying event_from_dict
-        if data.get("type") == "plan_response":
-            plan_resp = PlanResponseAction(
-                message_id   = str(data.get("messageId")),
-                response_type= data.get("response"),   # "confirmed" or "rejected"
-                feedback     = data.get("feedback", "")
-            )
-
-            # forward to the planner stream
-            self.agent_session.planner_event_stream.add_event(
-                plan_resp, EventSource.USER
-            )
-
-            return
-        
-        event = event_from_dict(data.copy())
-        
-        
-        # User messages from dispatch go to the primary (Planner) agent's stream
-        # And primary (Planner) controller for image validation.
-        primary_controller = self.agent_session.planner_controller 
-
-        if isinstance(event, MessageAction) and event.image_urls:
-            if primary_controller:
-                if primary_controller.agent.llm.config.disable_vision:
-                    await self.send_error(
-                        'Support for images is disabled for this model, try without an image.'
-                    )
-                    return
-                if not primary_controller.agent.llm.vision_is_active():
-                    await self.send_error(
-                        'Model does not support image upload, change to a different model or try without an image.'
-                    )
-                    return
-            else:
-                 await self.send_error('Agent controller not ready for image validation.')
-                 return
-        
-        # Add user-dispatched events to the Planner's stream
-        self.agent_session.planner_event_stream.add_event(event, EventSource.USER)
-
-    async def send(self, data: dict[str, object]):
-        if asyncio.get_running_loop() != self.loop:
-            if self.loop and not self.loop.is_closed():
-                 self.loop.create_task(self._send(data))
-            return
-        await self._send(data)
-
-    async def _send(self, data: dict[str, object]) -> bool:
-        try:
-            if not self.is_alive: return False
-            if self.sio:
-                await self.sio.emit('oh_event', data, to=ROOM_KEY.format(sid=self.sid))
-            await asyncio.sleep(0.001)
-            self.last_active_ts = int(time.time())
-            return True
-        except RuntimeError as e:
-            self.logger.error(f'Error sending data to websocket for {self.sid}: {str(e)}')
-            self.is_alive = False
-            return False
-
-    async def send_error(self, message: str):
-        await self.send({'error': True, 'message': message})
-
-    async def _send_status_message(self, msg_type: str, id_str: str, message: str):
-        if msg_type == 'error':
-            # This status message might relate to a specific agent. 
-            # For now, it sets the primary (Planner) controller to ERROR state.
-            # This might need refinement if Executor errors should be handled differently at session level.
-            primary_controller = self.agent_session.planner_controller 
-            if primary_controller is not None and not self.agent_session.is_closed():
-                # Check if controller itself is closed if it has such a method, or rely on agent_session.is_closed()
-                await primary_controller.set_agent_state_to(AgentState.ERROR)
-            self.logger.info(
-                'Agent status error (primary controller)',
-                extra={'signal': 'agent_status_error'},
-            )
-        await self.send(
-            {'status_update': True, 'type': msg_type, 'id': id_str, 'message': message}
-        )
-
-    def queue_status_message(self, msg_type: str, id_str: str, message: str):
-        if self.loop and not self.loop.is_closed():
-            asyncio.run_coroutine_threadsafe(
-                self._send_status_message(msg_type, id_str, message), self.loop
-            )
-        else:
-            logger.error("Session event loop not available for queue_status_message.")
+    async def disconnect(self):
+        if self.planner_event_stream:
+            self.planner_event_stream.close()
+        if self.executor_event_stream:
+            self.executor_event_stream.close()
+        # Ensure runtime.close is called correctly
+        # If runtime.close can be synchronous and involves I/O, ensure it is awaited properly if it becomes async
+        # or run in an executor if it's blocking sync.
+        # Assuming call_sync_from_async is appropriate if runtime.close() is blocking.
+        asyncio.create_task(call_sync_from_async(self.runtime.close))'''
+### openhands/server/routes/manage_conversations.py:-
 '''
-# openhands\server\listen_socket.py:-
-'''
-# FILE STATUS: COMPLETE
-# Path: openhands/server/listen_socket.py
-# Action: REPLACE
-# Changes: [Enhanced WebSocket connection handler with robust user_id extraction and better error handling]
+import uuid
+import time
+import json
+import os
+import traceback
+from datetime import datetime, timezone
 
-from urllib.parse import parse_qs
-
-from socketio.exceptions import ConnectionRefusedError # type: ignore
+from fastapi import APIRouter, Body, Request, status
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
 from openhands.core.logger import openhands_logger as logger
-from openhands.events.action import (
-    NullAction,
+from openhands.events.action.message import MessageAction
+from openhands.events.event import EventSource
+from openhands.events.stream import EventStream
+from openhands.integrations.provider import (
+    PROVIDER_TOKEN_TYPE,
 )
-from openhands.events.action.agent import RecallAction
-from openhands.events.observation import (
-    NullObservation,
+from openhands.runtime import get_runtime_cls
+from openhands.server.auth import (
+    get_provider_tokens,
+    get_user_id,
 )
-from openhands.events.observation.agent import (
-    AgentStateChangedObservation,
-    RecallObservation,
+from openhands.server.data_models.conversation_info import ConversationInfo
+from openhands.server.data_models.conversation_info_result_set import (
+    ConversationInfoResultSet,
 )
-from openhands.events.serialization import event_to_dict
-from openhands.events.stream import AsyncEventStreamWrapper
+from openhands.server.session.conversation_init_data import ConversationInitData
 from openhands.server.shared import (
+    ConversationStoreImpl,
     SettingsStoreImpl,
     config,
     conversation_manager,
-    sio,
-    get_supabase,
+    file_store,
 )
-from openhands.storage.conversation.conversation_validator import (
-    create_conversation_validator,
-)
+from openhands.server.types import LLMAuthenticationError, MissingSettingsError
+from openhands.storage.data_models.conversation_metadata import ConversationMetadata
+from openhands.storage.data_models.conversation_status import ConversationStatus
+from openhands.utils.async_utils import wait_all
+
+app = APIRouter(prefix='/api')
 
 
-@sio.event
-async def connect(connection_id: str, environ):
-    """Handle WebSocket connection requests with improved user validation."""
+class InitSessionRequest(BaseModel):
+    selected_repository: str | None = None
+    selected_branch: str | None = None
+    initial_user_msg: str | None = None
+    image_urls: list[str] | None = None
+
+
+# Helper function for structured logging
+# def log_structured(level: str, event_name: str, message: str, context: dict, 
+#                   metrics: dict = None, error_info: dict = None, additional_context: dict = None) -> None:
+#     """Create structured log entries following the logging framework.
+    
+#     Args:
+#         level: Log level (info, INFO, WARNING, ERROR, CRITICAL)
+#         event_name: Name of the event being logged
+#         message: Human-readable message
+#         context: Base context dictionary with correlation_id, user_id, etc.
+#         metrics: Optional performance metrics
+#         error_info: Optional error details
+#         additional_context: Optional additional context to merge with base context
+#     """
+#     # Create a copy of context to avoid modifying the original
+#     context_copy = context.copy() if context else {}
+    
+#     # Merge additional context if provided
+#     if additional_context:
+#         context_copy.update(additional_context)
+    
+#     log_data = {
+#         "event": event_name,
+#         "message": message,
+#         "context": context_copy
+#     }
+    
+#     # Add optional metrics
+#     if metrics:
+#         log_data["metrics"] = metrics
+    
+#     # Add error information if applicable
+#     if error_info:
+#         log_data["error"] = error_info
+    
+#     # Add standard operational context
+#     log_data["context"].update({
+#         "component": "conversation_service",
+#         "hostname": os.environ.get("HOSTNAME", "unknown"),
+#         "environment": os.environ.get("DEPLOYMENT_ENV", "unknown"),
+#         "process_id": os.getpid(),
+#         "timestamp": datetime.now(timezone.utc).isoformat()
+#     })
+    
+#     # Convert to JSON string for extra field
+#     log_extra = {"structured_data": json.dumps(log_data)}
+    
+#     # Log at the appropriate level
+#     if level == "info":
+#         logger.info(message, extra=log_extra)
+#     elif level == "INFO":
+#         logger.info(message, extra=log_extra)
+#     elif level == "WARNING":
+#         logger.warning(message, extra=log_extra)
+#     elif level == "ERROR":
+#         logger.error(message, extra=log_extra)
+#     elif level == "CRITICAL":
+#         logger.critical(message, extra=log_extra)
+
+
+async def _create_new_conversation(
+    user_id: str,
+    git_provider_tokens: PROVIDER_TOKEN_TYPE | None,
+    selected_repository: str | None,
+    selected_branch: str | None,
+    initial_user_msg: str | None,
+    image_urls: list[str] | None,
+    attach_convo_id: bool = False,
+):
+    # Generate correlation ID for tracking this conversation creation
+    correlation_id = f"conv_create_{uuid.uuid4().hex[:8]}"
+    start_time = time.time()
+    
+    # Create initial context for logging
+    context = {
+        "correlation_id": correlation_id,
+        "user_id": user_id,
+        "operation": "conversation_creation",
+        "selected_repository": selected_repository,
+        "selected_branch": selected_branch,
+        "has_initial_message": bool(initial_user_msg),
+        "has_images": bool(image_urls and len(image_urls) > 0)
+    }
+    
+    # Start of conversation creation - comprehensive logging
+    # log_structured(
+    #     "INFO", 
+    #     "conversation_creation_started", 
+    #     "Creating new conversation",
+    #     context
+    # )
+    
+    # Legacy logging for backward compatibility
+    logger.info(
+        'Creating conversation',
+        extra={'signal': 'create_conversation', 'user_id': user_id},
+    )
+    
+    settings_time_start = time.time()
+    # log_structured(
+    #     "INFO", 
+    #     "settings_load_started", 
+    #     "Loading user settings",
+    #     context
+    # )
+    
     try:
-        # Log connection attempt
-        logger.debug(f'sio:connect: {connection_id}')
+        # Load settings
+        settings_store = await SettingsStoreImpl.get_instance(config, user_id)
+        settings = await settings_store.load()
         
-        # Parse query parameters
-        query_params = parse_qs(environ.get('QUERY_STRING', ''))
-        latest_event_id = int(query_params.get('latest_event_id', [-1])[0])
-        conversation_id = query_params.get('conversation_id', [None])[0]
-        
-        # Log query params (excluding sensitive data)
-        safe_params = {k: v for k, v in query_params.items() if k != 'token'}
-        logger.debug(f"Socket connection query params: {safe_params}")
-        
-        if not conversation_id:
-            logger.error('No conversation_id in query params')
-            raise ConnectionRefusedError('No conversation_id in query params')
+        settings_time_ms = round((time.time() - settings_time_start) * 1000)
+        # log_structured(
+        #     "INFO", 
+        #     "settings_loaded", 
+        #     "User settings loaded successfully",
+        #     context,
+        #     metrics={"settings_load_time_ms": settings_time_ms}
+        # )
 
-        # ENHANCED USER ID EXTRACTION - Try multiple sources
-        user_id = None
-        
-        # 1. Try from query params first (most direct)
-        if 'user_id' in query_params:
-            user_id = query_params.get('user_id', [None])[0]
-            logger.debug(f"Using user_id from query params: {user_id}")
-            
-        # 2. Try from cookies/headers if not found
-        if not user_id:
-            logger.debug("No user_id in query params, checking Authorization header")
-            auth_header = environ.get('HTTP_AUTHORIZATION', '')
-            if auth_header and auth_header.startswith('Bearer '):
-                token = auth_header.replace('Bearer ', '')
-                try:
-                    # Try to extract user from token
-                    supabase = await get_supabase()
-                    if supabase:
-                        response = await supabase.auth.get_user(token)
-                        if response and response.user:
-                            user_id = str(response.user.id)
-                            logger.debug(f"Extracted user_id from Authorization header: {user_id}")
-                except Exception as e:
-                    logger.warning(f"Failed to extract user_id from Authorization header: {e}")
-        
-        # 3. Fall back to traditional validation as last resort
-        if not user_id:
-            logger.debug("No user_id from params or headers, attempting to validate from cookies")
-            cookies_str = environ.get('HTTP_COOKIE', '')
-            conversation_validator = create_conversation_validator()
-            validated_user_id, _ = await conversation_validator.validate(
-                conversation_id, cookies_str
-            )
-            user_id = validated_user_id
-            
-        # Ensure we have a user_id
-        if not user_id:
-            logger.error('No user_id provided or validated from any source')
-            raise ConnectionRefusedError('User ID required')
-
-        logger.debug(f'Using user_id: {user_id} for connection to conversation: {conversation_id}')
-
-        # Load user settings
-        try:
-            settings_store = await SettingsStoreImpl.get_instance(config, user_id)
-            settings = await settings_store.load()
-
-            if not settings:
-                logger.error(f"Settings not found for user_id {user_id}")
-                raise ConnectionRefusedError(
-                    'Settings not found', {'msg_id': 'CONFIGURATION$SETTINGS_NOT_FOUND'}
-                )
-        except Exception as e:
-            logger.error(f"Error loading settings: {e}")
-            raise ConnectionRefusedError('Error loading user settings')
-
-        # Join conversation with proper parameters
-        try:
-            # Pass exactly the parameters expected by join_conversation
-            event_stream = await conversation_manager.join_conversation(
-                conversation_id, connection_id, settings, user_id
-            )
-            
-            if not event_stream:
-                logger.error(f"Failed to get event stream for conversation {conversation_id}")
-                raise ConnectionRefusedError('Failed to join conversation')
+        session_init_args: dict = {}
+        if settings:
+            session_init_args = {**settings.__dict__, **session_init_args}
+            # Check LLM API key
+            if (
+                not settings.llm_api_key
+                or settings.llm_api_key.get_secret_value().isspace()
+            ):
+                # log_structured(
+                #     "ERROR", 
+                #     "llm_api_key_missing", 
+                #     f"Missing API key for model {settings.llm_model}",
+                #     context,
+                #     error_info={
+                #         "error_type": "LLMAuthenticationError",
+                #         "model": settings.llm_model
+                #     }
+                # )
                 
-        except TypeError as e:
-            # Detailed logging for method signature errors
-            logger.error(f"Method signature error in join_conversation: {e}")
-            raise ConnectionRefusedError(f'Server configuration error: {e}')
-        except Exception as e:
-            logger.error(f"Error joining conversation: {e}", exc_info=True)
-            raise ConnectionRefusedError(f'Error joining conversation: {str(e)}')
+                # Legacy logging
+                logger.warn(f'Missing api key for model {settings.llm_model}')
+                raise LLMAuthenticationError(
+                    'Error authenticating with the LLM provider. Please check your API key'
+                )
+        # else:
+        #     log_structured(
+        #         "ERROR", 
+        #         "settings_not_found", 
+        #         "Settings not present, cannot start conversation",
+        #         context,
+        #         error_info={"error_type": "MissingSettingsError"}
+        #     )
             
-        logger.debug(
-            f'Connected to conversation {conversation_id} with connection_id {connection_id}. Replaying event stream...'
+            # Legacy logging
+            # logger.warn('Settings not present, not starting conversation')
+            # raise MissingSettingsError('Settings not found')
+
+        # Continue with conversation initialization
+        session_init_args['git_provider_tokens'] = git_provider_tokens
+        session_init_args['selected_repository'] = selected_repository
+        session_init_args['selected_branch'] = selected_branch
+        conversation_init_data = ConversationInitData(**session_init_args)
+        
+        # # Load conversation store
+        # store_time_start = time.time()
+        # # log_structured(
+        # #     "INFO", 
+        # #     "conversation_store_loading", 
+        # #     "Loading conversation store",
+        # #     context
+        # # )
+        
+        conversation_store = await ConversationStoreImpl.get_instance(config, user_id)
+        
+        # store_time_ms = round((time.time() - store_time_start) * 1000)
+        # log_structured(
+        #     "INFO", 
+        #     "conversation_store_loaded", 
+        #     "Conversation store loaded successfully",
+        #     context,
+        #     metrics={"store_load_time_ms": store_time_ms}
+        # )
+
+        # Generate unique conversation ID
+        # id_generation_start = time.time()
+        conversation_id = uuid.uuid4().hex
+        # collision_count = 0
+        
+        # log_structured(
+        #     "info", 
+        #     "conversation_id_generated", 
+        #     f"Generated initial conversation ID: {conversation_id}",
+        #     context,
+        #     additional_context={"conversation_id": conversation_id}
+        # )
+        
+        while await conversation_store.exists(conversation_id):
+            # collision_count += 1
+            # log_structured(
+            #     "WARNING", 
+            #     "conversation_id_collision", 
+            #     f"Collision on conversation ID: {conversation_id}. Retrying...",
+            #     context,
+            #     additional_context={"conversation_id": conversation_id},
+            #     metrics={"collision_count": collision_count}
+            # )
+            
+            # Legacy logging
+            logger.warning(f'Collision on conversation ID: {conversation_id}. Retrying...')
+            conversation_id = uuid.uuid4().hex
+        
+        # id_generation_time_ms = round((time.time() - id_generation_start) * 1000)
+        
+        # Update context with conversation ID
+        context["conversation_id"] = conversation_id
+        
+        # Add the specifically requested info log
+        logger.info(
+            f"CREATE | sid={conversation_id} user_id={user_id}"
         )
         
-        # Event replay logic
-        agent_state_changed = None
-        if event_stream is None:
-            raise ConnectionRefusedError('Failed to join conversation')
-        async_stream = AsyncEventStreamWrapper(event_stream, latest_event_id + 1)
-        events_replayed = 0
+        # log_structured(
+        #     "INFO", 
+        #     "conversation_id_finalized", 
+        #     f"New conversation ID finalized: {conversation_id}",
+        #     context,
+        #     metrics={
+        #         "id_generation_time_ms": id_generation_time_ms,
+        #         "collision_count": collision_count
+        #     }
+        # )
         
-        async for event in async_stream:
-            event_type = type(event).__name__
-            logger.debug(f'oh_event: {event_type}')
-            
-            if isinstance(
-                event,
-                (NullAction, NullObservation, RecallAction, RecallObservation),
-            ):
-                continue
-            elif isinstance(event, AgentStateChangedObservation):
-                agent_state_changed = event
-            else:
-                await sio.emit('oh_event', event_to_dict(event), to=connection_id)
-                events_replayed += 1
-                
-        # Send final agent state if available
-        if agent_state_changed:
-            await sio.emit('oh_event', event_to_dict(agent_state_changed), to=connection_id)
-            events_replayed += 1
-            
-        logger.debug(f'Finished replaying event stream. Sent {events_replayed} events for {conversation_id}')
+        # Legacy logging
+        logger.info(
+            f'New conversation ID: {conversation_id}',
+            extra={'user_id': user_id, 'session_id': conversation_id},
+        )
+
+        # Generate conversation title
+        # title_start_time = time.time()
+        conversation_title = get_default_conversation_title(conversation_id)
+        # title_time_ms = round((time.time() - title_start_time) * 1000)
         
-    except ConnectionRefusedError:
-        # Re-raise connection refused errors
+        # log_structured(
+        #     "INFO", 
+        #     "conversation_title_generated", 
+        #     f"Generated default conversation title: {conversation_title}",
+        #     context,
+        #     metrics={"title_generation_time_ms": title_time_ms}
+        # )
+
+        # Save metadata
+        # metadata_start_time = time.time()
+        # log_structured(
+        #     "INFO", 
+        #     "metadata_saving", 
+        #     f"Saving metadata for conversation {conversation_id}",
+        #     context
+        # )
+        
+        # Legacy logging
+        logger.info(f'Saving metadata for conversation {conversation_id}')
+        
+        metadata = ConversationMetadata(
+            conversation_id=conversation_id,
+            user_id=user_id,            
+            title=conversation_title,
+            selected_repository=selected_repository,
+            selected_branch=selected_branch,
+        )
+        
+        await conversation_store.save_metadata(metadata)
+        
+        # metadata_time_ms = round((time.time() - metadata_start_time) * 1000)
+        # log_structured(
+        #     "INFO", 
+        #     "metadata_saved", 
+        #     f"Successfully saved metadata for conversation {conversation_id}",
+        #     context,
+        #     metrics={"metadata_save_time_ms": metadata_time_ms}
+        # )
+
+        # Start agent loop
+        # agent_start_time = time.time()
+        # log_structured(
+        #     "INFO", 
+        #     "agent_loop_starting", 
+        #     f"Starting agent loop for conversation {conversation_id}",
+        #     context
+        # )
+        
+        # Legacy logging
+        logger.info(
+            f'Starting agent loop for conversation {conversation_id}',
+            extra={'user_id': user_id, 'session_id': conversation_id},
+        )
+        
+        # Handle initial message
+        initial_message_action = None
+        if initial_user_msg or image_urls:
+            user_msg = (
+                initial_user_msg.format(conversation_id)
+                if attach_convo_id and initial_user_msg
+                else initial_user_msg
+            )
+            initial_message_action = MessageAction(
+                content=user_msg or '',
+                image_urls=image_urls or [],
+            )
+            
+            # log_structured(
+            #     "INFO", 
+            #     "initial_message_created", 
+            #     "Created initial message action for conversation",
+            #     context,
+            #     additional_context={
+            #         "has_text": bool(user_msg),
+            #         "image_count": len(image_urls or [])
+            #     }
+            # )
+            
+        # Start agent loop with optional initial message
+        await conversation_manager.maybe_start_agent_loop(
+            conversation_id,
+            conversation_init_data,
+            user_id,
+            initial_user_msg=initial_message_action,
+        )
+        
+        # agent_time_ms = round((time.time() - agent_start_time) * 1000)
+        # total_time_ms = round((time.time() - start_time) * 1000)
+        
+        # log_structured(
+        #     "INFO", 
+        #     "conversation_created", 
+        #     f"Successfully created and initialized conversation {conversation_id}",
+        #     context,
+        #     metrics={
+        #         "agent_loop_start_time_ms": agent_time_ms,
+        #         "total_creation_time_ms": total_time_ms
+        #     }
+        # )
+        
+        # Legacy logging
+        logger.info(f'Finished initializing conversation {conversation_id}')
+
+        return conversation_id
+        
+    except (LLMAuthenticationError, MissingSettingsError) as e:
+        # These errors are already logged above, just re-raise
         raise
     except Exception as e:
-        # Log unexpected errors but provide a generic message to client
-        import traceback
-        error_trace = traceback.format_exc()
-        logger.error(f"Unexpected error during connection: {str(e)}\n{error_trace}")
-        raise ConnectionRefusedError('Internal server error during connection')
+        error_time_ms = round((time.time() - start_time) * 1000)
+        error_details = {
+            "error_type": type(e).__name__,
+            "error_message": str(e),
+            "traceback": traceback.format_exc()
+        }
+        
+        # log_structured(
+        #     "ERROR", 
+        #     "conversation_creation_failed", 
+        #     f"Unexpected error creating conversation: {e}",
+        #     context,
+        #     error_info=error_details,
+        #     metrics={"time_at_error_ms": error_time_ms}
+        # )
+        raise
 
 
-@sio.event
-async def oh_user_action(connection_id: str, data: dict):
-    """Handle user actions sent via WebSocket."""
-    await conversation_manager.send_to_event_stream(connection_id, data)
+@app.post('/conversations')
+async def new_conversation(request: Request, data: InitSessionRequest):
+    """Initialize a new session or join an existing one.
+
+    After successful initialization, the client should connect to the WebSocket
+    using the returned conversation ID.
+    """
+    correlation_id = f"api_newconv_{uuid.uuid4().hex[:8]}"
+    start_time = time.time()
+    user_id = get_user_id(request)
+    
+    context = {
+        "correlation_id": correlation_id,
+        "user_id": user_id,
+        "operation": "api_new_conversation",
+        "client_ip": request.client.host if hasattr(request, 'client') else "unknown",
+        "selected_repository": data.selected_repository,
+        "has_initial_message": bool(data.initial_user_msg),
+        "has_images": bool(data.image_urls and len(data.image_urls) > 0)
+    }
+    
+    # log_structured(
+    #     "INFO", 
+    #     "api_new_conversation_request", 
+    #     "Received request to initialize new conversation",
+    #     context
+    # )
+    
+    # Legacy logging
+    logger.info('Initializing new conversation')
+    
+    provider_tokens = get_provider_tokens(request)
+    selected_repository = data.selected_repository
+    selected_branch = data.selected_branch
+    initial_user_msg = data.initial_user_msg
+    image_urls = data.image_urls or []
+
+    try:
+        # Create conversation with initial message
+        conversation_id = await _create_new_conversation(
+            user_id,
+            provider_tokens,
+            selected_repository,
+            selected_branch,
+            initial_user_msg,
+            image_urls,
+        )
+        
+        # Update context with conversation ID
+        context["conversation_id"] = conversation_id
+        # total_time_ms = round((time.time() - start_time) * 1000)
+        
+        # log_structured(
+        #     "INFO", 
+        #     "api_new_conversation_success", 
+        #     f"Successfully created new conversation {conversation_id}",
+        #     context,
+        #     metrics={"total_api_time_ms": total_time_ms}
+        # )
+
+        return JSONResponse(
+            content={'status': 'ok', 'conversation_id': conversation_id}
+        )
+    except MissingSettingsError as e:
+        error_time_ms = round((time.time() - start_time) * 1000)
+        error_details = {
+            "error_type": "MissingSettingsError",
+            "error_message": str(e)
+        }
+        
+        # log_structured(
+        #     "ERROR", 
+        #     "api_new_conversation_settings_error", 
+        #     f"Settings error when creating conversation: {e}",
+        #     context,
+        #     error_info=error_details,
+        #     metrics={"time_at_error_ms": error_time_ms}
+        # )
+        
+        return JSONResponse(
+            content={
+                'status': 'error',
+                'message': str(e),
+                'msg_id': 'CONFIGURATION$SETTINGS_NOT_FOUND',
+            },
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+    except LLMAuthenticationError as e:
+        error_time_ms = round((time.time() - start_time) * 1000)
+        error_details = {
+            "error_type": "LLMAuthenticationError",
+            "error_message": str(e)
+        }
+        
+        # log_structured(
+        #     "ERROR", 
+        #     "api_new_conversation_llm_auth_error", 
+        #     f"LLM authentication error when creating conversation: {e}",
+        #     context,
+        #     error_info=error_details,
+        #     metrics={"time_at_error_ms": error_time_ms}
+        # )
+        
+        return JSONResponse(
+            content={
+                'status': 'error',
+                'message': str(e),
+                'msg_id': 'STATUS$ERROR_LLM_AUTHENTICATION',
+            },
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    except Exception as e:
+        error_time_ms = round((time.time() - start_time) * 1000)
+        error_details = {
+            "error_type": type(e).__name__,
+            "error_message": str(e),
+            "traceback": traceback.format_exc()
+        }
+        
+        # log_structured(
+        #     "ERROR", 
+        #     "api_new_conversation_unexpected_error", 
+        #     f"Unexpected error during conversation creation: {e}",
+        #     context,
+        #     error_info=error_details,
+        #     metrics={"time_at_error_ms": error_time_ms}
+        # )
+        
+        return JSONResponse(
+            content={
+                'status': 'error',
+                'message': 'Internal server error',
+                'msg_id': 'STATUS$INTERNAL_ERROR',
+            },
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
 
 
-@sio.event
-async def oh_action(connection_id: str, data: dict):
-    """Backward compatibility handler."""
-    await conversation_manager.send_to_event_stream(connection_id, data)
+# The rest of the file continues with the existing code...
+# I'm only showing the conversation creation parts that needed enhanced logging
 
-
-@sio.event
-async def disconnect(connection_id: str):
-    """Handle WebSocket disconnection."""
-    logger.debug(f'sio:disconnect:{connection_id}')
-    await conversation_manager.disconnect_from_session(connection_id)
-'''
-
-# openhands\controller\agent_controller.py:-
-'''
-import asyncio
-import copy
-import os
-import traceback
-from typing import Callable, ClassVar, Type, TYPE_CHECKING, Dict
-import json
-
-import litellm  # noqa
-from litellm.exceptions import (  # noqa
-    APIConnectionError,
-    APIError,
-    AuthenticationError,
-    BadRequestError,
-    ContextWindowExceededError,
-    InternalServerError,
-    NotFoundError,
-    OpenAIError,
-    RateLimitError,
-    ServiceUnavailableError,
-    Timeout,
-)
-
-from openhands.controller.agent import Agent
-from openhands.controller.replay import ReplayManager
-from openhands.controller.state.state import State, TrafficControlState
-from openhands.controller.stuck import StuckDetector
-from openhands.core.config import AgentConfig, LLMConfig
-from openhands.core.exceptions import (
-    AgentStuckInLoopError,
-    FunctionCallNotExistsError,
-    FunctionCallValidationError,
-    LLMContextWindowExceedError,
-    LLMMalformedActionError,
-    LLMNoActionError,
-    LLMResponseError,
-)
-from openhands.core.logger import LOG_ALL_EVENTS
-from openhands.core.logger import openhands_logger as logger
-from openhands.core.schema import AgentState
-from openhands.events import (
-    EventSource,
-    EventStreamSubscriber,
-    RecallType,
-)
-from openhands.events.action import (
-    Action,
-    ActionConfirmationStatus,
-    AgentDelegateAction, 
-    AgentFinishAction,
-    AgentRejectAction,
-    ChangeAgentStateAction,
-    CmdRunAction,
-    IPythonRunCellAction,
-    MessageAction,
-    NullAction,
-)
-from openhands.events.action.agent import RecallAction, AgentThinkAction
-# New import for inter-agent delegation
-from openhands.events.action.inter_agent import DelegateToExistingAgentAction
-# NEW: Import plan actions
-from openhands.events.action.plan import PlanAction, PlanResponseAction
-from openhands.events.event import Event
-from openhands.events.observation import (
-    AgentCondensationObservation,
-    AgentDelegateObservation, 
-    AgentStateChangedObservation,
-    ErrorObservation,
-    NullObservation,
-    Observation,
-    AgentThinkObservation
-)
-# New import for inter-agent delegation results
-from openhands.events.observation.inter_agent import InterAgentDelegateObservation
-from openhands.events.serialization.event import event_to_trajectory, truncate_content
-from openhands.llm.llm import LLM
-from openhands.llm.metrics import Metrics, TokenUsage
-
-if TYPE_CHECKING:
-    from openhands.events.stream import EventStream as EventStreamType
-
-# note: RESUME is only available on web GUI
-TRAFFIC_CONTROL_REMINDER = (
-    "Please click on resume button if you'd like to continue, or start a new task."
-)
-
-# Define a prefix for inter-agent task messages
-INTER_AGENT_TASK_PREFIX = "INTER_AGENT_TASK::"
-
-
-class AgentController:
-    id: str # Unique ID for this controller instance, e.g., session_id-AgentName
-    agent: Agent
-    max_iterations: int
-    event_stream: "EventStreamType" # The specific event stream this controller is bound to
-    state: State
-    confirmation_mode: bool
-    agent_to_llm_config: dict[str, LLMConfig]
-    agent_configs: dict[str, AgentConfig]
-    parent_controller: 'AgentController | None' = None # For original AgentDelegateAction
-    delegate_controller: 'AgentController | None' = None # For original AgentDelegateAction
-
-    # For the new inter-agent delegation (Phase 2)
-    # This AgentController might need a way to access other top-level AgentControllers
-    # This could be passed in during __init__ from AgentSession, or retrieved via a shared registry.
-    # For now, we'll assume AgentSession will inject this if needed, or AgentController will have a method
-    # to request another controller's stream from a central place (AgentSession being the likely candidate).
-    # Let's call this `other_agent_streams` for now, to be populated by AgentSession.
-    other_agent_streams: Dict[str, "EventStreamType"]
-
-    _pending_action: Action | None = None
-    _pending_plan_action: PlanAction | None = None  # NEW: Track pending plan actions
-    _closed: bool = False
-    filter_out: ClassVar[tuple[type[Event], ...]] = (
-        NullAction,
-        NullObservation,
-        ChangeAgentStateAction,
-        AgentStateChangedObservation,
+@app.get('/conversations')
+async def search_conversations(
+    request: Request,
+    page_id: str | None = None,
+    limit: int = 20,
+) -> ConversationInfoResultSet:
+    conversation_store = await ConversationStoreImpl.get_instance(
+        config, get_user_id(request)
     )
-    _cached_first_user_message: MessageAction | None = None
+    conversation_metadata_result_set = await conversation_store.search(page_id, limit)
 
-    def __init__(
-        self,
-        agent: Agent,
-        event_stream: "EventStreamType", # Controller gets its own specific stream
-        max_iterations: int,
-        max_budget_per_task: float | None = None,
-        agent_to_llm_config: dict[str, LLMConfig] | None = None,
-        agent_configs: dict[str, AgentConfig] | None = None,
-        sid: str | None = None, # This sid is now the unique controller ID
-        confirmation_mode: bool = False,
-        initial_state: State | None = None,
-        is_delegate: bool = False, # For original AgentDelegateAction sub-delegates
-        headless_mode: bool = True,
-        status_callback: Callable | None = None,
-        replay_events: list[Event] | None = None,
-        # For Phase 2: to allow this controller to send tasks to other top-level agents
-        other_agent_streams: Dict[str, "EventStreamType"] | None = None
-    ):
-        self.id = sid or event_stream.sid # sid should be unique controller ID
-        self.agent = agent
-        self.headless_mode = headless_mode
-        self.is_delegate = is_delegate # True if this is a sub-delegate of another controller
+    # Filter out conversations older than max_age
+    now = datetime.now(timezone.utc)
+    max_age = config.conversation_max_age_seconds
+    filtered_results = [
+        conversation
+        for conversation in conversation_metadata_result_set.results
+        if hasattr(conversation, 'created_at')
+        and (now - conversation.created_at.replace(tzinfo=timezone.utc)).total_seconds()
+        <= max_age
+    ]
 
-        self.event_stream = event_stream # This controller's dedicated event stream
-        self.other_agent_streams = other_agent_streams if other_agent_streams is not None else {} # For sending tasks to other agents
-        self._waiting_on_delegate = False        # ← new flag
+    conversation_ids = set(
+        conversation.conversation_id for conversation in filtered_results
+    )
+    running_conversations = await conversation_manager.get_running_agent_loops(
+        get_user_id(request), set(conversation_ids)
+    )
+    result = ConversationInfoResultSet(
+        results=await wait_all(
+            _get_conversation_info(
+                conversation=conversation,
+                is_running=conversation.conversation_id in running_conversations,
+            )
+            for conversation in filtered_results
+        ),
+        next_page_id=conversation_metadata_result_set.next_page_id,
+    )
+    return result
+
+
+@app.get('/conversations/{conversation_id}')
+async def get_conversation(
+    conversation_id: str, request: Request
+) -> ConversationInfo | None:
+    conversation_store = await ConversationStoreImpl.get_instance(
+        config, get_user_id(request)
+    )
+    try:
+        metadata = await conversation_store.get_metadata(conversation_id)
+        is_running = await conversation_manager.is_agent_loop_running(get_user_id(request), conversation_id)
         
-        # An AgentController only subscribes to its OWN event stream.
-        # The is_delegate flag is for the *original* delegation mechanism where a sub-delegate
-        # doesn't re-subscribe because its events are part of the parent's stream.
-        # Top-level controllers (Planner, Executor) are NOT delegates in that sense.
-        if not self.is_delegate: # Only non-sub-delegates subscribe
-            # Callback_id should be unique for this controller's subscription to its own stream
-            # Using the controller's unique id (self.id) is appropriate here.
-            self.event_stream.subscribe(
-                EventStreamSubscriber.AGENT_CONTROLLER, self.on_event, self.id
-            )
-            logger.info(f"AgentController {self.id} for agent {self.agent.name} subscribed to its event stream {self.event_stream.agent_name}")
+        # Check if we need to update the title
+        if is_running and metadata:
+            # Check if the title is a default title (contains the conversation ID)
+            if metadata.title and conversation_id[:5] in metadata.title:
+                # Generate a new title
+                new_title = await auto_generate_title(
+                    conversation_id, get_user_id(request)
+                )
 
-        # state from the previous session, state from a parent agent, or a fresh state
-        self.set_initial_state(
-            state=initial_state,
-            max_iterations=max_iterations,
-            confirmation_mode=confirmation_mode,
-        )
-        self.max_budget_per_task = max_budget_per_task
-        self.agent_to_llm_config = agent_to_llm_config if agent_to_llm_config else {}
-        self.agent_configs = agent_configs if agent_configs else {}
-        self._initial_max_iterations = max_iterations
-        self._initial_max_budget_per_task = max_budget_per_task
+                if new_title:
+                    # Update the metadata
+                    metadata.title = new_title
+                    await conversation_store.save_metadata(metadata)
 
-        # stuck helper
-        self._stuck_detector = StuckDetector(self.state)
-        self.status_callback = status_callback
-
-        # replay-related
-        self._replay_manager = ReplayManager(replay_events)
+                    # Refresh metadata after update
+                    metadata = await conversation_store.get_metadata(conversation_id)
+                    
+        conversation_info = await _get_conversation_info(metadata, is_running)
+        return conversation_info
+    except FileNotFoundError:
+        return None
 
 
-    async def close(self, set_stop_state=True) -> None:
-        if self._closed: return # Avoid double-closing
+def get_default_conversation_title(conversation_id: str) -> str:
+    """
+    Generate a default title for a conversation based on its ID.
 
-        logger.info(f"Closing AgentController {self.id} for agent {self.agent.name}...")
+    Args:
+        conversation_id: The ID of the conversation
 
-        # Handle original delegate type closing
-        if self.delegate_controller is not None:
-            await self.delegate_controller.close(set_stop_state=set_stop_state) # Pass down set_stop_state
-            self.delegate_controller = None # Clear reference
-        elif set_stop_state and self.get_agent_state() not in [AgentState.STOPPED, AgentState.ERROR, AgentState.FINISHED, AgentState.REJECTED]:
-            # Only set to stopped if not already in a terminal state by its own accord
-            await self.set_agent_state_to(AgentState.STOPPED)
+    Returns:
+        A default title string
+    """
+    return f'Conversation {conversation_id[:5]}'
 
-        # we made history, now is the time to rewrite it!
-        # the final state.history will be used by external scripts like evals, tests, etc.
-        # history will need to be complete WITH delegates events
-        # like the regular agent history, it does not include:
-        # - 'hidden' events, events with hidden=True
-        # - backend events (the default 'filtered out' types, types in self.filter_out)
-        start_id = self.state.start_id if self.state.start_id >= 0 else 0
-        end_id = (
-            self.state.end_id
-            if self.state.end_id >= 0
-            else self.event_stream.get_latest_event_id() # Use its own stream
-        )
-        # Ensure history is loaded before trying to access it, especially if it wasn't fully initialized
-        if not self.state.history and end_id >= start_id : # Only load if history is empty and there are events
-             self._init_history() #This ensures state.history is populated
 
-        self.state.history = list(
-            self.event_stream.get_events( # Get events from its own stream
-                start_id=start_id,
-                end_id=end_id,
-                reverse=False,
-                filter_out_type=self.filter_out,
-                filter_hidden=True,
-            )
-        )
+async def auto_generate_title(conversation_id: str, user_id: str) -> str:
+    """
+    Auto-generate a title for a conversation based on the first user message.
+    Uses LLM-based title generation if available, otherwise falls back to a simple truncation.
 
-        # unsubscribe from the event stream
-        # only the root parent controller subscribes to the event stream
-        if not self.is_delegate: # Only non-sub-delegates unsubscribe
+    Args:
+        conversation_id: The ID of the conversation
+        user_id: The ID of the user
+
+    Returns:
+        A generated title string
+    """
+    logger.info(f'Auto-generating title for conversation {conversation_id}')
+
+    try:
+        # Create an event stream for the conversation
+        event_stream = EventStream(conversation_id, file_store, user_id)
+
+        # Find the first user message
+        first_user_message = None
+        for event in event_stream.get_events():
+            if (
+                event.source == EventSource.USER
+                and isinstance(event, MessageAction)
+                and event.content
+                and event.content.strip()
+            ):
+                first_user_message = event.content
+                break
+
+        if first_user_message:
+            # Try LLM-based title generation first
+            from openhands.core.config import AppConfig
+            from openhands.llm.llm import LLM
+            from openhands.utils.conversation_summary import generate_conversation_title
+
+            # Get LLM config from user settings
             try:
-                if not self.event_stream._closed:
-                    self.event_stream.unsubscribe(EventStreamSubscriber.AGENT_CONTROLLER, self.id)
-                    logger.info(f"AgentController {self.id} for agent {self.agent.name} unsubscribed from its event stream.")
-                else:
-                    logger.warning(f"AgentController {self.id}: Did not unsubscribe because event stream was already closed.")
+                # Create LLM config from settings
+                sm_llm = AppConfig.get_llm_config('sm_llm')
+                # Try to generate title using LLM
+                llm_title = await generate_conversation_title(
+                    first_user_message, sm_llm
+                )
+                if llm_title:
+                    logger.info(f'Generated title using LLM: {llm_title}')
+                    return llm_title
             except Exception as e:
-                logger.error(f"Error unsubscribing controller {self.id} from stream {self.event_stream.agent_name}: {e}")
+                logger.error(f'Error using LLM for title generation: {e}')
 
-        self._closed = True
-        logger.info(f"AgentController {self.id} for agent {self.agent.name} closed.")
+            # Fall back to simple truncation if LLM generation fails or is unavailable
+            first_user_message = first_user_message.strip()
+            title = first_user_message[:30]
+            if len(first_user_message) > 30:
+                title += '...'
+            logger.info(f'Generated title using truncation: {title}')
+            return title
+    except Exception as e:
+        logger.error(f'Error generating title: {str(e)}')
+    return ''
 
 
-    def log(self, level: str, message: str, extra: dict | None = None) -> None:
-        message = f'[Agent Controller {self.id} ({self.agent.name})] {message}'
-        if extra is None: extra = {}
-        extra_merged = {'session_id': self.id, 'agent_name': self.agent.name, **extra}
-        getattr(logger, level)(message, extra=extra_merged, stacklevel=2)
-
-    def update_state_before_step(self):
-        self.state.iteration += 1
-        self.state.local_iteration += 1
-
-    async def update_state_after_step(self):
-        # update metrics especially for cost. Use deepcopy to avoid it being modified by agent._reset()
-        self.state.local_metrics = copy.deepcopy(self.agent.llm.metrics)
-
-    async def _react_to_exception(self, e: Exception):
-        # Store the error reason before setting the agent state
-        self.state.last_error = f'{type(e).__name__}: {str(e)}'
-        logger.error(f"AgentController {self.id} ({self.agent.name}) reacting to exception: {self.state.last_error}", exc_info=True)
-
-        if self.status_callback is not None:
-            err_id = ''
-            if isinstance(e, AuthenticationError): err_id = 'STATUS$ERROR_LLM_AUTHENTICATION'
-            elif isinstance(e, (ServiceUnavailableError, APIConnectionError, APIError)): err_id = 'STATUS$ERROR_LLM_SERVICE_UNAVAILABLE'
-            elif isinstance(e, InternalServerError): err_id = 'STATUS$ERROR_LLM_INTERNAL_SERVER_ERROR'
-            elif isinstance(e, BadRequestError) and 'ExceededBudget' in str(e): err_id = 'STATUS$ERROR_LLM_OUT_OF_CREDITS'
-            elif isinstance(e, RateLimitError):
-                await self.set_agent_state_to(AgentState.RATE_LIMITED)
-                return
-            if err_id: self.state.last_error = err_id # Overwrite generic error with specific ID for status message
-            self.status_callback('error', err_id or f"AGENT_ERROR_{type(e).__name__.upper()[:20]}", self.state.last_error)
-
-        # Set the agent state to ERROR after storing the reason
-        await self.set_agent_state_to(AgentState.ERROR)
-
-    def step(self):
-        asyncio.create_task(self._step_with_exception_handling())
-
-    async def _step_with_exception_handling(self):
-        try:
-            await self._step()
-        except Exception as e:
-            self.log('error', f'Error while running agent ({self.agent.name}): {e}. Traceback: {traceback.format_exc()}')
-            reported_error = e
-            if not isinstance(e, (Timeout, APIError, BadRequestError, NotFoundError, InternalServerError, AuthenticationError, RateLimitError, LLMContextWindowExceedError)):
-                reported_error = RuntimeError(f'There was an unexpected error in {self.agent.name}: {e.__class__.__name__}.')
-            await self._react_to_exception(reported_error)
-
-    def should_step(self, event: Event, originating_stream: "EventStreamType") -> bool: # Added originating_stream
-        # This controller should only care about events from ITS OWN stream for stepping.
-        if originating_stream != self.event_stream:
-            # This event is from another agent's stream, this controller instance should ignore it for stepping decision.
-            # It might still process it if it's a direct message (e.g., InterAgentDelegateObservation in Phase 2).
-            return False
-
-        # it might be the delegate's day in the sun
-        if self.delegate_controller is not None: # Original sub-delegate active
-            return False
-
-        if isinstance(event, Action):
-            if isinstance(event, MessageAction) and event.source == EventSource.USER: return True
-            if isinstance(event, MessageAction) and self.get_agent_state() != AgentState.AWAITING_USER_INPUT: return True
-            if isinstance(event, AgentDelegateAction): return True # Original delegate action
-            # NEW: Handle plan response actions
-            if isinstance(event, PlanResponseAction):
-                logger.info("🔍plan_debugging: should_step is True due to PlanResponseAction.")
-                return True
-            # For Phase 2: If DelegateToExistingAgentAction is meant to trigger a step in *this* controller (e.g. to note it down)
-            # if isinstance(event, DelegateToExistingAgentAction) and event.target_agent_name != self.agent.name: return True
-            return False
-        if isinstance(event, Observation):
-            if isinstance(event, AgentDelegateObservation): return True # Result from original sub-delegate
-            # For Phase 2: InterAgentDelegateObservation would trigger a step in the original delegator
-            if isinstance(event, InterAgentDelegateObservation) and event.original_delegator_agent_name == self.agent.name: return True
-            if isinstance(event, NullObservation) and event.cause is not None and event.cause > 0: return True
-            if isinstance(event, (AgentStateChangedObservation, NullObservation)): return False
-            return True
+@app.patch('/conversations/{conversation_id}')
+async def update_conversation(
+    request: Request, conversation_id: str, title: str = Body(embed=True)
+) -> bool:
+    user_id = get_user_id(request)
+    conversation_store = await ConversationStoreImpl.get_instance(
+        config, user_id
+    )
+    metadata = await conversation_store.get_metadata(conversation_id)
+    if not metadata:
         return False
 
-    # Modified signature
-    def on_event(self, event: Event, originating_stream: "EventStreamType") -> None:
-        # This is the callback for this controller's OWN event stream.
-        # originating_stream will be self.event_stream here.
-        # logger.debug(f"Controller {self.id} ({self.agent.name}) received event (id={event.id}, type={type(event).__name__}) from its stream {originating_stream.agent_name}")
-
-        # Handle original sub-delegation first
-        if self.delegate_controller is not None:
-            delegate_state = self.delegate_controller.get_agent_state()
-            if delegate_state not in (AgentState.FINISHED, AgentState.ERROR, AgentState.REJECTED):
-                # Pass this controller's stream as the originating_stream for the delegate, as its events are part of this flow
-                asyncio.get_event_loop().run_until_complete(self.delegate_controller._on_event(event, self.event_stream))
-                return
-            else:
-                asyncio.get_event_loop().run_until_complete(self.end_delegate())
-                # After ending a delegate, the parent might need to react to the AgentDelegateObservation.
-                # The _on_event call below will handle this if `event` was that observation.
-
-        # Process event for this controller
-        asyncio.get_event_loop().run_until_complete(self._on_event(event, originating_stream))
-
-    # Modified signature
-    async def _on_event(self, event: Event, originating_stream: "EventStreamType") -> None:
-        # Here, originating_stream is expected to be self.event_stream because this controller
-        # is only subscribed to its own stream.
-        if hasattr(event, 'hidden') and event.hidden: return
-        await asyncio.sleep(0.01)
-
-        # if the event is not filtered out, add it to the history
-        if not any(isinstance(event, filter_type) for filter_type in self.filter_out):
-            self.state.history.append(event)
-
-        if isinstance(event, Action):
-            await self._handle_action(event, originating_stream) # Pass originating_stream
-        elif isinstance(event, Observation):
-            await self._handle_observation(event, originating_stream) # Pass originating_stream
-
-        # should_step also needs originating_stream for context
-        if self.should_step(event, originating_stream):
-            self.step()
-
-    # Modified signature
-    async def _handle_action(self, action: Action, originating_stream: "EventStreamType") -> None:
-        # originating_stream is this controller's own stream.
-        # logger.debug(f"Controller {self.id} ({self.agent.name}) handling action: {type(action).__name__} from stream {originating_stream.agent_name}")
-
-        if isinstance(action, ChangeAgentStateAction): await self.set_agent_state_to(action.agent_state)
-        elif isinstance(action, MessageAction): await self._handle_message_action(action, originating_stream)
-        elif isinstance(action, AgentDelegateAction): # Original sub-delegation
-            await self.start_delegate(action) # This uses self.event_stream for the sub-delegate
-            # If the sub-delegate needs to send a task, it should be to self.event_stream (parent's stream)
-            if self.delegate_controller and 'task' in action.inputs:
-                 self.event_stream.add_event(MessageAction(content='TASK: ' + action.inputs['task']), EventSource.USER)
-                 await self.delegate_controller.set_agent_state_to(AgentState.RUNNING)
-            # (Similar for 'command' input if needed)
-            return # Stop further processing by this controller for this tick
-
-        # NEW: Handle PlanAction
-        elif isinstance(action, PlanAction):
-            logger.info(f"🔍plan_debugging: Handling PlanAction. Setting state to AWAITING_USER_INPUT.")
-            self.log('info', f"Plan action received with {len(action.phases)} phases")
-            self._pending_plan_action = action
-            # Plan actions require user response, so set state to awaiting input
-            await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)
-            return
-
-        # NEW: Handle PlanResponseAction  
-        elif isinstance(action, PlanResponseAction):
-            logger.info(f"🔍plan_debugging: Handling PlanResponseAction. Response: {action.response_type}")
-            self.log('info', f"Plan response received: {action.response_type}")
-            # Clear the pending plan action
-            self._pending_plan_action = None
-            
-            if action.response_type == 'confirmed':
-                self.log('info', "Plan confirmed by user, resuming execution")
-                logger.info("🔍plan_debugging: Plan confirmed. Setting agent state to RUNNING.")
-            elif action.response_type == 'rejected':
-                self.log('info', f"Plan rejected by user with feedback: {action.feedback}")
-                logger.info(f"🔍plan_debugging: Plan rejected. Feedback: {action.feedback}. Setting agent state to RUNNING.")
-                            
-            await self.set_agent_state_to(AgentState.RUNNING)
-            # DON'T convert to MessageAction - let ConversationMemory handle it
-            return
-
-        # PHASE 2: Handle DelegateToExistingAgentAction
-        elif isinstance(action, DelegateToExistingAgentAction):
-            target_agent_name = action.target_agent_name
-            task_input_for_target = action.task_input or {} # Ensure it's a dict
-            self.log('info', f"Attempting to delegate task to existing agent: {target_agent_name} with input: {task_input_for_target}")
-            self._waiting_on_delegate = True
-            target_stream = self.other_agent_streams.get(target_agent_name)
-            if target_stream:
-                # Construct a message for the target agent
-                # Include original delegator name and a clear task description
-                # Using a structured approach like JSON within the content might be more robust
-                # For now, prefix and simple concatenation.
-                task_description = task_input_for_target.get('task', str(task_input_for_target))
-                
-                # Create the payload for the inter-agent task message
-                inter_agent_task_payload = {
-                    "original_delegator_agent_name": self.agent.name,
-                    "task_details": task_input_for_target # Pass the whole dict
-                }
-                # Serialize the payload to a string (e.g., JSON) to embed in MessageAction content
-                try:
-                    content_for_target = f"{INTER_AGENT_TASK_PREFIX}{json.dumps(inter_agent_task_payload)}"
-                except TypeError as e:
-                    self.log('error', f"Failed to serialize task_input for delegation: {e}. Input: {task_input_for_target}")
-                    self.event_stream.add_event(ErrorObservation(content=f"Failed to serialize task for {target_agent_name}: {e}"), EventSource.AGENT)
-                    return
-
-                delegated_task_action = MessageAction(content=content_for_target)
-                
-                target_stream.add_event(delegated_task_action, EventSource.USER) # Source is AGENT as this controller initiates it
-                self.log('info', f"Task message sent to {target_agent_name}'s stream ({target_stream.agent_name}).")
-                
-                # Log a thought or observation in the current agent's (Planner's) stream
-                think_content = f"Delegated task to {target_agent_name}. Details: {task_description[:100]}{'...' if len(task_description)>100 else ''}"
-                self.log('info', f"Think_content")                
-                think_obs = AgentThinkObservation(content=think_content)
-                think_obs._cause = action.id
-                self.event_stream.add_event(think_obs, EventSource.AGENT)
-                # Optionally, change state to AWAITING_DELEGATE_RESPONSE or similar
-                # await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT) # Or a new custom state
-            else:
-                error_msg = f"Target agent '{target_agent_name}' not found or its event stream is not available for delegation."
-                self.log('error', error_msg)
-                self.event_stream.add_event(ErrorObservation(content=error_msg, cause=action.id), EventSource.AGENT)
-            return
-
-        elif isinstance(action, AgentFinishAction):
-            # Check if this agent was working on a task delegated by another top-level agent
-            if self.state.delegated_by_agent_name:
-                self.log('info', f"Agent {self.agent.name} finishing an inter-agent delegated task from {self.state.delegated_by_agent_name}.")
-                original_delegator_stream = self.other_agent_streams.get(self.state.delegated_by_agent_name)
-                if original_delegator_stream:
-                    inter_agent_obs = InterAgentDelegateObservation(
-                        original_delegator_agent_name=self.state.delegated_by_agent_name,
-                        delegated_agent_name=self.agent.name,
-                        outputs=action.outputs or {},
-                        content=f"Task completed by {self.agent.name}. Outputs: {action.outputs}"
-                    )
-                    inter_agent_obs._cause = action.id # Link to the FinishAction
-                    original_delegator_stream.add_event(inter_agent_obs, EventSource.AGENT)
-                    self.log('info', f"Sent InterAgentDelegateObservation to {self.state.delegated_by_agent_name}'s stream.")
-                else:
-                    self.log('error', f"Could not find stream for original delegator {self.state.delegated_by_agent_name} to send results.")
-                
-                # Reset the delegation marker for this agent's state
-                self.state.delegated_by_agent_name = None 
-            
-            # Proceed with normal finish for this agent's controller
-            self.state.outputs = action.outputs
-            self.state.metrics.merge(self.state.local_metrics)
-            await self.set_agent_state_to(AgentState.FINISHED)
-        elif isinstance(action, AgentRejectAction):
-            # Similar logic for rejection if it was an inter-agent task
-            if self.state.delegated_by_agent_name:
-                self.log('info', f"Agent {self.agent.name} rejecting an inter-agent delegated task from {self.state.delegated_by_agent_name}.")
-                original_delegator_stream = self.other_agent_streams.get(self.state.delegated_by_agent_name)
-                if original_delegator_stream:
-                    # Create a specific observation or use ErrorObservation for rejection feedback
-                    rejection_obs = InterAgentDelegateObservation(
-                        original_delegator_agent_name=self.state.delegated_by_agent_name,
-                        delegated_agent_name=self.agent.name,
-                        outputs=action.outputs or {"error": "Task rejected by delegate"},
-                        content=f"Task rejected by {self.agent.name}. Reason: {action.outputs.get('reason', 'No specific reason given.')}"
-                    )
-                    rejection_obs._cause = action.id
-                    original_delegator_stream.add_event(rejection_obs, EventSource.AGENT)
-                    self.log('info', f"Sent rejection (as InterAgentDelegateObservation) to {self.state.delegated_by_agent_name}'s stream.")
-                self.state.delegated_by_agent_name = None
-
-            self.state.outputs = action.outputs
-            self.state.metrics.merge(self.state.local_metrics)
-            await self.set_agent_state_to(AgentState.REJECTED)
-
-    # Modified signature
-    async def _handle_observation(self, observation: Observation, originating_stream: "EventStreamType") -> None:
-        # originating_stream is this controller's own stream.
-        obs_to_print = copy.deepcopy(observation)
-        # Ensure agent and llm config are available before trying to access max_message_chars
-        if self.agent and self.agent.llm and self.agent.llm.config and \
-           len(obs_to_print.content) > self.agent.llm.config.max_message_chars:
-            obs_to_print.content = truncate_content(obs_to_print.content, self.agent.llm.config.max_message_chars)
-        # Use info level if LOG_ALL_EVENTS is set
-        log_level = 'info' if os.getenv('LOG_ALL_EVENTS') in ('true', '1') else 'debug'
-        self.log(log_level, str(obs_to_print), extra={'msg_type': 'OBSERVATION'})
-
-        if observation.llm_metrics: self.agent.llm.metrics.merge(observation.llm_metrics)
-
-        # this happens for runnable actions and microagent actions
-        if self._pending_action and self._pending_action.id == observation.cause:
-            if self.state.agent_state == AgentState.AWAITING_USER_CONFIRMATION: return
-            self._pending_action = None
-            if self.state.agent_state == AgentState.USER_CONFIRMED: await self.set_agent_state_to(AgentState.RUNNING)
-            if self.state.agent_state == AgentState.USER_REJECTED: await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)
-            return
-        elif isinstance(observation, ErrorObservation):
-            if self.state.agent_state == AgentState.ERROR: self.state.metrics.merge(self.state.local_metrics)
-
-        # PHASE 2: Handle InterAgentDelegateObservation if this controller was the original delegator
-        elif isinstance(observation, InterAgentDelegateObservation):
-            # This controller (e.g., Planner) is receiving a result from an agent it delegated to (e.g., Executor)
-            if observation.original_delegator_agent_name == self.agent.name:
-                self.log('info', f"Received InterAgentDelegateObservation from {observation.delegated_agent_name}. Outputs: {observation.outputs}")
-                # The observation is already in history via _on_event.
-                # The Planner agent will see this in its next step.
-                # Ensure Planner is in a state to process this.
-                self._waiting_on_delegate = False
-                if self.get_agent_state() != AgentState.RUNNING:
-                    await self.set_agent_state_to(AgentState.RUNNING) 
-            # else: This observation is for some other delegator, this controller instance ignores it.
-            # This should not happen if events are correctly routed only to the relevant controller's on_event.
-
-    # Modified signature
-    async def _handle_message_action(self, action: MessageAction, originating_stream: "EventStreamType") -> None:
-        # First, check if this is an inter-agent task, regardless of source
-        is_delegated_task = action.content and action.content.startswith(INTER_AGENT_TASK_PREFIX)
-        recall_query = action.content
-
-        if is_delegated_task:
-            self.log('info', f"Received an inter-agent task: {action.content}")
-            try:
-                payload_str = action.content[len(INTER_AGENT_TASK_PREFIX):]
-                payload = json.loads(payload_str)
-                original_delegator = payload.get("original_delegator_agent_name")
-                task_details = payload.get("task_details")
-
-                if original_delegator and task_details:
-                    self.state.delegated_by_agent_name = original_delegator
-                    # Extract a better query for the recall action
-                    recall_query = task_details.get("task", action.content)
-                    self.log('info', f"Task delegated from {original_delegator}. Details: {task_details}. Setting agent to RUNNING.")
-                    self.event_stream.add_event(AgentThinkObservation(content=f"Received delegated task from {original_delegator}. Task: {str(task_details)[:100]}..."), EventSource.AGENT)
-                    if self.get_agent_state() != AgentState.RUNNING:
-                        await self.set_agent_state_to(AgentState.RUNNING)
-                else:
-                    self.log('error', f"Malformed inter-agent task payload: {payload_str}")
-                    self.event_stream.add_event(ErrorObservation(content="Malformed inter-agent task received."), EventSource.AGENT)
-
-            except (json.JSONDecodeError, TypeError) as e:
-                self.log('error', f"Failed to decode or process JSON from inter-agent task: {action.content}. Error: {e}")
-                self.event_stream.add_event(ErrorObservation(content="Failed to decode or process inter-agent task message."), EventSource.AGENT)
-
-        # Second, decide if a recall is needed based on the source
-        if action.source == EventSource.USER:
-            log_level = 'info' if os.getenv('LOG_ALL_EVENTS') in ('true', '1') else 'debug'
-            self.log(log_level, str(action), extra={'msg_type': 'ACTION', 'event_source': EventSource.USER})
-            
-            # Extend max iterations when the user sends a message (only in non-headless mode)
-            if self._initial_max_iterations is not None and not self.headless_mode:
-                self.state.max_iterations = (
-                    self.state.iteration + self._initial_max_iterations
-                )
-                if self.state.traffic_control_state in (TrafficControlState.THROTTLING, TrafficControlState.PAUSED):
-                    self.state.traffic_control_state = TrafficControlState.NORMAL
-                self.log('debug', f'Extended max iterations to {self.state.max_iterations}')
-
-            # Determine recall type
-            first_user_msg = self._first_user_message(originating_stream)
-            is_first = action.id == first_user_msg.id if first_user_msg else False
-            recall_type = (
-                RecallType.WORKSPACE_CONTEXT
-                if is_first
-                else RecallType.KNOWLEDGE
-            )
-
-            # Trigger recall
-            recall_action = RecallAction(query=recall_query, recall_type=recall_type)
-            self._pending_action = recall_action
-            self.event_stream.add_event(recall_action, EventSource.USER)
-
-            if self.get_agent_state() != AgentState.RUNNING:
-                await self.set_agent_state_to(AgentState.RUNNING)
-
-        elif action.source == EventSource.AGENT:
-            # If it was a delegated task, we already handled it.
-            # Now handle regular agent-to-self messages that are NOT delegated tasks.
-            if self._waiting_on_delegate and action.wait_for_response:
-                action.wait_for_response = False    # ← neutralise the flag
-            
-            if not is_delegated_task:
-                recall_action = RecallAction(query=action.content, recall_type=RecallType.KNOWLEDGE)
-                self._pending_action = recall_action
-                self.event_stream.add_event(recall_action, EventSource.AGENT)
-
-            # Handle wait_for_response for all agent messages
-            if action.wait_for_response:
-                await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)
-
-    def _reset(self) -> None:
-        # Runnable actions need an Observation
-        # make sure there is an Observation with the tool call metadata to be recognized by the agent
-        # otherwise the pending action is found in history, but it's incomplete without an obs with tool result
-        if self._pending_action and hasattr(self._pending_action, 'tool_call_metadata'):
-            # find out if there already is an observation with the same tool call metadata
-            found_observation = False
-            for event_item in self.state.history:
-                if (
-                    isinstance(event_item, Observation)
-                    and event_item.tool_call_metadata
-                    == self._pending_action.tool_call_metadata
-                ):
-                    found_observation = True; break
-            # make a new ErrorObservation with the tool call metadata
-            if not found_observation:
-                obs = ErrorObservation(content='The action has not been executed.')
-                obs.tool_call_metadata = self._pending_action.tool_call_metadata
-                obs._cause = self._pending_action.id # type: ignore[attr-defined]
-                self.event_stream.add_event(obs, EventSource.AGENT) # Add to its own stream
-
-        # NOTE: RecallActions don't need an ErrorObservation upon reset, as long as they have no tool calls
-
-        # reset the pending action, this will be called when the agent is STOPPED or ERROR
-        self._pending_action = None
-        self._pending_plan_action = None  # NEW: Reset pending plan action
-        self.agent.reset()
-        # Reset inter-agent delegation state upon a full reset for this controller
-        self.state.delegated_by_agent_name = None
-
-
-    async def set_agent_state_to(self, new_state: AgentState) -> None:
-        if new_state == self.state.agent_state: return
-        self.log('info', f'Setting agent({self.agent.name}) state from {self.state.agent_state} to {new_state}')
-
-        if new_state in (AgentState.STOPPED, AgentState.ERROR):
-            # sync existing metrics BEFORE resetting the agent
-            await self.update_state_after_step()
-            self.state.metrics.merge(self.state.local_metrics)
-            self._reset()
-        elif new_state == AgentState.RUNNING and self.state.agent_state == AgentState.PAUSED and \
-                 self.state.traffic_control_state == TrafficControlState.THROTTLING:
-            # user intends to interrupt traffic control and let the task resume temporarily
-            self.state.traffic_control_state = TrafficControlState.PAUSED
-            # User has chosen to deliberately continue - lets double the max iterations
-            if self.state.iteration is not None and self.state.max_iterations is not None and \
-               self._initial_max_iterations is not None and not self.headless_mode:
-                if self.state.iteration >= self.state.max_iterations: self.state.max_iterations += self._initial_max_iterations
-
-            if self.state.metrics.accumulated_cost is not None and self.max_budget_per_task is not None and \
-               self._initial_max_budget_per_task is not None:
-                if self.state.metrics.accumulated_cost >= self.max_budget_per_task: self.max_budget_per_task += self._initial_max_budget_per_task
-        elif self._pending_action is not None and new_state in (AgentState.USER_CONFIRMED, AgentState.USER_REJECTED):
-            if hasattr(self._pending_action, 'thought'): self._pending_action.thought = '' 
-            confirmation_status = ActionConfirmationStatus.CONFIRMED if new_state == AgentState.USER_CONFIRMED else ActionConfirmationStatus.REJECTED
-            # Ensure confirmation_state attribute exists or handle potential AttributeError
-            if hasattr(self._pending_action, 'confirmation_state'):
-                self._pending_action.confirmation_state = confirmation_status 
-            # Ensure _id attribute exists or handle potential AttributeError
-            if hasattr(self._pending_action, '_id'):
-                 self._pending_action._id = None 
-            self.event_stream.add_event(self._pending_action, EventSource.AGENT) # Add to its own stream
-
-        self.state.agent_state = new_state
-
-        # Create observation with reason field if it's an error state
-        reason = self.state.last_error if new_state == AgentState.ERROR else ''
-        # Add AgentStateChangedObservation to its own stream
-        self.event_stream.add_event(AgentStateChangedObservation('', self.state.agent_state, reason), EventSource.ENVIRONMENT)
-
-    def get_agent_state(self) -> AgentState:
-        return self.state.agent_state
-
-    # This is for the original AgentDelegateAction (sub-tasking within the same controller context conceptually)
-    async def start_delegate(self, action: AgentDelegateAction) -> None:
-        logger.info(f"Controller {self.id} ({self.agent.name}) starting SUB-delegate for agent type: {action.agent}")
-        try:
-            agent_cls: Type[Agent] = Agent.get_cls(action.agent)
-        except Exception as e:
-            logger.error(f'Failed to get agent class for sub-delegate {action.agent}: {e}')
-            self.event_stream.add_event(ErrorObservation(content=f'Failed to sub-delegate to agent {action.agent}: {e}'), EventSource.AGENT)
-            return
-
-        try:
-            agent_config = self.agent_configs.get(action.agent, self.agent.config)
-            llm_config = self.agent_to_llm_config.get(action.agent, self.agent.llm.config)
-            llm = LLM(config=llm_config, retry_listener=self._notify_on_llm_retry)
-
-            delegate_agent_instance_args = {'llm': llm, 'config': agent_config}
-            if action.role:
-                try: delegate_agent_instance = agent_cls(**delegate_agent_instance_args, role=action.role)
-                except TypeError:
-                    logger.warning(f"Agent class {agent_cls.__name__} does not accept 'role'. Creating without it for sub-delegation.")
-                    delegate_agent_instance = agent_cls(**delegate_agent_instance_args)
-            else:
-                delegate_agent_instance = agent_cls(**delegate_agent_instance_args)
-
-            # Sub-delegate state
-            delegate_state = State(
-                session_id=self.id, # Sub-delegate shares session_id concept for state file, but operates on parent's stream
-                agent_name=delegate_agent_instance.name, # Set agent name for sub-delegate's state
-                inputs=action.inputs or {},
-                local_iteration=0,
-                iteration=self.state.iteration, # Global iteration continues
-                max_iterations=self.state.max_iterations,
-                delegate_level=self.state.delegate_level + 1,
-                metrics=self.state.metrics, # Shared global metrics
-                # Sub-delegate starts from the current tip of the PARENT'S stream
-                start_id=self.event_stream.get_latest_event_id() + 1,
-            )
-
-            # Create the sub-delegate controller. It uses the PARENT'S event stream.
-            # Its is_delegate=True flag prevents it from re-subscribing.
-            self.delegate_controller = AgentController(
-                sid=f"{self.id}-subdelegate-{action.agent.replace('Agent','')}-{delegate_state.delegate_level}", # Unique ID for sub-delegate controller
-                agent=delegate_agent_instance,
-                event_stream=self.event_stream, # IMPORTANT: Sub-delegate uses parent's stream
-                max_iterations=self.state.max_iterations,
-                max_budget_per_task=self.max_budget_per_task,
-                agent_to_llm_config=self.agent_to_llm_config,
-                agent_configs=self.agent_configs,
-                initial_state=delegate_state,
-                is_delegate=True, # Mark as a sub-delegate
-                headless_mode=self.headless_mode,
-                status_callback=self.status_callback,
-                other_agent_streams=self.other_agent_streams # Pass along for consistency, though sub-delegate might not use it
-            )
-            self.delegate_controller.parent_controller = self # Link back to parent
-            logger.info(f"Controller {self.id} successfully created sub-delegate controller: {self.delegate_controller.id} for agent {delegate_agent_instance.name}")
-
-        except Exception as e:
-            logger.error(f'Failed to create sub-delegate agent controller for {action.agent}: {e}', exc_info=True)
-            self.event_stream.add_event(ErrorObservation(content=f'Failed to create sub-delegate for {action.agent}: {e}'), EventSource.AGENT)
-            self.delegate_controller = None # Ensure it's None on failure
-
-    # For original AgentDelegateAction (sub-tasking)
-    async def end_delegate(self) -> None:
-        if self.delegate_controller is None:
-            logger.warning(f"Controller {self.id} ({self.agent.name}) attempted to end sub-delegate, but no sub-delegate exists.")
-            return
-
-        delegate_agent_name = self.delegate_controller.agent.name if self.delegate_controller.agent else "UnknownSubDelegate"
-        delegate_final_state = self.delegate_controller.get_agent_state()
-        logger.info(f"Controller {self.id} ({self.agent.name}) ending sub-delegate ({delegate_agent_name}) with state: {delegate_final_state}")
-        # sync iteration counter
-        self.state.iteration = self.delegate_controller.state.iteration
-        # graceful close of delegate controller
-        try:
-            await self.delegate_controller.close(set_stop_state=False) # Don't let delegate set its own final STOPPED state, parent controls flow
-        except Exception as e: logger.error(f'Error closing sub-delegate: {e}')
-
-        obs_content = f"Sub-delegate {delegate_agent_name} finished."
-        delegate_outputs = {}
-        if self.delegate_controller.state: # Check if state exists
-            delegate_outputs = self.delegate_controller.state.outputs or {}
-            if delegate_outputs:
-                obs_content += f" Outputs: {delegate_outputs}"
-
-        # Observation goes to the parent's (this controller's) stream
-        obs = AgentDelegateObservation(outputs=delegate_outputs, content=obs_content)
-        obs._cause = self.delegate_controller.state.history[-1].id if self.delegate_controller.state.history else None # Link to last action of delegate
-
-        # Reset sub-delegate refs *before* processing the observation that might trigger a new step
-        self.delegate_controller = None
-        # Parent controller processes the observation from the sub-delegate
-        await self._on_event(obs, self.event_stream)
-        logger.info(f"Controller {self.id} ({self.agent.name}) processed sub-delegate completion. Parent can resume.")
-
-    async def _step(self) -> None:
-        logger.info(f"🔍plan_debugging: Entering _step. Agent state: {self.get_agent_state()}, waiting_on_delegate: {self._waiting_on_delegate}, pending_action: {self._pending_action is not None}")
-        if self.get_agent_state() != AgentState.RUNNING or self._waiting_on_delegate: return
+    # If title is empty or unspecified, auto-generate it
+    if not title or title.isspace():
+        title = await auto_generate_title(conversation_id, user_id)
         
-        if self._pending_action: return
+        # If we still don't have a title, use the default
+        if not title or title.isspace():
+            title = get_default_conversation_title(conversation_id)
 
-        self.log('info', f'LEVEL {self.state.delegate_level} LOCAL_STEP {self.state.local_iteration} GLOBAL_STEP {self.state.iteration}', extra={'msg_type': 'STEP'})
-
-        stop_step = False
-        if self.state.iteration >= self.state.max_iterations:
-            stop_step = await self._handle_traffic_control('iteration', self.state.iteration, self.state.max_iterations)
-        if self.max_budget_per_task is not None and self.state.metrics.accumulated_cost > self.max_budget_per_task:
-            stop_step = await self._handle_traffic_control('budget', self.state.metrics.accumulated_cost, self.max_budget_per_task)
-        if stop_step:
-            logger.warning(f"Agent {self.agent.name} stopping due to traffic control.")
-            return
-
-        if self._is_stuck():
-            await self._react_to_exception(AgentStuckInLoopError(f'Agent {self.agent.name} got stuck in a loop'))
-            return
-
-        self.update_state_before_step()
-        action_from_agent: Action = NullAction()
-
-        if self._replay_manager.should_replay():
-            # in replay mode, we don't let the agent to proceed
-            # instead, we replay the action from the replay trajectory
-            action_from_agent = self._replay_manager.step()
-        else:
-            try:
-                action_from_agent = self.agent.step(self.state)
-                if action_from_agent is None: raise LLMNoActionError('No action was returned by agent.step')
-                setattr(action_from_agent, '_source', EventSource.AGENT) # Ensure source is set
-            except (
-                LLMMalformedActionError,
-                LLMNoActionError,
-                LLMResponseError,
-                FunctionCallValidationError,
-                FunctionCallNotExistsError,
-            ) as e:
-                self.event_stream.add_event(
-                    ErrorObservation(content=str(e)),
-                    EventSource.AGENT,
-                )
-                return
-            except (ContextWindowExceededError, BadRequestError, OpenAIError) as e:
-                # FIXME: this is a hack until a litellm fix is confirmed
-                # Check if this is a nested context window error
-                # We have to rely on string-matching because LiteLLM doesn't consistently
-                # wrap the failure in a ContextWindowExceededError
-                error_str = str(e).lower()
-                if (
-                    'contextwindowexceedederror' in error_str
-                    or 'prompt is too long' in error_str
-                    or 'input length and `max_tokens` exceed context limit' in error_str
-                    or isinstance(e, ContextWindowExceededError)
-                ):
-                    if self.agent.config and self.agent.config.enable_history_truncation:
-                        self._handle_long_context_error()
-                        return
-                    else: raise LLMContextWindowExceedError(message=str(e)) # Raise with original message
-                else: raise e
-
-        if hasattr(action_from_agent, 'runnable') and action_from_agent.runnable:
-            if self.state.confirmation_mode and type(action_from_agent) in (CmdRunAction, IPythonRunCellAction):
-                if hasattr(action_from_agent, 'confirmation_state'):
-                    action_from_agent.confirmation_state = ActionConfirmationStatus.AWAITING_CONFIRMATION
-            self._pending_action = action_from_agent
-
-        if not isinstance(action_from_agent, NullAction):
-            if hasattr(action_from_agent, 'confirmation_state') and action_from_agent.confirmation_state == ActionConfirmationStatus.AWAITING_CONFIRMATION:
-                await self.set_agent_state_to(AgentState.AWAITING_USER_CONFIRMATION)
-
-            # Create and log metrics for frontend display
-            self._prepare_metrics_for_frontend(action_from_agent)
-
-            self.event_stream.add_event(action_from_agent, getattr(action_from_agent, '_source', EventSource.AGENT))
-
-        await self.update_state_after_step()
-
-        log_level = 'info' if LOG_ALL_EVENTS else 'debug'
-        self.log(log_level, str(action_from_agent), extra={'msg_type': 'ACTION'})
-
-    def _notify_on_llm_retry(self, retries: int, max_retries: int) -> None:
-        if self.status_callback: self.status_callback('info', 'STATUS$LLM_RETRY', f'Retrying LLM request, {retries} / {max_retries}')
-
-    async def _handle_traffic_control(self, limit_type: str, current_value: float, max_value: float) -> bool:
-        """Handles agent state after hitting the traffic control limit.
-
-        Args:
-            limit_type (str): The type of limit that was hit.
-            current_value (float): The current value of the limit.
-            max_value (float): The maximum value of the limit.
-        """
-        stop_step = False
-        if self.state.traffic_control_state == TrafficControlState.PAUSED:
-            self.log('debug', 'Hitting traffic control, temporarily resume upon user request')
-            self.state.traffic_control_state = TrafficControlState.NORMAL
-        else:
-            self.state.traffic_control_state = TrafficControlState.THROTTLING
-            current_str, max_str = (str(int(current_value)), str(int(max_value))) if limit_type == 'iteration' else (f'{current_value:.2f}', f'{max_value:.2f}')
-            error_message = f'Agent {self.agent.name} reached maximum {limit_type}. Current: {current_str}, Max: {max_str}.'
-            if self.headless_mode: error_message += ' (headless mode)'
-            await self._react_to_exception(RuntimeError(error_message))
-            stop_step = True
-        return stop_step
-
-    def get_state(self) -> State:
-        """Returns the current running state object.
-
-        Returns:
-            State: The current state object.
-        """
-        return self.state
-
-    def set_initial_state(self, state: State | None, max_iterations: int, confirmation_mode: bool = False) -> None:
-        """Sets the initial state for the agent, either from the previous session, or from a parent agent, or by creating a new one.
-
-        Args:
-            state: The state to initialize with, or None to create a new state.
-            max_iterations: The maximum number of iterations allowed for the task.
-            confirmation_mode: Whether to enable confirmation mode.
-        """
-        # state can come from:
-        # - the previous session, in which case it has history
-        # - from a parent agent, in which case it has no history
-        # - None / a new state
-
-        # If state is None, we create a brand new state and still load the event stream so we can restore the history
-        if state is None:
-            self.state = State(
-                session_id=self.id, # Use controller's unique ID as session_id for its state
-                agent_name=self.agent.name, # Set agent_name here
-                inputs={},
-                max_iterations=max_iterations,
-                confirmation_mode=confirmation_mode,
-            )
-            self.state.start_id = 0
-            self.log('debug', f'Created new state for {self.agent.name}. start_id: {self.state.start_id}')
-        else:
-            self.state = state
-            # Ensure agent_name is set, especially if restoring a state from an older version
-            if not hasattr(self.state, 'agent_name') or not self.state.agent_name:
-                 self.state.agent_name = self.agent.name 
-            if self.state.start_id <= -1: self.state.start_id = 0
-            self.log('debug', f'Restored state for {self.agent.name}. Initializing history from event {self.state.start_id}')
-        
-        # Ensure new fields from State are present if loading older pickled state
-        if not hasattr(self.state, 'delegated_by_agent_name'):
-            self.state.delegated_by_agent_name = None
-
-        # Always load from the event stream to avoid losing history
-        self._init_history()
-
-    def get_trajectory(self, include_screenshots: bool = False) -> list[dict]:
-        if not self._closed: logger.warning(f"Getting trajectory for controller {self.id} ({self.agent.name}) that isn't closed. History might be incomplete.")
-        return [event_to_trajectory(event, include_screenshots) for event in self.state.history]
-
-    def _init_history(self) -> None:
-        """Initializes the agent's history from the event stream.
-
-        The history is a list of events that:
-        - Excludes events of types listed in self.filter_out
-        - Excludes events with hidden=True attribute
-        - For delegate events (between AgentDelegateAction and AgentDelegateObservation):
-            - Excludes all events between the action and observation
-            - Includes the delegate action and observation themselves
-
-        The history is loaded in two parts if truncation_id is set:
-        1. First user message from start_id onwards
-        2. Rest of history from truncation_id to the end
-
-        Otherwise loads normally from start_id.
-        """
-        # define range of events to fetch
-        # delegates start with a start_id and initially won't find any events
-        # otherwise we're restoring a previous session
-        start_id = self.state.start_id if self.state.start_id >= 0 else 0
-        # Use this controller's specific event_stream
-        latest_event_id_on_stream = self.event_stream.get_latest_event_id()
-        end_id = self.state.end_id if self.state.end_id >= 0 else latest_event_id_on_stream
-        
-        # Additional check: if latest_event_id_on_stream is -1 (empty stream), end_id should reflect that.
-        if latest_event_id_on_stream == -1 : # Event.INVALID_ID is -1
-            end_id = -1 # Ensure end_id is also -1 for an empty stream
-
-        # sanity check
-        if start_id > end_id + 1 and end_id != -1 : # Allow start_id=0, end_id=-1 for empty stream
-            self.log('warning', f'start_id {start_id} > end_id+1 ({end_id+1}). History will be empty for {self.agent.name}.')
-            self.state.history = []
-            return
-
-        events: list[Event] = []
-
-        # If we have a truncation point, get first user message and then rest of history
-        if hasattr(self.state, 'truncation_id') and self.state.truncation_id > 0:
-            # Find first user message from stream
-            first_user_msg = self._first_user_message(self.event_stream) # Use its own stream
-            if first_user_msg: events.append(first_user_msg)
-
-            # the rest of the events are from the truncation point
-            start_id = self.state.truncation_id
-
-        # Only attempt to get events if there are any to get
-        if end_id >= start_id:
-            events.extend(list(self.event_stream.get_events(
-                start_id=start_id, end_id=end_id, reverse=False,
-                filter_out_type=self.filter_out, filter_hidden=True
-            )))
-
-        # Filter out events between original AgentDelegateAction/Observation pairs
-        # This logic applies to sub-delegation history within this controller's context.
-        delegate_ranges: list[tuple[int, int]] = []
-        delegate_action_ids: list[int] = []  # stack of unmatched delegate action IDs
-
-        for evt in events:
-            if isinstance(evt, AgentDelegateAction): delegate_action_ids.append(evt.id)
-            elif isinstance(evt, AgentDelegateObservation) and delegate_action_ids:
-                # Match with most recent unmatched delegate action
-                delegate_ranges.append((delegate_action_ids.pop(), evt.id))
-
-        if delegate_ranges:
-            processed_events: list[Event] = []
-            event_idx = 0
-            for delegate_start_id, delegate_end_id in sorted(delegate_ranges):
-                # Add events before delegate range
-                while event_idx < len(events) and events[event_idx].id < delegate_start_id:
-                    processed_events.append(events[event_idx]); event_idx += 1
-                # Add the delegate action itself
-                if event_idx < len(events) and events[event_idx].id == delegate_start_id:
-                    processed_events.append(events[event_idx]); event_idx += 1
-                # Skip events within the delegate range until the observation
-                while event_idx < len(events) and events[event_idx].id < delegate_end_id:
-                    event_idx += 1
-                # Add the delegate observation itself
-                if event_idx < len(events) and events[event_idx].id == delegate_end_id:
-                    processed_events.append(events[event_idx]); event_idx += 1
-            # Add any remaining events after last delegate range
-            processed_events.extend(events[event_idx:])
-            self.state.history = processed_events
-        else:
-            self.state.history = events
-
-        # If history is not empty, ensure start_id is consistent with the first event in history.
-        # This is crucial if truncation or filtering changed the effective start.
-        if self.state.history:
-            self.state.start_id = self.state.history[0].id
-        elif start_id == 0 and end_id == -1: # Empty stream originally
-             self.state.start_id = 0
-        # else: start_id remains as is if history is empty due to filtering or non-zero start on empty section
-
-        logger.debug(f"History initialized for {self.agent.name} with {len(self.state.history)} events. Effective start_id: {self.state.start_id}")
+    metadata.title = title
+    await conversation_store.save_metadata(metadata)
+    return True
 
 
-    def _handle_long_context_error(self) -> None:
-        # When context window is exceeded, keep roughly half of agent interactions
-        self.state.history = self._apply_conversation_window(self.state.history)
+@app.delete('/conversations/{conversation_id}')
+async def delete_conversation(
+    conversation_id: str,
+    request: Request,
+) -> bool:
+    conversation_store = await ConversationStoreImpl.get_instance(
+        config, get_user_id(request)
+    )
+    try:
+        await conversation_store.get_metadata(conversation_id)
+    except FileNotFoundError:
+        return False
+    user_id = get_user_id(request)
+    is_running = await conversation_manager.is_agent_loop_running(user_id, conversation_id)
+    if is_running:
+        await conversation_manager.close_session(conversation_id)
+    runtime_cls = get_runtime_cls(config.runtime)
+    await runtime_cls.delete(conversation_id)
+    await conversation_store.delete_metadata(conversation_id)
+    return True
 
-        # Save the ID of the first event in our truncated history for future reloading
-        if self.state.history: self.state.start_id = self.state.history[0].id
 
-        # Add an error event to trigger another step by the agent
-        # Add to this controller's own stream
-        self.event_stream.add_event(
-            AgentCondensationObservation(
-                content='Trimming prompt to meet context window limitations'
+async def _get_conversation_info(
+    conversation: ConversationMetadata,
+    is_running: bool,
+) -> ConversationInfo | None:
+    try:
+        title = conversation.title
+        if not title:
+            title = get_default_conversation_title(conversation.conversation_id)
+        return ConversationInfo(
+            conversation_id=conversation.conversation_id,
+            title=title,
+            last_updated_at=conversation.last_updated_at,
+            created_at=conversation.created_at,
+            selected_repository=conversation.selected_repository,
+            status=(
+                ConversationStatus.RUNNING if is_running else ConversationStatus.STOPPED
             ),
-            EventSource.AGENT,
         )
-
-    def _apply_conversation_window(self, events: list[Event]) -> list[Event]:
-        """Cuts history roughly in half when context window is exceeded.
-
-        It preserves action-observation pairs and ensures that the first user message is always included.
-
-        The algorithm:
-        1. Cut history in half
-        2. Check first event in new history:
-           - If Observation: find and include its Action
-           - If MessageAction: ensure its related Action-Observation pair isn't split
-        3. Always include the first user message
-
-        Args:
-            events: List of events to filter
-
-        Returns:
-            Filtered list of events keeping newest half while preserving pairs
-        """
-        if not events: return events
-
-        # Find first user message - we'll need to ensure it's included
-        # Use this controller's own stream
-        first_user_msg = self._first_user_message(self.event_stream)
-
-        # cut in half
-        mid_point = max(1, len(events) // 2)
-        kept_events = events[mid_point:]
-
-        # Handle first event in truncated history
-        if kept_events:
-            i = 0
-            while i < len(kept_events):
-                first_event = kept_events[i]
-                if isinstance(first_event, Observation) and first_event.cause:
-                    # Find its action and include it
-                    matching_action = next((e for e in reversed(events[:mid_point]) if isinstance(e, Action) and e.id == first_event.cause), None)
-                    if matching_action: kept_events = [matching_action] + kept_events
-                    else:
-                        self.log('warning', f'Found Observation without matching Action at id={first_event.id} during truncation for {self.agent.name}.')
-                        # drop this observation
-                        kept_events = kept_events[1:]
-                    break
-
-                elif isinstance(first_event, MessageAction) or (isinstance(first_event, Action) and first_event.source == EventSource.USER):
-                    # if it's a message action or a user action, keep it and continue to find the next event
-                    i += 1; continue
-
-                else: break # AGENT action, good starting point
-
-        # Save where to continue from in next reload
-        if kept_events: self.state.truncation_id = kept_events[0].id
-
-        # Ensure first user message is included
-        if first_user_msg and first_user_msg not in kept_events: kept_events = [first_user_msg] + kept_events
-
-        # start_id points to first user message
-        if first_user_msg: self.state.start_id = first_user_msg.id
-
-        return kept_events
-
-    def _is_stuck(self) -> bool:
-        """Checks if the agent or its delegate is stuck in a loop.
-
-        Returns:
-            bool: True if the agent is stuck, False otherwise.
-        """
-        # check if delegate stuck
-        if self.delegate_controller and self.delegate_controller._is_stuck(): return True # Original sub-delegate
-
-        return self._stuck_detector.is_stuck(self.headless_mode)
-
-    def _prepare_metrics_for_frontend(self, action: Action) -> None:
-        """Create a minimal metrics object for frontend display and log it.
-
-        To avoid performance issues with long conversations, we only keep:
-        - accumulated_cost: The current total cost
-        - latest token_usage: Token statistics from the most recent API call
-
-        Args:
-            action: The action to attach metrics to
-        """
-        metrics = Metrics(model_name=self.agent.llm.metrics.model_name)
-        metrics.accumulated_cost = self.agent.llm.metrics.accumulated_cost
-        if self.agent.llm.metrics.token_usages:
-            latest_usage = self.agent.llm.metrics.token_usages[-1]
-            metrics.add_token_usage(
-                prompt_tokens=latest_usage.prompt_tokens, completion_tokens=latest_usage.completion_tokens,
-                cache_read_tokens=latest_usage.cache_read_tokens, cache_write_tokens=latest_usage.cache_write_tokens,
-                response_id=latest_usage.response_id
-            )
-        action.llm_metrics = metrics
-
-        # Log the metrics information for frontend display
-        log_usage: TokenUsage | None = (
-            metrics.token_usages[-1] if metrics.token_usages else None
+    except Exception as e:
+        logger.error(
+            f'Error loading conversation {conversation.conversation_id}: {str(e)}',
+            extra={'session_id': conversation.conversation_id},
         )
-        self.log('debug', f'Action metrics - cost: {metrics.accumulated_cost}, tokens (p/c/cr/cw): '
-                       f'{log_usage.prompt_tokens if log_usage else 0}/{log_usage.completion_tokens if log_usage else 0}/'
-                       f'{log_usage.cache_read_tokens if log_usage else 0}/{log_usage.cache_write_tokens if log_usage else 0}',
-                       extra={'msg_type': 'METRICS'})
-
-    def __repr__(self):
-        return f'AgentController(id={self.id}, agent={self.agent.name}, event_stream_agent={self.event_stream.agent_name})'
-
-    def _is_awaiting_observation(self):
-        # This logic might need refinement for multi-agent if it looks at global stream state
-        # For now, assumes it checks its own stream context
-        for event_item in self.event_stream.get_events(reverse=True, end_id=self.event_stream.get_latest_event_id()): # Check its own stream
-            if isinstance(event_item, AgentStateChangedObservation): return event_item.agent_state == AgentState.RUNNING
-        return False
-
-    # Modified to accept stream for context
-    def _first_user_message(self, stream_to_check: "EventStreamType") -> MessageAction | None:
-        """Get the first user message for this agent.
-
-        For regular agents, this is the first user message from the beginning (start_id=0).
-        For delegate agents, this is.
-        ..
-        Returns:
-            MessageAction | None: The first user message, or None if no user message found
-        """
-        # This method should ideally check the specific stream associated with this controller
-        # The cached message should also be invalidated if the stream context changes, though here it won't.
-        # For simplicity, we don't cache here to always get fresh from the given stream.
-        # Ensure state.start_id is valid before using it
-        current_start_id = self.state.start_id if self.state.start_id >=0 else 0
-        return next((e for e in stream_to_check.get_events(start_id=current_start_id) \
-                       if isinstance(e, MessageAction) and e.source == EventSource.USER), None)
+        return None'''
+openhands\server\conversation_manager\standalone_conversation_manager.py:-
 '''
+# FILE STATUS: COMPLETE
+# Path: openhands/server/conversation_manager/standalone_conversation_manager.py
+# Action: UPDATE
+# Changes: [Verify user_id handling originates correctly from WS connect, Added conversation creation in attach_to_conversation, Fixed join_conversation method signature and enter_room handling]
 
-# openhands\events\action\agent.py:-
-'''
-from dataclasses import dataclass, field
-from enum import Enum
-from typing import Any, Optional
-
-from openhands.core.schema import ActionType
-from openhands.events.action.action import Action
-from openhands.events.event import RecallType
-
-@dataclass
-class ChangeAgentStateAction(Action):
-    """Fake action, just to notify the client that a task state has changed."""
-
-    agent_state: str
-    thought: str = ''
-    action: str = ActionType.CHANGE_AGENT_STATE
-
-    @property
-    def message(self) -> str:
-        return f'Agent state changed to {self.agent_state}'
-
-
-
-class AgentFinishTaskCompleted(Enum):
-    FALSE = 'false'
-    PARTIAL = 'partial'
-    TRUE = 'true'
-
-
-@dataclass
-class AgentFinishAction(Action):
-    """An action where the agent finishes the task.
-
-    Attributes:
-        final_thought (str): The message to send to the user.
-        task_completed (enum): Whether the agent believes the task has been completed.
-        outputs (dict): The other outputs of the agent, for instance "content".
-        thought (str): The agent's explanation of its actions.
-        action (str): The action type, namely ActionType.FINISH.
-    """
-
-    final_thought: str = ''
-    task_completed: AgentFinishTaskCompleted | None = None
-    outputs: dict[str, Any] = field(default_factory=dict)
-    thought: str = ''
-    action: str = ActionType.FINISH
-    for_agent: bool = False
-
-    @property
-    def message(self) -> str:
-        if self.thought != '':
-            return self.thought
-        return "All done! What's next on the agenda?"
-
-
-@dataclass
-class AgentThinkAction(Action):
-    """An action where the agent logs a thought.
-
-    Attributes:
-        thought (str): The agent's explanation of its actions.
-        action (str): The action type, namely ActionType.THINK.
-    """
-
-    thought: str = ''
-    action: str = ActionType.THINK
-
-    @property
-    def message(self) -> str:
-        return f'I am thinking...: {self.thought}'
-
-
-@dataclass
-class AgentRejectAction(Action):
-    outputs: dict = field(default_factory=dict)
-    thought: str = ''
-    action: str = ActionType.REJECT
-
-    @property
-    def message(self) -> str:
-        msg: str = 'Task is rejected by the agent.'
-        if 'reason' in self.outputs:
-            msg += ' Reason: ' + self.outputs['reason']
-        return msg
-
-
-@dataclass
-class AgentDelegateAction(Action):
-    agent: str
-    inputs: dict
-    role: str | None = None  # Optional role name when an agent exposes multiple roles
-    thought: str = ''
-    action: str = ActionType.DELEGATE
-
-    @property
-    def message(self) -> str:
-        return f"I'm asking {self.agent} for help with this task."
-
-
-
-@dataclass
-class RecallAction(Action):
-    """This action is used for retrieving content, e.g., from the global directory or user workspace."""
-
-    recall_type: RecallType
-    query: str = ''
-    thought: str = ''
-    action: str = ActionType.RECALL
-
-    @property
-    def message(self) -> str:
-        return f'Retrieving content for: {self.query[:50]}'
-
-    def __str__(self) -> str:
-        ret = '**RecallAction**\n'
-        ret += f'QUERY: {self.query[:50]}'
-        return ret
-    
-
-@dataclass
-class AgentOneTask(Action):
-    agent: str
-    inputs: dict
-    thought: str = ''
-    action: str = ActionType.DELEGATE
-    
-@dataclass
-class AppIsRunning(Action):
-    """Action to notify that an application is starting or stopping.
-    
-    Attributes:
-        app_is_running (bool): True when starting, False when stopping
-        port (Optional[int]): Port number (e.g., 3000)
-        action (str): The action type, namely ActionType.DELEGATE
-    """
-    app_is_running: bool = True
-    port: Optional[int] = None
-    action: str = ActionType.APP_RUNNING  
-    @property
-    def message(self) -> str:
-        if self.app_is_running and self.port:
-            return f'Application started on port {self.port}'
-        elif not self.app_is_running:
-            return 'Application stopped'
-        else:
-            return 'Application status changed'
-        
-'''
-# openhands\runtime\base.py:-
-'''
 import asyncio
-import atexit
-import copy
-import json
-import os
-import random
-import shutil
-import string
-import tempfile
-from abc import abstractmethod
-from pathlib import Path
-from types import MappingProxyType
-from typing import Callable, cast, List, TYPE_CHECKING
-from zipfile import ZipFile
+import time
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from typing import Callable, Iterable, Type
 
-import httpx
-from pydantic import SecretStr
+import socketio
 
-from openhands.core.config import AppConfig, SandboxConfig
-from openhands.core.exceptions import AgentRuntimeDisconnectedError
+from openhands.core.config.app_config import AppConfig
+from openhands.core.exceptions import AgentRuntimeUnavailableError
 from openhands.core.logger import openhands_logger as logger
-from openhands.events import EventSource, EventStream, EventStreamSubscriber
-from openhands.events.action import (
-    Action,
-    ActionConfirmationStatus,
-    AgentThinkAction,
-    BrowseInteractiveAction,
-    BrowseURLAction,
-    CmdRunAction,
-    FileReadAction,
-    FileWriteAction,
-    IPythonRunCellAction,
-)
-from openhands.events.event import Event
-from openhands.events.observation import (
-    AgentThinkObservation,
-    CmdOutputObservation,
-    ErrorObservation,
-    FileReadObservation,
-    NullObservation,
-    Observation,
-    UserRejectObservation,
-)
-from openhands.events.serialization.action import ACTION_TYPE_TO_CLASS
-from openhands.integrations.provider import (
-    PROVIDER_TOKEN_TYPE,
-    ProviderHandler,
-    ProviderType,
-)
-from openhands.microagent import (
-    BaseMicroAgent,
-    load_microagents_from_dir,
-)
-from openhands.runtime.plugins import (
-    JupyterRequirement,
-    PluginRequirement,
-    VSCodeRequirement,
-)
-from openhands.runtime.utils.edit import FileEditRuntimeMixin
-from openhands.utils.async_utils import (
-    GENERAL_TIMEOUT,
-    call_async_from_sync,
-    call_sync_from_async,
-)
+from openhands.core.schema.agent import AgentState
+from openhands.events.action import MessageAction
+from openhands.events.stream import EventStream, EventStreamSubscriber, session_exists
+from openhands.server.config.server_config import ServerConfig
+from openhands.server.monitoring import MonitoringListener
+from openhands.server.session.agent_session import WAIT_TIME_BEFORE_CLOSE
+from openhands.server.session.conversation import Conversation
+from openhands.server.session.session import ROOM_KEY, Session
+from openhands.server.settings import Settings  # Uses updated Settings model
+from openhands.storage.conversation.conversation_store import ConversationStore
+from openhands.storage.data_models.conversation_metadata import ConversationMetadata
+from openhands.storage.files import FileStore
+from openhands.utils.async_utils import GENERAL_TIMEOUT, call_async_from_sync, wait_all
+from openhands.utils.import_utils import get_impl
+from openhands.utils.shutdown_listener import should_continue
 
-if TYPE_CHECKING:
-    from openhands.events.stream import EventStream as EventStreamType # For type hinting
+from .conversation_manager import ConversationManager
 
-STATUS_MESSAGES = {
-    'STATUS$STARTING_RUNTIME': 'Starting runtime...',
-    'STATUS$STARTING_CONTAINER': 'Starting container...',
-    'STATUS$PREPARING_CONTAINER': 'Preparing container...',
-    'STATUS$CONTAINER_STARTED': 'Container started.',
-    'STATUS$WAITING_FOR_CLIENT': 'Waiting for client...',
-    'STATUS$SETTING_UP_WORKSPACE': 'Setting up workspace...',
-}
+_CLEANUP_INTERVAL = 15
+UPDATED_AT_CALLBACK_ID = 'updated_at_callback_id'
 
 
-def _default_env_vars(sandbox_config: SandboxConfig) -> dict[str, str]:
-    ret = {}
-    for key in os.environ:
-        if key.startswith('SANDBOX_ENV_'):
-            sandbox_key = key.removeprefix('SANDBOX_ENV_')
-            ret[sandbox_key] = os.environ[key]
-    if sandbox_config.enable_auto_lint:
-        ret['ENABLE_AUTO_LINT'] = 'true'
-    return ret
+@dataclass
+class StandaloneConversationManager(ConversationManager):
+    """Manages conversations in standalone mode (single server instance)."""
 
-
-class Runtime(FileEditRuntimeMixin):
-    """The runtime is how the agent interacts with the external environment.
-    This includes a bash sandbox, a browser, and filesystem interactions.
-
-    sid is the session id, which is used to identify the current user session.
-    """
-
-    sid: str
+    sio: socketio.AsyncServer
     config: AppConfig
-    initial_env_vars: dict[str, str]
-    attach_to_existing: bool
-    status_callback: Callable | None
-    event_streams: List["EventStreamType"]
+    file_store: FileStore
+    server_config: ServerConfig
+    monitoring_listener: MonitoringListener = MonitoringListener()
+    _local_agent_loops_by_sid: dict[str, Session] = field(default_factory=dict)
+    _local_connection_id_to_session_id: dict[str, str] = field(default_factory=dict)
+    _active_conversations: dict[str, tuple[Conversation, int]] = field(default_factory=dict)
+    _detached_conversations: dict[str, tuple[Conversation, float]] = field(default_factory=dict)
+    _conversations_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    _cleanup_task: asyncio.Task | None = None
+    _conversation_store_class: Type | None = None
 
-    def __init__(
-        self,
-        config: AppConfig,
-        event_streams: List["EventStreamType"], # Changed from single EventStream to List[EventStream]
-        user_id: str | None,
-        sid: str = 'default',
-        plugins: list[PluginRequirement] | None = None,
-        env_vars: dict[str, str] | None = None,
-        status_callback: Callable | None = None,
-        attach_to_existing: bool = False,
-        headless_mode: bool = False,
-        git_provider_tokens: PROVIDER_TOKEN_TYPE | None = None,
-    ):
-        self.sid = sid
-        self.event_streams = event_streams # Store the list of event streams
-        for i, stream in enumerate(self.event_streams):
-            # Create a unique callback_id for each stream subscription, e.g., runtime-KooderAgent
-            # Ensure agent_name is not None for this to be fully unique, or use index as fallback.
-            agent_id_suffix = stream.agent_name if stream.agent_name else f"stream_{i}"
-            callback_id = f"{EventStreamSubscriber.RUNTIME.value}-{agent_id_suffix}"
-            stream.subscribe(
-                EventStreamSubscriber.RUNTIME, self.on_event, callback_id
-            )
-            logger.info(f"Runtime subscribed to event stream for agent: {stream.agent_name or f'stream_{i}'} with callback_id: {callback_id}")
-
-        self.plugins = (
-            copy.deepcopy(plugins) if plugins is not None and len(plugins) > 0 else []
-        )
-        # add VSCode plugin if not in headless mode
-        if not headless_mode:
-            self.plugins.append(VSCodeRequirement())
-
-        self.status_callback = status_callback
-        self.attach_to_existing = attach_to_existing
-
-        self.config = copy.deepcopy(config)
-        atexit.register(self.close)
-
-        self.initial_env_vars = _default_env_vars(config.sandbox)
-        if env_vars is not None:
-            self.initial_env_vars.update(env_vars)
-
-        self.provider_handler = ProviderHandler(
-            provider_tokens=git_provider_tokens
-            or cast(PROVIDER_TOKEN_TYPE, MappingProxyType({})),
-            # external_auth_id=user_id,
-            # external_token_manager=True,
-        )
-        raw_env_vars: dict[str, str] = call_async_from_sync(
-            self.provider_handler.get_env_vars, GENERAL_TIMEOUT, True, None, False
-        )
-        self.initial_env_vars.update(raw_env_vars)
-
-        self._vscode_enabled = any(
-            isinstance(plugin, VSCodeRequirement) for plugin in self.plugins
-        )
-
-        # Load mixins
-        FileEditRuntimeMixin.__init__(
-            self, enable_llm_editor=config.get_agent_config().codeact_enable_llm_editor
-        )
-
-        self.user_id = user_id
-
-        # TODO: remove once done debugging expired github token
-        self.prev_token: SecretStr | None = None
-
-    def setup_initial_env(self) -> None:
-        if self.attach_to_existing:
-            return
-        logger.debug(f'Adding env vars: {list(self.initial_env_vars.keys())}') # Log keys only for security
-        self.add_env_vars(self.initial_env_vars)
-        if self.config.sandbox.runtime_startup_env_vars:
-            self.add_env_vars(self.config.sandbox.runtime_startup_env_vars)
-
-    def close(self) -> None:
-        """
-        This should only be called by conversation manager or closing the session.
-        If called for instance by error handling, it could prevent recovery.
-        """
-        pass
-
-    @classmethod
-    async def delete(cls, conversation_id: str) -> None:
-        pass
-
-    def log(self, level: str, message: str) -> None:
-        message = f'[runtime {self.sid}] {message}'
-        getattr(logger, level)(message, stacklevel=2)
-
-    def send_status_message(self, message_id: str):
-        """Sends a status message if the callback function was provided."""
-        if self.status_callback:
-            msg = STATUS_MESSAGES.get(message_id, '')
-            self.status_callback('info', message_id, msg)
-
-    def send_error_message(self, message_id: str, message: str):
-        if self.status_callback:
-            self.status_callback('error', message_id, message)
-
-    # ====================================================================
-
-    def add_env_vars(self, env_vars: dict[str, str]) -> None:
-        env_vars_upper = {key.upper(): value for key, value in env_vars.items()}
-        logger.debug(f"Adding env vars to runtime: {list(env_vars_upper.keys())}") # Log keys
-
-        # Add env vars to the IPython shell (if Jupyter is used)
-        if any(isinstance(plugin, JupyterRequirement) for plugin in self.plugins):
-            code = 'import os\n'
-            for key, value in env_vars_upper.items():
-                # Note: json.dumps gives us nice escaping for free
-                code += f'os.environ["{key}"] = {json.dumps(value)}\n'
-            code += '\n'
-            # This action will be processed by the runtime and its observation sent back via an event stream.
-            # The specific stream doesn't matter as much for this internal setup action, 
-            # but ideally, it's tied to a primary or system-level stream if one exists.
-            # For now, this synchronous call implies direct execution within the runtime's context.
-            self.run_ipython(IPythonRunCellAction(code=code))
-            logger.debug('Added env vars to IPython')
-
-        # Add env vars to the Bash shell and .bashrc for persistence
-        cmd = ''
-        bashrc_cmd = ''
-        for key, value in env_vars_upper.items():
-            # Note: json.dumps gives us nice escaping for free
-            cmd += f'export {key}={json.dumps(value)}; '
-            # Add to .bashrc if not already present
-            bashrc_cmd += f'grep -q "^export {key}=" ~/.bashrc || echo "export {key}={json.dumps(value)}" >> ~/.bashrc; '
-        if not cmd:
-            return
-        cmd = cmd.strip()
-        
-        obs = self.run(CmdRunAction(command=cmd))
-        if not isinstance(obs, CmdOutputObservation) or obs.exit_code != 0:
-            # Log specific env vars that failed if possible, or at least the keys
-            logger.error(f'Failed to add env vars [{list(env_vars_upper.keys())}] to environment: {obs.content}')
-            raise RuntimeError(f'Failed to add env vars to environment: {obs.content}')
-
-        # Add to .bashrc for persistence
-        bashrc_cmd = bashrc_cmd.strip()
-        obs_bashrc = self.run(CmdRunAction(command=bashrc_cmd))
-        if not isinstance(obs_bashrc, CmdOutputObservation) or obs_bashrc.exit_code != 0:
-            logger.error(f'Failed to add env vars [{list(env_vars_upper.keys())}] to .bashrc: {obs_bashrc.content}')
-            raise RuntimeError(f'Failed to add env vars to .bashrc: {obs_bashrc.content}')
-        logger.debug(f"Successfully added env vars to bash and .bashrc: {list(env_vars_upper.keys())}")
-
-    # Modified signature to include originating_stream
-    def on_event(self, event: Event, originating_stream: "EventStreamType") -> None:
-        if isinstance(event, Action):
-            if originating_stream._queue_loop is None:
-                logger.error(
-                    f"EventStream for agent {originating_stream.agent_name} has no queue loop to schedule coroutine."
-                )
-                return
-
-            # Schedule the async _handle_action coroutine to run on the event stream's loop
-            asyncio.run_coroutine_threadsafe(
-                self._handle_action(event, originating_stream),
-                originating_stream._queue_loop,
-            )
-
-    # Modified signature for _export_latest_git_provider_tokens
-    async def _export_latest_git_provider_tokens(self, event: Action, originating_stream: "EventStreamType") -> None:
-        """
-        Refresh runtime provider tokens when agent attemps to run action with provider token
-        """
-        if not self.user_id:
-            return
-
-        providers_called = ProviderHandler.check_cmd_action_for_provider_token_ref(
-            event
-        )
-
-        if not providers_called:
-            return
-
-        logger.info(f'Fetching latest git provider tokens for runtime: {self.sid} due to action on stream: {originating_stream.agent_name}')
-        env_vars = await self.provider_handler.get_env_vars(
-            providers=providers_called, expose_secrets=False, get_latest=True
-        )
-
-        if not env_vars:
-            return
-        
-        # Example for GitHub, extend if other providers are used similarly
-        if ProviderType.GITHUB in env_vars:
-            raw_token = env_vars[ProviderType.GITHUB].get_secret_value()
-            # Simplified logging for token change
-            logger.info(f"Updating GitHub token in runtime {self.sid} (length: {len(raw_token)})")
-            self.prev_token = SecretStr(raw_token)
-
-        try:
-            # Secrets should be associated with the specific stream that triggered this action, if applicable,
-            # or all streams if secrets are global to the runtime session.
-            # For now, updating all, but this could be refined.
-            for stream in self.event_streams:
-                 await self.provider_handler.set_event_stream_secrets(stream, env_vars=env_vars)
-            self.add_env_vars(self.provider_handler.expose_env_vars(env_vars))
-        except Exception as e:
-            logger.warning(f'Failed to export latest git provider tokens to runtime: {self.sid}, {e}')
-
-    # Enhanced error handling with comprehensive logging and proper observation flow
-
-    async def _handle_action(self, event: Action, originating_stream: "EventStreamType") -> None:
-        logger.info(f"🔍 RUNTIME_DEBUG: Starting _handle_action for {event.action} on stream {originating_stream.agent_name}")
-        
-        if event.timeout is None:
-            event.set_hard_timeout(self.config.sandbox.timeout, blocking=False)
-        assert event.timeout is not None
-        
-        try:
-            logger.info(f"🔍 RUNTIME_DEBUG: About to export git tokens for action {event.id}")
-            await self._export_latest_git_provider_tokens(event, originating_stream)
-            
-            logger.info(f"🔍 RUNTIME_DEBUG: About to call run_action for {event.action}")
-            observation: Observation = await call_sync_from_async(
-                self.run_action, event
-            )
-            logger.info(f"🔍 RUNTIME_DEBUG: run_action completed successfully, got observation type: {type(observation).__name__}")
-            
-        except Exception as e:
-            error_message = f'{type(e).__name__}: {str(e)}'
-            logger.info(f"🔍 RUNTIME_DEBUG: Exception caught in _handle_action: {error_message}")
-            logger.info(f"🔍 RUNTIME_DEBUG: Exception type: {type(e)}")
-            logger.info(f"🔍 RUNTIME_DEBUG: Full exception: {repr(e)}")
-            
-            # Check if this is a recoverable error that should just be sent to LLM
-            if self._is_recoverable_error(e):
-                logger.info(f"🔍 RUNTIME_DEBUG: Error classified as RECOVERABLE, creating ErrorObservation")
-                # Return ErrorObservation through normal flow instead of directly adding to stream
-                observation = ErrorObservation(
-                    content=f"Action failed: {error_message}. Please try a different approach."
-                )
-                observation._cause = event.id
-                observation.tool_call_metadata = event.tool_call_metadata
-                logger.info(f"🔍 RUNTIME_DEBUG: Created ErrorObservation, will process normally")
-            else:
-                logger.info(f"🔍 RUNTIME_DEBUG: Error classified as CRITICAL, using system error handling")
-                # Critical errors - use existing error handling
-                err_id = self._get_error_id(e)
-                self.log('error', f'CRITICAL error while running action: {error_message} on stream {originating_stream.agent_name}')
-                self.log('error', f'Problematic action: {str(event)}')
-                self.send_error_message(err_id, error_message)
-                return
-
-        # Normal observation processing flow
-        logger.info(f"🔍 RUNTIME_DEBUG: Processing observation normally, setting cause and metadata")
-        observation._cause = event.id
-        observation.tool_call_metadata = event.tool_call_metadata
-
-        source = event.source if event.source else EventSource.AGENT
-        if isinstance(observation, NullObservation):
-            logger.info(f"🔍 RUNTIME_DEBUG: Got NullObservation, returning without adding to stream")
-            return
-        
-        logger.info(f"🔍 RUNTIME_DEBUG: Adding observation to stream for agent {originating_stream.agent_name}")
-        originating_stream.add_event(observation, source)
-        logger.info(f"🔍 RUNTIME_DEBUG: Successfully added observation to stream")
-
-    def _is_recoverable_error(self, error: Exception) -> bool:
-        """Check if error should be silently sent to LLM instead of stopping system."""
-        
-        error_msg_lower = str(error).lower()
-        
-        # Recoverable errors - send to LLM silently
-        recoverable_patterns = [
-            'tree_sitter',           # Missing syntax highlighting packages
-            'language not supported',
-            'language css is not supported',
-            'module not found',      # Missing optional modules  
-            'import error',          # Import issues for optional features
-            'no module named',
-            'syntax error',          # Code syntax issues
-            'invalid syntax',
-            'indentation error',
-        ]
-        
-        if any(pattern in error_msg_lower for pattern in recoverable_patterns):
-            return True
-            
-        # Critical errors that should stop system
-        critical_patterns = [
-            'permission denied',
-            'connection refused', 
-            'no space left on device',
-            'out of memory',
-            'cannot allocate memory',
-        ]
-        
-        if any(pattern in error_msg_lower for pattern in critical_patterns):
-            return False
-            
-        # Check error types
-        critical_error_types = (
-            httpx.NetworkError,
-            AgentRuntimeDisconnectedError, 
-            ConnectionError,
-        )
-        
-        if isinstance(error, critical_error_types):
-            return False
-            
-        # Default to recoverable - let LLM handle unknown errors
-        return True
-
-    def _get_error_id(self, error: Exception) -> str:
-        """Get appropriate error ID for critical errors."""
-        if isinstance(error, (httpx.NetworkError, AgentRuntimeDisconnectedError)):
-            return 'STATUS$ERROR_RUNTIME_DISCONNECTED'
-        elif isinstance(error, (OSError, PermissionError)):
-            return 'STATUS$ERROR_FILESYSTEM'
-        elif 'memory' in str(error).lower():
-            return 'STATUS$ERROR_OUT_OF_MEMORY'
-        else:
-            return 'STATUS$ERROR_CRITICAL'
-
-    def clone_repo(
-        self,
-        git_provider_tokens: PROVIDER_TOKEN_TYPE,
-        selected_repository: str,
-        selected_branch: str | None,
-    ) -> str:
-        if (
-            ProviderType.GITHUB not in git_provider_tokens
-            or not git_provider_tokens[ProviderType.GITHUB].token
-            or not selected_repository
-        ):
-            raise ValueError(
-                'github_token and selected_repository must be provided to clone a repository'
-            )
-
-        if self.status_callback:
-            self.status_callback(
-                'info', 'STATUS$SETTING_UP_WORKSPACE', 'Setting up workspace...'
-            )
-
-        github_token: SecretStr = git_provider_tokens[ProviderType.GITHUB].token
-        url = f'https://{github_token.get_secret_value()}@github.com/{selected_repository}.git'
-        dir_name = selected_repository.split('/')[-1]
-
-        # Generate a random branch name to avoid conflicts
-        random_str = ''.join(
-            random.choices(string.ascii_lowercase + string.digits, k=8)
-        )
-        openhands_workspace_branch = f'openhands-workspace-{random_str}'
-
-        # Clone repository command
-        clone_command = f'git clone {url} {dir_name}'
-
-        # Checkout to appropriate branch
-        checkout_command = (
-            f'git checkout {selected_branch}'
-            if selected_branch
-            else f'git checkout -b {openhands_workspace_branch}'
-        )
-
-        action = CmdRunAction(
-            command=f'{clone_command} ; cd {dir_name} ; {checkout_command}',
-        )
-        self.log('info', f'Cloning repo: {selected_repository}')
-        self.run_action(action)
-        return dir_name
-
-    def maybe_run_setup_script(self):
-        """Run .openhands/setup.sh if it exists in the workspace or repository."""
-        setup_script = '.openhands/setup.sh'
-        read_obs = self.read(FileReadAction(path=setup_script))
-        if isinstance(read_obs, ErrorObservation):
-            return
-
-        if self.status_callback:
-            self.status_callback(
-                'info', 'STATUS$SETTING_UP_WORKSPACE', 'Setting up workspace...'
-            )
-
-        action = CmdRunAction(f'chmod +x {setup_script} && source {setup_script}')
-        obs = self.run_action(action)
-        if isinstance(obs, CmdOutputObservation) and obs.exit_code != 0:
-            self.log('error', f'Setup script failed: {obs.content}')
-
-    def get_microagents_from_selected_repo(
-        self, selected_repository: str | None
-    ) -> list[BaseMicroAgent]:
-        """Load microagents from the selected repository.
-        If selected_repository is None, load microagents from the current workspace.
-        This is the main entry point for loading microagents.
-        """
-
-        loaded_microagents: list[BaseMicroAgent] = []
-        workspace_root = Path(self.config.workspace_mount_path_in_sandbox)
-        microagents_dir = workspace_root / '.openhands' / 'microagents'
-        repo_root = None
-        if selected_repository:
-            repo_root = workspace_root / selected_repository.split('/')[-1]
-            microagents_dir = repo_root / '.openhands' / 'microagents'
-        self.log(
-            'info',
-            f'Selected repo: {selected_repository}, loading microagents from {microagents_dir} (inside runtime)',
-        )
-
-        # Legacy Repo Instructions
-        # Check for legacy .openhands_instructions file
-        obs = self.read(
-            FileReadAction(path=str(workspace_root / '.openhands_instructions'))
-        )
-        if isinstance(obs, ErrorObservation) and repo_root is not None:
-            # If the instructions file is not found in the workspace root, try to load it from the repo root
-            self.log(
-                'debug',
-                f'.openhands_instructions not present, trying to load from repository {microagents_dir=}',
-            )
-            obs = self.read(
-                FileReadAction(path=str(repo_root / '.openhands_instructions'))
-            )
-
-        if isinstance(obs, FileReadObservation):
-            self.log('info', 'openhands_instructions microagent loaded.')
-            loaded_microagents.append(
-                BaseMicroAgent.load(
-                    path='.openhands_instructions', file_content=obs.content
-                )
-            )
-
-        # Load microagents from directory
-        files = self.list_files(str(microagents_dir))
-        if files:
-            self.log('info', f'Found {len(files)} files in microagents directory.')
-            zip_path = self.copy_from(str(microagents_dir))
-            microagent_folder = tempfile.mkdtemp()
-
-            # Properly handle the zip file
-            with ZipFile(zip_path, 'r') as zip_file:
-                zip_file.extractall(microagent_folder)
-
-            # Add debug print of directory structure
-            self.log('debug', 'Microagent folder structure:')
-            for root, _, files in os.walk(microagent_folder):
-                relative_path = os.path.relpath(root, microagent_folder)
-                self.log('debug', f'Directory: {relative_path}/')
-                for file in files:
-                    self.log('debug', f'  File: {os.path.join(relative_path, file)}')
-
-            # Clean up the temporary zip file
-            zip_path.unlink()
-            # Load all microagents using the existing function
-            repo_agents, knowledge_agents, task_agents = load_microagents_from_dir(
-                microagent_folder
-            )
-            self.log(
-                'info',
-                f'Loaded {len(repo_agents)} repo agents, {len(knowledge_agents)} knowledge agents, and {len(task_agents)} task agents',
-            )
-            loaded_microagents.extend(repo_agents.values())
-            loaded_microagents.extend(knowledge_agents.values())
-            loaded_microagents.extend(task_agents.values())
-            shutil.rmtree(microagent_folder)
-
-        return loaded_microagents
-
-    # Enhanced run_action with logging
-    def run_action(self, action: Action) -> Observation:
-        """Run an action and return the resulting observation.
-        If the action is not runnable in any runtime, a NullObservation is returned.
-        If the action is not supported by the current runtime, an ErrorObservation is returned.
-        """
-        logger.info(f"🔍 RUNTIME_DEBUG: run_action called for {action.action}")
-        
-        if not action.runnable:
-            logger.info(f"🔍 RUNTIME_DEBUG: Action not runnable, returning appropriate observation")
-            if isinstance(action, AgentThinkAction):
-                return AgentThinkObservation('Your thought has been logged.')
-            return NullObservation('')
-            
-        if (
-            hasattr(action, 'confirmation_state')
-            and action.confirmation_state
-            == ActionConfirmationStatus.AWAITING_CONFIRMATION
-        ):
-            logger.info(f"🔍 RUNTIME_DEBUG: Action awaiting confirmation, returning NullObservation")
-            return NullObservation('')
-            
-        action_type = action.action  # type: ignore[attr-defined]
-        if action_type not in ACTION_TYPE_TO_CLASS:
-            logger.info(f"🔍 RUNTIME_DEBUG: Unknown action type {action_type}")
-            return ErrorObservation(f'Action {action_type} does not exist.')
-            
-        if not hasattr(self, action_type):
-            logger.info(f"🔍 RUNTIME_DEBUG: Action {action_type} not supported in current runtime")
-            return ErrorObservation(
-                f'Action {action_type} is not supported in the current runtime.'
-            )
-            
-        if (
-            getattr(action, 'confirmation_state', None)
-            == ActionConfirmationStatus.REJECTED
-        ):
-            logger.info(f"🔍 RUNTIME_DEBUG: Action rejected by user")
-            return UserRejectObservation(
-                'Action has been rejected by the user! Waiting for further user input.'
-            )
-        
-        logger.info(f"🔍 RUNTIME_DEBUG: Calling specific action method: {action_type}")
-        
-        # Add try-catch here to catch any exceptions from the specific action methods
-        try:
-            observation = getattr(self, action_type)(action)
-            logger.info(f"🔍 RUNTIME_DEBUG: Action method completed, got observation: {type(observation).__name__}")
-            return observation
-        except Exception as e:
-            logger.info(f"🔍 RUNTIME_DEBUG: Exception in action method {action_type}: {type(e).__name__}: {str(e)}")
-            
-            # Check if it's a recoverable error at this level too
-            if self._is_recoverable_error(e):
-                logger.info(f"🔍 RUNTIME_DEBUG: Creating ErrorObservation for recoverable error in action method")
-                error_obs = ErrorObservation(
-                    content=f"Action {action_type} failed: {str(e)}. Please try a different approach."
-                )
-                error_obs._cause = action.id
-                return error_obs
-            else:
-                logger.info(f"🔍 RUNTIME_DEBUG: Re-raising critical error from action method")
-                raise  # Re-raise critical errors to be handled at higher level
-
-
-    # ====================================================================
-    # Context manager
-    # ====================================================================
-
-    def __enter__(self) -> 'Runtime':
+    async def __aenter__(self):
+        logger.debug("StandaloneConversationManager: Entering context, starting cleanup task.")
+        self._cleanup_task = asyncio.create_task(self._cleanup_stale())
         return self
 
-    def __exit__(self, exc_type, exc_value, traceback) -> None:
-        self.close()
-
-    @abstractmethod
-    async def connect(self) -> None:
-        pass
-
-    # ====================================================================
-    # Action execution
-    # ====================================================================
-
-    @abstractmethod
-    def run(self, action: CmdRunAction) -> Observation:
-        pass
-
-    @abstractmethod
-    def run_ipython(self, action: IPythonRunCellAction) -> Observation:
-        pass
-
-    @abstractmethod
-    def read(self, action: FileReadAction) -> Observation:
-        pass
-
-    @abstractmethod
-    def write(self, action: FileWriteAction) -> Observation:
-        pass
-
-    @abstractmethod
-    def browse(self, action: BrowseURLAction) -> Observation:
-        pass
-
-    @abstractmethod
-    def browse_interactive(self, action: BrowseInteractiveAction) -> Observation:
-        pass
-
-    # ====================================================================
-    # File operations
-    # ====================================================================
-
-    @abstractmethod
-    def copy_to(self, host_src: str, sandbox_dest: str, recursive: bool = False):
-        raise NotImplementedError('This method is not implemented in the base class.')
-
-    @abstractmethod
-    def list_files(self, path: str | None = None) -> list[str]:
-        """List files in the sandbox.
-
-        If path is None, list files in the sandbox's initial working directory (e.g., /workspace).
-        """
-        raise NotImplementedError('This method is not implemented in the base class.')
-
-    @abstractmethod
-    def copy_from(self, path: str) -> Path:
-        """Zip all files in the sandbox and return a path in the local filesystem."""
-        raise NotImplementedError('This method is not implemented in the base class.')
-
-    # ====================================================================
-    # VSCode
-    # ====================================================================
-
-    @property
-    def vscode_enabled(self) -> bool:
-        return self._vscode_enabled
-
-    @property
-    def vscode_url(self) -> str | None:
-        raise NotImplementedError('This method is not implemented in the base class.')
-
-    @property
-    def web_hosts(self) -> dict[str, int]:
-        return {}
-
-    @property
-    def additional_agent_instructions(self) -> str:
-        return ''
-'''
-# openhands\runtime\impl\docker\docker_runtime.py:-
-'''
-from functools import lru_cache
-from typing import Callable, List, TYPE_CHECKING # Add List and TYPE_CHECKING
-from uuid import UUID
-
-import docker
-import httpx
-import tenacity
-from docker.models.containers import Container
-
-from openhands.core.config import AppConfig
-from openhands.core.exceptions import (
-    AgentRuntimeDisconnectedError,
-    AgentRuntimeNotFoundError,
-)
-from openhands.core.logger import DEBUG, DEBUG_RUNTIME
-from openhands.core.logger import openhands_logger as logger
-from openhands.runtime.builder import DockerRuntimeBuilder
-from openhands.runtime.impl.action_execution.action_execution_client import (
-    ActionExecutionClient,
-)
-from openhands.runtime.impl.docker.containers import stop_all_containers
-from openhands.runtime.plugins import PluginRequirement
-from openhands.runtime.utils import find_available_tcp_port
-from openhands.runtime.utils.command import get_action_execution_server_startup_command
-from openhands.runtime.utils.log_streamer import LogStreamer
-from openhands.runtime.utils.runtime_build import build_runtime_image
-from openhands.utils.async_utils import call_sync_from_async
-from openhands.utils.shutdown_listener import add_shutdown_listener
-from openhands.utils.tenacity_stop import stop_if_should_exit
-if TYPE_CHECKING:
-    from openhands.events.stream import EventStream as EventStreamType
-    
-CONTAINER_NAME_PREFIX = 'openhands-runtime-'
-
-EXECUTION_SERVER_PORT_RANGE = (30000, 39999)
-VSCODE_PORT_RANGE = (40000, 49999)
-APP_PORT_RANGE_1 = (50000, 54999)
-APP_PORT_RANGE_2 = (55000, 59999)
-
-
-def _is_retryable_wait_until_alive_error(exception):
-    if isinstance(exception, tenacity.RetryError):
-        cause = exception.last_attempt.exception()
-        return _is_retryable_wait_until_alive_error(cause)
-
-    return isinstance(
-        exception, (ConnectionError, httpx.NetworkError, httpx.RemoteProtocolError)
-    )
-
-
-class DockerRuntime(ActionExecutionClient):
-    """This runtime will subscribe the event stream.
-
-    When receive an event, it will send the event to runtime-client which run inside the docker environment.
-
-    Args:
-        config (AppConfig): The application configuration.
-        event_stream (EventStream): The event stream to subscribe to.
-        sid (str, optional): The session ID. Defaults to 'default'.
-        plugins (list[PluginRequirement] | None, optional): List of plugin requirements. Defaults to None.
-        env_vars (dict[str, str] | None, optional): Environment variables to set. Defaults to None.
-    """
-
-    _shutdown_listener_id: UUID | None = None
-
-    def __init__(
-        self,
-        config: AppConfig,
-        event_streams: List["EventStreamType"],
-        user_id: str,
-        sid: str = 'default',
-        plugins: list[PluginRequirement] | None = None,
-        env_vars: dict[str, str] | None = None,
-        status_callback: Callable | None = None,
-        attach_to_existing: bool = False,
-        headless_mode: bool = True,
-    ):
-        if not DockerRuntime._shutdown_listener_id:
-            DockerRuntime._shutdown_listener_id = add_shutdown_listener(
-                lambda: stop_all_containers(CONTAINER_NAME_PREFIX)
-            )
-
-        self.config = config
-        self._runtime_initialized: bool = False
-        self.status_callback = status_callback
-
-        self._host_port = -1
-        self._container_port = -1
-        self._vscode_port = -1
-        self._app_ports: list[int] = []
-
-        self.docker_client: docker.DockerClient = self._init_docker_client()
-        self.api_url = f'{self.config.sandbox.local_runtime_url}:{self._container_port}'
-
-        self.base_container_image = self.config.sandbox.base_container_image
-        self.runtime_container_image = self.config.sandbox.runtime_container_image
-        self.container_name = CONTAINER_NAME_PREFIX + sid
-        self.container: Container | None = None
-
-        self.runtime_builder = DockerRuntimeBuilder(self.docker_client)
-
-        # Buffer for container logs
-        self.log_streamer: LogStreamer | None = None
-
-        super().__init__(
-            config,
-            event_streams,
-            user_id,
-            sid,
-            plugins,
-            env_vars,
-            status_callback,
-            attach_to_existing,
-            headless_mode,
-        )
-
-        # Log runtime_extra_deps after base class initialization so self.sid is available
-        if self.config.sandbox.runtime_extra_deps:
-            self.log(
-                'debug',
-                f'Installing extra user-provided dependencies in the runtime image: {self.config.sandbox.runtime_extra_deps}',
-            )
-
-    def _get_action_execution_server_host(self):
-        return self.api_url
-
-    async def connect(self):
-        # self.send_status_message('STATUS$STARTING_RUNTIME')
-        try:
-            await call_sync_from_async(self._attach_to_container)
-        except docker.errors.NotFound as e:
-            if self.attach_to_existing:
-                self.log(
-                    'error',
-                    f'Container {self.container_name} not found.',
-                )
-                raise AgentRuntimeDisconnectedError from e
-            if self.runtime_container_image is None:
-                if self.base_container_image is None:
-                    raise ValueError(
-                        'Neither runtime container image nor base container image is set'
-                    )
-                # self.send_status_message('STATUS$STARTING_CONTAINER')
-                self.runtime_container_image = build_runtime_image(
-                    self.base_container_image,
-                    self.runtime_builder,
-                    platform=self.config.sandbox.platform,
-                    extra_deps=self.config.sandbox.runtime_extra_deps,
-                    force_rebuild=self.config.sandbox.force_rebuild_runtime,
-                    extra_build_args=self.config.sandbox.runtime_extra_build_args,
-                )
-
-            self.log(
-                'info', f'Starting runtime with image: {self.runtime_container_image}'
-            )
-            await call_sync_from_async(self._init_container)
-            # self.log(
-            #     'info',
-            #     f'Container started: {self.container_name}. VSCode URL: {self.vscode_url}',
-            # )
-
-        # if DEBUG_RUNTIME:
-        #     self.log_streamer = LogStreamer(self.container, self.log)
-        # else:
-        #     self.log_streamer = None
-
-        # if not self.attach_to_existing:
-        #     self.log('info', f'Waiting for client to become ready at {self.api_url}...')
-        #     self.send_status_message('STATUS$WAITING_FOR_CLIENT')
-
-        await call_sync_from_async(self._wait_until_alive)
-
-        # if not self.attach_to_existing:
-        #     self.log('info', 'Runtime is ready.')
-
-        if not self.attach_to_existing:
-            await call_sync_from_async(self.setup_initial_env)
-
-        # self.log(
-        #     'debug',
-        #     f'Container initialized with plugins: {[plugin.name for plugin in self.plugins]}. VSCode URL: {self.vscode_url}',
-        # )
-        if not self.attach_to_existing:
-            self.send_status_message(' ')
-        self._runtime_initialized = True
-
-    @staticmethod
-    @lru_cache(maxsize=1)
-    def _init_docker_client() -> docker.DockerClient:
-        try:
-            return docker.from_env()
-        except Exception as ex:
+    async def __aexit__(self, exc_type, exc_value, traceback):
+        logger.debug("StandaloneConversationManager: Exiting context, cancelling cleanup task.")
+        if exc_type:
             logger.error(
-                'Launch docker client failed. Please make sure you have installed docker and started docker desktop/daemon.',
+                f"StandaloneConversationManager: Exiting due to exception: {exc_type.__name__} - {exc_value}",
+                exc_info=(exc_type, exc_value, traceback)
             )
-            raise ex
-
-    def _init_container(self):
-        # self.log('debug', 'Preparing to start container...')
-        self.send_status_message('STATUS$PREPARING_CONTAINER')
-        self._host_port = self._find_available_port(EXECUTION_SERVER_PORT_RANGE)
-        self._container_port = self._host_port
-        self._vscode_port = self._find_available_port(VSCODE_PORT_RANGE)
-        self._app_ports = [
-            self._find_available_port(APP_PORT_RANGE_1),
-            self._find_available_port(APP_PORT_RANGE_2),
-        ]
-        self.api_url = f'{self.config.sandbox.local_runtime_url}:{self._container_port}'
-
-        use_host_network = self.config.sandbox.use_host_network
-        network_mode: str | None = 'host' if use_host_network else None
-
-        # Initialize port mappings
-        port_mapping: dict[str, list[dict[str, str]]] | None = None
-        if not use_host_network:
-            port_mapping = {
-                f'{self._container_port}/tcp': [
-                    {
-                        'HostPort': str(self._host_port),
-                        'HostIp': self.config.sandbox.runtime_binding_address,
-                    }
-                ],
-            }
-
-            if self.vscode_enabled:
-                port_mapping[f'{self._vscode_port}/tcp'] = [
-                    {
-                        'HostPort': str(self._vscode_port),
-                        'HostIp': self.config.sandbox.runtime_binding_address,
-                    }
-                ]
-
-            for port in self._app_ports:
-                port_mapping[f'{port}/tcp'] = [
-                    {
-                        'HostPort': str(port),
-                        'HostIp': self.config.sandbox.runtime_binding_address,
-                    }
-                ]
-        else:
-            self.log(
-                'warn',
-                'Using host network mode. If you are using MacOS, please make sure you have the latest version of Docker Desktop and enabled host network feature: https://docs.docker.com/network/drivers/host/#docker-desktop',
-            )
-
-        # Combine environment variables
-        environment = {
-            'port': str(self._container_port),
-            'PYTHONUNBUFFERED': 1,
-            'VSCODE_PORT': str(self._vscode_port),
-        }
-        if self.config.debug or DEBUG:
-            environment['DEBUG'] = 'true'
-        # also update with runtime_startup_env_vars
-        environment.update(self.config.sandbox.runtime_startup_env_vars)
-
-        # Create user-specific workspace path
-        import os
-        user_workspace_path = f"/opt/workspace_base/{self.user_id}/{self.sid}"
-        
-        # Ensure the directory exists with proper error handling
-        try:
-            # Create all parent directories as well
-            os.makedirs(user_workspace_path, exist_ok=True)
-            
-            # Verify the directory was created and is accessible
-            if not os.path.exists(user_workspace_path):
-                raise RuntimeError(f"Failed to create workspace directory: {user_workspace_path}")
-                        
-        except Exception as e:
-            self.log('error', f'Failed to create user workspace: {e}')
-            # Fallback to base workspace if user-specific creation fails
-            user_workspace_path = self.config.workspace_mount_path
-            self.log('warning', f'Falling back to base workspace: {user_workspace_path}')
-        
-
-        # Use user-specific workspace path
-        volumes = {
-            user_workspace_path: {
-                'bind': self.config.workspace_mount_path_in_sandbox,
-                'mode': 'rw',
-            }
-        }
-
-
-        command = get_action_execution_server_startup_command(
-            server_port=self._container_port,
-            plugins=self.plugins,
-            app_config=self.config,
-        )
-
-        try:
-            self.container = self.docker_client.containers.run(
-                self.runtime_container_image,
-                command=command,
-                network_mode=network_mode,
-                ports=port_mapping,
-                working_dir='/openhands/code/',  # do not change this!
-                name=self.container_name,
-                detach=True,
-                environment=environment,
-                volumes=volumes,
-                device_requests=(
-                    [docker.types.DeviceRequest(capabilities=[['gpu']], count=-1)]
-                    if self.config.sandbox.enable_gpu
-                    else None
-                ),
-                **(self.config.sandbox.docker_runtime_kwargs or {}),
-            )
-            self.log('debug', f'Container started. Server url: {self.api_url}')
-            self.send_status_message('STATUS$CONTAINER_STARTED')
-        except docker.errors.APIError as e:
-            if '409' in str(e):
-                self.log(
-                    'warning',
-                    f'Container {self.container_name} already exists. Removing...',
+        if self._cleanup_task:
+            self._cleanup_task.cancel()
+            try:
+                await self._cleanup_task
+            except asyncio.CancelledError:
+                logger.debug("StandaloneConversationManager: Cleanup task successfully cancelled.")
+            except Exception as e:
+                logger.error(
+                    f"StandaloneConversationManager: Error during cleanup task cancellation wait: {e}",
+                    exc_info=True
                 )
-                stop_all_containers(self.container_name)
-                return self._init_container()
+            self._cleanup_task = None
+        logger.debug("StandaloneConversationManager: Cleanup task stopped.")
 
-            else:
-                self.log(
-                    'error',
-                    f'Error: Instance {self.container_name} FAILED to start container!\n',
-                )
-                self.log('error', str(e))
-                raise e
-        except Exception as e:
-            self.log(
-                'error',
-                f'Error: Instance {self.container_name} FAILED to start container!\n',
+    async def attach_to_conversation(
+        self, sid: str, user_id: str 
+    ) -> Conversation | None:
+        start_time = time.time()
+        # logger.debug(
+        #     f"attach_to_conversation: Attempting attach for SID={sid}, UserID={user_id}",
+        #     extra={'session_id': sid, 'user_id': user_id}
+        # )
+
+        # logger.debug(
+        #     f"attach_to_conversation: Checking session existence for SID={sid}, UserID={user_id}",
+        #     extra={'session_id': sid, 'user_id': user_id}
+        # )
+        if not await session_exists(sid, self.file_store, user_id=user_id):
+            logger.warning(
+                f"attach_to_conversation: Session file not found for sid={sid}, user_id={user_id}. Cannot attach.",
+                extra={'session_id': sid, 'user_id': user_id}
             )
-            self.log('error', str(e))
-            self.close()
-            raise e
-
-    def _attach_to_container(self):
-        self.container = self.docker_client.containers.get(self.container_name)
-        if self.container.status == 'exited':
-            self.container.start()
-
-        config = self.container.attrs['Config']
-        for env_var in config['Env']:
-            if env_var.startswith('port='):
-                self._host_port = int(env_var.split('port=')[1])
-                self._container_port = self._host_port
-            elif env_var.startswith('VSCODE_PORT='):
-                self._vscode_port = int(env_var.split('VSCODE_PORT=')[1])
-
-        self._app_ports = []
-        exposed_ports = config.get('ExposedPorts')
-        if exposed_ports:
-            for exposed_port in exposed_ports.keys():
-                exposed_port = int(exposed_port.split('/tcp')[0])
-                if (
-                    exposed_port != self._host_port
-                    and exposed_port != self._vscode_port
-                ):
-                    self._app_ports.append(exposed_port)
-
-        self.api_url = f'{self.config.sandbox.local_runtime_url}:{self._container_port}'
-        self.log(
-            'debug',
-            f'attached to container: {self.container_name} {self._container_port} {self.api_url}',
-        )
-
-    @tenacity.retry(
-        stop=tenacity.stop_after_delay(120) | stop_if_should_exit(),
-        retry=tenacity.retry_if_exception(_is_retryable_wait_until_alive_error),
-        reraise=True,
-        wait=tenacity.wait_fixed(2),
-    )
-    def _wait_until_alive(self):
-        try:
-            container = self.docker_client.containers.get(self.container_name)
-            if container.status == 'exited':
-                raise AgentRuntimeDisconnectedError(
-                    f'Container {self.container_name} has exited.'
-                )
-        except docker.errors.NotFound:
-            raise AgentRuntimeNotFoundError(
-                f'Container {self.container_name} not found.'
-            )
-
-        self.check_if_alive()
-
-    def close(self, rm_all_containers: bool | None = None):
-        """Closes the DockerRuntime and associated objects
-
-        Parameters:
-        - rm_all_containers (bool): Whether to remove all containers with the 'openhands-sandbox-' prefix
-        """
-        super().close()
-        if self.log_streamer:
-            self.log_streamer.close()
-
-        if rm_all_containers is None:
-            rm_all_containers = self.config.sandbox.rm_all_containers
-
-        if self.config.sandbox.keep_runtime_alive or self.attach_to_existing:
-            return
-        close_prefix = (
-            CONTAINER_NAME_PREFIX if rm_all_containers else self.container_name
-        )
-        stop_all_containers(close_prefix)
-
-    def _is_port_in_use_docker(self, port):
-        containers = self.docker_client.containers.list()
-        for container in containers:
-            container_ports = container.ports
-            if str(port) in str(container_ports):
-                return True
-        return False
-
-    def _find_available_port(self, port_range, max_attempts=5):
-        port = port_range[1]
-        for _ in range(max_attempts):
-            port = find_available_tcp_port(port_range[0], port_range[1])
-            if not self._is_port_in_use_docker(port):
-                return port
-        # If no port is found after max_attempts, return the last tried port
-        return port
-
-    @property
-    def vscode_url(self) -> str | None:
-        token = super().get_vscode_token()
-        if not token:
             return None
 
-        vscode_url = f'https://{self._vscode_port}.kooder.dev/?tkn={token}&folder={self.config.workspace_mount_path_in_sandbox}'
-        return vscode_url
+        async with self._conversations_lock:
+            # Reuse active conversation if exists
+            if sid in self._active_conversations:
+                conversation, count = self._active_conversations[sid]
+                if conversation.user_id != user_id:
+                    logger.warning(
+                        f"attach_to_conversation: user_id mismatch. Conversation belongs to {conversation.user_id}, requested {user_id}",
+                        extra={'session_id': sid, 'conversation_user_id': conversation.user_id}
+                    )
+                    return None
+                self._active_conversations[sid] = (conversation, count + 1)
+                # logger.debug(
+                #     f"attach_to_conversation: Reusing active conversation {sid} (count={count+1}) for UserID={user_id}",
+                #     extra={'session_id': sid, 'user_id': user_id}
+                # )
+                return conversation
 
-    @property
-    def web_hosts(self):
-        hosts: dict[str, int] = {}
+            # Reuse detached conversation if exists
+            if sid in self._detached_conversations:
+                conversation, detach_time = self._detached_conversations.pop(sid)
+                if conversation.user_id != user_id:
+                    logger.warning(
+                        f"attach_to_conversation: user_id mismatch. Detached conversation belongs to {conversation.user_id}, requested {user_id}",
+                        extra={'session_id': sid, 'conversation_user_id': conversation.user_id}
+                    )
+                    return None
+                self._active_conversations[sid] = (conversation, 1)
+                time_detached = time.time() - detach_time
+                # logger.debug(
+                #     f"attach_to_conversation: Reusing detached conversation {sid} (detached for {time_detached:.2f}s) for UserID={user_id}",
+                #     extra={'session_id': sid, 'user_id': user_id}
+                # )
+                return conversation
 
-        for port in self._app_ports:
-            hosts[f'https://{port}.kooder.dev'] = port
+            # Create new conversation if none exists
+            # logger.debug(
+            #     f"attach_to_conversation: No existing conversation found. Creating new conversation for SID={sid}, UserID={user_id}",
+            #     extra={'session_id': sid, 'user_id': user_id}
+            # )
+            c = Conversation(
+                sid, file_store=self.file_store, config=self.config, user_id=user_id
+            )
+            try:
+                await c.connect()
+                self._active_conversations[sid] = (c, 1)
+                end_time = time.time()
+                # logger.debug(
+                #     f"Conversation {c.sid} connected in {end_time - start_time:.2f} seconds for user {user_id}",
+                #     extra={'session_id': sid, 'user_id': user_id}
+                # )
+                return c
+            except AgentRuntimeUnavailableError as e:
+                logger.error(
+                    f"Error connecting to conversation {c.sid}: {e}",
+                    extra={'session_id': sid}
+                )
+                await c.disconnect()
+                return None
 
-        return hosts
+    async def join_conversation(
+        self,
+        sid: str,
+        connection_id: str,
+        settings: Settings,
+        user_id: str,
+    ) -> EventStream:
+        """Join a conversation with the specified parameters.
 
-    def pause(self):
-        """Pause the runtime by stopping the container.
-        This is different from container.stop() as it ensures environment variables are properly preserved."""
-        if not self.container:
-            raise RuntimeError('Container not initialized')
+        NOTE: Method signature has been updated to match the parameters passed from listen_socket.py
+        """
+        # logger.debug(
+        #     f"join_conversation: Starting join for SID={sid}, ConnID={connection_id}, UserID={user_id}",
+        #     extra={'session_id': sid, 'user_id': user_id, 'connection_id': connection_id},
+        # )
 
-        # First, ensure all environment variables are properly persisted in .bashrc
-        # This is already handled by add_env_vars in base.py
+        # Guard against uninitialized Socket.IO server
+        if self.sio is None:
+            error_msg = (
+                "Socket.IO server is None in join_conversation! "
+                "This is likely due to an initialization order problem."
+            )
+            logger.error(error_msg, extra={'session_id': sid, 'connection_id': connection_id})
+            raise RuntimeError(error_msg)
 
-        # Stop the container
-        self.container.stop()
-        self.log('debug', f'Container {self.container_name} paused')
+        room_name = ROOM_KEY.format(sid=sid)
+        # logger.debug(
+        #     f"join_conversation: Entering SocketIO room '{room_name}' for ConnID={connection_id}",
+        #     extra={'session_id': sid, 'connection_id': connection_id}
+        # )
+        try:
+            await self.sio.enter_room(connection_id, room_name)
+            # logger.debug(f"Successfully entered room {room_name} for connection {connection_id}")
+        except Exception as e:
+            logger.error(
+                f"Error entering room {room_name} for connection {connection_id}: {e}",
+                exc_info=True,
+                extra={'session_id': sid, 'connection_id': connection_id}
+            )
+            raise RuntimeError(f"Failed to enter room: {e}")
 
-    def resume(self):
-        """Resume the runtime by starting the container.
-        This is different from container.start() as it ensures environment variables are properly restored."""
-        if not self.container:
-            raise RuntimeError('Container not initialized')
+        # Map the connection to the session
+        self._local_connection_id_to_session_id[connection_id] = sid
+        # logger.debug(
+        #     f"join_conversation: Mapped ConnID={connection_id} to SID={sid}",
+        #     extra={'session_id': sid, 'connection_id': connection_id}
+        # )
 
-        # Start the container
-        self.container.start()
-        self.log('debug', f'Container {self.container_name} resumed')
+        # logger.debug(
+        #     f"join_conversation: Starting or getting agent loop for SID={sid}, UserID={user_id}",
+        #     extra={'session_id': sid, 'user_id': user_id}
+        # )
+        event_stream = await self.maybe_start_agent_loop(sid, settings, user_id)
+        if not event_stream:
+            logger.error(
+                f"join_conversation: Failed to obtain event stream after joining conversation: SID={sid} for UserID={user_id}",
+                extra={'session_id': sid, 'user_id': user_id, 'connection_id': connection_id},
+            )
+            try:
+                await self.sio.leave_room(connection_id, room_name)
+                # logger.debug(
+                #     f"join_conversation: Left SocketIO room '{room_name}' after failing to get event stream.",
+                #     extra={'session_id': sid, 'connection_id': connection_id}
+                # )
+            except Exception as leave_err:
+                logger.error(
+                    f"join_conversation: Error leaving room '{room_name}' after stream failure: {leave_err}",
+                    extra={'session_id': sid, 'connection_id': connection_id}
+                )
+            self._local_connection_id_to_session_id.pop(connection_id, None)
+            raise RuntimeError(f"no_event_stream:{sid}")
 
-        # Wait for the container to be ready
-        self._wait_until_alive()
+        # logger.debug(
+        #     f"join_conversation: Successfully joined conversation and obtained event stream for SID={sid}, ConnID={connection_id}",
+        #     extra={'session_id': sid, 'connection_id': connection_id}
+        # )
+        return event_stream
+
+
+    async def detach_from_conversation(self, conversation: Conversation):
+        sid = conversation.sid
+        user_id = conversation.user_id  # Get user_id from conversation object
+        # logger.debug(
+        #     f"detach_from_conversation: Attempting detach for SID={sid}, UserID={user_id}",
+        #     extra={'session_id': sid, 'user_id': user_id}
+        # )
+        async with self._conversations_lock:
+            if sid in self._active_conversations:
+                conv, count = self._active_conversations[sid]
+                if count > 1:
+                    self._active_conversations[sid] = (conv, count - 1)
+                    # logger.debug(
+                    #     f"detach_from_conversation: Decremented active count for SID={sid} to {count - 1}. Still active.",
+                    #     extra={'session_id': sid}
+                    # )
+                    return
+                else:
+                    # logger.debug(
+                    #     f"detach_from_conversation: Last active connection detached for SID={sid}. Moving to detached pool.",
+                    #     extra={'session_id': sid}
+                    # )
+                    self._active_conversations.pop(sid)
+                    self._detached_conversations[sid] = (conversation, time.time())
+            else:
+                logger.warning(
+                    f"detach_from_conversation: Attempted to detach SID={sid}, but it was not found in active conversations.",
+                    extra={'session_id': sid}
+                )
+                # if sid in self._detached_conversations:
+                #     logger.debug(
+                #         f"detach_from_conversation: SID={sid} was already in the detached pool.",
+                #         extra={'session_id': sid}
+                #     )
+
+    async def _cleanup_stale(self):
+        # logger.debug("Cleanup task started.")
+        while should_continue():
+            try:
+                # logger.debug("_cleanup_stale: Starting cleanup cycle.")
+                # --- Cleanup detached conversations immediately ---
+                detached_sids_to_disconnect = []
+                async with self._conversations_lock:
+                    items = list(self._detached_conversations.items())
+                    for sid, (conversation, detach_time) in items:
+                        detached_sids_to_disconnect.append(sid)
+
+                    conversations_to_disconnect = []
+                    for sid in detached_sids_to_disconnect:
+                        conversation_tuple = self._detached_conversations.pop(sid, None)
+                        if conversation_tuple:
+                            conversations_to_disconnect.append(conversation_tuple[0])
+                            # logger.debug(
+                            #     f"_cleanup_stale: Marked detached conversation SID={sid} for disconnection.",
+                            #     extra={'session_id': sid}
+                            # )
+
+                for conversation in conversations_to_disconnect:
+                    sid = conversation.sid
+                    try:
+                        # logger.debug(
+                        #     f"_cleanup_stale: Disconnecting detached conversation SID={sid}.",
+                        #     extra={'session_id': sid}
+                        # )
+                        await conversation.disconnect()
+                        # logger.debug(
+                        #     f"_cleanup_stale: Successfully disconnected detached conversation SID={sid}.",
+                        #     extra={'session_id': sid}
+                        # )
+                    except Exception as e:
+                        logger.error(
+                            f"_cleanup_stale: Error disconnecting detached conversation SID={sid}: {e}",
+                            exc_info=True,
+                            extra={'session_id': sid}
+                        )
+
+                # --- Cleanup idle agent loops / sessions ---
+                close_threshold = time.time() - self.config.sandbox.close_delay
+                running_loops = list(self._local_agent_loops_by_sid.items())
+                running_loops.sort(key=lambda item: item[1].last_active_ts)
+                sid_to_potentially_close: list[str] = []
+
+                # logger.debug(
+                #     f"_cleanup_stale: Checking {len(running_loops)} running agent loops for inactivity (threshold: {self.config.sandbox.close_delay}s)."
+                # )
+                for sid, session in running_loops:
+                    state = session.agent_session.get_state()
+                    last_active_str = datetime.fromtimestamp(session.last_active_ts).isoformat()
+                    is_idle = session.last_active_ts < close_threshold
+                    can_close = state not in [AgentState.RUNNING, None]  # Don't close running agents
+                    # logger.debug(
+                    #     f"_cleanup_stale: Checking SID={sid}: LastActive={last_active_str}, State={state}, Idle={is_idle}, CanClose={can_close}",
+                    #     extra={'session_id': sid}
+                    # )
+                    if is_idle and can_close:
+                        sid_to_potentially_close.append(sid)
+                        # logger.debug(
+                        #     f"_cleanup_stale: SID={sid} is idle and in a closable state. Candidate for closing.",
+                        #     extra={'session_id': sid}
+                        # )
+
+                # if not sid_to_potentially_close:
+                #     logger.debug("_cleanup_stale: No idle sessions eligible for closing in this cycle.")
+                else:
+                    # logger.debug(
+                    #     f"_cleanup_stale: Checking active connections for potential close candidates: {sid_to_potentially_close}"
+                    # )
+                    connections = await self.get_connections( None, filter_to_sids=set(sid_to_potentially_close))
+                    connected_sids = {sid for _, sid in connections.items()}
+                    # logger.debug(f"_cleanup_stale: Active connections found for SIDs: {connected_sids}")
+
+                    sid_to_close = [sid for sid in sid_to_potentially_close if sid not in connected_sids]
+
+                    if sid_to_close:
+                        # logger.debug(f"_cleanup_stale: Closing {len(sid_to_close)} idle and disconnected sessions: {sid_to_close}")
+                        await wait_all(
+                            (self._close_session(sid) for sid in sid_to_close),
+                            timeout=WAIT_TIME_BEFORE_CLOSE,
+                        )
+                        # logger.debug(f"_cleanup_stale: Finished closing batch of {len(sid_to_close)} sessions.")
+                    else:
+                        logger.debug("_cleanup_stale: All idle candidate sessions still have active connections. Not closing any loops this cycle.")
+
+                # logger.debug(f"_cleanup_stale: Cleanup cycle finished. Sleeping for {_CLEANUP_INTERVAL}s.")
+                await asyncio.sleep(_CLEANUP_INTERVAL)
+            except asyncio.CancelledError:
+                logger.debug("_cleanup_stale: Task cancelled. Cleaning up remaining resources.")
+                async with self._conversations_lock:
+                    # logger.debug(
+                    #     f"_cleanup_stale: Disconnecting {len(self._detached_conversations)} detached conversations on cancellation."
+                    # )
+                    conversations_to_disconnect = [conv for conv, _ in self._detached_conversations.values()]
+                    self._detached_conversations.clear()
+
+                for conversation in conversations_to_disconnect:
+                    try:
+                        await conversation.disconnect()
+                    except Exception as e:
+                        logger.error(
+                            f"_cleanup_stale: Error disconnecting detached conversation SID={conversation.sid} during cancellation: {e}",
+                            exc_info=True
+                        )
+
+                # logger.debug(f"_cleanup_stale: Closing {len(self._local_agent_loops_by_sid)} agent loops on cancellation.")
+                await wait_all(
+                    self._close_session(sid) for sid in list(self._local_agent_loops_by_sid.keys())
+                )
+                # logger.debug("_cleanup_stale: Final cleanup on cancellation complete.")
+                return
+            except Exception as e:
+                # logger.error(f'_cleanup_stale: Unexpected error during cleanup cycle: {e}', exc_info=True)
+                # logger.debug(f"_cleanup_stale: Sleeping for {_CLEANUP_INTERVAL}s after error.")
+                await asyncio.sleep(_CLEANUP_INTERVAL)
+
+    async def _get_conversation_store(
+        self, user_id: str 
+    ) -> ConversationStore:
+        # logger.debug(f"_get_conversation_store: Getting store instance for UserID={user_id}")
+        conversation_store_class = self._conversation_store_class
+        if not conversation_store_class:
+            store_class_name = self.server_config.conversation_store_class
+            # logger.debug(f"_get_conversation_store: Conversation store class not cached. Importing '{store_class_name}'.")
+            self._conversation_store_class = conversation_store_class = get_impl(
+                ConversationStore,  # type: ignore
+                store_class_name,
+            )
+            # logger.debug(f"_get_conversation_store: Successfully imported and cached ConversationStore implementation: {conversation_store_class.__name__}")
+
+        store = await conversation_store_class.get_instance(
+            self.config, user_id=user_id
+        )
+        # logger.debug(f"_get_conversation_store: Obtained store instance: {store}")
+        return store
+
+    async def get_running_agent_loops(
+        self, user_id: str, filter_to_sids: set[str] | None = None
+    ) -> set[str]:
+        # logger.debug(f"get_running_agent_loops: Called with UserID={user_id}, FilterSIDs={filter_to_sids}")
+        items: Iterable[tuple[str, Session]] = self._local_agent_loops_by_sid.items()
+        initial_count = len(self._local_agent_loops_by_sid)
+
+        if filter_to_sids is not None:
+            items = (item for item in items if item[0] in filter_to_sids)
+        if user_id:
+            items = (item for item in items if item[1].user_id == user_id)
+
+        filtered_items = list(items)
+        sids = {sid for sid, _ in filtered_items}
+        # logger.debug(f"get_running_agent_loops: Found {len(sids)} matching loops out of {initial_count} total.")
+        return sids
+
+    async def get_connections(
+        self, user_id: str | None, filter_to_sids: set[str] | None = None
+    ) -> dict[str, str]:
+        # logger.debug(f"get_connections: Called with UserID={user_id}, FilterSIDs={filter_to_sids}")
+        connections = dict(**self._local_connection_id_to_session_id)
+        initial_count = len(connections)
+        # logger.debug(f"get_connections: Initial connection count: {initial_count}")
+
+        if filter_to_sids is not None:
+            connections = {
+                connection_id: sid
+                for connection_id, sid in connections.items()
+                if sid in filter_to_sids
+            }
+            # logger.debug(f"get_connections: Connections after SID filter ({filter_to_sids}): {len(connections)}")
+
+        if user_id:
+            filtered_connections = {}
+            sids_to_check = {sid for sid in connections.values()}
+            # logger.debug(f"get_connections: Filtering by UserID={user_id}. Checking SIDs: {sids_to_check}")
+            sessions_to_check = {sid: self._local_agent_loops_by_sid.get(sid) for sid in sids_to_check}
+            for connection_id, sid in connections.items():
+                session = sessions_to_check.get(sid)
+                if session and session.user_id == user_id:
+                    filtered_connections[connection_id] = sid
+                else:
+                    logger.debug(
+                        f"get_connections: Removing ConnID={connection_id} (SID={sid}) because session user mismatch "
+                        f"(SessionUser={session.user_id if session else 'NotFound'}, TargetUser={user_id})"
+                    )
+
+            connections = filtered_connections
+            # logger.debug(f"get_connections: Connections after UserID filter ({user_id}): {len(connections)}")
+
+        # logger.debug(f"get_connections: Returning {len(connections)} connections.")
+        return connections
+
+    async def maybe_start_agent_loop(
+        self,
+        sid: str,
+        settings: Settings,  # Updated Settings model
+        user_id: str,  # Verified Supabase user ID
+        initial_user_msg: MessageAction | None = None,
+    ) -> EventStream:
+        # logger.debug(
+        #     f'maybe_start_agent_loop: Checking agent loop for SID={sid}, UserID={user_id}',
+        #     extra={'session_id': sid, 'user_id': user_id,}
+        # )
+        session: Session | None = None
+        if not await self.is_agent_loop_running(user_id, sid):
+            # logger.debug(
+            #     f'maybe_start_agent_loop: Agent loop not running for SID={sid}. Starting new loop.',
+            #     extra={'session_id': sid}
+            # )
+
+            # logger.debug(
+            #     f"maybe_start_agent_loop: Checking concurrent session limit ({self.config.max_concurrent_conversations}) for UserID={user_id}",
+            #     extra={'session_id': sid, 'user_id': user_id}
+            # )
+            response_ids = await self.get_running_agent_loops(user_id)
+            if len(response_ids) >= self.config.max_concurrent_conversations:
+                # logger.debug(
+                #     f'maybe_start_agent_loop: Max concurrent sessions ({self.config.max_concurrent_conversations}) reached for UserID={user_id}. Attempting to close oldest session.',
+                #     extra={'session_id': sid, 'user_id': user_id},
+                # )
+                try:
+                    conversation_store = await self._get_conversation_store(user_id)
+                    conversations = await conversation_store.get_all_metadata(response_ids)
+                    conversations.sort(key=_last_updated_at_key, reverse=True)  # Newest first
+
+                    if len(conversations) >= self.config.max_concurrent_conversations:
+                        oldest_conversation = conversations[-1]  # Get the oldest one
+                        oldest_conversation_id = oldest_conversation.conversation_id
+                        # logger.debug(
+                        #     f"maybe_start_agent_loop: Closing oldest session SID={oldest_conversation_id} "
+                        #     f"(LastUpdated: {oldest_conversation.last_updated_at}) to make room.",
+                        #     extra={'session_id': sid, 'user_id': user_id, 'closed_sid': oldest_conversation_id}
+                        # )
+                        await self.close_session(oldest_conversation_id)
+                    else:
+                        logger.warning(
+                            f"maybe_start_agent_loop: Concurrent session count discrepancy. Found {len(response_ids)} running loops "
+                            f"but only {len(conversations)} metadata records.",
+                            extra={'session_id': sid, 'user_id': user_id}
+                        )
+                except Exception as close_err:
+                    logger.error(
+                        f"maybe_start_agent_loop: Error closing oldest session for UserID={user_id}: {close_err}",
+                        exc_info=True,
+                        extra={'session_id': sid, 'user_id': user_id}
+                    )
+
+            # logger.debug(
+            #     f"maybe_start_agent_loop: Creating new Session instance for SID={sid}, UserID={user_id}",
+            #     extra={'session_id': sid, 'user_id': user_id}
+            # )
+            session = Session(
+                sid=sid,
+                file_store=self.file_store,
+                config=self.config,
+                sio=self.sio,
+                user_id=user_id,  # Pass verified user_id
+            )
+            self._local_agent_loops_by_sid[sid] = session
+            # logger.debug(
+            #     f"maybe_start_agent_loop: Initializing agent asynchronously for SID={sid}. InitialMsg provided: {initial_user_msg is not None}",
+            #     extra={'session_id': sid}
+            # )
+            asyncio.create_task(session.initialize_agent(settings, initial_user_msg))
+            try:
+                # logger.debug(
+                #     f"maybe_start_agent_loop: Subscribing server to event stream for timestamp updates (CallbackID: {UPDATED_AT_CALLBACK_ID}) for SID={sid}",
+                #     extra={'session_id': sid}
+                # )
+                callback = self._create_conversation_update_callback(user_id, sid)
+                session.agent_session.event_stream.subscribe(
+                    EventStreamSubscriber.SERVER,
+                    callback,
+                    UPDATED_AT_CALLBACK_ID,
+                )
+                # logger.debug(
+                #     f"maybe_start_agent_loop: Successfully subscribed to event stream for SID={sid}",
+                #     extra={'session_id': sid}
+                # )
+            except ValueError:
+                logger.debug(
+                    f"maybe_start_agent_loop: Server already subscribed to event stream (CallbackID: {UPDATED_AT_CALLBACK_ID}) for SID={sid}.",
+                    extra={'session_id': sid}
+                )
+            except Exception as e:
+                logger.error(
+                    f"maybe_start_agent_loop: Error subscribing server to event stream for timestamp update for SID={sid}: {e}",
+                    exc_info=True,
+                    extra={'session_id': sid}
+                )
+        else:
+            logger.debug(
+                f"maybe_start_agent_loop: Agent loop already running for SID={sid}. Reusing existing session.",
+                extra={'session_id': sid}
+            )
+
+        event_stream = await self._get_event_stream(sid, user_id)
+        if not event_stream:
+            logger.error(
+                f'maybe_start_agent_loop: Failed to obtain event stream even after starting/checking agent loop for SID={sid}',
+                extra={'session_id': sid},
+            )
+            raise RuntimeError(f'no_event_stream:{sid}')
+
+        # logger.debug(
+        #     f"maybe_start_agent_loop: Returning event stream for SID={sid}",
+        #     extra={'session_id': sid}
+        # )
+        return event_stream
+
+    async def _get_event_stream(
+        self, sid: str, user_id: str
+    ) -> EventStream | None:
+        # logger.debug(
+        #     f'_get_event_stream: Attempting to get event stream for SID={sid}, UserID={user_id}',
+        #     extra={'session_id': sid, 'user_id': user_id}
+        # )
+        session = self._local_agent_loops_by_sid.get(sid)
+        if session:
+            if user_id and session.user_id != user_id:
+                logger.error(
+                    f"_get_event_stream: UserID mismatch! Requested UserID={user_id} but session SID={sid} belongs to UserID={session.user_id}. Denying stream access.",
+                    extra={'session_id': sid, 'user_id': user_id, 'session_user_id': session.user_id}
+                )
+                return None
+            # logger.debug(
+            #     f'_get_event_stream: Found local agent loop session for SID={sid}. Returning its event stream.',
+            #     extra={'session_id': sid}
+            # )
+            return session.agent_session.event_stream
+
+        logger.warning(
+            f"_get_event_stream: No local agent loop session found for SID={sid}.",
+            extra={'session_id': sid}
+        )
+        return None
+
+    async def send_to_event_stream(self, connection_id: str, data: dict):
+        action_type = data.get("action", "N/A") if isinstance(data, dict) else "N/A"
+        # logger.debug(
+        #     f"send_to_event_stream: Received event for ConnID={connection_id}. Action: {action_type}",
+        #     extra={'connection_id': connection_id}
+        # )
+        sid = self._local_connection_id_to_session_id.get(connection_id)
+        if not sid:
+            logger.error(
+                f"send_to_event_stream: No SID mapping found for ConnID={connection_id}. Cannot dispatch event.",
+                extra={'connection_id': connection_id}
+            )
+            raise RuntimeError(f'no_connected_session:{connection_id}')
+
+        # logger.debug(
+        #     f"send_to_event_stream: Found SID={sid} for ConnID={connection_id}. Looking for session.",
+        #     extra={'session_id': sid, 'connection_id': connection_id}
+        # )
+        session = self._local_agent_loops_by_sid.get(sid)
+        if session:
+            # logger.debug(
+            #     f"send_to_event_stream: Dispatching event (Action: {action_type}) to session SID={sid} via ConnID={connection_id}",
+            #     extra={'session_id': sid, 'connection_id': connection_id}
+            # )
+            await session.dispatch(data)
+            # logger.debug(
+            #     f"send_to_event_stream: Successfully dispatched event to session SID={sid}",
+            #     extra={'session_id': sid, 'connection_id': connection_id}
+            # )
+            return
+
+        logger.error(
+            f"send_to_event_stream: Found SID={sid} for ConnID={connection_id}, but no active session instance found in _local_agent_loops_by_sid.",
+            extra={'session_id': sid, 'connection_id': connection_id}
+        )
+        raise RuntimeError(f'no_connected_session:{connection_id}:{sid}')
+
+    async def disconnect_from_session(self, connection_id: str):
+        # logger.debug(
+        #     f'disconnect_from_session: Processing disconnect for ConnID={connection_id}',
+        #     extra={'connection_id': connection_id}
+        # )
+        sid = self._local_connection_id_to_session_id.pop(connection_id, None)
+        # logger.debug(
+        #     f'disconnect_from_session: Removed mapping ConnID={connection_id} -> SID={sid}',
+        #     extra={'session_id': sid, 'connection_id': connection_id}
+        # )
+        if not sid:
+            logger.warning(
+                f'disconnect_from_session: No SID mapping found for disconnected ConnID={connection_id}. Possibly already disconnected or never fully joined.',
+                extra={'connection_id': connection_id}
+            )
+            return
+        # logger.debug(
+        #     f"disconnect_from_session: Connection ConnID={connection_id} removed. Session SID={sid} may remain active if other connections exist or if detached.",
+        #     extra={'session_id': sid, 'connection_id': connection_id}
+        # )
+
+    async def close_session(self, sid: str):
+        # logger.debug(
+        #     f"close_session: Request received to close session SID={sid}",
+        #     extra={'session_id': sid}
+        # )
+        session = self._local_agent_loops_by_sid.get(sid)
+        if session:
+            # logger.debug(
+            #     f"close_session: Session SID={sid} found. Proceeding with closure.",
+            #     extra={'session_id': sid}
+            # )
+            await self._close_session(sid)
+        else:
+            logger.warning(
+                f"close_session: Request to close session SID={sid}, but no active session found in _local_agent_loops_by_sid.",
+                extra={'session_id': sid}
+            )
+
+    async def _close_session(self, sid: str):
+        # logger.debug(
+        #     f'_close_session: Starting closure process for SID={sid}',
+        #     extra={'session_id': sid}
+        # )
+        connection_ids_to_remove = [
+            connection_id
+            for connection_id, conn_sid in self._local_connection_id_to_session_id.items()
+            if sid == conn_sid
+        ]
+        if connection_ids_to_remove:
+            # logger.debug(
+            #     f'_close_session: Removing {len(connection_ids_to_remove)} connection mappings associated with SID={sid}: {connection_ids_to_remove}',
+            #     extra={'session_id': sid}
+            # )
+            for connection_id in connection_ids_to_remove:
+                self._local_connection_id_to_session_id.pop(connection_id, None)
+        else:
+            logger.debug(
+                f"_close_session: No active connection mappings found for SID={sid}.",
+                extra={'session_id': sid}
+            )
+
+        session = self._local_agent_loops_by_sid.pop(sid, None)
+        if not session:
+            logger.warning(
+                f'_close_session: Session SID={sid} was already removed from active loops before close operation could complete.',
+                extra={'session_id': sid}
+            )
+            return
+
+        try:
+            # logger.debug(
+            #     f'_close_session: Calling session.close() for SID={session.sid}',
+            #     extra={'session_id': sid}
+            # )
+            await session.close()
+            # logger.debug(
+            #     f'_close_session: Successfully closed session SID={session.sid}',
+            #     extra={'session_id': sid}
+            # )
+        except Exception as e:
+            logger.error(
+                f"_close_session: Error during session.close() for SID={sid}: {e}",
+                exc_info=True,
+                extra={'session_id': sid}
+            )
 
     @classmethod
-    async def delete(cls, conversation_id: str):
-        docker_client = cls._init_docker_client()
+    def get_instance(
+        cls,
+        sio: socketio.AsyncServer,
+        config: AppConfig,
+        file_store: FileStore,
+        server_config: ServerConfig,
+        monitoring_listener: MonitoringListener | None,
+    ) -> ConversationManager:
+        # logger.debug(f"StandaloneConversationManager.get_instance: Creating new instance.")
+        return StandaloneConversationManager(
+            sio,
+            config,
+            file_store,
+            server_config,
+            monitoring_listener or MonitoringListener(),
+        )
+
+    def _create_conversation_update_callback(
+        self, user_id: str,  conversation_id: str
+    ) -> Callable:
+        # logger.debug(
+        #     f"_create_conversation_update_callback: Creating callback for SID={conversation_id}, UserID={user_id}",
+        #     extra={'session_id': conversation_id, 'user_id': user_id}
+        # )
+        def callback(*args, **kwargs):
+            event_type = args[0].__class__.__name__ if args else "UnknownEvent"
+            # logger.debug(
+            #     f"_conversation_update_callback: Triggered for SID={conversation_id} by event: {event_type}. Scheduling timestamp update.",
+            #     extra={'session_id': conversation_id, 'event_type': event_type}
+            # )
+            call_async_from_sync(
+                self._update_timestamp_for_conversation,
+                GENERAL_TIMEOUT,
+                user_id,
+                conversation_id,
+            )
+        return callback
+
+    async def _update_timestamp_for_conversation(
+        self, user_id: str, conversation_id: str
+    ):
+        # logger.debug(
+        #     f"_update_timestamp_for_conversation: Attempting update for SID={conversation_id}, UserID={user_id}",
+        #     extra={'session_id': conversation_id, 'user_id': user_id}
+        # )
         try:
-            container_name = CONTAINER_NAME_PREFIX + conversation_id
-            container = docker_client.containers.get(container_name)
-            container.remove(force=True)
-        except docker.errors.APIError:
-            pass
-        except docker.errors.NotFound:
-            pass
-        finally:
-            docker_client.close()
-'''
-
-# openhands\server\routes\conversation.py:-
-'''
-from fastapi import APIRouter, Request, status
-from fastapi.responses import JSONResponse
-
-from openhands.core.logger import openhands_logger as logger
-from openhands.runtime.base import Runtime
-
-app = APIRouter(prefix='/api/conversations/{conversation_id}')
-
-
-@app.get('/config')
-async def get_remote_runtime_config(request: Request):
-    """Retrieve the runtime configuration.
-
-    Currently, this is the session ID and runtime ID (if available).
-    """
-    runtime = request.state.conversation.runtime
-    runtime_id = runtime.runtime_id if hasattr(runtime, 'runtime_id') else None
-    session_id = runtime.sid if hasattr(runtime, 'sid') else None
-    return JSONResponse(
-        content={
-            'runtime_id': runtime_id,
-            'session_id': session_id,
-        }
-    )
-
-
-@app.get('/vscode-url')
-async def get_vscode_url(request: Request):
-    """Get the VSCode URL.
-
-    This endpoint allows getting the VSCode URL.
-
-    Args:
-        request (Request): The incoming FastAPI request object.
-
-    Returns:
-        JSONResponse: A JSON response indicating the success of the operation.
-    """
-    try:
-        runtime: Runtime = request.state.conversation.runtime
-        # logger.info(f'Runtime type: {type(runtime)}')
-        # logger.info(f'Runtime VSCode URL: {runtime.vscode_url}')
-        return JSONResponse(
-            status_code=status.HTTP_200_OK, content={'vscode_url': runtime.vscode_url}
-        )
-    except Exception as e:
-        logger.error(f'Error getting VSCode URL: {e}')
-        return JSONResponse(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            content={
-                'vscode_url': None,
-                'error': f'Error getting VSCode URL: {e}',
-            },
-        )
-
-
-@app.get('/web-hosts')
-async def get_hosts(request: Request):
-    """Get the hosts used by the runtime.
-
-    This endpoint allows getting the hosts used by the runtime.
-
-    Args:
-        request (Request): The incoming FastAPI request object.
-
-    Returns:
-        JSONResponse: A JSON response indicating the success of the operation.
-    """
-    try:
-        if not hasattr(request.state, 'conversation'):
-            return JSONResponse(
-                status_code=500,
-                content={'error': 'No conversation found in request state'},
-            )
-
-        if not hasattr(request.state.conversation, 'runtime'):
-            return JSONResponse(
-                status_code=500, content={'error': 'No runtime found in conversation'}
-            )
-
-        runtime: Runtime = request.state.conversation.runtime
-        # logger.info(f'Runtime type: {type(runtime)}')
-        # logger.info(f'Runtime hosts: {runtime.web_hosts}')
-        return JSONResponse(status_code=200, content={'hosts': runtime.web_hosts})
-    except Exception as e:
-        logger.error(f'Error getting runtime hosts: {e}')
-        return JSONResponse(
-            status_code=500,
-            content={
-                'hosts': None,
-                'error': f'Error getting runtime hosts: {e}',
-            },
-        )
-'''
-# openhands\agenthub\kooder\kooder_agent.py(Part of the file):-
-'''
-def step(self, state: State) -> Action:
-        """Performs one step using the Kooder Agent.
-        This includes gathering info on previous steps and prompting the model to make a command to execute.
-
-        Returns various action types depending on the agent's decision.
-        """
-        # Continue with pending actions if any
-        if self.pending_actions:
-            action_to_return = self.pending_actions.popleft()
-            logger.info(f"🔍plan_debugging: Returning pending action: {type(action_to_return).__name__}. Remaining pending: {len(self.pending_actions)}")
-            return action_to_return
-
-        # if we're done, go back
-        latest_user_message = state.get_last_user_message()
-        if latest_user_message and latest_user_message.content.strip() == '/exit':
-            return AgentFinishAction()
-
-        # Set up for microagent loop
-        current_state = state
-        micro_agent_result = None
-        max_micro_agent_calls = 5  # Safety limit to prevent infinite loops
-        micro_agent_count = 0
-
-        while micro_agent_count < max_micro_agent_calls:
-            # prepare what we want to send to the LLM
-            messages = self._get_messages(current_state)
-            logger.info(f"🔍plan_debugging: KooderAgent.step about to call LLM. Number of messages: {len(messages)}. Last message: {messages[-1] if messages else 'None'}")
-            
-            # If we have a result from a microagent, append it to messages
-            if micro_agent_result:
-                messages.append(
-                    Message(
-                        role="assistant",
-                        content=[TextContent(text=f"[Result from delegated_agent]: {micro_agent_result}")],
-                    )
+            conversation_store = await self._get_conversation_store(user_id)
+            # logger.debug(
+            #     f"_update_timestamp_for_conversation: Getting metadata for SID={conversation_id}",
+            #     extra={'session_id': conversation_id}
+            # )
+            conversation = await conversation_store.get_metadata(conversation_id)
+            if conversation:
+                new_timestamp = datetime.now(timezone.utc)
+                conversation.last_updated_at = new_timestamp
+                # logger.debug(
+                #     f"_update_timestamp_for_conversation: Saving updated metadata for SID={conversation_id} with timestamp {new_timestamp.isoformat()}",
+                #     extra={'session_id': conversation_id}
+                # )
+                await conversation_store.save_metadata(conversation)
+                # logger.debug(
+                #     f"_update_timestamp_for_conversation: Successfully updated timestamp for SID={conversation_id}",
+                #     extra={'session_id': conversation_id}
+                # )
+            else:
+                logger.warning(
+                    f"_update_timestamp_for_conversation: Could not find conversation metadata for SID={conversation_id} to update timestamp.",
+                    extra={'session_id': conversation_id}
                 )
-                # Reset for next iteration
-                micro_agent_result = None
-            
-            params: dict = {
-                'messages': self.llm.format_messages_for_llm(messages),
-            }
-            params['tools'] = self.tools
-            params['extra_body'] = {'metadata': current_state.to_llm_metadata(agent_name=self.name)}
-            
-            response = self.llm.completion(**params)
-            actions = kooder_function_calling.response_to_actions(response)
-            logger.info(f"🔍plan_debugging: LLM response parsed into {len(actions)} actions: {[type(a).__name__ for a in actions]}")
-
-            # If the LLM returns a plan, we only take the FIRST plan and stop processing further actions from this response.
-            # This is a safeguard against the LLM returning multiple plans and causing a loop.
-            plan_actions = [action for action in actions if isinstance(action, PlanAction)]
-            if plan_actions:
-                if len(plan_actions) > 1:
-                    logger.warning(f"🔍plan_debugging: LLM returned {len(plan_actions)} plans. Using the first and discarding the rest.")
-                
-                # We only queue the first plan action
-                first_plan = plan_actions[0]
-                logger.info(f"🔍plan_debugging: Appending to pending_actions: {type(first_plan).__name__}")
-                self.pending_actions.append(first_plan)
-                
-                # Since we have a plan, we break out of the micro-agent loop.
-                # The plan will be returned in the next call to step().
-                break
-
-            # Check if there's an AgentOneTask action
-            agent_one_task = None
-            for action in actions:
-                if isinstance(action, AgentOneTask):
-                    agent_one_task = action
-                    break
-                else:
-                    logger.info(f"🔍plan_debugging: Appending to pending_actions: {type(action).__name__}")
-                    self.pending_actions.append(action)
-            
-            # If no AgentOneTask found, exit the loop
-            if not agent_one_task:
-                break
-                
-            # Execute the microagent and get its result
-            logger.info(f"Executing microagent {agent_one_task.agent} for task: {agent_one_task.inputs}")
-            micro_agent_result = self._execute_micro_agent(agent_one_task, current_state)
-            # Add microagent interaction to state history
-            micro_task_message = MessageAction(
-                content=f"[Delegated to microagent {agent_one_task.agent}]: {agent_one_task.inputs}",
+        except Exception as e:
+            logger.error(
+                f"_update_timestamp_for_conversation: Error updating timestamp for conversation SID={conversation_id}: {e}",
+                exc_info=True,
+                extra={'session_id': conversation_id}
             )
-            micro_result_message = MessageAction(
-                content=f"[Microagent result]: {micro_agent_result}",
-            )
-            current_state.history.append(micro_task_message)
-            current_state.history.append(micro_result_message)
-            
-            micro_agent_count += 1
-        
-        return self.pending_actions.popleft() if self.pending_actions else AgentFinishAction()
-'''
-# openhands\agenthub\kooder\function_calling.py:-
-'''
-"""This file contains the function calling implementation for different actions.
 
-This is similar to the functionality of `KooderResponseParser`.
-"""
+
+def _last_updated_at_key(conversation: ConversationMetadata) -> float:
+    last_updated_at = conversation.last_updated_at
+    if last_updated_at is None:
+        # logger.debug(
+        #     f"_last_updated_at_key: Conversation SID={conversation.conversation_id} has None last_updated_at. Using 0.0 for sorting."
+        # )
+        return 0.0
+    return last_updated_at.timestamp()
+
+'''
+
+openhands\storage\conversation\file_conversation_store.py:-
+'''
+# openhands/storage/conversation/file_conversation_store.py
+from __future__ import annotations
 
 import json
+from dataclasses import dataclass
+from pathlib import Path
 
-from litellm import ( # type: ignore
-    ChatCompletionToolParam,
-    ModelResponse,
-)
+from pydantic import TypeAdapter
+
+from openhands.core.config.app_config import AppConfig
 from openhands.core.logger import openhands_logger as logger
-
-from openhands.agenthub.kooder.tools import (
-    ForMediaDescriberTool,
-    ForCodeRetrivalTool,
-    FinishTool,
-    Planner_For_ExecutorTool,
-    For_UserTool,
-    CmdRunTool,
-    LLMBasedFileEditTool,
-    Create_str_replace_editor_tool,
-    APP_Is_Running,
+from openhands.storage import get_file_store
+from openhands.storage.conversation.conversation_store import ConversationStore
+from openhands.storage.data_models.conversation_metadata import ConversationMetadata
+from openhands.storage.data_models.conversation_metadata_result_set import (
+    ConversationMetadataResultSet,
 )
-from openhands.core.exceptions import (
-    FunctionCallNotExistsError,
-    FunctionCallValidationError,
+from openhands.storage.files import FileStore
+from openhands.storage.locations import (
+    CONVERSATION_BASE_DIR,
+    get_conversation_metadata_filename,
+    # Import the user-aware directory function
+    get_conversation_dir,
 )
-from openhands.events.action import (
-    Action,
-    MessageAction,
-    AgentOneTask,
-    AgentDelegateAction,
-    AgentFinishAction,
-    DelegateToExistingAgentAction,
-    CmdRunAction,
-    AppIsRunning,
-)
-from openhands.events.action.files import FileEditAction, FileReadAction
-from openhands.events.action.plan import PlanAction
-from openhands.events.event import FileEditSource, FileReadSource
-from openhands.events.tool import ToolCallMetadata
-from openhands.core.schema import OT_Agent
+from openhands.utils.async_utils import call_sync_from_async
+from openhands.utils.search_utils import offset_to_page_id, page_id_to_offset
 
-def combine_thought(action: Action, thought: str) -> Action:
-    if not hasattr(action, 'thought'):
-        return action
-    if thought and action.thought:
-        action.thought = f'{thought}\n{action.thought}'
-    elif thought:
-        action.thought = thought
-    return action
+conversation_metadata_type_adapter = TypeAdapter(ConversationMetadata)
 
 
-def response_to_actions(response: ModelResponse) -> list[Action]:
-    actions: list[Action] = []
-    assert len(response.choices) == 1, 'Only one choice is supported for now'
-    choice = response.choices[0]
-    assistant_msg = choice.message
-    if hasattr(assistant_msg, 'tool_calls') and assistant_msg.tool_calls:
-        # Check if there's assistant_msg.content. If so, add it to the thought
-        thought = ''
-        if isinstance(assistant_msg.content, str):
-            thought = assistant_msg.content
-        elif isinstance(assistant_msg.content, list):
-            for msg in assistant_msg.content:
-                if msg['type'] == 'text':
-                    thought += msg['text']
+@dataclass
+class FileConversationStore(ConversationStore):
+    file_store: FileStore
+    # Store user_id for path construction
+    user_id: str
+    
+    async def save_metadata(self, metadata: ConversationMetadata) -> None:
+        # Ensure metadata user_id matches the store's user_id if set
+        if self.user_id and metadata.user_id != self.user_id:
+             logger.error(f"User ID mismatch! Store user: {self.user_id}, Metadata user: {metadata.user_id}. Cannot save.")
+             raise ValueError("User ID mismatch during metadata save.")
 
-        # Process each tool call to OpenHands action
-        for i, tool_call in enumerate(assistant_msg.tool_calls):
-            action: Action
+        json_str = conversation_metadata_type_adapter.dump_json(metadata)
+        # === FIX: Use user_id when getting path ===
+        path = self.get_conversation_metadata_filename(metadata.conversation_id, self.user_id)
+        logger.debug(f"FileConversationStore.save_metadata: Saving to path: {path}")
+        # ===========================================
+        await call_sync_from_async(self.file_store.write, path, json_str)
+
+    async def get_metadata(self, conversation_id: str) -> ConversationMetadata:
+        # === FIX: Use user_id when getting path ===
+        path = self.get_conversation_metadata_filename(conversation_id, self.user_id)
+        logger.debug(f"FileConversationStore.get_metadata: Reading from path: {path}")
+        # ===========================================
+        try:
+            json_str = await call_sync_from_async(self.file_store.read, path)
+        except FileNotFoundError:
+            logger.warning(f"FileConversationStore.get_metadata: Metadata file not found at {path}")
+            # Optionally, check the old path for backward compatibility during migration
+            old_path = self.get_conversation_metadata_filename(conversation_id, None) # Check path without user_id
+            logger.debug(f"FileConversationStore.get_metadata: Checking old path for compatibility: {old_path}")
             try:
-                arguments = json.loads(tool_call.function.arguments)
-            except json.decoder.JSONDecodeError as e:
-                raise RuntimeError(
-                    f'Failed to parse tool call arguments: {tool_call.function.arguments}'
-                ) from e
+                json_str = await call_sync_from_async(self.file_store.read, old_path)
+                logger.warning(f"FileConversationStore.get_metadata: Found metadata at OLD path {old_path}. Consider migration.")
+            except FileNotFoundError:
+                 logger.error(f"FileConversationStore.get_metadata: Metadata not found at new path ({path}) or old path ({old_path}).")
+                 raise # Re-raise the original FileNotFoundError
 
-            # ================================================
-            # ForClarificationsTool (User)
-            # ================================================
-            if tool_call.function.name == For_UserTool['function']['name']:
-                logger.info(f"🔍plan_debugging: Creating PlanAction from tool call: {arguments}")
-                action = PlanAction(
-                    phases=arguments['phases'],
-                    wait_for_response=True,
+        # Temp: force int to str to stop pydandic being, well... pedantic
+        json_obj = json.loads(json_str)
+        # Removed created_at check here as FileNotFoundError handles it
+
+        # Validate user_id if store is user-specific
+        if self.user_id and json_obj.get('user_id') != self.user_id:
+             logger.error(f"User ID mismatch! Store user: {self.user_id}, Metadata user: {json_obj.get('user_id')}. Access denied.")
+             # Raise a more specific error or return None/empty based on desired behavior
+             raise PermissionError(f"Conversation {conversation_id} does not belong to user {self.user_id}")
+
+        result = conversation_metadata_type_adapter.validate_python(json_obj)
+        return result
+
+    async def delete_metadata(self, conversation_id: str) -> None:
+        # === FIX: Use user_id when getting path ===
+        # Delete the whole user-specific conversation directory
+        path = get_conversation_dir(conversation_id, self.user_id)
+        logger.debug(f"FileConversationStore.delete_metadata: Deleting directory: {path}")
+        # ===========================================
+        try:
+             await call_sync_from_async(self.file_store.delete, path)
+             logger.debug(f"FileConversationStore.delete_metadata: Successfully deleted {path}")
+        except FileNotFoundError:
+             logger.warning(f"FileConversationStore.delete_metadata: Directory not found for deletion: {path}. Checking old path.")
+             old_path = get_conversation_dir(conversation_id, None)
+             try:
+                  await call_sync_from_async(self.file_store.delete, old_path)
+                  logger.debug(f"FileConversationStore.delete_metadata: Successfully deleted OLD path {old_path}")
+             except FileNotFoundError:
+                   logger.error(f"FileConversationStore.delete_metadata: Directory not found at new path ({path}) or old path ({old_path}).")
+                   # Decide if this should raise an error or just log
+                   raise # Re-raise error if deletion target must exist
+
+
+    async def exists(self, conversation_id: str) -> bool:
+        path = self.get_conversation_metadata_filename(conversation_id, self.user_id)
+
+        # ↓ Downgrade to info, because this runs on every check
+        logger.debug("STORE.EX | attempting | path=%s", path)
+
+        try:
+            await call_sync_from_async(self.file_store.read, path)
+
+            # ↓ New concise exit‑point log
+            logger.debug("STORE.EX | path_checked=%s exists=True", path)
+            return True
+
+        except FileNotFoundError:
+            old_path = self.get_conversation_metadata_filename(conversation_id, None)
+
+            try:
+                await call_sync_from_async(self.file_store.read, old_path)
+                logger.debug("STORE.EX | path_checked=%s exists=False (found at old=%s)", path, old_path)
+                return False  # strict isolation
+
+            except FileNotFoundError:
+                logger.debug("STORE.EX | path_checked=%s exists=False (none)", path)
+                return False
+
+
+    async def search(
+        self,
+        page_id: str | None = None,
+        limit: int = 20,
+    ) -> ConversationMetadataResultSet:
+        conversations: list[ConversationMetadata] = []
+        # === FIX: Search within the user's directory if user_id is set ===
+        if self.user_id:
+            # Construct the path to the user's conversations directory
+            metadata_base_dir = f'users/{self.user_id}/conversations/'
+            logger.debug(f"FileConversationStore.search: Searching within user directory: {metadata_base_dir}")
+        else:
+            # Fallback to the old base directory if no user_id
+            metadata_base_dir = CONVERSATION_BASE_DIR + '/'
+            logger.debug(f"FileConversationStore.search: Searching within base directory: {metadata_base_dir}")
+        # ================================================================
+
+        try:
+            # List directories (each directory name is a conversation_id)
+            # Note: file_store.list might need adjustment if it doesn't list directories effectively
+            # This assumes listing 'users/user_id/conversations/' returns paths like
+            # 'users/user_id/conversations/conv_id_1/', 'users/user_id/conversations/conv_id_2/'
+            listed_paths = await call_sync_from_async(self.file_store.list, metadata_base_dir)
+            # Extract conversation IDs (the directory names)
+            conversation_ids = []
+            for path in listed_paths:
+                 # Ensure path ends with '/' for reliable splitting
+                 norm_path = path if path.endswith('/') else path + '/'
+                 # Split and get the second-to-last part (the conversation ID)
+                 parts = norm_path.rstrip('/').split('/')
+                 if len(parts) >= 2:
+                      conv_id = parts[-1]
+                      # Basic check to avoid hidden files/dirs like .DS_Store
+                      if not conv_id.startswith('.'):
+                           conversation_ids.append(conv_id)
+            logger.debug(f"FileConversationStore.search: Found potential conversation IDs: {conversation_ids}")
+
+        except FileNotFoundError:
+            logger.warning(f"FileConversationStore.search: Directory not found: {metadata_base_dir}")
+            return ConversationMetadataResultSet([])
+
+        num_conversations = len(conversation_ids)
+        start = page_id_to_offset(page_id)
+        end = min(limit + start, num_conversations)
+
+        # Fetch metadata only for the relevant IDs
+        conversations_to_fetch = conversation_ids # We'll sort *after* fetching
+
+        fetched_conversations = []
+        for conversation_id in conversations_to_fetch:
+            try:
+                # Use self.get_metadata which now correctly uses user_id
+                metadata = await self.get_metadata(conversation_id)
+                fetched_conversations.append(metadata)
+            except Exception as e:
+                logger.warning(
+                    f'FileConversationStore.search: Could not load metadata for conversation: {conversation_id}. Error: {e}'
                 )
-                
-            elif tool_call.function.name == Planner_For_ExecutorTool['function']['name']:
-                # logger.info('inside Planner_For_ExecutorTool tooooooooooooooooooooooooooooooooooooooooollllllll')
-                # action = AgentDelegateAction(
-                #     agent='ExecutorAgent',
-                #     inputs=arguments,
-                #     role=arguments['role']
-                # )
-                if arguments['role'] != 'General_Executor':                
-                    action = DelegateToExistingAgentAction(
-                        target_agent_name='ExecutorAgent', # Explicitly specify the target
-                        task_input=arguments,  # The 'arguments' dict becomes the task_input
-                        thought=arguments.get('thought', '') # Optional: if your tool provides a thought
-                    )
-                    logger.info(f"Creating DelegateToExistingAgentAction for ExecutorAgent with inputs: {arguments}")
-                
-                else:
-                    action = AgentDelegateAction(
-                        agent='ExecutorAgent',
-                        inputs=arguments,
-                        role='General_Executor'
-                    )
-            
-            # ================================================
-            # CmdRunTool (Bash)
-            # ================================================
-            elif tool_call.function.name == CmdRunTool['function']['name']:
-                if 'command' not in arguments:
-                    raise FunctionCallValidationError(
-                        f'Missing required argument "command" in tool call {tool_call.function.name}'
-                    )
-                # convert is_input to boolean
-                is_input = arguments.get('is_input', 'false') == 'true'
-                action = CmdRunAction(command=arguments['command'], is_input=is_input)
-                
-            # ================================================
-            # AppIsRunning
-            # ================================================    
-            elif tool_call.function.name == APP_Is_Running['function']['name']:
-                action = AppIsRunning(app_is_running=arguments['app_is_running'],port=arguments.get('port', None)
+
+        # Sort fetched conversations and apply pagination
+        fetched_conversations.sort(key=_sort_key, reverse=True)
+        paginated_conversations = fetched_conversations[start:end]
+        next_page_id = offset_to_page_id(end, end < len(fetched_conversations)) # Use length of *fetched* list for next page check
+
+        logger.debug(f"FileConversationStore.search: Returning {len(paginated_conversations)} conversations. Next page ID: {next_page_id}")
+        return ConversationMetadataResultSet(paginated_conversations, next_page_id)
+
+    def get_conversation_metadata_filename(self, conversation_id: str, user_id: str) -> str:
+        # Pass user_id to the location function
+        return get_conversation_metadata_filename(conversation_id, user_id)
+
+    @classmethod
+    async def get_instance(
+        cls, config: AppConfig, user_id: str,
+    ) -> FileConversationStore:
+        logger.debug(f"FileConversationStore.get_instance: Creating instance for UserID={user_id}")
+        file_store = get_file_store(config.file_store, config.file_store_path)
+        return FileConversationStore(file_store=file_store, user_id=user_id)
+        # =============================================
+
+
+def _sort_key(conversation: ConversationMetadata) -> str:
+    created_at = conversation.created_at
+    if created_at:
+        # Ensure timezone-aware comparison if needed, though ISO format sorts correctly
+        return created_at.isoformat()
+    logger.debug(f"_sort_key: Conversation SID={conversation.conversation_id} has no created_at. Using empty string.")
+    return '' # Handle cases where created_at might be missing
+'''
+openhands\events\stream.py:-
+'''
+import asyncio
+import os
+import queue
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+from enum import Enum
+from functools import partial
+from typing import Any, AsyncIterator, Callable, Iterable, TYPE_CHECKING
+
+from openhands.core.logger import openhands_logger as logger
+from openhands.events.event import Event, EventSource
+from openhands.events.serialization.event import event_from_dict, event_to_dict
+from openhands.io import json
+from openhands.storage import FileStore
+from openhands.storage.locations import (
+    get_conversation_dir,
+    get_conversation_event_filename,
+    get_conversation_events_dir,
 )
-            
-            # ================================================
-            # LLMBasedFileEditTool (LLM-based file editor, deprecated)
-            # ================================================
-            elif tool_call.function.name == LLMBasedFileEditTool['function']['name']:
-                if 'path' not in arguments:
-                    raise FunctionCallValidationError(
-                        f'Missing required argument "path" in tool call {tool_call.function.name}'
-                    )
-                if 'content' not in arguments:
-                    raise FunctionCallValidationError(
-                        f'Missing required argument "content" in tool call {tool_call.function.name}'
-                    )
-                action = FileEditAction(
-                    path=arguments['path'],
-                    content=arguments['content'],
-                    start=arguments.get('start', 1),
-                    end=arguments.get('end', -1),
-                    impl_source=FileEditSource.LLM_BASED_EDIT
-                )
-                
-            # ================================================
-            # create_str_replace_editor_tool
-            # ================================================
-            elif (
-                tool_call.function.name
-                == Create_str_replace_editor_tool['function']['name']
-            ):
-                if 'command' not in arguments:
-                    raise FunctionCallValidationError(
-                        f'Missing required argument "command" in tool call {tool_call.function.name}'
-                    )
-                if 'path' not in arguments:
-                    raise FunctionCallValidationError(
-                        f'Missing required argument "path" in tool call {tool_call.function.name}'
-                    )
-                path = arguments['path']
-                command = arguments['command']
-                other_kwargs = {
-                    k: v for k, v in arguments.items() if k not in ['command', 'path']
-                }
+from openhands.utils.async_utils import call_sync_from_async
+from openhands.utils.shutdown_listener import should_continue
 
-                if command == 'view':
-                    action = FileReadAction(
-                        path=path,
-                        impl_source=FileReadSource.OH_ACI,
-                        view_range=other_kwargs.get('view_range', None),
-                    )
-                else:
-                    if 'view_range' in other_kwargs:
-                        # Remove view_range from other_kwargs since it is not needed for FileEditAction
-                        other_kwargs.pop('view_range')
-                    action = FileEditAction(
-                        path=path,
-                        command=command,
-                        impl_source=FileEditSource.OH_ACI,
-                        **other_kwargs,
-                    )
-                    
-            # ================================================
-            # AgentFinishAction
-            # ================================================
-            elif tool_call.function.name == FinishTool['function']['name']:
-                action = AgentFinishAction(
-                    final_thought=arguments.get('message', ''),
-                    task_completed=arguments.get('task_completed', None),
-                )
-
-            # ================================================
-            # AgentThinkAction
-            # ================================================
-            elif tool_call.function.name == ForMediaDescriberTool['function']['name']:
-                if 'media_type' not in arguments:
-                    raise FunctionCallValidationError(
-                        f'Missing required argument "code" in tool call {tool_call.function.name}'
-                    )
-                action = AgentOneTask(
-                    agent=OT_Agent.MEDIA_AGENT,
-                    inputs=arguments,
-                )
-
-            # ================================================
-            # CodeRetrivalTool
-            # ================================================
-            elif tool_call.function.name == ForCodeRetrivalTool['function']['name']:
-                action = AgentDelegateAction(
-                    agent='CodeSeekerAgent',
-                    inputs=arguments,
-                )
-
-            # # ================================================
-            # # ForPlannerTool
-            # # ================================================
-            # elif tool_call.function.name == ForPlannerTool['function']['name']:
-            #     logger.info('inside the ExecutorAgent')
-            #     action = AgentDelegateAction(
-            #         agent='PlannerAgent',
-            #         inputs=arguments,
-            #     )
+if TYPE_CHECKING:
+    # This is to avoid circular import, EventStream is used in type hints for callbacks
+    _EventStreamSelf = Any
+else:
+    _EventStreamSelf = 'EventStream'
 
 
+class EventStreamSubscriber(str, Enum):
+    AGENT_CONTROLLER = 'agent_controller'
+    SECURITY_ANALYZER = 'security_analyzer'
+    RESOLVER = 'openhands_resolver'
+    SERVER = 'server'
+    RUNTIME = 'runtime'
+    MEMORY = 'memory'
+    MAIN = 'main'
+    TEST = 'test'
 
-            
-            else:
-                raise FunctionCallNotExistsError(
-                    f'Tool {tool_call.function.name} is not registered. (arguments: {arguments}). Please check the tool name and retry with an existing tool.'
-                )
 
-            # We only add thought to the first action
-            if i == 0:
-                action = combine_thought(action, thought)
-            # Add metadata for tool calling
-            action.tool_call_metadata = ToolCallMetadata(
-                tool_call_id=tool_call.id,
-                function_name=tool_call.function.name,
-                model_response=response,
-                total_calls_in_response=len(assistant_msg.tool_calls),
-            )
-            actions.append(action)
-    else:
-        actions.append(
-            MessageAction(
-                content=str(assistant_msg.content) if assistant_msg.content else '',
-                wait_for_response=True,
-            )
+async def session_exists(
+    sid: str, file_store: FileStore, user_id: str | None # Allow user_id to be None
+) -> bool:
+    # Log session existence check start
+    logger.debug(f"session_exists called with sid={sid}, user_id={user_id}")
+    directory = get_conversation_dir(sid, user_id)
+    logger.debug(f"Computed conversation directory: {directory}")
+    try:
+        logger.debug("Calling file_store.list to check session directory existence...")
+        await call_sync_from_async(file_store.list, directory)
+        logger.debug("file_store.list completed successfully, session exists")
+        return True
+    except FileNotFoundError as e:
+        logger.debug(f"FileNotFoundError: session directory not found: {e}")
+        return False
+    except Exception as e:
+        logger.debug(f"Unexpected error in session_exists: {e}")
+        raise
+
+
+class AsyncEventStreamWrapper:
+    def __init__(self, event_stream: 'EventStream', *args: Any, **kwargs: Any) -> None:
+        self.event_stream = event_stream
+        self.args = args
+        self.kwargs = kwargs
+
+    async def __aiter__(self) -> AsyncIterator[Event]:
+        loop = asyncio.get_running_loop()
+
+        # Create an async generator that yields events
+        for event in self.event_stream.get_events(*self.args, **self.kwargs):
+            # Run the blocking get_events() in a thread pool
+            def get_event(e: Event = event) -> Event:
+                return e
+
+            yield await loop.run_in_executor(None, get_event)
+
+class EventStream:
+    sid: str
+    user_id: str | None
+    agent_name: str | None
+    file_store: FileStore
+    secrets: dict[str, str]
+    # For each subscriber ID, there is a map of callback functions - useful
+    # when there are multiple listeners
+    _subscribers: dict[str, dict[str, Callable[[Event, _EventStreamSelf], None]]] # Callback now takes Event and EventStream
+    _cur_id: int = 0
+    _lock: threading.Lock
+    _queue: queue.Queue[Event]
+    _queue_thread: threading.Thread
+    _queue_loop: asyncio.AbstractEventLoop | None
+    _thread_pools: dict[str, dict[str, ThreadPoolExecutor]]
+    _thread_loops: dict[str, dict[str, asyncio.AbstractEventLoop]]
+
+    def __init__(self, sid: str, file_store: FileStore, user_id: str | None, agent_name: str | None = None):
+        # Log session initialization
+        logger.debug(f"Initializing EventStream for sid={sid}, user_id={user_id}, agent_name={agent_name}")
+        self.sid = sid
+        self.file_store = file_store
+        self.user_id = user_id
+        self.agent_name = agent_name
+        self._stop_flag = threading.Event()
+        self._closed = False
+        self._queue: queue.Queue[Event] = queue.Queue()
+        self._thread_pools = {}
+        self._thread_loops = {}
+        self._queue_loop = None
+        self._queue_thread = threading.Thread(target=self._run_queue_loop, name=f"EventStreamQueue-{sid}-{agent_name or 'shared'}")
+        self._queue_thread.daemon = True
+        self._queue_thread.start()
+        self._subscribers = {}
+        self._lock = threading.Lock()
+        self._cur_id = 0
+        self.secrets = {}
+
+        # load the stream
+        self.__post_init__()
+        
+
+    def __post_init__(self) -> None:
+        # Log retrieval of stored events
+        logger.debug(f"Retrieving events for session {self.sid}, user {self.user_id}, agent {self.agent_name}")
+        
+        all_event_filenames = []
+
+        # Path 1: Current agent-specific path
+        events_dir_agent_specific = get_conversation_events_dir(self.sid, self.user_id, self.agent_name)
+        try:
+            all_event_filenames.extend(self.file_store.list(events_dir_agent_specific))
+            logger.debug(f"Found {len(all_event_filenames)} events in agent-specific path: {events_dir_agent_specific}")
+        except FileNotFoundError:
+            logger.debug(f'No events found for session {self.sid}, agent {self.agent_name} at {events_dir_agent_specific}')
+
+        # Path 2: Fallback to shared path if agent_name is specified and agent-specific path yielded no events
+        # This helps load history if transitioning from shared to agent-specific for an existing session
+        if self.agent_name and not all_event_filenames:
+            events_dir_shared = get_conversation_events_dir(self.sid, self.user_id, None)
+            try:
+                shared_events = self.file_store.list(events_dir_shared)
+                all_event_filenames.extend(shared_events)
+                logger.debug(f"Found {len(shared_events)} events in shared path (fallback): {events_dir_shared}")
+            except FileNotFoundError:
+                logger.debug(f'No events found at shared path {events_dir_shared} either.')
+        
+        # Path 3: Legacy fallback (user_id/sid swap, shared events)
+        # This is typically for older sessions before user_id was consistently in the primary path slot.
+        # This should ideally also check a shared path (agent_name=None).
+        if not all_event_filenames and self.user_id: # Only if user_id was present
+            # Assuming the legacy structure had sid where user_id is now, and user_id where sid is now.
+            # And it was a shared event log.
+            events_dir_legacy_shared = get_conversation_events_dir(sid=self.user_id, user_id=self.sid, agent_name=None)
+            try:
+                legacy_events = self.file_store.list(events_dir_legacy_shared)
+                all_event_filenames.extend(legacy_events)
+                logger.debug(f"Found {len(legacy_events)} events in legacy shared path (fallback): {events_dir_legacy_shared}")
+            except FileNotFoundError:
+                logger.debug(f'No events found for session {self.sid} at legacy shared path {events_dir_legacy_shared}')
+        
+        # Deduplicate filenames in case fallbacks listed the same directory (e.g., agent_name=None initially)
+        # This is unlikely if paths are truly distinct but safe.
+        unique_event_filenames = sorted(list(set(all_event_filenames)))
+
+        if not unique_event_filenames:
+            self._cur_id = 0
+            return
+
+        # if we have events, we need to find the highest id to prepare for new events
+        for event_str in unique_event_filenames:
+            id_val = self._get_id_from_filename(event_str)
+            if id_val >= self._cur_id:
+                self._cur_id = id_val + 1
+        logger.debug(f"Event stream for agent '{self.agent_name}' initialized. Next event ID will be: {self._cur_id}")
+
+
+    def _init_thread_loop(self, subscriber_id: str, callback_id: str) -> None:
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        if subscriber_id not in self._thread_loops:
+            self._thread_loops[subscriber_id] = {}
+        self._thread_loops[subscriber_id][callback_id] = loop
+
+    def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        logger.warning(
+            f"==> EventStream.close() called for sid={self.sid}, agent={self.agent_name}"
         )
-    # Add response id to actions
-    # This will ensure we can match both actions without tool calls (e.g. MessageAction)
-    # and actions with tool calls (e.g. CmdRunAction,  IPythonRunCellAction, etc.)
-    # with the token usage data
-    for action in actions:
-        action.response_id = response.id
+        logger.debug(f"Closing EventStream for sid={self.sid}, agent={self.agent_name}")
+        self._stop_flag.set()
+        if self._queue_thread.is_alive():
+            self._queue_thread.join(timeout=5.0)  # Add timeout to join
+            if self._queue_thread.is_alive():
+                logger.warning(
+                    f"EventStream queue thread for sid={self.sid}, agent={self.agent_name} did not terminate gracefully."
+                )
 
-    logger.info(f"🔍plan_debugging: response_to_actions created {len(actions)} actions total: {[type(a).__name__ for a in actions]}")
-    assert len(actions) >= 1
-    return actions
+        subscriber_ids = list(self._subscribers.keys())
+        for subscriber_id in subscriber_ids:
+            callback_ids = list(self._subscribers[subscriber_id].keys())
+            for callback_id in callback_ids:
+                self._clean_up_subscriber(subscriber_id, callback_id)
+
+        # Clear queue
+        while not self._queue.empty():
+            try:
+                self._queue.get_nowait()
+            except queue.Empty:
+                break
+        logger.info(f"EventStream closed for sid={self.sid}, agent={self.agent_name}")
+
+    def _clean_up_subscriber(self, subscriber_id: str, callback_id: str) -> None:
+        logger.debug(f"Cleaning up subscriber {subscriber_id}/{callback_id} for agent {self.agent_name}")
+        if subscriber_id not in self._subscribers:
+            logger.warning(f'Subscriber not found during cleanup: {subscriber_id}')
+            return
+        if callback_id not in self._subscribers[subscriber_id]:
+            logger.warning(f'Callback not found during cleanup: {callback_id}')
+            return
+        
+        # Stop and close the asyncio event loop for the subscriber thread
+        if (
+            subscriber_id in self._thread_loops
+            and callback_id in self._thread_loops[subscriber_id]
+        ):
+            loop = self._thread_loops[subscriber_id][callback_id]
+            if loop.is_running():
+                loop.call_soon_threadsafe(loop.stop) # Request stop
+            # Give some time for tasks to finish, then close
+            # Note: Direct loop.close() can be problematic if tasks are pending.
+            # Consider a more robust shutdown if issues arise.
+            try:
+                # Ensure all tasks are given a chance to complete or cancel
+                # This is a simplified shutdown. For robust handling, might need to gather all tasks and await/cancel them.
+                # loop.run_until_complete(loop.shutdown_asyncgens()) # If using async generators
+                # loop.run_until_complete(loop.shutdown_default_executor()) # If using default executor
+                if not loop.is_closed():
+                    loop.close()
+            except Exception as e:
+                logger.warning(
+                    f'Error closing loop for {subscriber_id}/{callback_id} on agent {self.agent_name}: {e}'
+                )
+            del self._thread_loops[subscriber_id][callback_id]
+
+        # Shutdown the ThreadPoolExecutor
+        if (
+            subscriber_id in self._thread_pools
+            and callback_id in self._thread_pools[subscriber_id]
+        ):
+            pool = self._thread_pools[subscriber_id][callback_id]
+            pool.shutdown(wait=True) # Wait for tasks to complete
+            del self._thread_pools[subscriber_id][callback_id]
+
+        del self._subscribers[subscriber_id][callback_id]
+        logger.debug(f"Finished cleaning up subscriber {subscriber_id}/{callback_id} for agent {self.agent_name}")
+
+    @staticmethod
+    def _get_id_from_filename(filename: str) -> int:
+        try:
+            # Ensure we only split the actual filename, not directory parts
+            return int(os.path.basename(filename).split('.')[0])
+        except ValueError:
+            logger.warning(f'get id from filename ({filename}) failed.')
+            return -1
+
+    def get_events(
+        self,
+        start_id: int = 0,
+        end_id: int | None = None,
+        reverse: bool = False,
+        filter_out_type: tuple[type[Event], ...] | None = None,
+        filter_hidden: bool = False,
+    ) -> Iterable[Event]:
+        """
+        Retrieve events from the event stream, optionally filtering out events of a given type
+        and events marked as hidden.
+
+        Args:
+            start_id: The ID of the first event to retrieve. Defaults to 0.
+            end_id: The ID of the last event to retrieve. Defaults to the last event in the stream.
+            reverse: Whether to retrieve events in reverse order. Defaults to False.
+            filter_out_type: A tuple of event types to filter out. Typically used to filter out backend events from the agent.
+            filter_hidden: If True, filters out events with the 'hidden' attribute set to True.
+
+        Yields:
+            Events from the stream that match the criteria.
+        """
+        # Log event retrieval parameters
+        logger.debug(f"Retrieving events for session {self.sid}, user {self.user_id}, agent {self.agent_name}, start_id={start_id}, end_id={end_id}, reverse={reverse}")
+
+        def should_filter(event: Event) -> bool:
+            if filter_hidden and hasattr(event, 'hidden') and event.hidden:
+                return True
+            if filter_out_type is not None and isinstance(event, filter_out_type):
+                return True
+            return False
+
+        if reverse:
+            current_event_id = (self._cur_id - 1) if end_id is None else end_id
+            while current_event_id >= start_id and should_continue():
+                try:
+                    event = self.get_event(current_event_id)
+                    if not should_filter(event):
+                        yield event
+                except FileNotFoundError:
+                    logger.debug(f'No event found for ID {current_event_id} (reverse iteration) on agent {self.agent_name}')
+                current_event_id -= 1
+        else:
+            current_event_id = start_id
+            while should_continue():
+                if end_id is not None and current_event_id > end_id:
+                    break
+                try:
+                    event = self.get_event(current_event_id)
+                    if not should_filter(event):
+                        yield event
+                except FileNotFoundError:
+                    logger.debug(f"No event found for ID {current_event_id} (forward iteration) on agent {self.agent_name}, stopping.")
+                    break # Stop if an event ID is missing in sequential order
+                current_event_id += 1
+
+    def get_event(self, id: int) -> Event:
+        # Path 1: Try with current agent_name and user_id
+        filename_agent_specific = get_conversation_event_filename(self.sid, id, self.user_id, self.agent_name)
+        try:
+            content = self.file_store.read(filename_agent_specific)
+            data = json.loads(content)
+            return event_from_dict(data)
+        except FileNotFoundError:
+            logger.debug(f"Event id={id} not found at agent-specific path for agent '{self.agent_name}': {filename_agent_specific}")
+
+            # Path 2: Fallback to shared path (agent_name=None) if an agent_name was originally specified
+            if self.agent_name is not None:
+                filename_shared = get_conversation_event_filename(self.sid, id, self.user_id, None)
+                try:
+                    content = self.file_store.read(filename_shared)
+                    data = json.loads(content)
+                    logger.debug(f"Found event id={id} in shared path (fallback 1) for agent '{self.agent_name}': {filename_shared}")
+                    return event_from_dict(data)
+                except FileNotFoundError:
+                    logger.debug(f"Event id={id} not found at shared path for agent '{self.agent_name}': {filename_shared}")
+            
+            # Path 3: Legacy fallback (user_id/sid swap, shared events)
+            # This is tried if user_id was present, as the original fallback logic implied.
+            if self.user_id:
+                # Assuming sid was old user_id, and user_id was old sid, and events were shared.
+                filename_legacy_shared = get_conversation_event_filename(sid=self.user_id, id=id, user_id=self.sid, agent_name=None)
+                try:
+                    content = self.file_store.read(filename_legacy_shared)
+                    data = json.loads(content)
+                    logger.debug(f"Found event id={id} in legacy shared path (fallback 2) for agent '{self.agent_name}': {filename_legacy_shared}")
+                    return event_from_dict(data)
+                except FileNotFoundError:
+                    logger.debug(f"Event id={id} not found at legacy shared path for agent '{self.agent_name}': {filename_legacy_shared}")
+
+            # If all fallbacks fail, raise the error for the primary (agent-specific) path
+            raise FileNotFoundError(f"Event file not found for id {id} for agent '{self.agent_name}' at primary path {filename_agent_specific} or any fallback paths.")
+
+    def get_latest_event(self) -> Event:
+        if self._cur_id == 0:
+            raise FileNotFoundError(f"No events in the stream for agent '{self.agent_name}' to get the latest event.")
+        return self.get_event(self._cur_id - 1)
+
+    def get_latest_event_id(self) -> int:
+        return self._cur_id - 1
+
+    def subscribe(
+        self,
+        subscriber_id: EventStreamSubscriber,
+        callback: Callable[[Event, _EventStreamSelf], None], # Callback now takes Event and EventStream
+        callback_id: str,
+    ) -> None:
+        sub_id_val = subscriber_id.value
+        initializer = partial(self._init_thread_loop, sub_id_val, callback_id) # Use .value for Enum
+        # Using a more descriptive thread name prefix
+        thread_name = f"EventStream-{self.sid}-{self.agent_name or 'shared'}-{sub_id_val}-{callback_id}"
+        pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix=thread_name, initializer=initializer)
+        
+        if sub_id_val not in self._subscribers:
+            self._subscribers[sub_id_val] = {}
+            self._thread_pools[sub_id_val] = {}
+
+        if callback_id in self._subscribers[sub_id_val]:
+            # Clean up existing before re-subscribing to avoid resource leaks
+            logger.warning(f'Callback ID {callback_id} on subscriber {sub_id_val} for agent {self.agent_name} already exists. Cleaning up old one first.')
+            self._clean_up_subscriber(sub_id_val, callback_id)
+            # raise ValueError(
+            #     f'Callback ID on subscriber {subscriber_id.value} already exists: {callback_id}'
+            # )
+
+        self._subscribers[sub_id_val][callback_id] = callback
+        self._thread_pools[sub_id_val][callback_id] = pool
+        logger.info(f"Subscribed {sub_id_val}/{callback_id} to event stream for sid={self.sid}, agent={self.agent_name or 'shared'}")
 
 
-def get_tools(
-) -> list[ChatCompletionToolParam]:
+    def unsubscribe(
+        self, subscriber_id: EventStreamSubscriber, callback_id: str
+    ) -> None:
+        sub_id_val = subscriber_id.value
+        if sub_id_val not in self._subscribers:
+            logger.warning(f'Subscriber not found during unsubscribe: {sub_id_val} for agent {self.agent_name}')
+            return
 
-    tools = [
-        ForMediaDescriberTool,
-        # ForCodeRetrivalTool,
-        Planner_For_ExecutorTool,
-        For_UserTool,
-        # CmdRunTool,
-        FinishTool,
-        # Create_str_replace_editor_tool,
-        APP_Is_Running,
-    ]    
-    return tools
+        if callback_id not in self._subscribers[sub_id_val]:
+            logger.warning(f'Callback not found during unsubscribe for {sub_id_val}: {callback_id} for agent {self.agent_name}')
+            return
+
+        self._clean_up_subscriber(sub_id_val, callback_id)
+        logger.info(f"Unsubscribed {sub_id_val}/{callback_id} from event stream for sid={self.sid}, agent={self.agent_name or 'shared'}")
+
+
+    def add_event(self, event: Event, source: EventSource) -> None:
+        if event.id != Event.INVALID_ID:
+            raise ValueError(
+                f'Event already has an ID:{event.id}. It was probably added back to the EventStream for agent {self.agent_name} from inside a handler, triggering a loop.'
+            )
+        with self._lock:
+            event._id = self._cur_id  # type: ignore [attr-defined]
+            self._cur_id += 1
+        
+        event_type_name = type(event).__name__
+        logger.debug(f'Adding {event_type_name} id={event.id} from {source.name} to stream for agent {self.agent_name or "shared"}')
+        
+        event._timestamp = datetime.now().isoformat()
+        event._source = source  # type: ignore [attr-defined]
+        data = event_to_dict(event)
+        data = self._replace_secrets(data) # Sanitize secrets before writing
+        
+        # event_from_dict(data) # This was here, maybe to re-validate, but seems redundant if we just wrote it
+                                # Keeping it commented out as it might be a source of an issue if data is mutated
+                                # and then used by _queue.put(event) if `event` object was intended.
+                                # The current code puts the original `event` object in the queue, which is fine.
+        
+        if event.id is not None: # Should always be true due to lock assignment
+            filename_to_write = get_conversation_event_filename(self.sid, event.id, self.user_id, self.agent_name)
+            self.file_store.write(
+                filename_to_write, json.dumps(data)
+            )
+            logger.debug(f"Event id={event.id} for agent {self.agent_name or 'shared'} written to {filename_to_write}")
+        
+        self._queue.put(event) # Put the original, in-memory event object
+
+    def set_secrets(self, secrets: dict[str, str]) -> None:
+        self.secrets = secrets.copy()
+
+    def update_secrets(self, secrets: dict[str, str]) -> None:
+        self.secrets.update(secrets)
+
+    def _replace_secrets(self, data: dict[str, Any]) -> dict[str, Any]:
+        # Protect against very large or deeply nested data structures if they are not expected
+        # This is a basic check; more sophisticated checks might be needed for production systems.
+        MAX_DEPTH = 20 
+        
+        def recursive_replace(current_data, depth):
+            if depth > MAX_DEPTH:
+                logger.warning("Max recursion depth reached in _replace_secrets. Skipping deeper levels.")
+                return current_data
+
+            if isinstance(current_data, dict):
+                new_dict = {}
+                for key, value in current_data.items():
+                    new_dict[key] = recursive_replace(value, depth + 1)
+                return new_dict
+            elif isinstance(current_data, list):
+                new_list = []
+                for item in current_data:
+                    new_list.append(recursive_replace(item, depth + 1))
+                return new_list
+            elif isinstance(current_data, str):
+                temp_val = current_data
+                for secret_val in self.secrets.values():
+                    if secret_val and isinstance(secret_val, str) and secret_val in temp_val: # Ensure secret_val is not empty and is a string
+                        temp_val = temp_val.replace(secret_val, '<secret_hidden>')
+                return temp_val
+            return current_data
+
+        return recursive_replace(data, 0)
+
+
+    def _run_queue_loop(self) -> None:
+        self._queue_loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(self._queue_loop)
+        try:
+            logger.debug(f"Starting event processing queue loop for sid={self.sid}, agent={self.agent_name or 'shared'}")
+            self._queue_loop.run_until_complete(self._process_queue())
+        except Exception as e:
+            logger.error(f"Exception in _run_queue_loop for sid={self.sid}, agent={self.agent_name or 'shared'}: {e}", exc_info=True)
+        finally:
+            if self._queue_loop and not self._queue_loop.is_closed():
+                self._queue_loop.close()
+            logger.debug(f"Event processing queue loop stopped for sid={self.sid}, agent={self.agent_name or 'shared'}")
+
+
+    async def _process_queue(self) -> None:
+        while should_continue() and not self._stop_flag.is_set():
+            event_to_process: Event | None = None
+            try:
+                event_to_process = self._queue.get(timeout=0.1) # Non-blocking get with timeout
+            except queue.Empty:
+                await asyncio.sleep(0.01) # Brief sleep to prevent busy-waiting if queue is often empty
+                continue
+            
+            if event_to_process is None: # Should not happen with timeout, but as a safeguard
+                continue
+
+            # pass each event to each callback in order
+            # Make a copy of subscriber keys for safe iteration if _subscribers can change during iteration
+            subscriber_keys = list(self._subscribers.keys())
+            for (
+                key_sub_id_val
+            ) in subscriber_keys:  # Iterate over sorted keys if order matters, e.g. sorted(subscriber_keys)
+                if key_sub_id_val not in self._subscribers:  # Check if subscriber was removed
+                    continue
+                callbacks_for_sub = self._subscribers[key_sub_id_val]
+                callback_ids = list(callbacks_for_sub.keys())  # Copy for safe iteration
+                for cb_id in callback_ids:
+                    if cb_id not in callbacks_for_sub:  # Check if callback was removed
+                        continue
+
+                    actual_callback = callbacks_for_sub[cb_id]
+                    thread_pool = self._thread_pools.get(key_sub_id_val, {}).get(
+                        cb_id
+                    )  # Safely get pool
+
+                    if thread_pool and not getattr(
+                        thread_pool, '_shutdown', True
+                    ):  # Check if pool exists and is not shut down
+                        try:
+                            # Pass self (the current EventStream instance) as the second argument
+                            future = thread_pool.submit(
+                                actual_callback, event_to_process, self
+                            )
+                            # Consider adding timeout to future.result() if callbacks can hang
+                            future.add_done_callback(
+                                self._make_error_handler(cb_id, key_sub_id_val)
+                            )
+                        except RuntimeError as e:  # Catch if pool is shutting down
+                            logger.error(
+                                f"RuntimeError submitting task to pool for {key_sub_id_val}/{cb_id} (agent {self.agent_name}): {e}"
+                            )
+                        except Exception as e:  # Catch other submission errors
+                            logger.error(
+                                f"Error submitting task to pool for {key_sub_id_val}/{cb_id} (agent {self.agent_name}): {e}",
+                                exc_info=True,
+                            )
+                    elif thread_pool and getattr(thread_pool, '_shutdown', False):
+                        logger.warning(
+                            f"ThreadPoolExecutor for {key_sub_id_val}/{cb_id} (agent {self.agent_name}) is shutdown. Cannot submit event."
+                        )
+                    else:
+                        logger.warning(
+                            f"ThreadPoolExecutor not found or already shutdown for {key_sub_id_val}/{cb_id} (agent {self.agent_name})."
+                        )
+
+
+    def _make_error_handler(
+        self, callback_id: str, subscriber_id: str 
+    ) -> Callable[[Any], None]:
+        def _handle_callback_error(fut: Any) -> None:
+            try:
+                # This will raise any exception that occurred during callback execution
+                fut.result(timeout=10.0) # Increased timeout for callbacks
+            except asyncio.TimeoutError:
+                logger.error(f'Timeout in event callback {callback_id} for subscriber {subscriber_id} on agent {self.agent_name}')
+            except Exception as e:
+                logger.error(
+                    f'Error in event callback {callback_id} for subscriber {subscriber_id} on agent {self.agent_name}: {str(e)}',
+                    exc_info=True # Log full traceback
+                )
+                # Depending on severity, you might want to re-raise or handle differently
+                # For now, just logging. Re-raising might stop the event processing loop.
+        return _handle_callback_error
+
+    def filtered_events_by_source(self, source: EventSource) -> Iterable[Event]:
+        for event in self.get_events():
+            if event.source == source:
+                yield event
+
+    def _should_filter_event(
+        self,
+        event: Event,
+        query: str | None = None,
+        event_types: tuple[type[Event], ...] | None = None,
+        source: str | None = None,
+        start_date: str | None = None,
+        end_date: str | None = None,
+    ) -> bool:
+        """Check if an event should be filtered out based on the given criteria.
+
+        Args:
+            event: The event to check
+            query: Text to search for in event content
+            event_type: Filter by event type classes (e.g., (FileReadAction, ) ).
+            source: Filter by event source
+            start_date: Filter events after this date (ISO format)
+            end_date: Filter events before this date (ISO format)
+
+        Returns:
+            bool: True if the event should be filtered out, False if it matches all criteria
+        """
+        if event_types and not isinstance(event, event_types):
+            return True
+
+        if source:
+            if event.source is None or event.source.value != source:
+                return True
+
+        if start_date and event.timestamp is not None and event.timestamp < start_date:
+            return True
+
+        if end_date and event.timestamp is not None and event.timestamp > end_date:
+            return True
+
+        # Text search in event content if query provided
+        if query:
+            event_dict = event_to_dict(event)
+            event_str = json.dumps(event_dict).lower()
+            if query.lower() not in event_str:
+                return True
+
+        return False
+
+    def get_matching_events(
+        self,
+        query: str | None = None,
+        event_types: tuple[type[Event], ...] | None = None,
+        source: str | None = None,
+        start_date: str | None = None,
+        end_date: str | None = None,
+        start_id: int = 0,
+        limit: int = 100,
+        reverse: bool = False,
+    ) -> list[Event]:
+        """Get matching events from the event stream based on filters.
+
+        Args:
+            query: Text to search for in event content
+            event_types: Filter by event type classes (e.g., (FileReadAction, ) ).
+            source: Filter by event source
+            start_date: Filter events after this date (ISO format)
+            end_date: Filter events before this date (ISO format)
+            start_id: Starting ID in the event stream. Defaults to 0
+            limit: Maximum number of events to return. Must be between 1 and 100. Defaults to 100
+            reverse: Whether to retrieve events in reverse order. Defaults to False.
+
+        Returns:
+            list: List of matching events (as dicts)
+
+        Raises:
+            ValueError: If limit is less than 1 or greater than 100
+        """
+        if not 1 <= limit <= 100:
+            raise ValueError('Limit must be between 1 and 100')
+
+        matching_events: list = []
+
+        for event in self.get_events(start_id=start_id, reverse=reverse):
+            if self._should_filter_event(
+                event, query, event_types, source, start_date, end_date
+            ):
+                continue
+
+            matching_events.append(event)
+
+            # Stop if we have enough events
+            if len(matching_events) >= limit:
+                break
+
+        return matching_events
 '''
-# openhands\agenthub\kooder\tools\running_apps.py:-
+openhands\storage\locations.py:-
 '''
-from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChunk  # type: ignore
+# /* FILE STATUS: COMPLETE
+#  * Path: openhands/storage/locations.py
+#  * Action: REPLACE
+#  */
+CONVERSATION_BASE_DIR = 'sessions'
 
-APP_Is_Running = ChatCompletionToolParam(
-    type='function',
-    function=ChatCompletionToolParamFunctionChunk(
-        name='run_apps',
-        description=(
-            "Use this function to indicate that the application is fully running "
-            "without errors or immediate termination. If the dev server has started "
-            "successfully and remains active, call this function with `app_is_running=True`. "
-            "If errors are detected or the process stops quickly, do not return this function."
-        ),
-        parameters={
-            'type': 'object',
-            'properties': {
-                'app_is_running': {
-                    'type': 'boolean',
-                    'description': (
-                        "Set to True only after confirming the app or dev server "
-                        "started successfully with no errors and is still running. "
-                        "Otherwise, do not call or return this."
-                    ),
-                },
-                'port': {
-                    'type': 'integer',
-                    'description': (
-                        "Optional port number on which the application is running, "
-                        "e.g., 3000."
-                    ),
-                },
-            },
-            'required': ['app_is_running'],
-        },
-    ),
+
+def get_conversation_dir(sid: str, user_id: str | None) -> str:
+    """
+    Returns the base directory for a conversation.
+    Path structure:
+    - users/{user_id}/conversations/{sid}/  (if user_id is provided)
+    - sessions/{sid}/                       (if user_id is None)
+    """
+    if user_id:
+        return f'users/{user_id}/conversations/{sid}/'
+    else:
+        return f'{CONVERSATION_BASE_DIR}/{sid}/'
+
+
+def get_conversation_events_dir(sid: str, user_id: str | None, agent_name: str | None = None) -> str:
+    """
+    Returns the directory for events within a conversation, potentially agent-specific.
+    Path structure examples:
+    - users/{user_id}/conversations/{sid}/{agent_name}/events/ (user-specific, agent-specific)
+    - users/{user_id}/conversations/{sid}/events/           (user-specific, shared)
+    - sessions/{sid}/{agent_name}/events/                   (global, agent-specific)
+    - sessions/{sid}/events/                               (global, shared)
+    """
+    base_dir = get_conversation_dir(sid, user_id)
+    if agent_name:
+        return f'{base_dir}{agent_name}/events/'
+    return f'{base_dir}events/'
+
+
+def get_conversation_event_filename(
+    sid: str, id: int, user_id: str | None, agent_name: str | None = None
+) -> str:
+    """
+    Returns the full path to an event file, potentially agent-specific.
+    """
+    events_dir = get_conversation_events_dir(sid, user_id, agent_name)
+    return f'{events_dir}{id}.json'
+
+
+def get_conversation_metadata_filename(sid: str, user_id: str | None) -> str:
+    """
+    Returns the full path to the conversation metadata file.
+    This remains at the session level, not agent-specific.
+    """
+    return f'{get_conversation_dir(sid, user_id)}metadata.json'
+
+
+def get_conversation_init_data_filename(sid: str, user_id: str | None) -> str:
+    """
+    Returns the full path to the conversation initialization data file.
+    This remains at the session level.
+    """
+    return f'{get_conversation_dir(sid, user_id)}init.json'
+
+
+def get_conversation_agent_state_filename(sid: str, user_id: str | None) -> str:
+    """
+    Returns the full path to the agent state pickle file.
+    This remains at the session level for now.
+    If agent-specific state persistence is needed later, this function would also
+    need to accept an agent_name.
+    """
+    return f'{get_conversation_dir(sid, user_id)}agent_state.pkl'
+'''
+<files>
+
+<Origainl_files>
+openhands/events/stream.py:-
+'''
+import asyncio
+import queue
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+from enum import Enum
+from functools import partial
+from typing import Callable, Iterable
+
+from openhands.core.logger import openhands_logger as logger
+from openhands.events.event import Event, EventSource
+from openhands.events.serialization.event import event_from_dict, event_to_dict
+from openhands.io import json
+from openhands.storage import FileStore
+from openhands.storage.locations import (
+    get_conversation_dir,
+    get_conversation_event_filename,
+    get_conversation_events_dir,
 )
+from openhands.utils.async_utils import call_sync_from_async
+from openhands.utils.shutdown_listener import should_continue
 
+
+class EventStreamSubscriber(str, Enum):
+    AGENT_CONTROLLER = 'agent_controller'
+    SECURITY_ANALYZER = 'security_analyzer'
+    RESOLVER = 'openhands_resolver'
+    SERVER = 'server'
+    RUNTIME = 'runtime'
+    MAIN = 'main'
+    TEST = 'test'
+
+
+async def session_exists(sid: str, file_store: FileStore) -> bool:
+    try:
+        await call_sync_from_async(file_store.list, get_conversation_dir(sid))
+        return True
+    except FileNotFoundError:
+        return False
+
+
+class AsyncEventStreamWrapper:
+    def __init__(self, event_stream, *args, **kwargs):
+        self.event_stream = event_stream
+        self.args = args
+        self.kwargs = kwargs
+
+    async def __aiter__(self):
+        loop = asyncio.get_running_loop()
+
+        # Create an async generator that yields events
+        for event in self.event_stream.get_events(*self.args, **self.kwargs):
+            # Run the blocking get_events() in a thread pool
+            yield await loop.run_in_executor(None, lambda e=event: e)  # type: ignore
+
+
+class EventStream:
+    sid: str
+    file_store: FileStore
+    secrets: dict[str, str]
+    # For each subscriber ID, there is a map of callback functions - useful
+    # when there are multiple listeners
+    _subscribers: dict[str, dict[str, Callable]]
+    _cur_id: int = 0
+    _lock: threading.Lock
+    _queue: queue.Queue[Event]
+    _queue_thread: threading.Thread
+    _queue_loop: asyncio.AbstractEventLoop | None
+    _thread_pools: dict[str, dict[str, ThreadPoolExecutor]]
+    _thread_loops: dict[str, dict[str, asyncio.AbstractEventLoop]]
+
+    def __init__(self, sid: str, file_store: FileStore):
+        self.sid = sid
+        self.file_store = file_store
+        self._stop_flag = threading.Event()
+        self._queue: queue.Queue[Event] = queue.Queue()
+        self._thread_pools = {}
+        self._thread_loops = {}
+        self._queue_loop = None
+        self._queue_thread = threading.Thread(target=self._run_queue_loop)
+        self._queue_thread.daemon = True
+        self._queue_thread.start()
+        self._subscribers = {}
+        self._lock = threading.Lock()
+        self._cur_id = 0
+        self.secrets = {}
+
+        # load the stream
+        self.__post_init__()
+
+    def __post_init__(self) -> None:
+        try:
+            events = self.file_store.list(get_conversation_events_dir(self.sid))
+        except FileNotFoundError:
+            logger.debug(f'No events found for session {self.sid}')
+            self._cur_id = 0
+            return
+
+        # if we have events, we need to find the highest id to prepare for new events
+        for event_str in events:
+            id = self._get_id_from_filename(event_str)
+            if id >= self._cur_id:
+                self._cur_id = id + 1
+
+    def _init_thread_loop(self, subscriber_id: str, callback_id: str):
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        if subscriber_id not in self._thread_loops:
+            self._thread_loops[subscriber_id] = {}
+        self._thread_loops[subscriber_id][callback_id] = loop
+
+    def close(self):
+        self._stop_flag.set()
+        if self._queue_thread.is_alive():
+            self._queue_thread.join()
+
+        subscriber_ids = list(self._subscribers.keys())
+        for subscriber_id in subscriber_ids:
+            callback_ids = list(self._subscribers[subscriber_id].keys())
+            for callback_id in callback_ids:
+                self._clean_up_subscriber(subscriber_id, callback_id)
+
+        # Clear queue
+        while not self._queue.empty():
+            self._queue.get()
+
+    def _clean_up_subscriber(self, subscriber_id: str, callback_id: str):
+        if subscriber_id not in self._subscribers:
+            logger.warning(f'Subscriber not found during cleanup: {subscriber_id}')
+            return
+        if callback_id not in self._subscribers[subscriber_id]:
+            logger.warning(f'Callback not found during cleanup: {callback_id}')
+            return
+        if (
+            subscriber_id in self._thread_loops
+            and callback_id in self._thread_loops[subscriber_id]
+        ):
+            loop = self._thread_loops[subscriber_id][callback_id]
+            try:
+                loop.stop()
+                loop.close()
+            except Exception as e:
+                logger.warning(
+                    f'Error closing loop for {subscriber_id}/{callback_id}: {e}'
+                )
+            del self._thread_loops[subscriber_id][callback_id]
+
+        if (
+            subscriber_id in self._thread_pools
+            and callback_id in self._thread_pools[subscriber_id]
+        ):
+            pool = self._thread_pools[subscriber_id][callback_id]
+            pool.shutdown()
+            del self._thread_pools[subscriber_id][callback_id]
+
+        del self._subscribers[subscriber_id][callback_id]
+
+    def _get_filename_for_id(self, id: int) -> str:
+        return get_conversation_event_filename(self.sid, id)
+
+    @staticmethod
+    def _get_id_from_filename(filename: str) -> int:
+        try:
+            return int(filename.split('/')[-1].split('.')[0])
+        except ValueError:
+            logger.warning(f'get id from filename ({filename}) failed.')
+            return -1
+
+    def get_events(
+        self,
+        start_id: int = 0,
+        end_id: int | None = None,
+        reverse: bool = False,
+        filter_out_type: tuple[type[Event], ...] | None = None,
+        filter_hidden=False,
+    ) -> Iterable[Event]:
+        """
+        Retrieve events from the event stream, optionally filtering out events of a given type
+        and events marked as hidden.
+
+        Args:
+            start_id: The ID of the first event to retrieve. Defaults to 0.
+            end_id: The ID of the last event to retrieve. Defaults to the last event in the stream.
+            reverse: Whether to retrieve events in reverse order. Defaults to False.
+            filter_out_type: A tuple of event types to filter out. Typically used to filter out backend events from the agent.
+            filter_hidden: If True, filters out events with the 'hidden' attribute set to True.
+
+        Yields:
+            Events from the stream that match the criteria.
+        """
+
+        def should_filter(event: Event):
+            if filter_hidden and hasattr(event, 'hidden') and event.hidden:
+                return True
+            if filter_out_type is not None and isinstance(event, filter_out_type):
+                return True
+            return False
+
+        if reverse:
+            if end_id is None:
+                end_id = self._cur_id - 1
+            event_id = end_id
+            while event_id >= start_id:
+                try:
+                    event = self.get_event(event_id)
+                    if not should_filter(event):
+                        yield event
+                except FileNotFoundError:
+                    logger.debug(f'No event found for ID {event_id}')
+                event_id -= 1
+        else:
+            event_id = start_id
+            while should_continue():
+                if end_id is not None and event_id > end_id:
+                    break
+                try:
+                    event = self.get_event(event_id)
+                    if not should_filter(event):
+                        yield event
+                except FileNotFoundError:
+                    break
+                event_id += 1
+
+    def get_event(self, id: int) -> Event:
+        filename = self._get_filename_for_id(id)
+        content = self.file_store.read(filename)
+        data = json.loads(content)
+        return event_from_dict(data)
+
+    def get_latest_event(self) -> Event:
+        return self.get_event(self._cur_id - 1)
+
+    def get_latest_event_id(self) -> int:
+        return self._cur_id - 1
+
+    def subscribe(
+        self, subscriber_id: EventStreamSubscriber, callback: Callable, callback_id: str
+    ):
+        initializer = partial(self._init_thread_loop, subscriber_id, callback_id)
+        pool = ThreadPoolExecutor(max_workers=1, initializer=initializer)
+        if subscriber_id not in self._subscribers:
+            self._subscribers[subscriber_id] = {}
+            self._thread_pools[subscriber_id] = {}
+
+        if callback_id in self._subscribers[subscriber_id]:
+            raise ValueError(
+                f'Callback ID on subscriber {subscriber_id} already exists: {callback_id}'
+            )
+
+        self._subscribers[subscriber_id][callback_id] = callback
+        self._thread_pools[subscriber_id][callback_id] = pool
+
+    def unsubscribe(self, subscriber_id: EventStreamSubscriber, callback_id: str):
+        if subscriber_id not in self._subscribers:
+            logger.warning(f'Subscriber not found during unsubscribe: {subscriber_id}')
+            return
+
+        if callback_id not in self._subscribers[subscriber_id]:
+            logger.warning(f'Callback not found during unsubscribe: {callback_id}')
+            return
+
+        self._clean_up_subscriber(subscriber_id, callback_id)
+
+    def add_event(self, event: Event, source: EventSource):
+        if hasattr(event, '_id') and event.id is not None:
+            raise ValueError(
+                f'Event already has an ID:{event.id}. It was probably added back to the EventStream from inside a handler, triggering a loop.'
+            )
+        with self._lock:
+            event._id = self._cur_id  # type: ignore [attr-defined]
+            self._cur_id += 1
+        logger.debug(f'Adding {type(event).__name__} id={event.id} from {source.name}')
+        event._timestamp = datetime.now().isoformat()
+        event._source = source  # type: ignore [attr-defined]
+        data = event_to_dict(event)
+        data = self._replace_secrets(data)
+        event = event_from_dict(data)
+        if event.id is not None:
+            self.file_store.write(self._get_filename_for_id(event.id), json.dumps(data))
+        self._queue.put(event)
+
+    def set_secrets(self, secrets: dict[str, str]):
+        self.secrets = secrets.copy()
+
+    def update_secrets(self, secrets: dict[str, str]):
+        self.secrets.update(secrets)
+
+    def _replace_secrets(self, data: dict) -> dict:
+        for key in data:
+            if isinstance(data[key], dict):
+                data[key] = self._replace_secrets(data[key])
+            elif isinstance(data[key], str):
+                for secret in self.secrets.values():
+                    data[key] = data[key].replace(secret, '<secret_hidden>')
+        return data
+
+    def _run_queue_loop(self):
+        self._queue_loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(self._queue_loop)
+        try:
+            self._queue_loop.run_until_complete(self._process_queue())
+        finally:
+            self._queue_loop.close()
+
+    async def _process_queue(self):
+        while should_continue() and not self._stop_flag.is_set():
+            event = None
+            try:
+                event = self._queue.get(timeout=0.1)
+            except queue.Empty:
+                continue
+
+            # pass each event to each callback in order
+            for key in sorted(self._subscribers.keys()):
+                callbacks = self._subscribers[key]
+                for callback_id in callbacks:
+                    callback = callbacks[callback_id]
+                    pool = self._thread_pools[key][callback_id]
+                    future = pool.submit(callback, event)
+                    future.add_done_callback(self._make_error_handler(callback_id, key))
+
+    def _make_error_handler(self, callback_id: str, subscriber_id: str):
+        def _handle_callback_error(fut):
+            try:
+                # This will raise any exception that occurred during callback execution
+                fut.result()
+            except Exception as e:
+                logger.error(
+                    f'Error in event callback {callback_id} for subscriber {subscriber_id}: {str(e)}',
+                )
+                # Re-raise in the main thread so the error is not swallowed
+                raise e
+
+        return _handle_callback_error
+
+    def filtered_events_by_source(self, source: EventSource):
+        for event in self.get_events():
+            if event.source == source:
+                yield event
+
+    def _should_filter_event(
+        self,
+        event,
+        query: str | None = None,
+        event_types: tuple[type[Event], ...] | None = None,
+        source: str | None = None,
+        start_date: str | None = None,
+        end_date: str | None = None,
+    ) -> bool:
+        """Check if an event should be filtered out based on the given criteria.
+
+        Args:
+            event: The event to check
+            query: Text to search for in event content
+            event_type: Filter by event type classes (e.g., (FileReadAction, ) ).
+            source: Filter by event source
+            start_date: Filter events after this date (ISO format)
+            end_date: Filter events before this date (ISO format)
+
+        Returns:
+            bool: True if the event should be filtered out, False if it matches all criteria
+        """
+        if event_types and not isinstance(event, event_types):
+            return True
+
+        if source and not event.source.value == source:
+            return True
+
+        if start_date and event.timestamp < start_date:
+            return True
+
+        if end_date and event.timestamp > end_date:
+            return True
+
+        # Text search in event content if query provided
+        if query:
+            event_dict = event_to_dict(event)
+            event_str = str(event_dict).lower()
+            if query.lower() not in event_str:
+                return True
+
+        return False
+
+    def get_matching_events(
+        self,
+        query: str | None = None,
+        event_types: tuple[type[Event], ...] | None = None,
+        source: str | None = None,
+        start_date: str | None = None,
+        end_date: str | None = None,
+        start_id: int = 0,
+        limit: int = 100,
+        reverse: bool = False,
+    ) -> list[type[Event]]:
+        """Get matching events from the event stream based on filters.
+
+        Args:
+            query: Text to search for in event content
+            event_types: Filter by event type classes (e.g., (FileReadAction, ) ).
+            source: Filter by event source
+            start_date: Filter events after this date (ISO format)
+            end_date: Filter events before this date (ISO format)
+            start_id: Starting ID in the event stream. Defaults to 0
+            limit: Maximum number of events to return. Must be between 1 and 100. Defaults to 100
+            reverse: Whether to retrieve events in reverse order. Defaults to False.
+
+        Returns:
+            list: List of matching events (as dicts)
+
+        Raises:
+            ValueError: If limit is less than 1 or greater than 100
+        """
+        if limit < 1 or limit > 100:
+            raise ValueError('Limit must be between 1 and 100')
+
+        matching_events: list = []
+
+        for event in self.get_events(start_id=start_id, reverse=reverse):
+            if self._should_filter_event(
+                event, query, event_types, source, start_date, end_date
+            ):
+                continue
+
+            matching_events.append(event)
+
+            # Stop if we have enough events
+            if len(matching_events) >= limit:
+                break
+
+        return matching_events
 '''
-</backend_files>
+
+openhands/storage/conversation/file_conversation_store.py:-
+'''
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+from pydantic import TypeAdapter
+
+from openhands.core.config.app_config import AppConfig
+from openhands.core.logger import openhands_logger as logger
+from openhands.storage import get_file_store
+from openhands.storage.conversation.conversation_store import ConversationStore
+from openhands.storage.data_models.conversation_metadata import ConversationMetadata
+from openhands.storage.data_models.conversation_metadata_result_set import (
+    ConversationMetadataResultSet,
+)
+from openhands.storage.files import FileStore
+from openhands.storage.locations import (
+    CONVERSATION_BASE_DIR,
+    get_conversation_metadata_filename,
+)
+from openhands.utils.async_utils import call_sync_from_async
+from openhands.utils.search_utils import offset_to_page_id, page_id_to_offset
+
+conversation_metadata_type_adapter = TypeAdapter(ConversationMetadata)
+
+
+@dataclass
+class FileConversationStore(ConversationStore):
+    file_store: FileStore
+
+    async def save_metadata(self, metadata: ConversationMetadata) -> None:
+        json_str = conversation_metadata_type_adapter.dump_json(metadata)
+        path = self.get_conversation_metadata_filename(metadata.conversation_id)
+        await call_sync_from_async(self.file_store.write, path, json_str)
+
+    async def get_metadata(self, conversation_id: str) -> ConversationMetadata:
+        path = self.get_conversation_metadata_filename(conversation_id)
+        json_str = await call_sync_from_async(self.file_store.read, path)
+
+        # Temp: force int to str to stop pydandic being, well... pedantic
+        json_obj = json.loads(json_str)
+        if 'created_at' not in json_obj:
+            raise FileNotFoundError(path)
+        if isinstance(json_obj.get('github_user_id'), int):
+            json_obj['github_user_id'] = str(json_obj.get('github_user_id'))
+
+        result = conversation_metadata_type_adapter.validate_python(json_obj)
+        return result
+
+    async def delete_metadata(self, conversation_id: str) -> None:
+        path = str(
+            Path(self.get_conversation_metadata_filename(conversation_id)).parent
+        )
+        await call_sync_from_async(self.file_store.delete, path)
+
+    async def exists(self, conversation_id: str) -> bool:
+        path = self.get_conversation_metadata_filename(conversation_id)
+        try:
+            await call_sync_from_async(self.file_store.read, path)
+            return True
+        except FileNotFoundError:
+            return False
+
+    async def search(
+        self,
+        page_id: str | None = None,
+        limit: int = 20,
+    ) -> ConversationMetadataResultSet:
+        conversations: list[ConversationMetadata] = []
+        metadata_dir = self.get_conversation_metadata_dir()
+        try:
+            conversation_ids = [
+                path.split('/')[-2]
+                for path in self.file_store.list(metadata_dir)
+                if not path.startswith(f'{metadata_dir}/.')
+            ]
+        except FileNotFoundError:
+            return ConversationMetadataResultSet([])
+        num_conversations = len(conversation_ids)
+        start = page_id_to_offset(page_id)
+        end = min(limit + start, num_conversations)
+        conversations = []
+        for conversation_id in conversation_ids:
+            try:
+                conversations.append(await self.get_metadata(conversation_id))
+            except Exception:
+                logger.error(
+                    f'Error loading conversation: {conversation_id}',
+                )
+        conversations.sort(key=_sort_key, reverse=True)
+        conversations = conversations[start:end]
+        next_page_id = offset_to_page_id(end, end < num_conversations)
+        return ConversationMetadataResultSet(conversations, next_page_id)
+
+    def get_conversation_metadata_dir(self) -> str:
+        return CONVERSATION_BASE_DIR
+
+    def get_conversation_metadata_filename(self, conversation_id: str) -> str:
+        return get_conversation_metadata_filename(conversation_id)
+
+    @classmethod
+    async def get_instance(
+        cls, config: AppConfig, user_id: str | None
+    ) -> FileConversationStore:
+        file_store = get_file_store(config.file_store, config.file_store_path)
+        return FileConversationStore(file_store)
+
+
+def _sort_key(conversation: ConversationMetadata) -> str:
+    created_at = conversation.created_at
+    if created_at:
+        return created_at.isoformat()  # YYYY-MM-DDTHH:MM:SS for sorting
+    return ''
+'''
+
+openhands/storage/locations.py:-
+'''
+CONVERSATION_BASE_DIR = 'sessions'
+
+
+def get_conversation_dir(sid: str) -> str:
+    return f'{CONVERSATION_BASE_DIR}/{sid}/'
+
+
+def get_conversation_events_dir(sid: str) -> str:
+    return f'{get_conversation_dir(sid)}events/'
+
+
+def get_conversation_event_filename(sid: str, id: int) -> str:
+    return f'{get_conversation_events_dir(sid)}{id}.json'
+
+
+def get_conversation_metadata_filename(sid: str) -> str:
+    return f'{get_conversation_dir(sid)}metadata.json'
+
+
+def get_conversation_init_data_filename(sid: str) -> str:
+    return f'{get_conversation_dir(sid)}init.json'
+
+
+def get_conversation_agent_state_filename(sid: str) -> str:
+    return f'{get_conversation_dir(sid)}agent_state.pkl'
+'''
+
+openhands/server/conversation_manager/standalone_conversation_manager.py:-
+'''
+import asyncio
+import time
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from typing import Callable, Iterable, Type
+
+import socketio
+
+from openhands.core.config.app_config import AppConfig
+from openhands.core.exceptions import AgentRuntimeUnavailableError
+from openhands.core.logger import openhands_logger as logger
+from openhands.core.schema.agent import AgentState
+from openhands.events.action import MessageAction
+from openhands.events.observation.agent import AgentStateChangedObservation
+from openhands.events.stream import EventStream, EventStreamSubscriber, session_exists
+from openhands.server.config.server_config import ServerConfig
+from openhands.server.monitoring import MonitoringListener
+from openhands.server.session.agent_session import WAIT_TIME_BEFORE_CLOSE
+from openhands.server.session.conversation import Conversation
+from openhands.server.session.session import ROOM_KEY, Session
+from openhands.server.settings import Settings
+from openhands.storage.conversation.conversation_store import ConversationStore
+from openhands.storage.data_models.conversation_metadata import ConversationMetadata
+from openhands.storage.files import FileStore
+from openhands.utils.async_utils import GENERAL_TIMEOUT, call_async_from_sync, wait_all
+from openhands.utils.import_utils import get_impl
+from openhands.utils.shutdown_listener import should_continue
+
+from .conversation_manager import ConversationManager
+
+_CLEANUP_INTERVAL = 15
+UPDATED_AT_CALLBACK_ID = 'updated_at_callback_id'
+
+
+@dataclass
+class StandaloneConversationManager(ConversationManager):
+    """Manages conversations in standalone mode (single server instance)."""
+
+    sio: socketio.AsyncServer
+    config: AppConfig
+    file_store: FileStore
+    server_config: ServerConfig
+    # Defaulting monitoring_listener for temp backward compatibility.
+    monitoring_listener: MonitoringListener = MonitoringListener()
+    _local_agent_loops_by_sid: dict[str, Session] = field(default_factory=dict)
+    _local_connection_id_to_session_id: dict[str, str] = field(default_factory=dict)
+    _active_conversations: dict[str, tuple[Conversation, int]] = field(
+        default_factory=dict
+    )
+    _detached_conversations: dict[str, tuple[Conversation, float]] = field(
+        default_factory=dict
+    )
+    _conversations_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    _cleanup_task: asyncio.Task | None = None
+    _conversation_store_class: Type | None = None
+
+    async def __aenter__(self):
+        self._cleanup_task = asyncio.create_task(self._cleanup_stale())
+        return self
+
+    async def __aexit__(self, exc_type, exc_value, traceback):
+        if self._cleanup_task:
+            self._cleanup_task.cancel()
+            self._cleanup_task = None
+
+    async def attach_to_conversation(self, sid: str) -> Conversation | None:
+        start_time = time.time()
+        if not await session_exists(sid, self.file_store):
+            return None
+
+        async with self._conversations_lock:
+            # Check if we have an active conversation we can reuse
+            if sid in self._active_conversations:
+                conversation, count = self._active_conversations[sid]
+                self._active_conversations[sid] = (conversation, count + 1)
+                logger.info(
+                    f'Reusing active conversation {sid}', extra={'session_id': sid}
+                )
+                return conversation
+
+            # Check if we have a detached conversation we can reuse
+            if sid in self._detached_conversations:
+                conversation, _ = self._detached_conversations.pop(sid)
+                self._active_conversations[sid] = (conversation, 1)
+                logger.info(
+                    f'Reusing detached conversation {sid}', extra={'session_id': sid}
+                )
+                return conversation
+
+            # Create new conversation if none exists
+            c = Conversation(sid, file_store=self.file_store, config=self.config)
+            try:
+                await c.connect()
+            except AgentRuntimeUnavailableError as e:
+                logger.error(
+                    f'Error connecting to conversation {c.sid}: {e}',
+                    extra={'session_id': sid},
+                )
+                await c.disconnect()
+                return None
+            end_time = time.time()
+            logger.info(
+                f'Conversation {c.sid} connected in {end_time - start_time} seconds'
+            )
+            self._active_conversations[sid] = (c, 1)
+            return c
+
+    async def join_conversation(
+        self, sid: str, connection_id: str, settings: Settings, user_id: str | None
+    ):
+        logger.info(
+            f'join_conversation:{sid}:{connection_id}',
+            extra={'session_id': sid, 'user_id': user_id},
+        )
+        await self.sio.enter_room(connection_id, ROOM_KEY.format(sid=sid))
+        self._local_connection_id_to_session_id[connection_id] = sid
+        event_stream = await self._get_event_stream(sid)
+        if not event_stream:
+            return await self.maybe_start_agent_loop(sid, settings, user_id)
+        for event in event_stream.get_events(reverse=True):
+            if isinstance(event, AgentStateChangedObservation):
+                if event.agent_state in (
+                    AgentState.STOPPED.value,
+                    AgentState.ERROR.value,
+                ):
+                    await self.close_session(sid)
+                    return await self.maybe_start_agent_loop(sid, settings, user_id)
+                break
+        return event_stream
+
+    async def detach_from_conversation(self, conversation: Conversation):
+        sid = conversation.sid
+        async with self._conversations_lock:
+            if sid in self._active_conversations:
+                conv, count = self._active_conversations[sid]
+                if count > 1:
+                    self._active_conversations[sid] = (conv, count - 1)
+                    return
+                else:
+                    self._active_conversations.pop(sid)
+                    self._detached_conversations[sid] = (conversation, time.time())
+
+    async def _cleanup_stale(self):
+        while should_continue():
+            try:
+                async with self._conversations_lock:
+                    # Create a list of items to process to avoid modifying dict during iteration
+                    items = list(self._detached_conversations.items())
+                    for sid, (conversation, detach_time) in items:
+                        await conversation.disconnect()
+                        self._detached_conversations.pop(sid, None)
+
+                close_threshold = time.time() - self.config.sandbox.close_delay
+                running_loops = list(self._local_agent_loops_by_sid.items())
+                running_loops.sort(key=lambda item: item[1].last_active_ts)
+                sid_to_close: list[str] = []
+                for sid, session in running_loops:
+                    state = session.agent_session.get_state()
+                    if session.last_active_ts < close_threshold and state not in [
+                        AgentState.RUNNING,
+                        None,
+                    ]:
+                        sid_to_close.append(sid)
+
+                connections = await self.get_connections(
+                    filter_to_sids=set(sid_to_close)  # get_connections expects a set
+                )
+                connected_sids = {sid for _, sid in connections.items()}
+                sid_to_close = [
+                    sid for sid in sid_to_close if sid not in connected_sids
+                ]
+                await wait_all(
+                    (self._close_session(sid) for sid in sid_to_close),
+                    timeout=WAIT_TIME_BEFORE_CLOSE,
+                )
+                await asyncio.sleep(_CLEANUP_INTERVAL)
+            except asyncio.CancelledError:
+                async with self._conversations_lock:
+                    for conversation, _ in self._detached_conversations.values():
+                        await conversation.disconnect()
+                    self._detached_conversations.clear()
+                await wait_all(
+                    self._close_session(sid) for sid in self._local_agent_loops_by_sid
+                )
+                return
+            except Exception:
+                logger.error('error_cleaning_stale')
+                await asyncio.sleep(_CLEANUP_INTERVAL)
+
+    async def _get_conversation_store(self, user_id: str | None) -> ConversationStore:
+        conversation_store_class = self._conversation_store_class
+        if not conversation_store_class:
+            self._conversation_store_class = conversation_store_class = get_impl(
+                ConversationStore,  # type: ignore
+                self.server_config.conversation_store_class,
+            )
+        store = await conversation_store_class.get_instance(self.config, user_id)
+        return store
+
+    async def get_running_agent_loops(
+        self, user_id: str | None = None, filter_to_sids: set[str] | None = None
+    ) -> set[str]:
+        """Get the running session ids in chronological order (oldest first).
+
+        If a user is supplied, then the results are limited to session ids for that user.
+        If a set of filter_to_sids is supplied, then results are limited to these ids of interest.
+
+        Returns:
+            A set of session IDs
+        """
+        # Get all items and convert to list for sorting
+        items: Iterable[tuple[str, Session]] = self._local_agent_loops_by_sid.items()
+
+        # Filter items if needed
+        if filter_to_sids is not None:
+            items = (item for item in items if item[0] in filter_to_sids)
+        if user_id:
+            items = (item for item in items if item[1].user_id == user_id)
+
+        sids = {sid for sid, _ in items}
+        return sids
+
+    async def get_connections(
+        self, user_id: str | None = None, filter_to_sids: set[str] | None = None
+    ) -> dict[str, str]:
+        connections = dict(**self._local_connection_id_to_session_id)
+        if filter_to_sids is not None:
+            connections = {
+                connection_id: sid
+                for connection_id, sid in connections.items()
+                if sid in filter_to_sids
+            }
+        if user_id:
+            for connection_id, sid in list(connections.items()):
+                session = self._local_agent_loops_by_sid.get(sid)
+                if not session or session.user_id != user_id:
+                    connections.pop(connection_id)
+        return connections
+
+    async def maybe_start_agent_loop(
+        self,
+        sid: str,
+        settings: Settings,
+        user_id: str | None,
+        initial_user_msg: MessageAction | None = None,
+    ) -> EventStream:
+        logger.info(f'maybe_start_agent_loop:{sid}', extra={'session_id': sid})
+        session: Session | None = None
+        if not await self.is_agent_loop_running(sid):
+            logger.info(f'start_agent_loop:{sid}', extra={'session_id': sid})
+
+            response_ids = await self.get_running_agent_loops(user_id)
+            if len(response_ids) >= self.config.max_concurrent_conversations:
+                logger.info(
+                    'too_many_sessions_for:{user_id}',
+                    extra={'session_id': sid, 'user_id': user_id},
+                )
+                # Get the conversations sorted (oldest first)
+                conversation_store = await self._get_conversation_store(user_id)
+                conversations = await conversation_store.get_all_metadata(response_ids)
+                conversations.sort(key=_last_updated_at_key, reverse=True)
+
+                while len(conversations) >= self.config.max_concurrent_conversations:
+                    oldest_conversation_id = conversations.pop().conversation_id
+                    await self.close_session(oldest_conversation_id)
+
+            session = Session(
+                sid=sid,
+                file_store=self.file_store,
+                config=self.config,
+                sio=self.sio,
+                user_id=user_id,
+            )
+            self._local_agent_loops_by_sid[sid] = session
+            asyncio.create_task(session.initialize_agent(settings, initial_user_msg))
+            # This does not get added when resuming an existing conversation
+            try:
+                session.agent_session.event_stream.subscribe(
+                    EventStreamSubscriber.SERVER,
+                    self._create_conversation_update_callback(user_id, sid),
+                    UPDATED_AT_CALLBACK_ID,
+                )
+            except ValueError:
+                pass  # Already subscribed - take no action
+
+        event_stream = await self._get_event_stream(sid)
+        if not event_stream:
+            logger.error(
+                f'No event stream after starting agent loop: {sid}',
+                extra={'session_id': sid},
+            )
+            raise RuntimeError(f'no_event_stream:{sid}')
+        return event_stream
+
+    async def _get_event_stream(self, sid: str) -> EventStream | None:
+        logger.info(f'_get_event_stream:{sid}', extra={'session_id': sid})
+        session = self._local_agent_loops_by_sid.get(sid)
+        if session:
+            logger.info(f'found_local_agent_loop:{sid}', extra={'session_id': sid})
+            return session.agent_session.event_stream
+        return None
+
+    async def send_to_event_stream(self, connection_id: str, data: dict):
+        # If there is a local session running, send to that
+        sid = self._local_connection_id_to_session_id.get(connection_id)
+        if not sid:
+            raise RuntimeError(f'no_connected_session:{connection_id}')
+
+        session = self._local_agent_loops_by_sid.get(sid)
+        if session:
+            await session.dispatch(data)
+            return
+
+        raise RuntimeError(f'no_connected_session:{connection_id}:{sid}')
+
+    async def disconnect_from_session(self, connection_id: str):
+        sid = self._local_connection_id_to_session_id.pop(connection_id, None)
+        logger.info(
+            f'disconnect_from_session:{connection_id}:{sid}', extra={'session_id': sid}
+        )
+        if not sid:
+            # This can occur if the init action was never run.
+            logger.warning(
+                f'disconnect_from_uninitialized_session:{connection_id}',
+                extra={'session_id': sid},
+            )
+            return
+
+    async def close_session(self, sid: str):
+        session = self._local_agent_loops_by_sid.get(sid)
+        if session:
+            await self._close_session(sid)
+
+    async def _close_session(self, sid: str):
+        logger.info(f'_close_session:{sid}', extra={'session_id': sid})
+
+        # Clear up local variables
+        connection_ids_to_remove = list(
+            connection_id
+            for connection_id, conn_sid in self._local_connection_id_to_session_id.items()
+            if sid == conn_sid
+        )
+        logger.info(
+            f'removing connections: {connection_ids_to_remove}',
+            extra={'session_id': sid},
+        )
+        for connnnection_id in connection_ids_to_remove:
+            self._local_connection_id_to_session_id.pop(connnnection_id, None)
+
+        session = self._local_agent_loops_by_sid.pop(sid, None)
+        if not session:
+            logger.warning(f'no_session_to_close:{sid}', extra={'session_id': sid})
+            return
+
+        logger.info(f'closing_session:{session.sid}', extra={'session_id': sid})
+        await session.close()
+        logger.info(f'closed_session:{session.sid}', extra={'session_id': sid})
+
+    @classmethod
+    def get_instance(
+        cls,
+        sio: socketio.AsyncServer,
+        config: AppConfig,
+        file_store: FileStore,
+        server_config: ServerConfig,
+        monitoring_listener: MonitoringListener | None,
+    ) -> ConversationManager:
+        return StandaloneConversationManager(
+            sio,
+            config,
+            file_store,
+            server_config,
+            monitoring_listener or MonitoringListener(),
+        )
+
+    def _create_conversation_update_callback(
+        self, user_id: str | None, conversation_id: str
+    ) -> Callable:
+        def callback(*args, **kwargs):
+            call_async_from_sync(
+                self._update_timestamp_for_conversation,
+                GENERAL_TIMEOUT,
+                user_id,
+                conversation_id,
+            )
+
+        return callback
+
+    async def _update_timestamp_for_conversation(
+        self, user_id: str, conversation_id: str
+    ):
+        conversation_store = await self._get_conversation_store(user_id)
+        conversation = await conversation_store.get_metadata(conversation_id)
+        conversation.last_updated_at = datetime.now(timezone.utc)
+        await conversation_store.save_metadata(conversation)
+
+
+def _last_updated_at_key(conversation: ConversationMetadata) -> float:
+    last_updated_at = conversation.last_updated_at
+    if last_updated_at is None:
+        return 0.0
+    return last_updated_at.timestamp()
+'''
+<Orgianl_files>

@@ -11,41 +11,55 @@ function SettingsScreen() {
   return (
     <main
       data-testid="settings-screen"
-      className="bg-base-secondary border border-tertiary h-full rounded-xl flex flex-col"
+      className="bg-background min-h-screen"
     >
-      <header className="px-3 py-1.5 border-b border-b-tertiary flex items-center gap-2">
-        <SettingsIcon width={16} height={16} />
-        <h1 className="text-sm leading-6">Settings</h1>
-      </header>
+      {/* Header */}
+      <div className="max-w-6xl mx-auto px-6 py-8">
+        <div className="mb-8">
+          <div className="flex items-center gap-3 mb-2">
+            <div className="p-2 bg-primary/10 rounded-lg border border-primary/20">
+              <SettingsIcon className="w-6 h-6 text-primary" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold text-white">Settings</h1>
+              <p className="text-gray-400">Customize your workspace and preferences</p>
+            </div>
+          </div>
+        </div>
 
-      {isSaas && billingIsEnabled && (
-        <nav
-          data-testid="settings-navbar"
-          className="flex items-end gap-12 px-11 border-b border-tertiary"
-        >
-          {[
-            { to: "/settings", text: "Account" },
-            { to: "/settings/billing", text: "Credits" },
-          ].map(({ to, text }) => (
-            <NavLink
-              end
-              key={to}
-              to={to}
-              className={({ isActive }) =>
-                cn(
-                  "border-b-2 border-transparent py-2.5",
-                  isActive && "border-primary",
-                )
-              }
-            >
-              <ul className="text-[#F9FBFE] text-sm">{text}</ul>
-            </NavLink>
-          ))}
-        </nav>
-      )}
+        {/* Navigation Tabs (only show if billing is enabled) */}
+        {isSaas && billingIsEnabled && (
+          <nav
+            data-testid="settings-navbar"
+            className="flex items-center gap-1 mb-8 bg-neutral-800 rounded-xl p-1 max-w-fit"
+          >
+            {[
+              { to: "/settings", text: "Account Settings" },
+              { to: "/settings/billing", text: "Credits & Billing" },
+            ].map(({ to, text }) => (
+              <NavLink
+                end
+                key={to}
+                to={to}
+                className={({ isActive }) =>
+                  cn(
+                    "px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200",
+                    isActive 
+                      ? "bg-white text-black shadow-sm" 
+                      : "text-gray-400 hover:text-white hover:bg-neutral-700/50"
+                  )
+                }
+              >
+                {text}
+              </NavLink>
+            ))}
+          </nav>
+        )}
 
-      <div className="flex flex-col grow overflow-auto">
-        <Outlet />
+        {/* Content */}
+        <div className="w-full">
+          <Outlet />
+        </div>
       </div>
     </main>
   );

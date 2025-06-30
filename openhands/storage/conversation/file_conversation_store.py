@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from pathlib import Path
+from datetime import datetime, timezone
 
 from pydantic import TypeAdapter
 
@@ -19,7 +20,6 @@ from openhands.storage.files import FileStore
 from openhands.storage.locations import (
     CONVERSATION_BASE_DIR,
     get_conversation_metadata_filename,
-    # Import the user-aware directory function
     get_conversation_dir,
 )
 from openhands.utils.async_utils import call_sync_from_async
@@ -31,60 +31,48 @@ conversation_metadata_type_adapter = TypeAdapter(ConversationMetadata)
 @dataclass
 class FileConversationStore(ConversationStore):
     file_store: FileStore
-    # Store user_id for path construction
     user_id: str
     
     async def save_metadata(self, metadata: ConversationMetadata) -> None:
-        # Ensure metadata user_id matches the store's user_id if set
         if self.user_id and metadata.user_id != self.user_id:
              logger.error(f"User ID mismatch! Store user: {self.user_id}, Metadata user: {metadata.user_id}. Cannot save.")
              raise ValueError("User ID mismatch during metadata save.")
 
         json_str = conversation_metadata_type_adapter.dump_json(metadata)
-        # === FIX: Use user_id when getting path ===
         path = self.get_conversation_metadata_filename(metadata.conversation_id, self.user_id)
         logger.debug(f"FileConversationStore.save_metadata: Saving to path: {path}")
-        # ===========================================
         await call_sync_from_async(self.file_store.write, path, json_str)
 
     async def get_metadata(self, conversation_id: str) -> ConversationMetadata:
-        # === FIX: Use user_id when getting path ===
         path = self.get_conversation_metadata_filename(conversation_id, self.user_id)
         logger.debug(f"FileConversationStore.get_metadata: Reading from path: {path}")
-        # ===========================================
         try:
             json_str = await call_sync_from_async(self.file_store.read, path)
         except FileNotFoundError:
             logger.warning(f"FileConversationStore.get_metadata: Metadata file not found at {path}")
-            # Optionally, check the old path for backward compatibility during migration
-            old_path = self.get_conversation_metadata_filename(conversation_id, None) # Check path without user_id
+            # Check the old path for backward compatibility
+            old_path = self.get_conversation_metadata_filename(conversation_id, None)
             logger.debug(f"FileConversationStore.get_metadata: Checking old path for compatibility: {old_path}")
             try:
                 json_str = await call_sync_from_async(self.file_store.read, old_path)
                 logger.warning(f"FileConversationStore.get_metadata: Found metadata at OLD path {old_path}. Consider migration.")
             except FileNotFoundError:
                  logger.error(f"FileConversationStore.get_metadata: Metadata not found at new path ({path}) or old path ({old_path}).")
-                 raise # Re-raise the original FileNotFoundError
+                 raise
 
-        # Temp: force int to str to stop pydandic being, well... pedantic
         json_obj = json.loads(json_str)
-        # Removed created_at check here as FileNotFoundError handles it
 
         # Validate user_id if store is user-specific
         if self.user_id and json_obj.get('user_id') != self.user_id:
              logger.error(f"User ID mismatch! Store user: {self.user_id}, Metadata user: {json_obj.get('user_id')}. Access denied.")
-             # Raise a more specific error or return None/empty based on desired behavior
              raise PermissionError(f"Conversation {conversation_id} does not belong to user {self.user_id}")
 
         result = conversation_metadata_type_adapter.validate_python(json_obj)
         return result
 
     async def delete_metadata(self, conversation_id: str) -> None:
-        # === FIX: Use user_id when getting path ===
-        # Delete the whole user-specific conversation directory
         path = get_conversation_dir(conversation_id, self.user_id)
         logger.debug(f"FileConversationStore.delete_metadata: Deleting directory: {path}")
-        # ===========================================
         try:
              await call_sync_from_async(self.file_store.delete, path)
              logger.debug(f"FileConversationStore.delete_metadata: Successfully deleted {path}")
@@ -96,105 +84,136 @@ class FileConversationStore(ConversationStore):
                   logger.debug(f"FileConversationStore.delete_metadata: Successfully deleted OLD path {old_path}")
              except FileNotFoundError:
                    logger.error(f"FileConversationStore.delete_metadata: Directory not found at new path ({path}) or old path ({old_path}).")
-                   # Decide if this should raise an error or just log
-                   raise # Re-raise error if deletion target must exist
-
+                   raise
 
     async def exists(self, conversation_id: str) -> bool:
         path = self.get_conversation_metadata_filename(conversation_id, self.user_id)
-
-        # ↓ Downgrade to info, because this runs on every check
         logger.debug("STORE.EX | attempting | path=%s", path)
 
         try:
             await call_sync_from_async(self.file_store.read, path)
-
-            # ↓ New concise exit‑point log
             logger.debug("STORE.EX | path_checked=%s exists=True", path)
             return True
 
         except FileNotFoundError:
             old_path = self.get_conversation_metadata_filename(conversation_id, None)
-
             try:
                 await call_sync_from_async(self.file_store.read, old_path)
                 logger.debug("STORE.EX | path_checked=%s exists=False (found at old=%s)", path, old_path)
                 return False  # strict isolation
-
             except FileNotFoundError:
                 logger.debug("STORE.EX | path_checked=%s exists=False (none)", path)
                 return False
-
 
     async def search(
         self,
         page_id: str | None = None,
         limit: int = 20,
+        max_age_seconds: int | None = None,  # Add optional age filter parameter
     ) -> ConversationMetadataResultSet:
         conversations: list[ConversationMetadata] = []
-        # === FIX: Search within the user's directory if user_id is set ===
+        
         if self.user_id:
             # Construct the path to the user's conversations directory
-            metadata_base_dir = f'users/{self.user_id}/conversations/'
-            logger.debug(f"FileConversationStore.search: Searching within user directory: {metadata_base_dir}")
+            metadata_base_dir = f'users/{self.user_id}/conversations'
+            logger.info(f"FileConversationStore.search: Searching within user directory: {metadata_base_dir}")
         else:
             # Fallback to the old base directory if no user_id
-            metadata_base_dir = CONVERSATION_BASE_DIR + '/'
-            logger.debug(f"FileConversationStore.search: Searching within base directory: {metadata_base_dir}")
-        # ================================================================
+            metadata_base_dir = CONVERSATION_BASE_DIR
+            logger.info(f"FileConversationStore.search: Searching within base directory: {metadata_base_dir}")
 
         try:
-            # List directories (each directory name is a conversation_id)
-            # Note: file_store.list might need adjustment if it doesn't list directories effectively
-            # This assumes listing 'users/user_id/conversations/' returns paths like
-            # 'users/user_id/conversations/conv_id_1/', 'users/user_id/conversations/conv_id_2/'
-            listed_paths = await call_sync_from_async(self.file_store.list, metadata_base_dir)
-            # Extract conversation IDs (the directory names)
-            conversation_ids = []
+            # List all paths under the conversations directory
+            # IMPORTANT: file_store.list() might have pagination or limits
+            listed_paths = await call_sync_from_async(self.file_store.list, metadata_base_dir + '/')
+            
+            logger.info(f"FileConversationStore.search: file_store.list returned {len(listed_paths)} paths")
+            
+            # Log a sample of the paths to see what we're getting
+            if listed_paths:
+                logger.info(f"Sample paths returned: {listed_paths[:5]}...")
+                logger.info(f"Last few paths: {listed_paths[-5:]}...")
+            
+            # Extract conversation IDs from paths
+            conversation_ids = set()
             for path in listed_paths:
-                 # Ensure path ends with '/' for reliable splitting
-                 norm_path = path if path.endswith('/') else path + '/'
-                 # Split and get the second-to-last part (the conversation ID)
-                 parts = norm_path.rstrip('/').split('/')
-                 if len(parts) >= 2:
-                      conv_id = parts[-1]
-                      # Basic check to avoid hidden files/dirs like .DS_Store
-                      if not conv_id.startswith('.'):
-                           conversation_ids.append(conv_id)
-            logger.debug(f"FileConversationStore.search: Found potential conversation IDs: {conversation_ids}")
+                # Remove the base directory prefix to get the relative path
+                if path.startswith(metadata_base_dir + '/'):
+                    relative_path = path[len(metadata_base_dir) + 1:]
+                    
+                    # Extract the conversation ID (first directory component)
+                    parts = relative_path.split('/')
+                    if parts and parts[0] and not parts[0].startswith('.'):
+                        conversation_ids.add(parts[0])
+            
+            conversation_ids = sorted(list(conversation_ids))
+            logger.info(f"FileConversationStore.search: Found {len(conversation_ids)} unique conversation IDs")
+            
+            # Check if IDs are being truncated or limited
+            if conversation_ids:
+                first_char_distribution = {}
+                for cid in conversation_ids:
+                    first_char = cid[0]
+                    first_char_distribution[first_char] = first_char_distribution.get(first_char, 0) + 1
+                logger.info(f"First character distribution of conversation IDs: {first_char_distribution}")
 
         except FileNotFoundError:
             logger.warning(f"FileConversationStore.search: Directory not found: {metadata_base_dir}")
             return ConversationMetadataResultSet([])
 
-        num_conversations = len(conversation_ids)
-        start = page_id_to_offset(page_id)
-        end = min(limit + start, num_conversations)
-
-        # Fetch metadata only for the relevant IDs
-        conversations_to_fetch = conversation_ids # We'll sort *after* fetching
-
+        # Fetch metadata for all conversations first
         fetched_conversations = []
-        for conversation_id in conversations_to_fetch:
+        
+        # If age filtering is requested, prepare the cutoff time
+        now = None
+        if max_age_seconds is not None:
+            now = datetime.now(timezone.utc)
+            logger.info(f"Age filtering enabled: max_age_seconds={max_age_seconds}")
+        
+        skipped_count = 0
+        error_count = 0
+        
+        for conversation_id in conversation_ids:
             try:
-                # Use self.get_metadata which now correctly uses user_id
                 metadata = await self.get_metadata(conversation_id)
+                
+                # Apply age filter if requested
+                if max_age_seconds is not None and metadata.created_at:
+                    age_seconds = (now - metadata.created_at.replace(tzinfo=timezone.utc)).total_seconds()
+                    if age_seconds > max_age_seconds:
+                        logger.debug(
+                            f'Skipping conversation {conversation_id}: age {age_seconds:.0f}s > max {max_age_seconds}s'
+                        )
+                        skipped_count += 1
+                        continue
+                
                 fetched_conversations.append(metadata)
             except Exception as e:
+                error_count += 1
                 logger.warning(
                     f'FileConversationStore.search: Could not load metadata for conversation: {conversation_id}. Error: {e}'
                 )
 
-        # Sort fetched conversations and apply pagination
-        fetched_conversations.sort(key=_sort_key, reverse=True)
-        paginated_conversations = fetched_conversations[start:end]
-        next_page_id = offset_to_page_id(end, end < len(fetched_conversations)) # Use length of *fetched* list for next page check
+        logger.info(
+            f"FileConversationStore.search: Loaded {len(fetched_conversations)} conversations "
+            f"(skipped {skipped_count} due to age, {error_count} errors) "
+            f"out of {len(conversation_ids)} total IDs"
+        )
 
-        logger.debug(f"FileConversationStore.search: Returning {len(paginated_conversations)} conversations. Next page ID: {next_page_id}")
+        # Sort fetched conversations by creation date (newest first)
+        fetched_conversations.sort(key=_sort_key, reverse=True)
+        
+        # Apply pagination to the filtered results
+        start = page_id_to_offset(page_id)
+        end = min(limit + start, len(fetched_conversations))
+        paginated_conversations = fetched_conversations[start:end]
+        
+        next_page_id = offset_to_page_id(end, end < len(fetched_conversations))
+
+        logger.info(f"FileConversationStore.search: Returning {len(paginated_conversations)} conversations. Next page ID: {next_page_id}")
         return ConversationMetadataResultSet(paginated_conversations, next_page_id)
 
     def get_conversation_metadata_filename(self, conversation_id: str, user_id: str) -> str:
-        # Pass user_id to the location function
         return get_conversation_metadata_filename(conversation_id, user_id)
 
     @classmethod
@@ -204,13 +223,11 @@ class FileConversationStore(ConversationStore):
         logger.debug(f"FileConversationStore.get_instance: Creating instance for UserID={user_id}")
         file_store = get_file_store(config.file_store, config.file_store_path)
         return FileConversationStore(file_store=file_store, user_id=user_id)
-        # =============================================
-
+ 
 
 def _sort_key(conversation: ConversationMetadata) -> str:
     created_at = conversation.created_at
     if created_at:
-        # Ensure timezone-aware comparison if needed, though ISO format sorts correctly
         return created_at.isoformat()
     logger.debug(f"_sort_key: Conversation SID={conversation.conversation_id} has no created_at. Using empty string.")
-    return '' # Handle cases where created_at might be missing
+    return ''

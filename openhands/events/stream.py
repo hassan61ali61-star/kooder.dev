@@ -93,7 +93,7 @@ class EventStream:
     _thread_pools: dict[str, dict[str, ThreadPoolExecutor]]
     _thread_loops: dict[str, dict[str, asyncio.AbstractEventLoop]]
 
-    def __init__(self, sid: str, file_store: FileStore, user_id: str | None, agent_name: str | None = None):
+    def __init__(self, sid: str, file_store: FileStore, user_id: str | None, agent_name: str = "KooderAgent"):
         # Log session initialization
         logger.debug(f"Initializing EventStream for sid={sid}, user_id={user_id}, agent_name={agent_name}")
         self.sid = sid

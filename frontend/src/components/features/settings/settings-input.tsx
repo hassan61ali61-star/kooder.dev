@@ -29,7 +29,7 @@ export function SettingsInput({
   onChange,
 }: SettingsInputProps) {
   return (
-    <label className={cn("flex flex-col gap-2.5 w-fit", className)}>
+    <label className={cn("flex flex-col gap-2.5", className)}>
       <div className="flex items-center gap-2">
         {startContent}
         <span className="text-sm">{label}</span>

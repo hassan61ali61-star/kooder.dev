@@ -24,7 +24,7 @@ export function SettingsDropdownInput({
   isClearable,
 }: SettingsDropdownInputProps) {
   return (
-    <label className="flex flex-col gap-2.5 w-[680px]">
+    <label className="flex flex-col gap-2.5 w-full max-w-xs">
       <div className="flex items-center gap-1">
         <span className="text-sm">{label}</span>
         {showOptionalTag && <OptionalTag />}
@@ -39,12 +39,12 @@ export function SettingsDropdownInput({
         isDisabled={isDisabled}
         className="w-full"
         classNames={{
-          popoverContent: "bg-tertiary rounded-xl border border-[#717888]",
+          popoverContent: "bg-card rounded-xl border border-[#717888] shadow-lg",
         }}
         inputProps={{
           classNames: {
             inputWrapper:
-              "bg-tertiary border border-[#717888] h-10 w-full rounded p-2 placeholder:italic",
+              "bg-transparent border border-[#717888] h-10 w-full rounded p-2 placeholder:italic hover:border-[#8a94a6] focus-within:border-[#a0aab8]",
           },
         }}
       >

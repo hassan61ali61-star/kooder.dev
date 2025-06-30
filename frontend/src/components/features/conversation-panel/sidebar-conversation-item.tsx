@@ -147,4 +147,4 @@ export function SidebarConversationItem({
       </div>
     </div>
   );
-}
+} 

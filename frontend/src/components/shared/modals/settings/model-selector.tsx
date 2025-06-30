@@ -84,12 +84,12 @@ export function ModelSelector({
           defaultSelectedKey={selectedProvider ?? undefined}
           selectedKey={selectedProvider}
           classNames={{
-            popoverContent: "bg-tertiary rounded-xl border border-[#717888]",
+            popoverContent: "bg-gray-100 rounded-xl border border-gray-300 shadow-lg",
           }}
           inputProps={{
             classNames: {
               inputWrapper:
-                "bg-tertiary border border-[#717888] h-10 w-full rounded p-2 placeholder:italic",
+                "bg-gray-100 border border-gray-300 h-10 w-full rounded p-2 placeholder:italic hover:border-gray-400 focus-within:border-gray-500",
             },
           }}
         >
@@ -134,12 +134,12 @@ export function ModelSelector({
           selectedKey={selectedModel}
           defaultSelectedKey={selectedModel ?? undefined}
           classNames={{
-            popoverContent: "bg-tertiary rounded-xl border border-[#717888]",
+            popoverContent: "bg-gray-100 rounded-xl border border-gray-300 shadow-lg",
           }}
           inputProps={{
             classNames: {
               inputWrapper:
-                "bg-tertiary border border-[#717888] h-10 w-full rounded p-2 placeholder:italic",
+                "bg-gray-100 border border-gray-300 h-10 w-full rounded p-2 placeholder:italic hover:border-gray-400 focus-within:border-gray-500",
             },
           }}
         >

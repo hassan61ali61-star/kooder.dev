@@ -1,24 +1,16 @@
 #!/usr/bin/env bash
-# export_expandable_message_files.sh
+# export_settings_files.sh
 # Usage: run this from project root (/mnt/c/Users/mahmo/AI_Projects/Kooder)
 
 set -euo pipefail
 
-# Array of files related to ExpandableMessage component
+# Array of files in the settings component
 declare -a FILES=(
-  "frontend/src/components/features/chat/expandable-message.tsx"
-  "frontend/src/components/features/chat/messages.tsx"
-  "frontend/src/components/features/chat/chat-interface.tsx"
-  "frontend/src/icons/angle-up-solid.svg"
-  "frontend/src/icons/angle-down-solid.svg"
-  "frontend/src/icons/check-circle-solid.svg"
-  "frontend/src/icons/x-circle-solid.svg"
-  "frontend/src/components/features/markdown/code.tsx"
-  "frontend/src/components/features/markdown/list.tsx"
-  "frontend/src/utils/utils.ts"
-  "frontend/src/hooks/query/use-config.ts"
-  "frontend/src/message.d.ts"
-  "frontend/src/types/message.tsx"
+  "openhands/server/session/session.py"
+  "openhands/server/session/agent_session.py"
+  "openhands/server/session/conversation_init_data.py"
+  "openhands/server/session/conversation.py"
+  "openhands/server/routes/manage_conversations.py"
 )
 
 # Iterate through each file

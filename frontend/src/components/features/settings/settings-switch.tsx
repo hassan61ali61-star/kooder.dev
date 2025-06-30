@@ -25,25 +25,25 @@ export function SettingsSwitch({
   };
 
   return (
-    <label className="flex items-center gap-2 w-fit">
-      <input
-        hidden
-        data-testid={testId}
-        name={name}
-        type="checkbox"
-        onChange={(e) => handleToggle(e.target.checked)}
-        defaultChecked={defaultIsToggled}
-      />
-
-      <StyledSwitchComponent isToggled={isToggled} />
-
-      <div className="flex items-center gap-1">
-        <span className="text-sm">{children}</span>
+    <label className="flex items-center justify-between p-3 bg-neutral-700/30 rounded-lg border border-neutral-600/30 cursor-pointer hover:bg-neutral-700/40 transition-colors duration-200">
+      <div className="flex items-center gap-2">
+        <span className="text-sm font-medium text-white">{children}</span>
         {isBeta && (
-          <span className="text-[11px] leading-4 text-[#0D0F11] font-[500] tracking-tighter bg-primary px-1 rounded-full">
+          <span className="text-[11px] leading-4 text-black font-[500] tracking-tighter bg-white px-2 py-0.5 rounded-full">
             Beta
           </span>
         )}
+      </div>
+      <div className="flex items-center">
+        <input
+          hidden
+          data-testid={testId}
+          name={name}
+          type="checkbox"
+          onChange={(e) => handleToggle(e.target.checked)}
+          defaultChecked={defaultIsToggled}
+        />
+        <StyledSwitchComponent isToggled={isToggled} />
       </div>
     </label>
   );

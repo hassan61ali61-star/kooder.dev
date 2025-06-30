@@ -8,6 +8,32 @@ import { BrandButton } from "../settings/brand-button";
 import { LoadingSpinner } from "#/components/shared/loading-spinner";
 import { amountIsValid } from "#/utils/amount-is-valid";
 
+// Settings Card Component matching the main settings design
+const SettingsCard = ({ icon: Icon, title, description, children, className = "" }: {
+  icon?: React.ComponentType<any>;
+  title: string;
+  description?: string;
+  children: React.ReactNode;
+  className?: string;
+}) => (
+  <div className={`bg-base-secondary border border-tertiary rounded-xl p-6 hover:border-tertiary-light transition-all duration-200 ${className}`}>
+    <div className="flex items-start gap-4">
+      {Icon && (
+        <div className="p-2 bg-primary/10 rounded-lg border border-primary/20">
+          <Icon className="w-5 h-5 text-primary" />
+        </div>
+      )}
+      <div className="flex-1 space-y-4">
+        <div>
+          <h3 className="text-lg font-semibold text-white">{title}</h3>
+          {description && <p className="text-sm text-tertiary-alt mt-1">{description}</p>}
+        </div>
+        {children}
+      </div>
+    </div>
+  </div>
+);
+
 export function PaymentForm() {
   const { data: balance, isLoading } = useBalance();
   const { mutate: addBalance, isPending } = useCreateStripeCheckoutSession();
@@ -32,53 +58,104 @@ export function PaymentForm() {
   };
 
   return (
-    <form
-      action={billingFormAction}
-      data-testid="billing-settings"
-      className="flex flex-col gap-6 px-11 py-9"
-    >
-      <h2 className="text-[28px] leading-8 tracking-[-0.02em] font-bold">
-        Manage Credits
-      </h2>
-
-      <div
-        className={cn(
-          "flex items-center justify-between w-[680px] bg-[#7F7445] rounded px-3 py-2",
-          "text-[28px] leading-8 -tracking-[0.02em] font-bold",
-        )}
+    <div className="space-y-6">
+      {/* Balance Card */}
+      <SettingsCard
+        icon={MoneyIcon}
+        title="Current Balance"
+        description="Your available credits for AI operations"
+        className="bg-gradient-to-r from-yellow-900/20 to-yellow-800/20 border-yellow-600/30"
       >
-        <div className="flex items-center gap-2">
-          <MoneyIcon width={22} height={14} />
-          <span>Balance</span>
+        <div className="flex items-center justify-between p-4 bg-yellow-800/20 rounded-lg border border-yellow-600/30">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-yellow-500/20 rounded-lg">
+              <MoneyIcon className="w-6 h-6 text-yellow-400" />
+            </div>
+            <div>
+              <p className="text-lg font-semibold text-white">Available Credits</p>
+              <p className="text-sm text-yellow-200/80">Current account balance</p>
+            </div>
+          </div>
+          <div className="text-right">
+            {!isLoading ? (
+              <div className="text-2xl font-bold text-yellow-400" data-testid="user-balance">
+                ${Number(balance).toFixed(2)}
+              </div>
+            ) : (
+              <LoadingSpinner size="small" />
+            )}
+          </div>
         </div>
-        {!isLoading && (
-          <span data-testid="user-balance">${Number(balance).toFixed(2)}</span>
-        )}
-        {isLoading && <LoadingSpinner size="small" />}
-      </div>
+      </SettingsCard>
 
-      <div className="flex flex-col gap-3">
-        <SettingsInput
-          testId="top-up-input"
-          name="top-up-input"
-          onChange={handleTopUpInputChange}
-          type="text"
-          label="Add funds"
-          placeholder="Specify an amount in USD to add - min $10"
-          className="w-[680px]"
-        />
+      {/* Add Credits Card */}
+      <SettingsCard
+        title="Add Credits"
+        description="Purchase additional credits to continue using AI features"
+      >
+        <form
+          action={billingFormAction}
+          data-testid="billing-settings"
+          className="space-y-4"
+        >
+          <div className="space-y-4">
+            <SettingsInput
+              testId="top-up-input"
+              name="top-up-input"
+              onChange={handleTopUpInputChange}
+              type="text"
+              label="Amount (USD)"
+              placeholder="Enter amount (minimum $10.00)"
+              className="w-full"
+            />
 
-        <div className="flex items-center w-[680px] gap-2">
-          <BrandButton
-            variant="primary"
-            type="submit"
-            isDisabled={isPending || buttonIsDisabled}
-          >
-            Add credit
-          </BrandButton>
-          {isPending && <LoadingSpinner size="small" />}
+            <div className="p-3 bg-primary/10 border border-primary/20 rounded-lg">
+              <p className="text-sm text-primary font-medium mb-1">Credit Information</p>
+              <div className="text-xs text-tertiary-alt space-y-1">
+                <p>• Minimum purchase: $10.00</p>
+                <p>• Credits never expire</p>
+                <p>• Secure payment via Stripe</p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <BrandButton
+                variant="primary"
+                type="submit"
+                isDisabled={isPending || buttonIsDisabled}
+                className="flex-1"
+              >
+                {isPending ? "Processing..." : "Add Credits"}
+              </BrandButton>
+              {isPending && <LoadingSpinner size="small" />}
+            </div>
+          </div>
+        </form>
+      </SettingsCard>
+
+      {/* Payment Methods Card */}
+      <SettingsCard
+        title="Payment Methods"
+        description="Manage your payment options and billing history"
+      >
+        <div className="space-y-4">
+          <div className="p-4 bg-tertiary/30 rounded-lg border border-tertiary">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-sm font-medium text-gray-200">Payment Provider</span>
+              <span className="px-3 py-1 text-xs font-medium bg-primary/20 text-primary border border-primary/30 rounded-full">
+                Stripe
+              </span>
+            </div>
+            <p className="text-xs text-tertiary-alt">
+              Secure payments powered by Stripe. We accept all major credit cards and digital wallets.
+            </p>
+          </div>
+
+          <div className="text-xs text-tertiary-alt">
+            <p>Need help with billing? <a href="mailto:support@all-hands.dev" className="text-primary hover:text-primary/80 underline">Contact Support</a></p>
+          </div>
         </div>
-      </div>
-    </form>
+      </SettingsCard>
+    </div>
   );
 }

@@ -3,7 +3,6 @@ import { NavLink, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
 import { ConversationCard } from "./conversation-card";
-import { SidebarConversationItem } from "./sidebar-conversation-item";
 import { useUserConversations } from "#/hooks/query/use-user-conversations";
 import { useDeleteConversation } from "#/hooks/mutation/use-delete-conversation";
 import { ConfirmDeleteModal } from "./confirm-delete-modal";
@@ -92,19 +91,26 @@ export function ConversationPanel({ onClose, embedded = false }: ConversationPan
               className="block"
             >
               {({ isActive }) => (
-                <SidebarConversationItem
-                  isActive={isActive}
-                  onDelete={() => handleDeleteProject(project.conversation_id)}
-                  onChangeTitle={(title) =>
-                    handleChangeTitle(project.conversation_id, project.title, title)
-                  }
-                  title={project.title}
-                  selectedRepository={project.selected_repository}
-                  lastUpdatedAt={project.last_updated_at}
-                  createdAt={project.created_at}
-                  status={project.status}
-                  conversationId={project.conversation_id}
-                />
+                <div className={cn(
+                  "mx-2 mb-1 rounded-md transition-colors hover:bg-muted",
+                  isActive && "bg-muted"
+                )}>
+                  <ConversationCard
+                    isActive={isActive}
+                    onDelete={() => handleDeleteProject(project.conversation_id)}
+                    onChangeTitle={(title) =>
+                      handleChangeTitle(project.conversation_id, project.title, title)
+                    }
+                    title={project.title}
+                    selectedRepository={project.selected_repository}
+                    lastUpdatedAt={project.last_updated_at}
+                    createdAt={project.created_at}
+                    status={project.status}
+                    conversationId={project.conversation_id}
+                    variant="compact"
+                    showOptions={true}
+                  />
+                </div>
               )}
             </NavLink>
           ))}
