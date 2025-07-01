@@ -24,7 +24,6 @@ from openhands.utils.prompt import PromptManager
 from openhands.agenthub.specilized_agents.one_task_agents.onetask_agent import OneTaskAgent
 from openhands.runtime.plugins import (
     AgentSkillsRequirement,
-    JupyterRequirement,
     PluginRequirement,
 )
 

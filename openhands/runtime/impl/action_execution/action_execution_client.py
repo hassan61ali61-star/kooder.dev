@@ -120,7 +120,7 @@ class ActionExecutionClient(Runtime):
         headless_mode: bool = True,
         git_provider_tokens: PROVIDER_TOKEN_TYPE | None = None,
         ):
-        logger.info(f"🔍 RUNTIME_DEBUG: ActionExecutionClient.__init__ called for sid={sid}")
+        # logger.info(f"🔍 RUNTIME_DEBUG: ActionExecutionClient.__init__ called for sid={sid}")
         self.session = HttpSession()
         self.action_semaphore = threading.Semaphore(1)  # Ensure one action at a time
         self._runtime_initialized: bool = False
@@ -138,7 +138,7 @@ class ActionExecutionClient(Runtime):
             headless_mode,
             git_provider_tokens,            
         )
-        logger.info(f"🔍 RUNTIME_DEBUG: ActionExecutionClient.__init__ completed")
+        # logger.info(f"🔍 RUNTIME_DEBUG: ActionExecutionClient.__init__ completed")
 
     @abstractmethod
     def _get_action_execution_server_host(self) -> str:
@@ -163,13 +163,13 @@ class ActionExecutionClient(Runtime):
         Raises:
             AgentRuntimeError: If the request fails
         """
-        logger.info(f"🔍 RUNTIME_DEBUG: _send_action_server_request {method} {url}")
+        # logger.info(f"🔍 RUNTIME_DEBUG: _send_action_server_request {method} {url}")
         try:
             response = send_request(self.session, method, url, **kwargs)
-            logger.info(f"🔍 RUNTIME_DEBUG: _send_action_server_request completed successfully, status: {response.status_code}")
+            # logger.info(f"🔍 RUNTIME_DEBUG: _send_action_server_request completed successfully, status: {response.status_code}")
             return response
         except Exception as e:
-            logger.info(f"🔍 RUNTIME_DEBUG: _send_action_server_request failed: {type(e).__name__}: {str(e)}")
+            # logger.info(f"🔍 RUNTIME_DEBUG: _send_action_server_request failed: {type(e).__name__}: {str(e)}")
             raise
 
     @retry(
@@ -178,21 +178,21 @@ class ActionExecutionClient(Runtime):
         wait=wait_exponential(multiplier=1, min=4, max=15),
     )
     def check_if_alive(self) -> None:
-        logger.info(f"🔍 RUNTIME_DEBUG: check_if_alive called")
+        # logger.info(f"🔍 RUNTIME_DEBUG: check_if_alive called")
         response = self._send_action_server_request(
             'GET',
             f'{self._get_action_execution_server_host()}/alive',
             timeout=5,
         )
         assert response.is_closed
-        logger.info(f"🔍 RUNTIME_DEBUG: check_if_alive completed")
+        # logger.info(f"🔍 RUNTIME_DEBUG: check_if_alive completed")
 
     def list_files(self, path: str | None = None) -> list[str]:
         """List files in the sandbox.
 
         If path is None, list files in the sandbox's initial working directory (e.g., /workspace).
         """
-        logger.info(f"🔍 RUNTIME_DEBUG: list_files called with path={path}")
+        # logger.info(f"🔍 RUNTIME_DEBUG: list_files called with path={path}")
 
         try:
             data = {}
@@ -208,18 +208,18 @@ class ActionExecutionClient(Runtime):
             assert response.is_closed
             response_json = response.json()
             assert isinstance(response_json, list)
-            logger.info(f"🔍 RUNTIME_DEBUG: list_files completed, found {len(response_json)} files")
+            # logger.info(f"🔍 RUNTIME_DEBUG: list_files completed, found {len(response_json)} files")
             return response_json
         except httpx.TimeoutException:
-            logger.info(f"🔍 RUNTIME_DEBUG: list_files timeout")
+            # logger.info(f"🔍 RUNTIME_DEBUG: list_files timeout")
             raise TimeoutError('List files operation timed out')
         except Exception as e:
-            logger.info(f"🔍 RUNTIME_DEBUG: list_files failed: {type(e).__name__}: {str(e)}")
+            # logger.info(f"🔍 RUNTIME_DEBUG: list_files failed: {type(e).__name__}: {str(e)}")
             raise
 
     def copy_from(self, path: str) -> Path:
         """Zip all files in the sandbox and return as a stream of bytes."""
-        logger.info(f"🔍 RUNTIME_DEBUG: copy_from called with path={path}")
+        # logger.info(f"🔍 RUNTIME_DEBUG: copy_from called with path={path}")
 
         try:
             params = {'path': path}
@@ -236,22 +236,22 @@ class ActionExecutionClient(Runtime):
                         temp_file.write(chunk)
                     temp_file.flush()
                     result_path = Path(temp_file.name)
-                    logger.info(f"🔍 RUNTIME_DEBUG: copy_from completed, saved to {result_path}")
+                    # logger.info(f"🔍 RUNTIME_DEBUG: copy_from completed, saved to {result_path}")
                     return result_path
         except httpx.TimeoutException:
-            logger.info(f"🔍 RUNTIME_DEBUG: copy_from timeout")
+            # logger.info(f"🔍 RUNTIME_DEBUG: copy_from timeout")
             raise TimeoutError('Copy operation timed out')
         except Exception as e:
-            logger.info(f"🔍 RUNTIME_DEBUG: copy_from failed: {type(e).__name__}: {str(e)}")
+            # logger.info(f"🔍 RUNTIME_DEBUG: copy_from failed: {type(e).__name__}: {str(e)}")
             raise
 
     def copy_to(
         self, host_src: str, sandbox_dest: str, recursive: bool = False
     ) -> None:
-        logger.info(f"🔍 RUNTIME_DEBUG: copy_to called: {host_src} -> {sandbox_dest}, recursive={recursive}")
+        # logger.info(f"🔍 RUNTIME_DEBUG: copy_to called: {host_src} -> {sandbox_dest}, recursive={recursive}")
         
         if not os.path.exists(host_src):
-            logger.info(f"🔍 RUNTIME_DEBUG: copy_to source file not found: {host_src}")
+            # logger.info(f"🔍 RUNTIME_DEBUG: copy_to source file not found: {host_src}")
             raise FileNotFoundError(f'Source file {host_src} does not exist')
 
         try:
@@ -283,13 +283,13 @@ class ActionExecutionClient(Runtime):
                 params=params,
                 timeout=300,
             )
-            logger.info(f"🔍 RUNTIME_DEBUG: copy_to completed successfully, response: {response.text}")
+            # logger.info(f"🔍 RUNTIME_DEBUG: copy_to completed successfully, response: {response.text}")
             self.log(
                 'debug',
                 f'Copy completed: host:{host_src} -> runtime:{sandbox_dest}. Response: {response.text}',
             )
         except Exception as e:
-            logger.info(f"🔍 RUNTIME_DEBUG: copy_to failed: {type(e).__name__}: {str(e)}")
+            # logger.info(f"🔍 RUNTIME_DEBUG: copy_to failed: {type(e).__name__}: {str(e)}")
             raise
         finally:
             if recursive:
@@ -299,11 +299,11 @@ class ActionExecutionClient(Runtime):
             )
 
     def get_vscode_token(self) -> str:
-        logger.info(f"🔍 RUNTIME_DEBUG: get_vscode_token called, vscode_enabled={self.vscode_enabled}")
+        # logger.info(f"🔍 RUNTIME_DEBUG: get_vscode_token called, vscode_enabled={self.vscode_enabled}")
         
         if self.vscode_enabled and self._runtime_initialized:
             if self._vscode_token is not None:  # cached value
-                logger.info(f"🔍 RUNTIME_DEBUG: get_vscode_token returning cached token")
+                # logger.info(f"🔍 RUNTIME_DEBUG: get_vscode_token returning cached token")
                 return self._vscode_token
             response = self._send_action_server_request(
                 'GET',
@@ -313,23 +313,23 @@ class ActionExecutionClient(Runtime):
             response_json = response.json()
             assert isinstance(response_json, dict)
             if response_json['token'] is None:
-                logger.info(f"🔍 RUNTIME_DEBUG: get_vscode_token got null token")
+                # logger.info(f"🔍 RUNTIME_DEBUG: get_vscode_token got null token")
                 return ''
             self._vscode_token = response_json['token']
-            logger.info(f"🔍 RUNTIME_DEBUG: get_vscode_token got new token")
+            # logger.info(f"🔍 RUNTIME_DEBUG: get_vscode_token got new token")
             return response_json['token']
         else:
-            logger.info(f"🔍 RUNTIME_DEBUG: get_vscode_token returning empty (not enabled or not initialized)")
+            # logger.info(f"🔍 RUNTIME_DEBUG: get_vscode_token returning empty (not enabled or not initialized)")
             return ''
 
     def send_action_for_execution(self, action: Action) -> Observation:
-        logger.info(f"🔍 RUNTIME_DEBUG: send_action_for_execution called for {action.action}")
+        # logger.info(f"🔍 RUNTIME_DEBUG: send_action_for_execution called for {action.action}")
         
         if (
             isinstance(action, FileEditAction)
             and action.impl_source == FileEditSource.LLM_BASED_EDIT
         ):
-            logger.info(f"🔍 RUNTIME_DEBUG: Using LLM-based edit for FileEditAction")
+            # logger.info(f"🔍 RUNTIME_DEBUG: Using LLM-based edit for FileEditAction")
             return self.llm_based_edit(action)
 
         # set timeout to default if not set
@@ -339,7 +339,7 @@ class ActionExecutionClient(Runtime):
 
         with self.action_semaphore:
             if not action.runnable:
-                logger.info(f"🔍 RUNTIME_DEBUG: Action not runnable in send_action_for_execution")
+                # logger.info(f"🔍 RUNTIME_DEBUG: Action not runnable in send_action_for_execution")
                 if isinstance(action, AgentThinkAction):
                     return AgentThinkObservation('Your thought has been logged.')
                 return NullObservation('')
@@ -349,16 +349,16 @@ class ActionExecutionClient(Runtime):
                 and action.confirmation_state
                 == ActionConfirmationStatus.AWAITING_CONFIRMATION
             ):
-                logger.info(f"🔍 RUNTIME_DEBUG: Action awaiting confirmation in send_action_for_execution")
+                # logger.info(f"🔍 RUNTIME_DEBUG: Action awaiting confirmation in send_action_for_execution")
                 return NullObservation('')
                 
             action_type = action.action  # type: ignore[attr-defined]
             if action_type not in ACTION_TYPE_TO_CLASS:
-                logger.info(f"🔍 RUNTIME_DEBUG: Invalid action type in send_action_for_execution: {action_type}")
+                # logger.info(f"🔍 RUNTIME_DEBUG: Invalid action type in send_action_for_execution: {action_type}")
                 raise ValueError(f'Action {action_type} does not exist.')
                 
             if not hasattr(self, action_type):
-                logger.info(f"🔍 RUNTIME_DEBUG: Unsupported action in send_action_for_execution: {action_type}")
+                # logger.info(f"🔍 RUNTIME_DEBUG: Unsupported action in send_action_for_execution: {action_type}")
                 return ErrorObservation(
                     f'Action {action_type} is not supported in the current runtime.',
                     error_id='AGENT_ERROR$BAD_ACTION',
@@ -368,7 +368,7 @@ class ActionExecutionClient(Runtime):
                 getattr(action, 'confirmation_state', None)
                 == ActionConfirmationStatus.REJECTED
             ):
-                logger.info(f"🔍 RUNTIME_DEBUG: Action rejected in send_action_for_execution")
+                # logger.info(f"🔍 RUNTIME_DEBUG: Action rejected in send_action_for_execution")
                 return UserRejectObservation(
                     'Action has been rejected by the user! Waiting for further user input.'
                 )
@@ -376,7 +376,7 @@ class ActionExecutionClient(Runtime):
             assert action.timeout is not None
 
             try:
-                logger.info(f"🔍 RUNTIME_DEBUG: Sending HTTP request to action execution server")
+                # logger.info(f"🔍 RUNTIME_DEBUG: Sending HTTP request to action execution server")
                 response = self._send_action_server_request(
                     'POST',
                     f'{self._get_action_execution_server_host()}/execute_action',
@@ -388,36 +388,36 @@ class ActionExecutionClient(Runtime):
                 output = response.json()
                 obs = observation_from_dict(output)
                 obs._cause = action.id  # type: ignore[attr-defined]
-                logger.info(f"🔍 RUNTIME_DEBUG: Got response from server, observation type: {type(obs).__name__}")
+                # logger.info(f"🔍 RUNTIME_DEBUG: Got response from server, observation type: {type(obs).__name__}")
                 return obs
                 
             except httpx.TimeoutException:
-                logger.info(f"🔍 RUNTIME_DEBUG: HTTP timeout in send_action_for_execution")
+                # logger.info(f"🔍 RUNTIME_DEBUG: HTTP timeout in send_action_for_execution")
                 raise AgentRuntimeTimeoutError(
                     f'Runtime failed to return execute_action before the requested timeout of {action.timeout}s'
                 )
             except Exception as e:
-                logger.info(f"🔍 RUNTIME_DEBUG: Exception in send_action_for_execution: {type(e).__name__}: {str(e)}")
+                # logger.info(f"🔍 RUNTIME_DEBUG: Exception in send_action_for_execution: {type(e).__name__}: {str(e)}")
                 raise  # Re-raise to be handled at higher level
 
     def run(self, action: CmdRunAction) -> Observation:
-        logger.info(f"🔍 RUNTIME_DEBUG: run(CmdRunAction) called")
+        # logger.info(f"🔍 RUNTIME_DEBUG: run(CmdRunAction) called")
         return self.send_action_for_execution(action)
 
     def run_ipython(self, action: IPythonRunCellAction) -> Observation:
-        logger.info(f"🔍 RUNTIME_DEBUG: run_ipython called")
+        # logger.info(f"🔍 RUNTIME_DEBUG: run_ipython called")
         return self.send_action_for_execution(action)
 
     def read(self, action: FileReadAction) -> Observation:
-        logger.info(f"🔍 RUNTIME_DEBUG: read called")
+        # logger.info(f"🔍 RUNTIME_DEBUG: read called")
         return self.send_action_for_execution(action)
 
     def write(self, action: FileWriteAction) -> Observation:
-        logger.info(f"🔍 RUNTIME_DEBUG: write called")
+        # logger.info(f"🔍 RUNTIME_DEBUG: write called")
         return self.send_action_for_execution(action)
 
     def edit(self, action: FileEditAction) -> Observation:
-        logger.info(f"🔍 RUNTIME_DEBUG: edit called")
+        # logger.info(f"🔍 RUNTIME_DEBUG: edit called")
         return self.send_action_for_execution(action)
 
     def browse(self, action: BrowseURLAction) -> Observation:

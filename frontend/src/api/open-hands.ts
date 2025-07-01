@@ -1,7 +1,7 @@
 /* FILE STATUS: SIMPLIFIED
  * Path: frontend/src/api/open-hands.ts
- * Action: REMOVE PREVIEW API METHODS
- * Changes: [Removed preview API methods since agent signals directly via WebSocket]
+ * Action: REMOVE PREVIEW API METHODS + ADD PROMPT ENHANCEMENT
+ * Changes: [Removed preview API methods since agent signals directly via WebSocket, Added prompt enhancement]
  */
 import {
   SaveFileSuccessResponse,
@@ -194,6 +194,23 @@ class OpenHands {
   ): Promise<boolean> {
     const response = await openHands.post("/api/settings", settings);
     return response.status === 200;
+  }
+
+  // === Prompt Enhancement ===
+  static async enhancePrompt(message: string): Promise<Response> {
+    const response = await fetch("/api/enhance-prompt", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ message }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    return response;
   }
 
   // === Billing ===

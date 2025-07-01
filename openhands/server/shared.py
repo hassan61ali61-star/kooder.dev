@@ -42,6 +42,12 @@ llm2 = LLMConfig(
 sm_llm = LLMConfig(
     model="gemini/gemini-2.0-flash-lite",
     api_key=SecretStr(os.environ.get("GOOGLE_API_KEY", "")),
+    
+)
+sm_smart_ll = LLMConfig(
+    model="gemini/gemini-2.5-flash-lite-preview-06-17",
+    api_key=SecretStr(os.environ.get("GOOGLE_API_KEY", "")),
+    reasoning_effort='low',
 )
 draft_editor = LLMConfig(
     model="gemini/gemini-2.5-flash-preview-05-20",

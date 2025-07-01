@@ -22,12 +22,10 @@ import { useConfig } from "#/hooks/query/use-config";
 import { Sidebar } from "#/components/features/sidebar/sidebar";
 // REMOVE: import { WaitlistModal } from "#/components/features/waitlist/waitlist-modal"; // Remove old modal
 import { Header } from "#/components/layout/header"; // ADD Header for unauth state
-import { AnalyticsConsentFormModal } from "#/components/features/analytics/analytics-consent-form-modal";
 import { useSettings } from "#/hooks/query/use-settings";
 import { useAuth } from "#/context/auth-context"; // Use NEW AuthContext
 import { useMigrateUserConsent } from "#/hooks/use-migrate-user-consent";
 import { useBalance } from "#/hooks/query/use-balance"; // Keep if billing related
-import { SetupPaymentModal } from "#/components/features/payment/setup-payment-modal"; // Keep if billing related
 import { displaySuccessToast } from "#/utils/custom-toast-handlers";
 import { LoadingSpinner } from "#/components/shared/loading-spinner"; // For loading state
 
@@ -36,7 +34,7 @@ import { useGithubToken } from "#/hooks/use-github-token";
 
 export function ErrorBoundary() {
   const error = useRouteError();
-  console.error("Routing Error Boundary:", error); // Log the error
+  // console.error("Routing Error Boundary:", error); // Log the error
 
   // Simple error display
   let status = "Error";
@@ -59,7 +57,7 @@ export function ErrorBoundary() {
     message = error.message;
     // Optionally log stack trace in development
     if (process.env.NODE_ENV === "development") {
-      console.error(error.stack);
+      // console.error(error.stack);
       message += `\n\nStack Trace:\n${error.stack}`;
     }
   }
@@ -93,9 +91,7 @@ export default function MainAppLayout() {
   const { error: balanceError, isFetching: isFetchingBalance } = useBalance(); // Keep if needed
   const { migrateUserConsent } = useMigrateUserConsent();
   const { t } = useTranslation();
-  const { data: config, isLoading: isConfigLoading } = useConfig();
-
-  const [consentFormIsOpen, setConsentFormIsOpen] = React.useState(false);
+  const { isLoading: isConfigLoading } = useConfig();
 
   React.useEffect(() => {
     if (settings?.LANGUAGE) {
@@ -103,23 +99,23 @@ export default function MainAppLayout() {
     }
   }, [settings?.LANGUAGE]);
 
-  // Consent Modal Logic
-  React.useEffect(() => {
-    // Only show consent modal if settings are loaded and consent is null
-    if (settings && settings.USER_CONSENTS_TO_ANALYTICS === null) {
-      // Also ensure user is authenticated before showing
-      if (user) {
-        setConsentFormIsOpen(true);
-      }
-    } else {
-      setConsentFormIsOpen(false);
-    }
-  }, [settings, user]);
+  // Consent Modal Logic - commented out since modal usage is commented
+  // React.useEffect(() => {
+  //   // Only show consent modal if settings are loaded and consent is null
+  //   if (settings && settings.USER_CONSENTS_TO_ANALYTICS === null) {
+  //     // Also ensure user is authenticated before showing
+  //     if (user) {
+  //       setConsentFormIsOpen(true);
+  //     }
+  //   } else {
+  //     setConsentFormIsOpen(false);
+  //   }
+  // }, [settings, user]);
 
   React.useEffect(() => {
     migrateUserConsent({
       handleAnalyticsWasPresentInLocalStorage: () => {
-        setConsentFormIsOpen(false);
+        // setConsentFormIsOpen(false);
       },
     });
   }, [migrateUserConsent]);
@@ -127,7 +123,7 @@ export default function MainAppLayout() {
   // Billing-related logic
   React.useEffect(() => {
     if (balanceError?.status === 402 && pathname !== "/") {
-      console.warn("Balance error 402, redirecting to /");
+      // console.warn("Balance error 402, redirecting to /");
       navigate("/");
     } else if (
       !isFetchingBalance &&
@@ -162,10 +158,12 @@ export default function MainAppLayout() {
       {isAuthenticated ? (
         <div className="flex flex-row w-full h-full p-2 gap-2">
           <Sidebar />
-          <main 
-            id="root-outlet" 
+          <main
+            id="root-outlet"
             className={`flex-1 h-full relative overflow-auto ${
-              needsStyling ? "bg-background rounded-lg border border-border" : ""
+              needsStyling
+                ? "bg-background rounded-lg border border-border"
+                : ""
             }`}
           >
             <Outlet />
@@ -175,25 +173,28 @@ export default function MainAppLayout() {
         <div className="flex flex-col w-full h-full">
           <Header />
           <div className="p-2 pt-0 flex-grow h-full overflow-hidden">
-            <main id="root-outlet" className="h-full relative overflow-auto bg-background rounded-lg border border-border">
+            <main
+              id="root-outlet"
+              className="h-full relative overflow-auto bg-background rounded-lg border border-border"
+            >
               <Outlet />
             </main>
           </div>
         </div>
       )}
-
+      {/* 
       {isAuthenticated && config?.APP_MODE === "oss" && consentFormIsOpen && (
         <AnalyticsConsentFormModal
           onClose={() => {
             setConsentFormIsOpen(false);
           }}
         />
-      )}
+      )} */}
 
-      {isAuthenticated &&
+      {/* {isAuthenticated &&
         config?.FEATURE_FLAGS.ENABLE_BILLING &&
         config?.APP_MODE === "saas" &&
-        settings?.IS_NEW_USER && <SetupPaymentModal />}
+        settings?.IS_NEW_USER && <SetupPaymentModal />} */}
     </div>
   );
 }

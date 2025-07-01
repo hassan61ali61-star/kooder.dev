@@ -305,40 +305,40 @@ class Runtime(FileEditRuntimeMixin):
     # Enhanced error handling with comprehensive logging and proper observation flow
 
     async def _handle_action(self, event: Action, originating_stream: "EventStreamType") -> None:
-        logger.info(f"🔍 RUNTIME_DEBUG: Starting _handle_action for {event.action} on stream {originating_stream.agent_name}")
+        # logger.info(f"🔍 RUNTIME_DEBUG: Starting _handle_action for {event.action} on stream {originating_stream.agent_name}")
         
         if event.timeout is None:
             event.set_hard_timeout(self.config.sandbox.timeout, blocking=False)
         assert event.timeout is not None
         
         try:
-            logger.info(f"🔍 RUNTIME_DEBUG: About to export git tokens for action {event.id}")
+            # logger.info(f"🔍 RUNTIME_DEBUG: About to export git tokens for action {event.id}")
             await self._export_latest_git_provider_tokens(event, originating_stream)
             
-            logger.info(f"🔍 RUNTIME_DEBUG: About to call run_action for {event.action}")
+            # logger.info(f"🔍 RUNTIME_DEBUG: About to call run_action for {event.action}")
             observation: Observation = await call_sync_from_async(
                 self.run_action, event
             )
-            logger.info(f"🔍 RUNTIME_DEBUG: run_action completed successfully, got observation type: {type(observation).__name__}")
+            # logger.info(f"🔍 RUNTIME_DEBUG: run_action completed successfully, got observation type: {type(observation).__name__}")
             
         except Exception as e:
             error_message = f'{type(e).__name__}: {str(e)}'
-            logger.info(f"🔍 RUNTIME_DEBUG: Exception caught in _handle_action: {error_message}")
-            logger.info(f"🔍 RUNTIME_DEBUG: Exception type: {type(e)}")
-            logger.info(f"🔍 RUNTIME_DEBUG: Full exception: {repr(e)}")
+            # logger.info(f"🔍 RUNTIME_DEBUG: Exception caught in _handle_action: {error_message}")
+            # logger.info(f"🔍 RUNTIME_DEBUG: Exception type: {type(e)}")
+            # logger.info(f"🔍 RUNTIME_DEBUG: Full exception: {repr(e)}")
             
             # Check if this is a recoverable error that should just be sent to LLM
             if self._is_recoverable_error(e):
-                logger.info(f"🔍 RUNTIME_DEBUG: Error classified as RECOVERABLE, creating ErrorObservation")
+                # logger.info(f"🔍 RUNTIME_DEBUG: Error classified as RECOVERABLE, creating ErrorObservation")
                 # Return ErrorObservation through normal flow instead of directly adding to stream
                 observation = ErrorObservation(
                     content=f"Action failed: {error_message}. Please try a different approach."
                 )
                 observation._cause = event.id
                 observation.tool_call_metadata = event.tool_call_metadata
-                logger.info(f"🔍 RUNTIME_DEBUG: Created ErrorObservation, will process normally")
+                # logger.info(f"🔍 RUNTIME_DEBUG: Created ErrorObservation, will process normally")
             else:
-                logger.info(f"🔍 RUNTIME_DEBUG: Error classified as CRITICAL, using system error handling")
+                # logger.info(f"🔍 RUNTIME_DEBUG: Error classified as CRITICAL, using system error handling")
                 # Critical errors - use existing error handling
                 err_id = self._get_error_id(e)
                 self.log('error', f'CRITICAL error while running action: {error_message} on stream {originating_stream.agent_name}')
@@ -347,18 +347,18 @@ class Runtime(FileEditRuntimeMixin):
                 return
 
         # Normal observation processing flow
-        logger.info(f"🔍 RUNTIME_DEBUG: Processing observation normally, setting cause and metadata")
+        # logger.info(f"🔍 RUNTIME_DEBUG: Processing observation normally, setting cause and metadata")
         observation._cause = event.id
         observation.tool_call_metadata = event.tool_call_metadata
 
         source = event.source if event.source else EventSource.AGENT
         if isinstance(observation, NullObservation):
-            logger.info(f"🔍 RUNTIME_DEBUG: Got NullObservation, returning without adding to stream")
+            # logger.info(f"🔍 RUNTIME_DEBUG: Got NullObservation, returning without adding to stream")
             return
         
-        logger.info(f"🔍 RUNTIME_DEBUG: Adding observation to stream for agent {originating_stream.agent_name}")
+        # logger.info(f"🔍 RUNTIME_DEBUG: Adding observation to stream for agent {originating_stream.agent_name}")
         originating_stream.add_event(observation, source)
-        logger.info(f"🔍 RUNTIME_DEBUG: Successfully added observation to stream")
+        # logger.info(f"🔍 RUNTIME_DEBUG: Successfully added observation to stream")
 
     def _is_recoverable_error(self, error: Exception) -> bool:
         """Check if error should be silently sent to LLM instead of stopping system."""
@@ -566,10 +566,10 @@ class Runtime(FileEditRuntimeMixin):
         If the action is not runnable in any runtime, a NullObservation is returned.
         If the action is not supported by the current runtime, an ErrorObservation is returned.
         """
-        logger.info(f"🔍 RUNTIME_DEBUG: run_action called for {action.action}")
+        # logger.info(f"🔍 RUNTIME_DEBUG: run_action called for {action.action}")
         
         if not action.runnable:
-            logger.info(f"🔍 RUNTIME_DEBUG: Action not runnable, returning appropriate observation")
+            # logger.info(f"🔍 RUNTIME_DEBUG: Action not runnable, returning appropriate observation")
             if isinstance(action, AgentThinkAction):
                 return AgentThinkObservation('Your thought has been logged.')
             return NullObservation('')
@@ -579,16 +579,16 @@ class Runtime(FileEditRuntimeMixin):
             and action.confirmation_state
             == ActionConfirmationStatus.AWAITING_CONFIRMATION
         ):
-            logger.info(f"🔍 RUNTIME_DEBUG: Action awaiting confirmation, returning NullObservation")
+            # logger.info(f"🔍 RUNTIME_DEBUG: Action awaiting confirmation, returning NullObservation")
             return NullObservation('')
             
         action_type = action.action  # type: ignore[attr-defined]
         if action_type not in ACTION_TYPE_TO_CLASS:
-            logger.info(f"🔍 RUNTIME_DEBUG: Unknown action type {action_type}")
+            # logger.info(f"🔍 RUNTIME_DEBUG: Unknown action type {action_type}")
             return ErrorObservation(f'Action {action_type} does not exist.')
             
         if not hasattr(self, action_type):
-            logger.info(f"🔍 RUNTIME_DEBUG: Action {action_type} not supported in current runtime")
+            # logger.info(f"🔍 RUNTIME_DEBUG: Action {action_type} not supported in current runtime")
             return ErrorObservation(
                 f'Action {action_type} is not supported in the current runtime.'
             )
@@ -597,31 +597,31 @@ class Runtime(FileEditRuntimeMixin):
             getattr(action, 'confirmation_state', None)
             == ActionConfirmationStatus.REJECTED
         ):
-            logger.info(f"🔍 RUNTIME_DEBUG: Action rejected by user")
+            # logger.info(f"🔍 RUNTIME_DEBUG: Action rejected by user")
             return UserRejectObservation(
                 'Action has been rejected by the user! Waiting for further user input.'
             )
         
-        logger.info(f"🔍 RUNTIME_DEBUG: Calling specific action method: {action_type}")
+        # logger.info(f"🔍 RUNTIME_DEBUG: Calling specific action method: {action_type}")
         
         # Add try-catch here to catch any exceptions from the specific action methods
         try:
             observation = getattr(self, action_type)(action)
-            logger.info(f"🔍 RUNTIME_DEBUG: Action method completed, got observation: {type(observation).__name__}")
+            # logger.info(f"🔍 RUNTIME_DEBUG: Action method completed, got observation: {type(observation).__name__}")
             return observation
         except Exception as e:
-            logger.info(f"🔍 RUNTIME_DEBUG: Exception in action method {action_type}: {type(e).__name__}: {str(e)}")
+            # logger.info(f"🔍 RUNTIME_DEBUG: Exception in action method {action_type}: {type(e).__name__}: {str(e)}")
             
             # Check if it's a recoverable error at this level too
             if self._is_recoverable_error(e):
-                logger.info(f"🔍 RUNTIME_DEBUG: Creating ErrorObservation for recoverable error in action method")
+                # logger.info(f"🔍 RUNTIME_DEBUG: Creating ErrorObservation for recoverable error in action method")
                 error_obs = ErrorObservation(
                     content=f"Action {action_type} failed: {str(e)}. Please try a different approach."
                 )
                 error_obs._cause = action.id
                 return error_obs
             else:
-                logger.info(f"🔍 RUNTIME_DEBUG: Re-raising critical error from action method")
+                # logger.info(f"🔍 RUNTIME_DEBUG: Re-raising critical error from action method")
                 raise  # Re-raise critical errors to be handled at higher level
 
 

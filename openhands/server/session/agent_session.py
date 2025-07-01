@@ -119,7 +119,7 @@ class AgentSession:
         started_at_perf = time.perf_counter()
         self._started_at = started_at_wall
         
-        self.logger.info(f"🔍kooder_debugging: AgentSession.start() initiated for sid={self.sid}")
+        # self.logger.info(f"🔍kooder_debugging: AgentSession.start() initiated for sid={self.sid}")
         
         finished_planner_setup = False
         finished_executor_setup = False
@@ -127,7 +127,7 @@ class AgentSession:
         
         # List of all event streams for shared components
         all_event_streams = [self.planner_event_stream, self.executor_event_stream]
-        self.logger.info(f"🔍kooder_debugging: Created {len(all_event_streams)} event streams")
+        # self.logger.info(f"🔍kooder_debugging: Created {len(all_event_streams)} event streams")
 
         try:
             # Security Analyzer might need to subscribe to multiple streams or a combined one.
@@ -136,7 +136,7 @@ class AgentSession:
 
             # Runtime creation timing
             t_runtime_start = time.perf_counter()
-            self.logger.info(f"🔍kooder_debugging: Starting runtime creation...")
+            # self.logger.info(f"🔍kooder_debugging: Starting runtime creation...")
             
             # Runtime needs to listen to events from all agents that can issue commands.
             # The `agent` parameter here is for sandbox plugin configuration. Planner's plugins are used.
@@ -150,7 +150,7 @@ class AgentSession:
                 selected_branch=selected_branch,
             )
             runtime_init_duration = time.perf_counter() - t_runtime_start
-            self.logger.info(f"🔍kooder_debugging: Runtime creation finished in {runtime_init_duration:.3f}s, connected={runtime_connected}")
+            # self.logger.info(f"🔍kooder_debugging: Runtime creation finished in {runtime_init_duration:.3f}s, connected={runtime_connected}")
             self.logger.info(
                 '[Performance] Runtime initialization finished in %.3f seconds',
                 runtime_init_duration,
@@ -159,7 +159,7 @@ class AgentSession:
             if runtime_connected and self.runtime:
                 # Memory creation timing
                 t_memory_start = time.perf_counter()
-                self.logger.info(f"🔍kooder_debugging: Starting memory creation...")
+                # self.logger.info(f"🔍kooder_debugging: Starting memory creation...")
                 
                 # Memory needs to listen to recall actions from all agents.
                 memory_creation_task = self._create_memory(
@@ -170,7 +170,7 @@ class AgentSession:
                 
                 # Controller creation timing
                 t_controllers_start = time.perf_counter()
-                self.logger.info(f"🔍kooder_debugging: Starting controller creation...")
+                # self.logger.info(f"🔍kooder_debugging: Starting controller creation...")
                 
                 # Create Planner Controller
                 # For Phase 1, state restoration is global and applies to Planner.
@@ -214,12 +214,12 @@ class AgentSession:
                     other_agent_streams=executor_other_streams # Pass other streams
                 )
                 
-                self.logger.info(f"🔍kooder_debugging: Planner controller task created in {time.perf_counter() - t_planner_start:.3f}s")
-                self.logger.info(f"🔍kooder_debugging: Executor controller task created in {time.perf_counter() - t_executor_start:.3f}s")
+                # self.logger.info(f"🔍kooder_debugging: Planner controller task created in {time.perf_counter() - t_planner_start:.3f}s")
+                # self.logger.info(f"🔍kooder_debugging: Executor controller task created in {time.perf_counter() - t_executor_start:.3f}s")
                 
                 # Wait for all components
                 t_gather_start = time.perf_counter()
-                self.logger.info(f"🔍kooder_debugging: Waiting for memory and controllers to complete...")
+                # self.logger.info(f"🔍kooder_debugging: Waiting for memory and controllers to complete...")
                 
                 # Wait for memory and both controllers
                 created_memory, created_planner_controller, created_executor_controller = await asyncio.gather(
@@ -232,9 +232,9 @@ class AgentSession:
                 memory_duration = time.perf_counter() - t_memory_start
                 controllers_duration = time.perf_counter() - t_controllers_start
                 
-                self.logger.info(f"🔍kooder_debugging: Memory creation completed in {memory_duration:.3f}s")
-                self.logger.info(f"🔍kooder_debugging: Controllers creation completed in {controllers_duration:.3f}s")
-                self.logger.info(f"🔍kooder_debugging: Async gather completed in {gather_duration:.3f}s")
+                # self.logger.info(f"🔍kooder_debugging: Memory creation completed in {memory_duration:.3f}s")
+                # self.logger.info(f"🔍kooder_debugging: Controllers creation completed in {controllers_duration:.3f}s")
+                # self.logger.info(f"🔍kooder_debugging: Async gather completed in {gather_duration:.3f}s")
                 
                 self.logger.info(
                     '[Performance] Controllers & Memory ready in %.3f seconds',
@@ -249,7 +249,7 @@ class AgentSession:
                 self.controller = self.planner_controller 
                 finished_planner_setup = True
                 finished_executor_setup = True
-                self.logger.info(f"🔍kooder_debugging: All components initialized successfully")
+                # self.logger.info(f"🔍kooder_debugging: All components initialized successfully")
 
             else: # Runtime not connected
                 self.memory = None
@@ -258,7 +258,7 @@ class AgentSession:
                 self.logger.warning(
                     'Runtime did not connect. Controllers and Memory will not be initialized.'
                 )
-                self.logger.info(f"🔍kooder_debugging: Runtime not connected - skipping memory and controller initialization")
+                # self.logger.info(f"🔍kooder_debugging: Runtime not connected - skipping memory and controller initialization")
 
             if not self._closed: # If session not closed during setup
                 # Initial message handling
@@ -270,16 +270,16 @@ class AgentSession:
                         ChangeAgentStateAction(AgentState.RUNNING, ''),
                         EventSource.ENVIRONMENT,
                     )
-                    self.logger.info(f"🔍kooder_debugging: Added initial message to planner stream")
+                    # self.logger.info(f"🔍kooder_debugging: Added initial message to planner stream")
                 else:
                     self.planner_event_stream.add_event(
                         ChangeAgentStateAction(AgentState.AWAITING_USER_INPUT, ''),
                         EventSource.ENVIRONMENT,
                     )
-                    self.logger.info(f"🔍kooder_debugging: Set planner to awaiting user input")
+                    # self.logger.info(f"🔍kooder_debugging: Set planner to awaiting user input")
                 
                 initial_msg_duration = time.perf_counter() - t_initial_msg_start
-                self.logger.info(f"🔍kooder_debugging: Initial message handling completed in {initial_msg_duration:.3f}s")
+                # self.logger.info(f"🔍kooder_debugging: Initial message handling completed in {initial_msg_duration:.3f}s")
         finally:
             self._starting = False
             total_start_duration = time.perf_counter() - started_at_perf
@@ -289,7 +289,7 @@ class AgentSession:
                 and finished_executor_setup
                 and bool(self.memory)
             )
-            self.logger.info(f"🔍kooder_debugging: AgentSession.start() COMPLETE | success={success} | total={total_start_duration:.3f}s")
+            # self.logger.info(f"🔍kooder_debugging: AgentSession.start() COMPLETE | success={success} | total={total_start_duration:.3f}s")
             self.logger.info(
                 '[Performance] AgentSession start complete | success=%s | total=%.3f seconds',
                 success,
