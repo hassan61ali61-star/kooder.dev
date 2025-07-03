@@ -60,7 +60,7 @@ class SandboxConfig(BaseModel):
         default=None
     )  # can be "None" (default to gvisor) or "sysbox" (support docker inside runtime + more stable)
     enable_auto_lint: bool = Field(
-        default=True
+        default=False
     )  # once enabled, OpenHands would lint files after editing
     use_host_network: bool = Field(default=True)
     runtime_binding_address: str = Field(default='0.0.0.0')
@@ -72,7 +72,8 @@ class SandboxConfig(BaseModel):
     browsergym_eval_env: str | None = Field(default=None)
     platform: str | None = Field(default=None)
     close_delay: int = Field(
-        default=3600,
+        # default=3600,
+        default=1000,
         description='The delay in seconds before closing the sandbox after the agent is done.',
     )
     remote_runtime_resource_factor: int = Field(default=1)

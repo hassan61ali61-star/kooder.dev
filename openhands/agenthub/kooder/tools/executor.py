@@ -1,10 +1,13 @@
+# SIMPLIFIED TOOL DEFINITION - Remove instruction_type parameter
+
 from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChunk # type: ignore
 
-# For_Executor Tool
-_PLANNER_FOR_EXECUTOR_DESCRIPTION = """Delegates a specific task to the appropriate executor agent for implementation.
+_PLANNER_FOR_EXECUTOR_DESCRIPTION = """Delegates tasks to appropriate executor agents. Supports both comprehensive task delegation and simple continuation commands.
 
 - Use 'General_Executor' for project setup, infrastructure, or basic operations.
 - Use 'FullStack_Executor/Executor' for frontend/backend implementation.
+- For simple commands, send direct instructions without formatting.
+- For comprehensive tasks, use structured format with project context.
 """
 
 Planner_For_ExecutorTool = ChatCompletionToolParam(
@@ -18,15 +21,17 @@ Planner_For_ExecutorTool = ChatCompletionToolParam(
                 'task': {
                     'type': 'string',
                     'description': (
-                        'Comprehensive task description including: detailed instructions AND project context.\n\n'
-                        'FORMAT:\n'
+                        'Task description - format automatically based on complexity:\n\n'
+                        'FOR SIMPLE COMMANDS (continuation, review, update, etc.):\n'
+                        '[Direct instruction without additional formatting]\n'
+                        'Examples: "Continue with current task", "Review authentication code", "Update navbar styling"\n\n'
+                        'FOR COMPREHENSIVE TASKS:\n'
                         '## Task Description\n'
                         '[Detailed task instructions]\n\n'
                         '## Project Context\n'
                         '- **Project Path:** /workspace/path-to-project\n'
                         '- **Key Files:** [Important file paths]\n'
-                        '- **Project Structure:** [Brief description]\n\n'
-                        'Note: Include project context from previous executor when available. For first tasks, omit project context section.'
+                        '- **Project Structure:** [Brief description]'
                     ),
                 },
                 'role': {
@@ -34,34 +39,33 @@ Planner_For_ExecutorTool = ChatCompletionToolParam(
                     'description': 'The type of executor agent to delegate the task to.',
                     'enum': ['General_Executor', 'FullStack_Executor'],
                 },
-                # Other parameters remain unchanged
-                'task_type': {
-                    'type': 'string',
-                    'description': 'The technical domain or layer this task belongs to.',
-                    'enum': ['Frontend', 'Backend', 'Database', 'Infrastructure', 'DevOps', 'Testing', 'Documentation', 'Full-Stack'],
-                },
-                'phase_number': {
-                    'type': 'integer',
-                    'description': 'The phase number in the implementation plan this task belongs to.',
-                },
-                'reasoning_level': {
-                    'type': 'string',
-                    'description': 'The level of reasoning complexity required for this task.',
-                    'enum': ['Low', 'Medium', 'High'],
-                },
-                'dependencies': {
-                    'type': 'array',
-                    'description': 'List of phase numbers that must be completed before this task can begin.',
-                    'items': {
-                        'type': 'integer'
-                    }
-                },
-                'verification_criteria': {
-                    'type': 'string',
-                    'description': 'Specific tests or checks to verify successful completion of the task.',
-                },
+                # 'task_type': {
+                #     'type': 'string',
+                #     'description': 'The technical domain or layer this task belongs to.',
+                #     'enum': ['Frontend', 'Backend', 'Database', 'Infrastructure', 'DevOps', 'Testing', 'Documentation', 'Full-Stack', 'Continuation'],
+                # },
+                # 'phase_number': {
+                #     'type': 'integer',
+                #     'description': 'The phase number in the implementation plan this task belongs to.',
+                # },
+                # 'reasoning_level': {
+                #     'type': 'string',
+                #     'description': 'The level of reasoning complexity required. Use "Low" for simple continuation commands.',
+                #     'enum': ['Low', 'Medium', 'High'],
+                # },
+                # 'dependencies': {
+                #     'type': 'array',
+                #     'description': 'List of phase numbers that must be completed before this task can begin.',
+                #     'items': {
+                #         'type': 'integer'
+                #     }
+                # },
+                # 'verification_criteria': {
+                #     'type': 'string',
+                #     'description': 'Specific tests or checks to verify successful completion.',
+                # },
             },
-            'required': ['task', 'role', 'task_type', 'phase_number', 'reasoning_level'],
+            'required': ['task', 'role'],
         },
     ),
 )

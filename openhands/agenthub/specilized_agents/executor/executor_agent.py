@@ -6,15 +6,10 @@ from openhands.controller.agent import Agent
 from openhands.controller.state.state import State
 from openhands.core.config import AgentConfig
 from openhands.core.logger import openhands_logger as logger
-from openhands.core.message import Message, TextContent
+from openhands.core.message import Message
 from openhands.events.action import (
     Action,
     AgentFinishAction,
-)
-from openhands.runtime.plugins import (
-    AgentSkillsRequirement,
-    JupyterRequirement,
-    PluginRequirement,
 )
 from openhands.llm.llm import LLM
 from openhands.memory.condenser import Condenser
@@ -28,14 +23,6 @@ class ExecutorAgent(Agent):
     The Executor Agent is a minimalist agent.
     """
 
-    sandbox_plugins: list[PluginRequirement] = [
-        # NOTE: AgentSkillsRequirement need to go before JupyterRequirement, since
-        # AgentSkillsRequirement provides a lot of Python functions,
-        # and it needs to be initialized before Jupyter for Jupyter to use those functions.
-        AgentSkillsRequirement(),
-        # JupyterRequirement(),
-    ]
-    
     def __init__(
         self,
         llm: LLM,
@@ -52,7 +39,7 @@ class ExecutorAgent(Agent):
         self.reset()
 
         # Retrieve the enabled tools
-        self.tools = executor_function_calling.get_tools()
+        self.tools = executor_function_calling.get_tools(role=role)
         logger.info(
             f"TOOLS loaded for ExecutorAgent: {', '.join([tool.get('function').get('name') for tool in self.tools])}"
         )

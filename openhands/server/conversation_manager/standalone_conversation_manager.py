@@ -169,10 +169,11 @@ class StandaloneConversationManager(ConversationManager):
 
         NOTE: Method signature has been updated to match the parameters passed from listen_socket.py
         """
-        # logger.debug(
-        #     f"join_conversation: Starting join for SID={sid}, ConnID={connection_id}, UserID={user_id}",
-        #     extra={'session_id': sid, 'user_id': user_id, 'connection_id': connection_id},
-        # )
+        
+        # NEW – register this connection as an attachment
+        conversation = await self.attach_to_conversation(sid, user_id)
+        if conversation is None:
+            raise RuntimeError(f"conversation_not_found:{sid}")
 
         # Guard against uninitialized Socket.IO server
         if self.sio is None:
@@ -647,26 +648,20 @@ class StandaloneConversationManager(ConversationManager):
         )
         raise RuntimeError(f'no_connected_session:{connection_id}:{sid}')
 
+
     async def disconnect_from_session(self, connection_id: str):
-        # logger.debug(
-        #     f'disconnect_from_session: Processing disconnect for ConnID={connection_id}',
-        #     extra={'connection_id': connection_id}
-        # )
         sid = self._local_connection_id_to_session_id.pop(connection_id, None)
-        # logger.debug(
-        #     f'disconnect_from_session: Removed mapping ConnID={connection_id} -> SID={sid}',
-        #     extra={'session_id': sid, 'connection_id': connection_id}
-        # )
         if not sid:
-            logger.warning(
-                f'disconnect_from_session: No SID mapping found for disconnected ConnID={connection_id}. Possibly already disconnected or never fully joined.',
-                extra={'connection_id': connection_id}
-            )
+            logger.warning("disconnect_from_session: unknown connection %s", connection_id)
             return
-        # logger.debug(
-        #     f"disconnect_from_session: Connection ConnID={connection_id} removed. Session SID={sid} may remain active if other connections exist or if detached.",
-        #     extra={'session_id': sid, 'connection_id': connection_id}
-        # )
+
+        # Tell the manager that one attachment is gone
+        async with self._conversations_lock:
+            tup = self._active_conversations.get(sid)
+            if tup:
+                await self.detach_from_conversation(tup[0])
+
+
 
     async def close_session(self, sid: str):
         # logger.debug(

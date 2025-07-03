@@ -65,7 +65,7 @@ config.llms["sm_llm"] = sm_llm
 config.llms["anthropic_model"] = anthropic_model
 # Configure agent configs to use specific LLMs
 agent2_config = AgentConfig(llm_config="llm2")
-agent3_config = AgentConfig(llm_config="llm2")
+agent3_config = AgentConfig(llm_config="anthropic_model")
 
 # Set these agent configs
 config.agents["KooderAgent"] = agent2_config

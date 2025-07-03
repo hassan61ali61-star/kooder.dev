@@ -4,7 +4,7 @@ FinishTool = ChatCompletionToolParam(
     type='function',
     function=ChatCompletionToolParamFunctionChunk(
         name='finish',
-        description="""Signals the completion of the current task to the delegating agent with both task outcome and essential project information.""",
+        description="""Signals task completion to the delegating agent. The format adapts based on the task type.""",
         parameters={
             'type': 'object',
             'required': ['outcome'],
@@ -12,15 +12,35 @@ FinishTool = ChatCompletionToolParam(
                 'outcome': {
                     'type': 'string',
                     'description': (
-                        "A complete report containing both task outcome and project context.\n\n"
-                        "FORMAT:\n"
+                        "Task completion report. Format depends on task type:\n\n"
+                        "FOR EXPLORATION/DISCOVERY TASKS:\n"
+                        "## Project Type\n"
+                        "[Detected framework: Next.js/React/Vue/etc.]\n\n"
+                        "## Project Structure\n"
+                        "```\n"
+                        "[Clean directory tree excluding node_modules]\n"
+                        "```\n\n"
+                        "## Key Files\n"
+                        "- Configuration: [package.json, tsconfig.json paths]\n"
+                        "- Entry Points: [main app files]\n"
+                        "- Source Files: [relevant component/page files]\n\n"
+                        "## Excluded\n"
+                        "[List of excluded directories like node_modules]\n\n"
+                        "---\n\n"
+                        "FOR EXECUTION/RUNNING TASKS:\n"
                         "## Task Outcome\n"
-                        "Clear summary of what was accomplished or any errors encountered\n\n"
-                        "## Project Context\n"
-                        "- **Project Path:** /workspace/path-to-project\n"
-                        "- **Key Files:** List only important file paths created/modified (no file contents)\n"
-                        "- **Project Structure:** Brief description of application organization\n\n"
-                        "IMPORTANT: Keep brief (max 15 lines). NEVER include file contents or code snippets."
+                        "[Success/Failure description]\n\n"
+                        "## Application Status\n"
+                        "[Running status, port, errors]\n\n"
+                        "## Live Update Status\n"
+                        "[Technology used for hot reloading]\n\n"
+                        "---\n\n"
+                        "FOR FILE OPERATION TASKS:\n"
+                        "## Task Outcome\n"
+                        "[What was created/modified/deleted]\n\n"
+                        "## Files Affected\n"
+                        "[List of file paths with brief description]\n\n"
+                        "IMPORTANT: Adapt format to match the task. Don't include irrelevant sections."
                     ),
                 }
             },

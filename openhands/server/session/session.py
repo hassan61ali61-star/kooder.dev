@@ -146,13 +146,15 @@ class Session:
 
 
         # Both Planner and Executor use the same LLM (llm2)
-        planner_executor_llm = LLM(
+        planner_llm = LLM(
             config=self.config.get_llm_config("llm2"),
             retry_listener=self._notify_on_llm_retry,
         )
         
-        # Log the LLMs being used for transparency
-        self.logger.info(f'Using LLM {planner_executor_llm.config.model} for KooderAgent and ExecutorAgent')
+        executor_llm = LLM(
+            config=self.config.get_llm_config("llm2"),
+            retry_listener=self._notify_on_llm_retry,
+        )
 
         # Agent configurations
         planner_agent_config = self.config.get_agent_config("KooderAgent")
@@ -173,8 +175,8 @@ class Session:
         # We will assume "KooderAgent" is the primary planner role.
         # And "ExecutorAgent" is the new executor role.
         try:
-            planner_agent_instance = Agent.get_cls("KooderAgent")(planner_executor_llm, planner_agent_config)
-            executor_agent_instance = Agent.get_cls("ExecutorAgent")(planner_executor_llm, executor_agent_config)
+            planner_agent_instance = Agent.get_cls("KooderAgent")(planner_llm, planner_agent_config)
+            executor_agent_instance = Agent.get_cls("ExecutorAgent")(executor_llm, executor_agent_config)
         except Exception as e:
             self.logger.error(f"Failed to instantiate agents: {e}", exc_info=True)
             await self.send_error(f"Failed to create agents: {e.__class__.__name__}")

@@ -1,88 +1,118 @@
-/* eslint-disable no-console */
-/* eslint-disable no-param-reassign */
-/* eslint-disable prettier/prettier */
-/* FILE STATUS: COMPLETE
+/* FILE STATUS: REWRITE (2025-07-03)
  * Path: frontend/src/api/open-hands-axios.ts
- * Action: REPLACE
- * Changes: [Added interceptor to inject X-GitHub-Token from localStorage]
+ * Summary:
+ *   • baseURL now respects VITE_BACKEND_BASE_URL or falls back to window.location.origin.
+ *   • Automatic silent token-refresh & single-retry on 401.
+ *   • Always injects fresh Supabase JWT + GitHub token per request.
  */
-import axios from 'axios';
-import { supabase } from '#/lib/supabaseClient'; // Import supabase client
+
+import axios, { AxiosError, AxiosRequestConfig, AxiosResponse } from 'axios';
+import { supabase } from '#/lib/supabaseClient';
 
 const GITHUB_TOKEN_STORAGE_KEY = 'github_provider_token_test';
 
+// ──────────────────────────────────────────────────────────────────────────
+// Axios instance
+// ──────────────────────────────────────────────────────────────────────────
 export const openHands = axios.create({
-  baseURL: `${window.location.protocol}//${import.meta.env.VITE_BACKEND_BASE_URL || window?.location.host}`,
+  baseURL:
+    import.meta.env.VITE_BACKEND_BASE_URL?.replace(/\/+$/, '') ||
+    window.location.origin,
+  withCredentials: false, // we use bearer tokens, not cookies
 });
-// Function to set Supabase JWT (used by AuthProvider)
-export const setAuthTokenHeader = (token: string | null) => {
+
+// ──────────────────────────────────────────────────────────────────────────
+// Helpers
+// ──────────────────────────────────────────────────────────────────────────
+export function setAuthTokenHeader(token: string | null) {
   if (token) {
-    console.log("[Axios] Setting Authorization header.");
     openHands.defaults.headers.common.Authorization = `Bearer ${token}`;
   } else {
-    console.log("[Axios] Removing Authorization header.");
     delete openHands.defaults.headers.common.Authorization;
   }
-};
+}
 
-// Function to remove Supabase JWT (used by AuthProvider)
-export const removeAuthTokenHeader = () => {
-  console.log("[Axios] Removing Authorization header (explicit call).");
+export function removeAuthTokenHeader() {
   delete openHands.defaults.headers.common.Authorization;
-};
+}
 
-// --- Axios Request Interceptor ---
-openHands.interceptors.request.use(
-  async (config) => {
-    // 1. Ensure Supabase JWT is attached (if available)
-    // This part is usually handled by the AuthProvider calling setAuthTokenHeader,
-    // but we can add a check here as a fallback or for robustness.
-    if (!config.headers.Authorization) {
-        const { data } = await supabase.auth.getSession();
-        const token = data.session?.access_token;
-        if (token) {
-            console.log("[Axios Interceptor] Attaching Supabase JWT.");
-            config.headers.Authorization = `Bearer ${token}`;
-        }
-    }
-
-    // 2. Attach GitHub Provider Token from localStorage (FOR TEST)
-    try {
-      const githubToken = localStorage.getItem(GITHUB_TOKEN_STORAGE_KEY);
-      if (githubToken) {
-        console.log("[Axios Interceptor] Attaching X-GitHub-Token header.");
-        // Ensure you are not overwriting existing headers unintentionally
-        config.headers['X-GitHub-Token'] = githubToken;
-      } else {
-          // Optionally remove the header if token doesn't exist to prevent sending old ones
-          delete config.headers['X-GitHub-Token'];
-      }
-    } catch (e) {
-      console.warn("[Axios Interceptor] Failed to read GitHub token from localStorage:", e);
-    }
-
-    // Log headers before sending (optional, for debugging)
-    // console.log('[Axios Request Headers]', config.headers);
-
-    return config;
-  },
-  (error) => {
-    console.error("[Axios Request Interceptor Error]", error);
-    return Promise.reject(error);
+// ──────────────────────────────────────────────────────────────────────────
+// REQUEST interceptor – inject most-recent tokens
+// ──────────────────────────────────────────────────────────────────────────
+openHands.interceptors.request.use(async (config) => {
+  // 1) Supabase JWT
+  if (!config.headers?.Authorization) {
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (token) config.headers!.Authorization = `Bearer ${token}`;
   }
-);
 
-// --- Axios Response Interceptor (Optional: For handling 401s etc.) ---
+  // 2) GitHub provider token
+  const ghToken = localStorage.getItem(GITHUB_TOKEN_STORAGE_KEY);
+  if (ghToken) config.headers!['X-GitHub-Token'] = ghToken;
+  else delete (config.headers as any)['X-GitHub-Token'];
+
+  return config;
+});
+
+// ──────────────────────────────────────────────────────────────────────────
+// RESPONSE interceptor – single retry after silent refresh
+// ──────────────────────────────────────────────────────────────────────────
+let isRefreshing = false;
+let refreshQueue: ((t?: string) => void)[] = [];
+
+function queueRequest<T = any>(cb: (t?: string) => void) {
+  refreshQueue.push(cb);
+}
+
+function runQueue(token?: string) {
+  refreshQueue.forEach((cb) => cb(token));
+  refreshQueue = [];
+}
+
 openHands.interceptors.response.use(
-  (response) => response, // Pass through successful responses
-  async (error) => {
-    console.error("[Axios Response Interceptor Error]", error.response?.status, error.config?.url);
-    if (error.response?.status === 401) {
-      console.warn("[Axios] Received 401 Unauthorized. Potential session expiry.");
-      // Attempt to refresh token? Supabase client might handle this automatically.
-      // Or trigger logout?
-      // Example: await supabase.auth.signOut(); window.location.href = '/login';
+  (res) => res,
+  async (error: AxiosError) => {
+    const originalCfg = error.config as AxiosRequestConfig & { _retry?: boolean };
+
+    if (error.response?.status === 401 && !originalCfg._retry) {
+      originalCfg._retry = true;
+
+      if (isRefreshing) {
+        // another request is already refreshing – wait
+        return new Promise<AxiosResponse>((resolve) => {
+          queueRequest((newToken) => {
+            if (newToken) originalCfg.headers!.Authorization = `Bearer ${newToken}`;
+            resolve(openHands(originalCfg));
+          });
+        });
+      }
+
+      // start refresh
+      isRefreshing = true;
+
+      try {
+        const { data, error: refreshErr } = await supabase.auth.refreshSession();
+        if (refreshErr || !data.session) throw refreshErr || new Error('refresh failed');
+
+        const newToken = data.session.access_token;
+        setAuthTokenHeader(newToken);
+
+        // retry queued requests
+        runQueue(newToken);
+        return openHands(originalCfg);
+      } catch (refreshError) {
+        // refresh failed → force logout
+        removeAuthTokenHeader();
+        runQueue(); // flush queue with no token
+        await supabase.auth.signOut();
+        return Promise.reject(refreshError);
+      } finally {
+        isRefreshing = false;
+      }
     }
+
+    // anything else
     return Promise.reject(error);
-  }
+  },
 );

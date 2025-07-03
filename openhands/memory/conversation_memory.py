@@ -434,15 +434,39 @@ class ConversationMemory:
                     content=[TextContent(text=text)],
                 )
                 logger.debug('Vision disabled for browsing, showing text')
-        elif isinstance(obs, AgentDelegateObservation):
-            text = truncate_content(
-                obs.outputs['content'] if 'content' in obs.outputs else '',
-                max_message_chars,
-            )
-            message = Message(role='user', content=[TextContent(text=text)])
-        elif isinstance(obs, InterAgentDelegateObservation):
-            text = truncate_content(obs.content, max_message_chars)
-            message = Message(role='user', content=[TextContent(text=text)])
+        elif isinstance(
+            obs,
+            (
+                AgentDelegateObservation,
+                InterAgentDelegateObservation,
+            ),
+        ):
+            # ---  Build a clear, single assistant message with the delegate's result  ---
+            parts: list[str] = []
+
+            # 1 summary line (optional – improves prompt readability)
+            if isinstance(obs, InterAgentDelegateObservation):
+                parts.append(
+                    f"📋 **DELEGATION RESULT** from **{obs.delegated_agent_name}** "
+                    f"(original delegator = {obs.original_delegator_agent_name})"
+                )
+            else:  # plain AgentDelegateObservation
+                parts.append("📋 **DELEGATION RESULT**")
+
+            # original content (often "Sub-delegate … finished.")
+            if obs.content:
+                parts.append(obs.content)
+
+            # structured outputs
+            if getattr(obs, "outputs", None):
+                if isinstance(obs.outputs, dict) and "content" in obs.outputs:
+                    parts.append(obs.outputs["content"])
+                else:
+                    parts.append(str(obs.outputs))
+
+            text = truncate_content("\n\n".join(parts), max_message_chars)
+            # IMPORTANT: role **assistant** (or tool) – NOT user
+            message = Message(role="assistant", content=[TextContent(text=text)])
         elif isinstance(obs, AgentThinkObservation):
             text = truncate_content(obs.content, max_message_chars)
             message = Message(role='user', content=[TextContent(text=text)])

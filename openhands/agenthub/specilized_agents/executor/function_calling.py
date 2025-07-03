@@ -14,7 +14,7 @@ from openhands.core.logger import openhands_logger as logger
 
 from openhands.agenthub.specilized_agents.executor.tools import (
     FinishTool,
-    IPythonTool,
+    For_ExecutorTool,
     LLMBasedFileEditTool,
     ThinkTool,
     CmdRunTool,
@@ -88,14 +88,15 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                 action = CmdRunAction(command=arguments['command'], is_input=is_input)
 
             # ================================================
-            # IPythonTool (Jupyter)
+            # For_ExecutorTool 
             # ================================================
-            # elif tool_call.function.name == IPythonTool['function']['name']:
-            #     if 'code' not in arguments:
-            #         raise FunctionCallValidationError(
-            #             f'Missing required argument "code" in tool call {tool_call.function.name}'
-            #         )
-            #     action = IPythonRunCellAction(code=arguments['code'])
+            elif tool_call.function.name == For_ExecutorTool['function']['name']:
+                action = AgentDelegateAction(
+                        agent='ExecutorAgent',
+                        inputs=arguments,
+                        role='General_Executor'
+                    )
+            
             # elif tool_call.function.name == 'delegate_to_browsing_agent':
             #     action = AgentDelegateAction(
             #         agent='BrowsingAgent',
@@ -204,20 +205,15 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
     return actions
 
 
-def get_tools() -> list[ChatCompletionToolParam]:
 
+def get_tools(role: str) -> list[ChatCompletionToolParam]:
     tools = [
         CmdRunTool,
-        # ThinkTool,
         FinishTool,
-        LLMBasedFileEditTool
+        LLMBasedFileEditTool,
     ]
-    # if codeact_enable_llm_editor:
-    #     tools.append(LLMBasedFileEditTool)
-    # else:
-    #     tools.append(
-    #         create_str_replace_editor_tool(
-    #             use_simplified_description=use_simplified_tool_desc
-    #         )
-    #     )
+    if role == 'General_Executor':
+        tools.append(For_ExecutorTool)
     return tools
+
+

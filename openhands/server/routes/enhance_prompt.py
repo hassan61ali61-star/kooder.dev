@@ -110,9 +110,7 @@ async def enhance_prompt_simple(request: EnhancePromptRequest):
                 enhanced_prompt = response.get('content') or response.get('text')
             except:
                 pass
-        
-        logger.info(f"Extracted enhanced prompt: {enhanced_prompt}")
-        
+                
         if not enhanced_prompt:
             raise HTTPException(status_code=500, detail="Could not extract enhanced prompt from LLM response")
         
