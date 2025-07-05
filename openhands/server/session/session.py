@@ -65,15 +65,20 @@ class Session:
             file_store,
             status_callback=self.queue_status_message,
         )
+        self.agent_session.server_session = self      #  ← NEW line
         # Session subscribes to the primary agent's (Planner) event stream for UI updates
         # agent_session.event_stream is an alias for agent_session.planner_event_stream
         self.agent_session.event_stream.subscribe(
             EventStreamSubscriber.SERVER, self.on_event, f"{EventStreamSubscriber.SERVER.value}-KooderAgent"
         )
-        # If server needs to react to Executor events for UI, subscribe here too:
-        self.agent_session.executor_event_stream.subscribe(
-            EventStreamSubscriber.SERVER, self.on_event, f"{EventStreamSubscriber.SERVER.value}-ExecutorAgent"
-        )
+        # Executor is created lazily – its stream is still None at this point.
+        # We subscribe later, inside AgentSession.ensure_executor().
+        if self.agent_session.executor_event_stream is not None:
+            self.agent_session.executor_event_stream.subscribe(
+                EventStreamSubscriber.SERVER,
+                self.on_event,
+                f"{EventStreamSubscriber.SERVER.value}-ExecutorAgent", 
+            )
 
         # Copying this means that when we update variables they are not applied to the shared global configuration!
         self.config = deepcopy(config)

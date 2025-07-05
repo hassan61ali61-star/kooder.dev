@@ -11,7 +11,9 @@ import time
 from logging import LoggerAdapter
 from types import MappingProxyType
 from typing import Callable, cast, List, Optional, Dict
+from copy import deepcopy
 
+from openhands.events.observation import AgentStateChangedObservation
 from openhands.controller import AgentController
 from openhands.controller.agent import Agent
 from openhands.controller.state.state import State
@@ -21,7 +23,7 @@ from openhands.core.logger import OpenHandsLoggerAdapter
 from openhands.core.schema.agent import AgentState
 from openhands.events.action import ChangeAgentStateAction, MessageAction
 from openhands.events.event import EventSource
-from openhands.events.stream import EventStream 
+from openhands.events.stream import EventStream, EventStreamSubscriber
 from openhands.integrations.provider import PROVIDER_TOKEN_TYPE, ProviderHandler
 from openhands.memory.memory import Memory
 from openhands.microagent.microagent import BaseMicroAgent
@@ -109,18 +111,25 @@ class AgentSession:
     # ensure_executor() – safe to call any time, idempotent
     # ────────────────────────────────────────────────────────────────
     def ensure_executor(self) -> None:
+        """
+        Lazily spin-up the Executor controller and make sure its event stream is
+        visible to both the Planner *and* the server-side Session.
+
+        Calling this a second time is a no-op.
+        """
+        # 0️⃣ Executor already running? – bail out
         if self.executor_controller is not None:
-            return                                    # already running
+            return
 
-        from copy import deepcopy
-
+        # 1️⃣ Build a fresh event-stream for the Executor
         self.executor_event_stream = EventStream(
-            self.sid, self.file_store, self.user_id, agent_name='Executor'
+            self.sid, self.file_store, self.user_id, agent_name="ExecutorAgent"
         )
 
-        # fresh agent instance cloned from template so token-counters start at 0
+        # 2️⃣ Clone the template agent so token counters start at 0
         executor_agent = deepcopy(self._executor_agent_template)
 
+        # 3️⃣ Instantiate the controller
         self.executor_controller = AgentController(
             sid=f"{self.sid}-Executor",
             agent=executor_agent,
@@ -128,26 +137,44 @@ class AgentSession:
             max_iterations=self.max_iterations,
             agent_to_llm_config=self.agent_to_llm_config,
             agent_configs=self.agent_configs,
-            other_agent_streams={},        # patched just below
+            other_agent_streams={},          # patched just below
             headless_mode=self.headless_mode,
             status_callback=self._status_callback,
         )
 
-        # ─── Let the Planner discover the new stream ───
+        # 4️⃣ Let the Planner know the Executor exists
         if self.planner_controller:
-            self.planner_controller.other_agent_streams['Executor'] = (
+            self.planner_controller.other_agent_streams["ExecutorAgent"] = (
                 self.executor_event_stream
             )
 
-        # back-pointers so either controller can call ensure_executor()
+        # 5️⃣ Cross-references so either controller can call ensure_executor()
         self.executor_controller.session = self
         if self.planner_controller:
             self.planner_controller.session = self
 
-        # Safety: mark the new Executor as RUNNING right away so the
-        # idle-cleanup loop never thinks the session is inactive.
+        # 6️⃣ Make *server-side* Session listen to Executor events  🔥
+        server_sess = getattr(self, "server_session", None)  # set in session.py
+        if server_sess is not None:
+            # avoid ValueError if we re-register
+            try:
+                self.executor_event_stream.subscribe(
+                    EventStreamSubscriber.SERVER,
+                    server_sess.on_event,
+                    f"{EventStreamSubscriber.SERVER.value}-ExecutorAgent",
+                )
+            except ValueError:
+                # already subscribed – ignore
+                pass
+
+        # 7️⃣ Immediately emit a LOADING/RUNNING state so idle-cleanup never
+        #    mistakes the brand-new Executor for an idle one
         self.executor_event_stream.add_event(
-            ChangeAgentStateAction(AgentState.RUNNING, ''),
+            AgentStateChangedObservation(
+                agent_name="ExecutorAgent",
+                agent_state=AgentState.RUNNING,
+                message="Executor initialising…",
+            ),
             EventSource.ENVIRONMENT,
         )
 
