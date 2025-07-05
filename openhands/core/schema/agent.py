@@ -55,4 +55,4 @@ class AgentState(str, Enum):
 
 class OT_Agent(str,Enum):
     MEDIA_AGENT = 'medai_agent'
-    
+    DESIGNER_AGENT = 'designer_agent'

@@ -8,6 +8,7 @@ from openhands.core.config import AgentConfig
 from openhands.core.config.llm_config import LLMConfig
 from openhands.core.logger import openhands_logger as logger
 from openhands.core.message import ImageContent, Message, TextContent
+from openhands.core.schema.agent import OT_Agent
 from openhands.events.action import (
     Action,
     AgentFinishAction,
@@ -87,7 +88,7 @@ class KooderAgent(Agent):
         # Continue with pending actions if any
         if self.pending_actions:
             action_to_return = self.pending_actions.popleft()
-            logger.info(f"🔍plan_debugging: Returning pending action: {type(action_to_return).__name__}. Remaining pending: {len(self.pending_actions)}")
+            # logger.info(f"🔍plan_debugging: Returning pending action: {type(action_to_return).__name__}. Remaining pending: {len(self.pending_actions)}")
             return action_to_return
 
         # if we're done, go back
@@ -104,7 +105,7 @@ class KooderAgent(Agent):
         while micro_agent_count < max_micro_agent_calls:
             # prepare what we want to send to the LLM
             messages = self._get_messages(current_state)
-            logger.info(f"🔍plan_debugging: KooderAgent.step about to call LLM. Number of messages: {len(messages)}. Last message: {messages[-1] if messages else 'None'}")
+            # logger.info(f"🔍plan_debugging: KooderAgent.step about to call LLM. Number of messages: {len(messages)}. Last message: {messages[-1] if messages else 'None'}")
             
             # If we have a result from a microagent, append it to messages
             if micro_agent_result:
@@ -125,7 +126,7 @@ class KooderAgent(Agent):
             
             response = self.llm.completion(**params)
             actions = kooder_function_calling.response_to_actions(response)
-            logger.info(f"🔍plan_debugging: LLM response parsed into {len(actions)} actions: {[type(a).__name__ for a in actions]}")
+            # logger.info(f"🔍plan_debugging: LLM response parsed into {len(actions)} actions: {[type(a).__name__ for a in actions]}")
 
             # If the LLM returns a plan, we only take the FIRST plan and stop processing further actions from this response.
             # This is a safeguard against the LLM returning multiple plans and causing a loop.
@@ -136,7 +137,7 @@ class KooderAgent(Agent):
                 
                 # We only queue the first plan action
                 first_plan = plan_actions[0]
-                logger.info(f"🔍plan_debugging: Appending to pending_actions: {type(first_plan).__name__}")
+                # logger.info(f"🔍plan_debugging: Appending to pending_actions: {type(first_plan).__name__}")
                 self.pending_actions.append(first_plan)
                 
                 # Since we have a plan, we break out of the micro-agent loop.
@@ -150,7 +151,7 @@ class KooderAgent(Agent):
                     agent_one_task = action
                     break
                 else:
-                    logger.info(f"🔍plan_debugging: Appending to pending_actions: {type(action).__name__}")
+                    # logger.info(f"🔍plan_debugging: Appending to pending_actions: {type(action).__name__}")
                     self.pending_actions.append(action)
             
             # If no AgentOneTask found, exit the loop
@@ -158,7 +159,7 @@ class KooderAgent(Agent):
                 break
                 
             # Execute the microagent and get its result
-            logger.info(f"Executing microagent {agent_one_task.agent} for task: {agent_one_task.inputs}")
+            # logger.info(f"Executing microagent {agent_one_task.agent} for task: {agent_one_task.inputs}")
             micro_agent_result = self._execute_micro_agent(agent_one_task, current_state)
             # Add microagent interaction to state history
             micro_task_message = MessageAction(
@@ -187,26 +188,55 @@ class KooderAgent(Agent):
         try:
             # Define mapping for agent-specific LLM configs (empty by default)
             agent_to_llm_config: dict[str, LLMConfig] = {}
+            
             # Select LLM config: default to this agent's config if no override
-            llm_config = agent_to_llm_config.get(action.agent,
-                                              self.llm.config)
+            llm_config = agent_to_llm_config.get(action.agent, self.llm.config)
             llm = LLM(config=llm_config)
+            
+            # Create the OneTaskAgent with the specific agent type
             micro_agent = OneTaskAgent(agent_name=action.agent, llm=llm)
+            # logger.info(f"[KooderAgent] Created OneTaskAgent for {action.agent}")
 
             # Prepare inputs safely whether it's a dict or object
             inputs = action.inputs
             if isinstance(inputs, dict):
-                task_context = inputs.get('task_context', '')
-                analysis_focus = inputs.get('analysis_focus', '')
+                # Handle different input structures based on agent type
+                if action.agent == OT_Agent.MEDIA_AGENT:
+                    task_context = inputs.get('task_context', '')
+                    analysis_focus = inputs.get('analysis_focus', '')
+                    media_type = inputs.get('media_type', '')
+                    text = (
+                        f"Media Type: {media_type}\n"
+                        f"Task Context: {task_context}\n"
+                        f"Analysis Focus: {analysis_focus}"
+                    )
+                elif action.agent == OT_Agent.DESIGNER_AGENT:
+                    task = inputs.get('task', '')
+                    text = f"Design Task: {task}"
+                else:
+                    # Generic fallback for future agent types
+                    text = f"Task: {inputs}"
             else:
-                task_context = inputs.task_context
-                analysis_focus = inputs.analysis_focus
+                # Handle object inputs
+                if hasattr(inputs, 'task_context'):
+                    task_context = inputs.task_context
+                    analysis_focus = getattr(inputs, 'analysis_focus', '')
+                    text = (
+                        f"Task: {task_context}\n"
+                        f"Analysis Focus: {analysis_focus}"
+                    )
+                elif hasattr(inputs, 'task'):
+                    text = f"Design Task: {inputs.task}"
+                else:
+                    text = str(inputs)
 
-            image_urls = state.get_last_user_message().image_urls
-            text = (
-                f"Task: {task_context}\n"
-                f"analysis_focus: {analysis_focus}"
-            )
+            # Get image URLs from the last user message if available
+            image_urls = []
+            last_user_message = state.get_last_user_message()
+            if last_user_message and hasattr(last_user_message, 'image_urls'):
+                image_urls = last_user_message.image_urls
+
+            # Create the message for the micro agent
             message = Message(
                 role='user',
                 content=[
@@ -214,13 +244,15 @@ class KooderAgent(Agent):
                     ImageContent(image_urls=image_urls),
                 ],
             )
+            
+            # logger.info(f"[KooderAgent] Calling micro_agent.step() for {action.agent}")
             result = micro_agent.step(message)
-            logger.info(f"Result from microagent: {result}")
+            # logger.info(f"[KooderAgent] Result from {action.agent}: {result[:100]}..." if len(result) > 100 else f"[KooderAgent] Result from {action.agent}: {result}")
             return result
 
         except Exception as e:
-            logger.error(f"Error executing microagent: {str(e)}")
-            return f"Error in microagent execution: {str(e)}"
+            logger.error(f"[KooderAgent] Error executing microagent {action.agent}: {str(e)}")
+            return f"Error in microagent {action.agent} execution: {str(e)}"
 
     def _get_messages(self, state: State) -> list[Message]:
         """Constructs the message history for the LLM conversation.

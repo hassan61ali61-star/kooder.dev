@@ -40,10 +40,10 @@ class ExecutorAgent(Agent):
 
         # Retrieve the enabled tools
         self.tools = executor_function_calling.get_tools(role=role)
-        logger.info(
-            f"TOOLS loaded for ExecutorAgent: {', '.join([tool.get('function').get('name') for tool in self.tools])}"
-        )
-        logger.info(f'Rollllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllle of the agent is {role}.')
+        # logger.info(
+        #     f"TOOLS loaded for ExecutorAgent: {', '.join([tool.get('function').get('name') for tool in self.tools])}"
+        # )
+        # logger.info(f'Rollllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllle of the agent is {role}.')
         self.prompt_manager = PromptManager(
             prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts'),
             agent_name=role,
@@ -79,10 +79,10 @@ class ExecutorAgent(Agent):
         import json
         # Continue with pending actions if any
         if self.pending_actions:
-            logger.info('Executor Agent: Returning a pending action.')
+            # logger.info('Executor Agent: Returning a pending action.')
             return self.pending_actions.popleft()
         
-        logger.info('Executor Agent: Starting new step.')
+        # logger.info('Executor Agent: Starting new step.')
         # if we're done, go back
         latest_user_message = state.get_last_user_message()
         if latest_user_message and latest_user_message.content.strip() == '/exit':
@@ -90,7 +90,6 @@ class ExecutorAgent(Agent):
 
         # prepare what we want to send to the LLM
         messages = self._get_messages(state)
-        messages_for_log = [msg.model_dump() for msg in messages]
 
         params: dict = {
             'messages': self.llm.format_messages_for_llm(messages),
@@ -153,7 +152,7 @@ class ExecutorAgent(Agent):
         )
         
         # Condense the events from the state.
-        # events = self.condenser.condensed_history(state)
+        events = self.condenser.condensed_history(state)
 
         # logger.info(
         #     f'Processing {len(events)} events from a total of {len(state.history)} events'
@@ -161,7 +160,8 @@ class ExecutorAgent(Agent):
 
         # Use ConversationMemory to process events
         messages = self.conversation_memory.process_events(
-            condensed_history=state.history,
+            # condensed_history=state.history,
+            condensed_history=events,
             initial_messages=messages,
             max_message_chars=300000,
             vision_is_active=self.llm.vision_is_active(),

@@ -2,7 +2,9 @@
 #  * Path: openhands/server/session/agent_session.py
 #  * Action: REPLACE
 #  * Changes: [Updated _create_controller to accept and pass other_agent_streams.
-#  *           Modified start method to provide other_agent_streams when creating controllers.]
+#  *           Modified start method to provide other_agent_streams when creating controllers.
+#  *           Added lazy initialization for executor controller.
+#  *           Updated get_state to aggregate states from both controllers.]
 #  */
 import asyncio
 import time
@@ -42,7 +44,7 @@ class AgentSession:
     
     # Event Streams for different agents
     planner_event_stream: EventStream
-    executor_event_stream: EventStream
+    executor_event_stream: EventStream | None
     
     # Controllers for different agents
     planner_controller: Optional[AgentController] = None
@@ -57,6 +59,15 @@ class AgentSession:
     # In this setup, Planner is considered the primary.
     event_stream: EventStream # Alias to planner_event_stream
     controller: Optional[AgentController] = None # Alias to planner_controller
+
+    # Template for lazy initialization
+    _executor_agent_template: Optional[Agent] = None
+    
+    # Session configuration for lazy initialization
+    max_iterations: int = 0
+    agent_to_llm_config: Optional[dict[str, LLMConfig]] = None
+    agent_configs: Optional[dict[str, AgentConfig]] = None
+    headless_mode: bool = False
 
     _starting: bool = False
     _started_at: float = 0
@@ -82,13 +93,63 @@ class AgentSession:
         )
 
         self.planner_event_stream = EventStream(sid, file_store, user_id, agent_name="KooderAgent")
-        self.executor_event_stream = EventStream(sid, file_store, user_id, agent_name="ExecutorAgent")
+        
+        # 2️⃣ 𝗟𝗮𝘇𝘆 init — Executor is created only on first use
+        self.executor_event_stream = None
+        self.executor_controller = None
+        self._executor_agent_template = None   # keep a template to clone
 
         # Alias primary stream/controller for convenience and minimal changes to some existing logic
         self.event_stream = self.planner_event_stream 
         # self.controller will be aliased after planner_controller is created in start()
 
         self.loop = asyncio.get_event_loop() # Get loop in init
+
+    # ────────────────────────────────────────────────────────────────
+    # ensure_executor() – safe to call any time, idempotent
+    # ────────────────────────────────────────────────────────────────
+    def ensure_executor(self) -> None:
+        if self.executor_controller is not None:
+            return                                    # already running
+
+        from copy import deepcopy
+
+        self.executor_event_stream = EventStream(
+            self.sid, self.file_store, self.user_id, agent_name='Executor'
+        )
+
+        # fresh agent instance cloned from template so token-counters start at 0
+        executor_agent = deepcopy(self._executor_agent_template)
+
+        self.executor_controller = AgentController(
+            sid=f"{self.sid}-Executor",
+            agent=executor_agent,
+            event_stream=self.executor_event_stream,
+            max_iterations=self.max_iterations,
+            agent_to_llm_config=self.agent_to_llm_config,
+            agent_configs=self.agent_configs,
+            other_agent_streams={},        # patched just below
+            headless_mode=self.headless_mode,
+            status_callback=self._status_callback,
+        )
+
+        # ─── Let the Planner discover the new stream ───
+        if self.planner_controller:
+            self.planner_controller.other_agent_streams['Executor'] = (
+                self.executor_event_stream
+            )
+
+        # back-pointers so either controller can call ensure_executor()
+        self.executor_controller.session = self
+        if self.planner_controller:
+            self.planner_controller.session = self
+
+        # Safety: mark the new Executor as RUNNING right away so the
+        # idle-cleanup loop never thinks the session is inactive.
+        self.executor_event_stream.add_event(
+            ChangeAgentStateAction(AgentState.RUNNING, ''),
+            EventSource.ENVIRONMENT,
+        )
 
     async def start(
         self,
@@ -119,14 +180,20 @@ class AgentSession:
         started_at_perf = time.perf_counter()
         self._started_at = started_at_wall
         
+        # Store configuration for lazy initialization
+        self.max_iterations = max_iterations
+        self.agent_to_llm_config = agent_to_llm_config
+        self.agent_configs = agent_configs
+        self.headless_mode = False
+        self._executor_agent_template = executor_agent   # keep a template to clone
+        
         # self.logger.info(f"🔍kooder_debugging: AgentSession.start() initiated for sid={self.sid}")
         
         finished_planner_setup = False
-        finished_executor_setup = False
         runtime_connected = False
         
-        # List of all event streams for shared components
-        all_event_streams = [self.planner_event_stream, self.executor_event_stream]
+        # List of event streams for shared components (only planner initially)
+        all_event_streams = [self.planner_event_stream]
         # self.logger.info(f"🔍kooder_debugging: Created {len(all_event_streams)} event streams")
 
         try:
@@ -144,7 +211,7 @@ class AgentSession:
                 runtime_name=runtime_name,
                 config=config,
                 agent=planner_agent, 
-                event_streams=all_event_streams, # Pass all streams
+                event_streams=all_event_streams, # Pass initial streams
                 git_provider_tokens=git_provider_tokens,
                 selected_repository=selected_repository,
                 selected_branch=selected_branch,
@@ -163,21 +230,21 @@ class AgentSession:
                 
                 # Memory needs to listen to recall actions from all agents.
                 memory_creation_task = self._create_memory(
-                    event_streams=all_event_streams, # Pass all streams
+                    event_streams=all_event_streams, # Pass initial streams
                     selected_repository=selected_repository,
                     repo_directory=selected_repository.split('/')[-1] if selected_repository else None,
                 )
                 
-                # Controller creation timing
+                # Controller creation timing - only planner initially
                 t_controllers_start = time.perf_counter()
                 # self.logger.info(f"🔍kooder_debugging: Starting controller creation...")
                 
-                # Create Planner Controller
+                # Create Planner Controller only
                 # For Phase 1, state restoration is global and applies to Planner.
                 planner_initial_state = self._maybe_restore_state()
                 
-                # Define other_agent_streams for Planner
-                planner_other_streams = {"ExecutorAgent": self.executor_event_stream}
+                # Define other_agent_streams for Planner (empty initially, populated when executor is created)
+                planner_other_streams = {}
                 
                 t_planner_start = time.perf_counter()
                 planner_controller_task = call_sync_from_async(
@@ -193,39 +260,17 @@ class AgentSession:
                     controller_id_suffix="KooderAgent", # Use agent name for suffix
                     other_agent_streams=planner_other_streams # Pass other streams
                 )
-
-                # Create Executor Controller
-                # Executor starts with a fresh state in Phase 1.
-                # Define other_agent_streams for Executor
-                executor_other_streams = {"KooderAgent": self.planner_event_stream}
-                
-                t_executor_start = time.perf_counter()
-                executor_controller_task = call_sync_from_async(
-                    self._create_controller,
-                    agent=executor_agent,
-                    event_stream=self.executor_event_stream, # Executor's own stream
-                    confirmation_mode=config.security.confirmation_mode, # Use global config for now
-                    max_iterations=max_iterations,
-                    max_budget_per_task=max_budget_per_task,
-                    agent_to_llm_config=agent_to_llm_config,
-                    agent_configs=agent_configs,
-                    initial_state=None, # Executor starts fresh
-                    controller_id_suffix="ExecutorAgent", # Use agent name for suffix
-                    other_agent_streams=executor_other_streams # Pass other streams
-                )
                 
                 # self.logger.info(f"🔍kooder_debugging: Planner controller task created in {time.perf_counter() - t_planner_start:.3f}s")
-                # self.logger.info(f"🔍kooder_debugging: Executor controller task created in {time.perf_counter() - t_executor_start:.3f}s")
                 
-                # Wait for all components
+                # Wait for memory and planner controller only
                 t_gather_start = time.perf_counter()
-                # self.logger.info(f"🔍kooder_debugging: Waiting for memory and controllers to complete...")
+                # self.logger.info(f"🔍kooder_debugging: Waiting for memory and planner controller to complete...")
                 
-                # Wait for memory and both controllers
-                created_memory, created_planner_controller, created_executor_controller = await asyncio.gather(
+                # Wait for memory and planner controller
+                created_memory, created_planner_controller = await asyncio.gather(
                     memory_creation_task,
                     planner_controller_task,
-                    executor_controller_task,
                 )
                 
                 gather_duration = time.perf_counter() - t_gather_start
@@ -233,7 +278,7 @@ class AgentSession:
                 controllers_duration = time.perf_counter() - t_controllers_start
                 
                 # self.logger.info(f"🔍kooder_debugging: Memory creation completed in {memory_duration:.3f}s")
-                # self.logger.info(f"🔍kooder_debugging: Controllers creation completed in {controllers_duration:.3f}s")
+                # self.logger.info(f"🔍kooder_debugging: Controller creation completed in {controllers_duration:.3f}s")
                 # self.logger.info(f"🔍kooder_debugging: Async gather completed in {gather_duration:.3f}s")
                 
                 self.logger.info(
@@ -243,18 +288,15 @@ class AgentSession:
 
                 self.memory = created_memory
                 self.planner_controller = created_planner_controller
-                self.executor_controller = created_executor_controller
                 
                 # Alias primary controller
                 self.controller = self.planner_controller 
                 finished_planner_setup = True
-                finished_executor_setup = True
-                # self.logger.info(f"🔍kooder_debugging: All components initialized successfully")
+                # self.logger.info(f"🔍kooder_debugging: Planner component initialized successfully")
 
             else: # Runtime not connected
                 self.memory = None
                 self.planner_controller = None
-                self.executor_controller = None
                 self.logger.warning(
                     'Runtime did not connect. Controllers and Memory will not be initialized.'
                 )
@@ -286,7 +328,6 @@ class AgentSession:
             success = (
                 runtime_connected
                 and finished_planner_setup
-                and finished_executor_setup
                 and bool(self.memory)
             )
             # self.logger.info(f"🔍kooder_debugging: AgentSession.start() COMPLETE | success={success} | total={total_start_duration:.3f}s")
@@ -490,13 +531,21 @@ class AgentSession:
         return restored_state
 
     def get_state(self) -> Optional[AgentState]:
-        # Returns the state of the primary (Planner) controller
+        # Aggregate Planner + Executor so the session is RUNNING if
+        # *either* controller is still busy.
+        states: list[AgentState] = []
         if self.planner_controller and self.planner_controller.state:
-            return self.planner_controller.state.agent_state
-        # Fallback logic if planner_controller isn't ready or has no state
-        if time.time() > self._started_at + WAIT_TIME_BEFORE_CLOSE and not self._starting :
+            states.append(self.planner_controller.state.agent_state)
+        if self.executor_controller and self.executor_controller.state:
+            states.append(self.executor_controller.state.agent_state)
+
+        if not states:
+            return AgentState.LOADING
+        if AgentState.ERROR in states:
             return AgentState.ERROR
-        return AgentState.LOADING # Default if no controller state available yet
+        if AgentState.RUNNING in states or AgentState.LOADING in states:
+            return AgentState.RUNNING
+        return states[0]          # both FINISHED / STOPPED
 
     def is_closed(self) -> bool:
         return self._closed

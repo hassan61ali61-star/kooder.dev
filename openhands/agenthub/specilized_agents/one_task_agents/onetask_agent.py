@@ -14,8 +14,15 @@ from openhands.utils.prompt import PromptManager
 class OneTaskAgent(Agent):
     VERSION = '1.0'
     """
-    The One Task Agent is a minimalist agent.
+    The One Task Agent is a minimalist agent that can specialize based on agent type.
     """
+
+    # Map agent types to their template names
+    AGENT_TEMPLATE_MAP = {
+        OT_Agent.MEDIA_AGENT: 'image_analysis_SP',
+        OT_Agent.DESIGNER_AGENT: 'designer_SP',
+        # Add more mappings as you create new specialized agents
+    }
 
     def __init__(
         self,
@@ -23,55 +30,51 @@ class OneTaskAgent(Agent):
         agent_name: OT_Agent,
     ) -> None:
         super().__init__(llm)
+        self.agent_name = agent_name
+        
         # Retrieve the enabled tools
         self.tools = onetask_function_calling.get_tools()
-
+        
+        # Validate that we have a template for this agent type
+        if agent_name not in self.AGENT_TEMPLATE_MAP:
+            raise ValueError(f"No template mapping found for agent type: {agent_name}")
+        
+        # logger.info(f"[OneTaskAgent] Initialized with agent type: {agent_name}")
 
     def step(self, message: Message) -> str:
         # Log entry to step
-        logger.info(f"[OneTaskAgent] Starting step with message: {message}")
+        # logger.info(f"[OneTaskAgent] Starting step with agent {self.agent_name} and message: {message}")
 
         # Build messages list for LLM
         messages = self._get_messages(message)
-        logger.info(f"[OneTaskAgent] Messages prepared for LLM: {messages}")
+        # logger.info(f"[OneTaskAgent] Messages prepared for LLM: {len(messages)} messages")
 
         # Prepare parameters and call LLM
         params: dict = {
             'messages': self.llm.format_messages_for_llm(messages),
         }
         params['tools'] = self.tools
-        logger.info(f"[OneTaskAgent] Calling LLM.completion with tools: {list(self.tools)}")
+        # logger.info(f"[OneTaskAgent] Calling LLM.completion with {len(self.tools)} tools")
         response = self.llm.completion(**params)
-        logger.info(f"[OneTaskAgent] LLM response received: {response}")
+        # logger.info(f"[OneTaskAgent] LLM response received")
 
-        # Convert response to actions
-        actions = onetask_function_calling.response_to_actions(response)
-        logger.info(f"[OneTaskAgent] Parsed actions: {actions}")
-
-        # Extract the 'message' field from the first action (expected to be a dict from the 'finish' tool)
-        extracted_result = ""
-        if isinstance(actions, (tuple, list)) and actions:
-            first_action = actions[0]
-            if isinstance(first_action, dict) and 'message' in first_action:
-                extracted_result = first_action['message']
-            else:
-                logger.warning(f"[OneTaskAgent] Unexpected action format, defaulting to str(): {first_action}")
-                extracted_result = str(first_action)
-        else:
-            logger.warning("[OneTaskAgent] No actions returned, extracted_result will be empty string")
-
-        logger.info(f"[OneTaskAgent] Extracted result to return: {extracted_result}")
-        return extracted_result
+        # Convert response to result string
+        result = onetask_function_calling.response_to_actions(response)
+        # logger.info(f"[OneTaskAgent] Extracted result: {result[:100]}..." if len(result) > 100 else f"[OneTaskAgent] Extracted result: {result}")
+        
+        return result
 
     def _get_messages(self, message: Message) -> list[Message]:
-        """Builds the message list for the OneTaskAgent."""
-        # System prompt first
-        prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts')
-        # First load the template
-        template = self._load_template('image_analysis_SP', prompt_dir)
-        # Then render it to get a string
+        """Builds the message list for the OneTaskAgent based on agent type."""
+        prompt_dir = os.path.join(os.path.dirname(__file__), 'prompts')
+        
+        # Get the appropriate template for this agent type
+        template_name = self.AGENT_TEMPLATE_MAP[self.agent_name]
+        
+        # Load and render the template
+        template = self._load_template(template_name, prompt_dir)
         system_prompt_text = template.render() 
-        logger.info('system prompt uploaded successfully')
+        # logger.info(f'[OneTaskAgent] System prompt loaded for {self.agent_name}: {template_name}')
         
         system_msg = Message(
             role='system',
@@ -81,18 +84,20 @@ class OneTaskAgent(Agent):
                 )
             ],
         )
-        logger.info(f"[OneTaskAgent]  System message: {system_msg}")
+        
         # Return a proper list of messages (system then user)
         combined = [system_msg, message]
-        logger.info(f"[OneTaskAgent] Combined message list: {combined}")
+        # logger.info(f"[OneTaskAgent] Combined message list prepared with {len(combined)} messages")
         return combined
     
-    
-    def _load_template(self, template_name: str, prompt_dir:str) -> Template:
+    def _load_template(self, template_name: str, prompt_dir: str) -> Template:
+        """Load and return a Jinja2 template."""
         if prompt_dir is None:
             raise ValueError('Prompt directory is not set')
+        
         template_path = os.path.join(prompt_dir, f'{template_name}.j2')
         if not os.path.exists(template_path):
             raise FileNotFoundError(f'Prompt file {template_path} not found')
-        with open(template_path, 'r') as file:
+        
+        with open(template_path, 'r', encoding='utf-8') as file:
             return Template(file.read())

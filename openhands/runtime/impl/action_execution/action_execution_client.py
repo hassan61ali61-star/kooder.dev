@@ -429,12 +429,9 @@ class ActionExecutionClient(Runtime):
         return self.send_action_for_execution(action)
 
     def close(self) -> None:
-        logger.info(f"🔍 RUNTIME_DEBUG: close called")
         # Make sure we don't close the session multiple times
         # Can happen in evaluation
         if self._runtime_closed:
-            logger.info(f"🔍 RUNTIME_DEBUG: close already called, skipping")
             return
         self._runtime_closed = True
         self.session.close()
-        logger.info(f"🔍 RUNTIME_DEBUG: close completed")

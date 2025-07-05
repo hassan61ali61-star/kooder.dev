@@ -38,8 +38,8 @@ async def enhance_prompt_simple(request: EnhancePromptRequest):
         messages = [
             {
                 'role': 'system',
-                'content': '''You are a specialized “Prompt Enhancer.” 
-            Your role is to take any short or vague user prompt (for example, “Build me a simple chat app”) and transform it into a comprehensive, production-oriented prompt that includes:
+                'content': '''You are a specialized "Prompt Enhancer." 
+            Your role is to take any short or vague user prompt (for example, "Build me a simple chat app") and transform it into a comprehensive, production-oriented prompt that includes:
 
             1. **Purpose & Use Cases**  
             - Clarify the main goal of the application.  
@@ -51,7 +51,7 @@ async def enhance_prompt_simple(request: EnhancePromptRequest):
 
             3. **Design & UI**  
             - Propose color schemes, responsive layouts, typography, and accessibility best practices.
-            - If the user didn’t specify any design, add sample design ideas (dark theme, minimalist layout, etc.).
+            - If the user didn't specify any design, add sample design ideas (dark theme, minimalist layout, etc.).
 
             4. **Architecture & Security**  
             - Mention recommended frameworks, data models, environment configs.
@@ -65,7 +65,7 @@ async def enhance_prompt_simple(request: EnhancePromptRequest):
             },
             {
                 'role': 'user',
-                'content': f'''I want you to improve the user prompt that is wrapped in \`<original_prompt>\` tags.
+                'content': f'''I want you to improve the user prompt that is wrapped in `<original_prompt>` tags.
 
           IMPORTANT: Only respond with the improved prompt and nothing else!
 

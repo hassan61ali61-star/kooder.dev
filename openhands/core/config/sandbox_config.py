@@ -72,8 +72,7 @@ class SandboxConfig(BaseModel):
     browsergym_eval_env: str | None = Field(default=None)
     platform: str | None = Field(default=None)
     close_delay: int = Field(
-        # default=3600,
-        default=1000,
+        default=3600,
         description='The delay in seconds before closing the sandbox after the agent is done.',
     )
     remote_runtime_resource_factor: int = Field(default=1)

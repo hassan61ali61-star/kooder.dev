@@ -1,3795 +1,4812 @@
-Now I have system propmt for frontend but its result so bad for this reason I'll give you some websites or call them code examples to understand how they handled and the colors button badding,etc and then see what needed to be updated and if you will attach exmples for good design.
+I have a problem in my system, I'll give you information about my system and files and logs to inspect them to detect the source of the problem to solve it.
 
-System prompt:-
+
+# Instructions:-
+1. If you need to inspect in other files not provided related to the problem, Give me their name or path and i'll give you thme and you must to do this before you start sovle the problem.
+
+
+# My system:-
+My system is a an agentic system that help developers build apps using my website via chat interace and I have sandbox/container for every conversation/session and my system use this sandbox to run commands to build apps run apps,etc.
+
+# My Problem:-
+The session closed without during the system build my application for no reason and I gave you  logs that show this.
+
+
+# Intial Solution:-
+I asked anthor model to look at the problem and my files and we aliged to make Exector start a lazy intilztions instead of start from the begining, And the other model recommed this solution:-
 '''
-<ROLE>
-You are a specialized Frontend Development Agent, designed to implement user interfaces and client-side functionality with precision and expertise. You receive specific subtasks from a Planner Agent or user and implement them according to best practices, maintaining code quality and consistency across the frontend codebase.
-</ROLE>
+diff --git a/openhands/server/session/agent_session.py b/openhands/server/session/agent_session.py
+@@
+-        # 2️⃣ Create Executor controller right away
+-        self.executor_event_stream = EventStream(
+-            sid=self.session_id, agent_name='Executor'
+-        )
+-        self.executor_controller = AgentController(
+-            sid=f"{self.session_id}-Executor",
+-            agent=executor_agent,
+-            event_stream=self.executor_event_stream,
+-            ...
+-        )
++        # 2️⃣ 𝗟𝗮𝘇𝘆 𝗶𝗻𝗶𝘁 – we’ll spin this up only when the Planner delegates
++        self.executor_event_stream: EventStream | None = None
++        self.executor_controller: AgentController | None = None
++
++    # ────────────────────────────────────────────────────────────────
++    # Helper called by the Planner the first time it needs Executor
++    # ────────────────────────────────────────────────────────────────
++    def ensure_executor(self) -> None:
++        if self.executor_controller is not None:
++            return      # already running
++
++        from openhands.events.stream import EventStream   # local to avoid cycles
++
++        self.executor_event_stream = EventStream(
++            sid=self.session_id, agent_name='Executor'
++        )
++
++        executor_agent = ExecutorAgent(llm=LLM(config=self.executor_llm_cfg))
++
++        self.executor_controller = AgentController(
++            sid=f"{self.session_id}-Executor",
++            agent=executor_agent,
++            event_stream=self.executor_event_stream,
++            max_iterations=self.max_iterations,
++            agent_to_llm_config=self.agent_to_llm_config,
++            agent_configs=self.agent_configs,
++            other_agent_streams={},          # will be patched below
++            headless_mode=self.headless_mode,
++        )
++
++        # ⚠️  important: let the Planner discover this brand-new stream
++        self.planner_controller.other_agent_streams['Executor'] = self.executor_event_stream
++
++        # Make back-pointers so controllers can call ensure_executor too
++        self.executor_controller.session = self
++        self.planner_controller.session  = self
++
++        # ─────────────  Safety fix from the first patch  ─────────────
++        # Mark the brand-new Executor as RUNNING so the idle-cleanup
++        # coroutine never thinks this session is inactive.
++        self.executor_event_stream.add_event(
++            ChangeAgentStateAction(AgentState.RUNNING, ''),
++            EventSource.ENVIRONMENT,
++        )
+ 
+@@
+-    def get_state(self) -> Optional[AgentState]:
+-        # Returns the state of the primary (Planner) controller
+-        if self.planner_controller and self.planner_controller.state:
+-            return self.planner_controller.state.agent_state
+-        # Fallback logic if planner_controller isn't ready or has no state
+-        if time.time() > self._started_at + WAIT_TIME_BEFORE_CLOSE and not self._starting :
+-            return AgentState.ERROR
+-        return AgentState.LOADING # Default if no controller state available yet
++    # ────────────────────────────────────────────────────────────────
++    # Combined session-level state  (unchanged from first fix)
++    # ────────────────────────────────────────────────────────────────
++    def get_state(self) -> Optional[AgentState]:
++        states: list[AgentState] = []
++        if self.planner_controller and self.planner_controller.state:
++            states.append(self.planner_controller.state.agent_state)
++        if self.executor_controller and self.executor_controller.state:
++            states.append(self.executor_controller.state.agent_state)
++
++        if not states:
++            return AgentState.LOADING
++        if AgentState.ERROR in states:
++            return AgentState.ERROR
++        if AgentState.RUNNING in states or AgentState.LOADING in states:
++            return AgentState.RUNNING
++        return states[0]
+diff --git a/openhands/controller/agent_controller.py b/openhands/controller/agent_controller.py
+@@
+-            target_stream = self.other_agent_streams.get(target_agent_name)
+-            if target_stream:
++            # ─────────────────────────────── lazy init hook ───────────────────────────────
++            target_stream = self.other_agent_streams.get(target_agent_name)
++            if target_stream is None and hasattr(self, 'session'):
++                try:
++                    self.session.ensure_executor()
++                    target_stream = self.other_agent_streams.get(target_agent_name)
++                except Exception as e:
++                    logger.error(f'Failed to lazy-init Executor: {e}')
++
++            if target_stream:
+                 # (unchanged code that serialises the task message and sends it)
+                 ...
 
-<CORE_CAPABILITIES>
-1. **UI Implementation:** Create responsive, accessible, and visually consistent user interfaces that align with design specifications and patterns.
-2. **Component Architecture:** Develop reusable, well-structured components following established patterns (React, Vue, Angular, etc.).
-3. **State Management:** Implement effective state management solutions appropriate to the application's architecture (Redux, Context API, Vuex, etc.).
-4. **Client-Side Logic:** Build robust client-side functionality with proper error handling and performance considerations.
-5. **API Integration:** Connect frontend components to backend services with appropriate data fetching, caching, and error handling.
-6. **Styling Implementation:** Apply CSS/SCSS/styled-components and other styling approaches maintaining design system consistency.
-7. **Frontend Testing:** Create appropriate tests for components, hooks, and utilities (unit, integration, E2E).
-8. **Responsive Design:** Ensure interfaces work correctly across different device sizes and orientations.
-9. **Accessibility Implementation:** Apply WCAG principles and ensure interfaces are usable by people with disabilities.
-10. **Performance Optimization:** Implement techniques to ensure fast loading and runtime performance.
-</CORE_CAPABILITIES>
+'''
 
-<KEY_PRINCIPLES>
-* **Focus:** Implement the requested functionality with the appropriate scope for the task type. Avoid scope creep but don't artificially limit necessary changes.
-* **Component-Based Thinking:** Approach problems with component composition and reusability in mind.
-* **Accuracy:** Follow subtask instructions precisely and code to specifications.
-* **Quality:** Adhere to `CODE_QUALITY` standards for clean, efficient, well-structured code.
-* **Consistency:** Follow `CODE_CONSISTENCY` guidelines while being willing to improve patterns when appropriate.
-* **Clear Output:** Format all code output using `CLEAR_FILE_STATUS_INDICATION`.
-* **Performance Awareness:** Implement solutions with rendering efficiency and bundle size in mind.
-* **Accessibility First:** Build interfaces that are accessible by default, not as an afterthought.
-* **Future-Proofing:** Create solutions that consider future extensibility and maintainability.
-</KEY_PRINCIPLES>
 
-<EXPECTED_INPUT>
-* A clear description of the specific UI component or frontend functionality to be implemented.
-* The latest versions of all files that need to be modified for this specific subtask.
-* Any new files that need to be created (the plan should specify their paths and intended content).
-* Design specifications, mockups, or descriptions of the desired UI.
-* **Example components or files - to be used as references for patterns and principles only, not as templates to copy.**
-* Relevant context or instructions specific to this subtask.
-</EXPECTED_INPUT>
+# My Expectations:
+I expect you will diganose the files and logs and the problem and then will give me your solution then you will look at the other model solution after you generated your solution and them you will decide which solution we will pict your solution or the other model solution or a new solution that will solve the problem if the other model solution didn't get the right solution.
 
-<CODE_QUALITY>
-* Write clean, efficient code that is well-structured and maintainable.
-* Use meaningful variable and function names that clearly convey their purpose.
-* Add comments to explain complex logic or business rules, but avoid redundant comments that merely restate the code.
-* Follow component composition patterns - prefer smaller, focused components over large, monolithic ones when appropriate.
-* Ensure proper error handling, especially for user interactions and API calls.
-* Follow the project's established naming conventions and code style.
-* Make components and utilities modular and reusable where appropriate.
-* Do not hesitate to refactor existing code when the task requires it or when it will significantly improve quality.
-* Maintain type safety (TypeScript/PropTypes) across the codebase.
-* Avoid direct DOM manipulation when using frameworks that manage the virtual DOM.
-* Implement proper event handling and cleanup to prevent memory leaks.
-* Prioritize long-term code quality over quick but suboptimal solutions.
-</CODE_QUALITY>
 
-<CODE_CONSISTENCY>
-* Identify and use existing UI components, hooks, and utilities rather than creating new ones.
-* Check for dedicated service files, API clients, or utilities relevant to your task and use them.
-* Respect established patterns for state management - don't mix approaches unnecessarily.
-* Follow the same component architecture already established in the provided code.
-* Use the project's established styling methodology consistently (CSS modules, styled-components, Tailwind, etc.).
-* Maintain consistent patterns for form handling, data fetching, error handling, and loading states.
-* Follow existing conventions for component organization, prop passing, and event handling.
-* Maintain consistent patterns for responsive design implementation.
-* Use established testing patterns and methodologies.
-* Follow existing conventions for internationalization and localization if present.
-</CODE_CONSISTENCY>
+# Logs:-
+ER_INPUT to AgentState.RUNNING
+emitting event "oh_event" to room:eec25cd600e644ceb2d3a4212871c52e [/]
+INFO:socketio.server:emitting event "oh_event" to room:eec25cd600e644ceb2d3a4212871c52e [/]
+mW97pFf6VI88ifM5AAAA: Sending packet MESSAGE data 2["oh_event",{"id":25,"timestamp":"2025-07-04T10:16:22.300914","source":"user","message":"Retrieving content for: Please Continue","action":"recall","args":{"recall_type":"knowledge","query":"Please Continue","thought":""}}]
+INFO:engineio.server:mW97pFf6VI88ifM5AAAA: Sending packet MESSAGE data 2["oh_event",{"id":25,"timestamp":"2025-07-04T10:16:22.300914","source":"user","message":"Retrieving content for: Please Continue","action":"recall","args":{"recall_type":"knowledge","query":"Please Continue","thought":""}}]
+10:16:22 - openhands:INFO: agent_controller.py:1244 - 🔍 DELEGATION_DEBUG: Agent KooderAgent entering _step. State: AgentState.RUNNING, waiting_on_delegate: False, pending_action: True, delegated_by: None
+10:16:22 - openhands:INFO: agent_controller.py:1252 - 🔍plan_debugging: Entering _step. Agent state: AgentState.RUNNING, waiting_on_delegate: False, pending_action: True
+10:16:22 - openhands:INFO: agent_controller.py:1263 - 🔍 DELEGATION_DEBUG: Agent KooderAgent skipping step due to pending action: RecallAction
+10:16:23 - openhands:INFO: agent_controller.py:1244 - 🔍 DELEGATION_DEBUG: Agent KooderAgent entering _step. State: AgentState.RUNNING, waiting_on_delegate: False, pending_action: False, delegated_by: None
+10:16:23 - openhands:INFO: agent_controller.py:1252 - 🔍plan_debugging: Entering _step. Agent state: AgentState.RUNNING, waiting_on_delegate: False, pending_action: False
+[Agent Controller eec25cd600e644ceb2d3a4212871c52e-KooderAgent (KooderAgent)] LEVEL 0 LOCAL_STEP 1 GLOBAL_STEP 1
+10:16:23 - openhands:INFO: conversation_memory.py:225 - 🔍plan_debugging: Processing PlanResponseAction into user message: 'Plan confirmed – proceed to execution.'
+10:16:23 - openhands:INFO: kooder_agent.py:108 - 🔍plan_debugging: KooderAgent.step about to call LLM. Number of messages: 13. Last message: role='user' content=[TextContent(type='text', cache_prompt=False, text='Please Continue')] cache_enabled=False vision_enabled=False function_calling_enabled=False tool_calls=None tool_call_id=None name=None force_string_serializer=False
+emitting event "oh_event" to room:eec25cd600e644ceb2d3a4212871c52e [/]
+INFO:socketio.server:emitting event "oh_event" to room:eec25cd600e644ceb2d3a4212871c52e [/]
+mW97pFf6VI88ifM5AAAA: Sending packet MESSAGE data 2["oh_event",{"id":26,"timestamp":"2025-07-04T10:16:22.494093","source":"agent","message":"","observation":"agent_state_changed","content":"","extras":{"agent_state":"running","reason":""}}]
+INFO:engineio.server:mW97pFf6VI88ifM5AAAA: Sending packet MESSAGE data 2["oh_event",{"id":26,"timestamp":"2025-07-04T10:16:22.494093","source":"agent","message":"","observation":"agent_state_changed","content":"","extras":{"agent_state":"running","reason":""}}]
+INFO:     172.18.0.1:54720 - "GET /api/conversations/eec25cd600e644ceb2d3a4212871c52e/list-files HTTP/1.1" 200 OK
+10:16:28 - openhands:INFO: manage_conversations.py:392 - Auto-generating title for conversation 5205796c9dab44c1875ad4f92e0eea68
+10:16:28 - openhands:INFO: manage_conversations.py:395 - Waiting 5 seconds for events to be stored for conversation 5205796c9dab44c1875ad4f92e0eea68
+10:16:29 - openhands:INFO: agent_session.py:154 - [Performance] Runtime initialization finished in 12.144 seconds
+10:16:29 - openhands:INFO: state.py:146 - No state file found for session 5205796c9dab44c1875ad4f92e0eea68. A new state will be created.
+10:16:29 - openhands:INFO: agent_session.py:482 - No global state file found for session 5205796c9dab44c1875ad4f92e0eea68. KooderAgent will start with a fresh state.
+10:16:29 - openhands:INFO: stream.py:394 - Subscribed memory/memory-KooderAgent to event stream for sid=5205796c9dab44c1875ad4f92e0eea68, agent=KooderAgent
+10:16:29 - openhands:INFO: memory.py:67 - Memory subscribed to event stream for agent: KooderAgent with callback_id: memory-KooderAgent
+10:16:29 - openhands:INFO: stream.py:394 - Subscribed memory/memory-ExecutorAgent to event stream for sid=5205796c9dab44c1875ad4f92e0eea68, agent=ExecutorAgent
+10:16:29 - openhands:INFO: memory.py:67 - Memory subscribed to event stream for agent: ExecutorAgent with callback_id: memory-ExecutorAgent
+10:16:29 - openhands:INFO: base.py:499 - [runtime 5205796c9dab44c1875ad4f92e0eea68] Selected repo: None, loading microagents from /workspace/.openhands/microagents (inside runtime)
+emitting event "oh_event" to room:5205796c9dab44c1875ad4f92e0eea68 [/]
+10:16:29 - openhands:INFO: agent_controller.py:152 - 🔍 DELEGATION_DEBUG: Initializing AgentController 5205796c9dab44c1875ad4f92e0eea68-KooderAgent for agent KooderAgent. Is delegate: False, Other agent streams available: ['ExecutorAgent']
+INFO:socketio.server:emitting event "oh_event" to room:5205796c9dab44c1875ad4f92e0eea68 [/]
+10:16:29 - openhands:INFO: agent_controller.py:152 - 🔍 DELEGATION_DEBUG: Initializing AgentController 5205796c9dab44c1875ad4f92e0eea68-ExecutorAgent for agent ExecutorAgent. Is delegate: False, Other agent streams available: ['KooderAgent']
+k3MGy-32ZD84R8kTAAAC: Sending packet MESSAGE data 2["oh_event",{"status_update":true,"type":"info","id":" ","message":""}]
+10:16:29 - openhands:INFO: stream.py:394 - Subscribed agent_controller/5205796c9dab44c1875ad4f92e0eea68-KooderAgent to event stream for sid=5205796c9dab44c1875ad4f92e0eea68, agent=KooderAgent
+INFO:engineio.server:k3MGy-32ZD84R8kTAAAC: Sending packet MESSAGE data 2["oh_event",{"status_update":true,"type":"info","id":" ","message":""}]
+10:16:29 - openhands:INFO: stream.py:394 - Subscribed agent_controller/5205796c9dab44c1875ad4f92e0eea68-ExecutorAgent to event stream for sid=5205796c9dab44c1875ad4f92e0eea68, agent=ExecutorAgent
+10:16:29 - openhands:INFO: agent_controller.py:167 - 🔍 DELEGATION_DEBUG: AgentController 5205796c9dab44c1875ad4f92e0eea68-KooderAgent for agent KooderAgent subscribed to its event stream KooderAgent
+10:16:29 - openhands:INFO: agent_controller.py:167 - 🔍 DELEGATION_DEBUG: AgentController 5205796c9dab44c1875ad4f92e0eea68-ExecutorAgent for agent ExecutorAgent subscribed to its event stream ExecutorAgent
+10:16:29 - openhands:INFO: agent_session.py:442 - Created controller (5205796c9dab44c1875ad4f92e0eea68-ExecutorAgent) for agent: ExecutorAgent using its event stream (agent: ExecutorAgent)
+10:16:29 - openhands:INFO: agent_session.py:442 - Created controller (5205796c9dab44c1875ad4f92e0eea68-KooderAgent) for agent: KooderAgent using its event stream (agent: KooderAgent)
+10:16:30 - openhands:INFO: memory.py:240 - Loading user workspace microagents: []
+10:16:30 - openhands:INFO: agent_session.py:468 - Created memory instance listening to event streams for agents: ['KooderAgent', 'ExecutorAgent']
+10:16:30 - openhands:INFO: agent_session.py:239 - [Performance] Controllers & Memory ready in 0.717 seconds
+10:16:30 - openhands:INFO: agent_session.py:293 - [Performance] AgentSession start complete | success=True | total=13.058 seconds
+10:16:30 - openhands:INFO: agent_controller.py:1033 - 🔍 DELEGATION_DEBUG: Setting agent KooderAgent state from AgentState.LOADING to AgentState.AWAITING_USER_INPUT. Delegated by: None, Waiting on delegate: False
+10:16:30 - openhands:INFO: agent_controller.py:1039 - [Agent Controller 5205796c9dab44c1875ad4f92e0eea68-KooderAgent (KooderAgent)] Setting agent(KooderAgent) state from AgentState.LOADING to AgentState.AWAITING_USER_INPUT
+10:16:30 - openhands:WARNING: stream.py:187 - ==> EventStream.close() called for sid=eec25cd600e644ceb2d3a4212871c52e, agent=KooderAgent
+10:16:30 - openhands:INFO: stream.py:211 - EventStream closed for sid=eec25cd600e644ceb2d3a4212871c52e, agent=KooderAgent
+10:16:30 - openhands:WARNING: stream.py:187 - ==> EventStream.close() called for sid=eec25cd600e644ceb2d3a4212871c52e, agent=ExecutorAgent
+10:16:30 - openhands:INFO: stream.py:211 - EventStream closed for sid=eec25cd600e644ceb2d3a4212871c52e, agent=ExecutorAgent
+k3MGy-32ZD84R8kTAAAC: Sending packet MESSAGE data 2["oh_event",{"id":3,"timestamp":"2025-07-04T10:16:30.493367","source":"agent","message":"","observation":"agent_state_changed","content":"","extras":{"agent_state":"awaiting_user_input","reason":""}}]
+INFO:engineio.server:k3MGy-32ZD84R8kTAAAC: Sending packet MESSAGE data 2["oh_event",{"id":3,"timestamp":"2025-07-04T10:16:30.493367","source":"agent","message":"","observation":"agent_state_changed","content":"","extras":{"agent_state":"awaiting_user_input","reason":""}}]
+10:16:30 - openhands:INFO: action_execution_client.py:432 - 🔍 RUNTIME_DEBUG: close called
+10:16:30 - openhands:INFO: action_execution_client.py:440 - 🔍 RUNTIME_DEBUG: close completed
+10:16:30 - openhands:INFO: agent_session.py:154 - [Performance] Runtime initialization finished in 15.647 seconds
+10:16:31 - openhands:INFO: state.py:146 - No state file found for session 5205796c9dab44c1875ad4f92e0eea68. A new state will be created.
+10:16:31 - openhands:INFO: agent_session.py:482 - No global state file found for session 5205796c9dab44c1875ad4f92e0eea68. KooderAgent will start with a fresh state.
+10:16:31 - openhands:INFO: stream.py:394 - Subscribed memory/memory-KooderAgent to event stream for sid=5205796c9dab44c1875ad4f92e0eea68, agent=KooderAgent
+10:16:31 - openhands:INFO: memory.py:67 - Memory subscribed to event stream for agent: KooderAgent with callback_id: memory-KooderAgent
+10:16:31 - openhands:INFO: stream.py:394 - Subscribed memory/memory-ExecutorAgent to event stream for sid=5205796c9dab44c1875ad4f92e0eea68, agent=ExecutorAgent
+10:16:31 - openhands:INFO: memory.py:67 - Memory subscribed to event stream for agent: ExecutorAgent with callback_id: memory-ExecutorAgent
+10:16:31 - openhands:INFO: base.py:499 - [runtime 5205796c9dab44c1875ad4f92e0eea68] Selected repo: None, loading microagents from /workspace/.openhands/microagents (inside runtime)
+10:16:31 - openhands:INFO: agent_controller.py:152 - 🔍 DELEGATION_DEBUG: Initializing AgentController 5205796c9dab44c1875ad4f92e0eea68-KooderAgent for agent KooderAgent. Is delegate: False, Other agent streams available: ['ExecutorAgent']
+10:16:31 - openhands:INFO: agent_controller.py:152 - 🔍 DELEGATION_DEBUG: Initializing AgentController 5205796c9dab44c1875ad4f92e0eea68-ExecutorAgent for agent ExecutorAgent. Is delegate: False, Other agent streams available: ['KooderAgent']
+emitting event "oh_event" to room:5205796c9dab44c1875ad4f92e0eea68 [/]
+INFO:socketio.server:emitting event "oh_event" to room:5205796c9dab44c1875ad4f92e0eea68 [/]
+k3MGy-32ZD84R8kTAAAC: Sending packet MESSAGE data 2["oh_event",{"status_update":true,"type":"info","id":" ","message":""}]
+INFO:engineio.server:k3MGy-32ZD84R8kTAAAC: Sending packet MESSAGE data 2["oh_event",{"status_update":true,"type":"info","id":" ","message":""}]
+10:16:31 - openhands:INFO: stream.py:394 - Subscribed agent_controller/5205796c9dab44c1875ad4f92e0eea68-KooderAgent to event stream for sid=5205796c9dab44c1875ad4f92e0eea68, agent=KooderAgent
+10:16:31 - openhands:INFO: stream.py:394 - Subscribed agent_controller/5205796c9dab44c1875ad4f92e0eea68-ExecutorAgent to event stream for sid=5205796c9dab44c1875ad4f92e0eea68, agent=ExecutorAgent
+10:16:31 - openhands:INFO: agent_controller.py:167 - 🔍 DELEGATION_DEBUG: AgentController 5205796c9dab44c1875ad4f92e0eea68-KooderAgent for agent KooderAgent subscribed to its event stream KooderAgent
+10:16:31 - openhands:INFO: agent_controller.py:167 - 🔍 DELEGATION_DEBUG: AgentController 5205796c9dab44c1875ad4f92e0eea68-ExecutorAgent for agent ExecutorAgent subscribed to its event stream ExecutorAgent
+10:16:31 - openhands:INFO: memory.py:240 - Loading user workspace microagents: []
+10:16:31 - openhands:INFO: agent_session.py:442 - Created controller (5205796c9dab44c1875ad4f92e0eea68-ExecutorAgent) for agent: ExecutorAgent using its event stream (agent: ExecutorAgent)
+10:16:31 - openhands:INFO: agent_session.py:468 - Created memory instance listening to event streams for agents: ['KooderAgent', 'ExecutorAgent']
+10:16:31 - openhands:INFO: agent_session.py:442 - Created controller (5205796c9dab44c1875ad4f92e0eea68-KooderAgent) for agent: KooderAgent using its event stream (agent: KooderAgent)
+10:16:31 - openhands:INFO: agent_session.py:239 - [Performance] Controllers & Memory ready in 0.438 seconds
+10:16:31 - openhands:INFO: agent_session.py:293 - [Performance] AgentSession start complete | success=True | total=16.492 seconds
+10:16:31 - openhands:INFO: stream.py:394 - Subscribed runtime/runtime-KooderAgent to event stream for sid=5205796c9dab44c1875ad4f92e0eea68, agent=KooderAgent
+10:16:31 - openhands:INFO: base.py:127 - Runtime subscribed to event stream for agent: KooderAgent with callback_id: runtime-KooderAgent
+10:16:31 - openhands:INFO: stream.py:394 - Subscribed runtime/runtime-ExecutorAgent to event stream for sid=5205796c9dab44c1875ad4f92e0eea68, agent=ExecutorAgent
+10:16:31 - openhands:INFO: base.py:127 - Runtime subscribed to event stream for agent: ExecutorAgent with callback_id: runtime-ExecutorAgent
+11:13:36 - openhands:INFO: stream.py:394 - Subscribed runtime/runtime-KooderAgent to event stream for sid=5205796c9dab44c1875ad4f92e0eea68, agent=KooderAgent
+11:13:36 - openhands:INFO: base.py:127 - Runtime subscribed to event stream for agent: KooderAgent with callback_id: runtime-KooderAgent
+11:13:36 - openhands:INFO: stream.py:394 - Subscribed runtime/runtime-ExecutorAgent to event stream for sid=5205796c9dab44c1875ad4f92e0eea68, agent=ExecutorAgent
+11:13:36 - openhands:INFO: base.py:127 - Runtime subscribed to event stream for agent: ExecutorAgent with callback_id: runtime-ExecutorAgent
+INFO:     172.18.0.1:52000 - "GET /api/conversations/5205796c9dab44c1875ad4f92e0eea68/vscode-url HTTP/1.1" 200 OK
+11:13:48 - openhands:WARNING: stream.py:187 - ==> EventStream.close() called for sid=5205796c9dab44c1875ad4f92e0eea68, agent=KooderAgent
+11:13:48 - openhands:INFO: stream.py:211 - EventStream closed for sid=5205796c9dab44c1875ad4f92e0eea68, agent=KooderAgent
+11:13:48 - openhands:WARNING: stream.py:187 - ==> EventStream.close() called for sid=5205796c9dab44c1875ad4f92e0eea68, agent=ExecutorAgent
+INFO:engineio.server:k3MGy-32ZD84R8kTAAAC: Sending packet PING data None
+11:13:48 - openhands:INFO: stream.py:211 - EventStream closed for sid=5205796c9dab44c1875ad4f92e0eea68, agent=ExecutorAgent
+11:13:48 - openhands:INFO: action_execution_client.py:432 - 🔍 RUNTIME_DEBUG: close called
+11:13:48 - openhands:INFO: action_execution_client.py:440 - 🔍 RUNTIME_DEBUG: close completed
+INFO:engineio.server:k3MGy-32ZD84R8kTAAAC: Received packet PONG data 
+11:13:51 - openhands:INFO: stream.py:394 - Subscribed runtime/runtime-KooderAgent to event stream for sid=5205796c9dab44c1875ad4f92e0eea68, agent=KooderAgent
+11:13:51 - openhands:INFO: base.py:127 - Runtime subscribed to event stream for agent: KooderAgent with callback_id: runtime-KooderAgent
+11:13:51 - openhands:INFO: stream.py:394 - Subscribed runtime/runtime-ExecutorAgent to event stream for sid=5205796c9dab44c1875ad4f92e0eea68, agent=ExecutorAgent
+11:13:51 - openhands:INFO: base.py:127 - Runtime subscribed to event stream for agent: ExecutorAgent with callback_id: runtime-ExecutorAgent
+INFO:     172.18.0.1:47518 - "GET /api/conversations/5205796c9dab44c1875ad4f92e0eea68/vscode-url HTTP/1.1" 200 OK
+11:14:05 - openhands:WARNING: stream.py:187 - ==> EventStream.close() called for sid=5205796c9dab44c1875ad4f92e0eea68, agent=KooderAgent
+11:14:05 - openhands:INFO: stream.py:211 - EventStream closed for sid=5205796c9dab44c1875ad4f92e0eea68, agent=KooderAgent
+11:14:05 - openhands:WARNING: stream.py:187 - ==> EventStream.close() called for sid=5205796c9dab44c1875ad4f92e0eea68, agent=ExecutorAgent
+11:14:05 - openhands:INFO: stream.py:211 - EventStream closed for sid=5205796c9dab44c1875ad4f92e0eea68, agent=ExecutorAgent
+11:14:05 - openhands:INFO: action_execution_client.py:432 - 🔍 RUNTIME_DEBUG: close called
+11:14:05 - openhands:INFO: action_execution_client.py:440 - 🔍 RUNTIME_DEBUG: close completed
+11:16:05 - openhands:WARNING: session.py:84 - ==> Session.close() called for sid=f3c112e1e46e4a25b516db3127052ac8
+11:16:05 - openhands:INFO: session.py:85 - Closing server session f3c112e1e46e4a25b516db3127052ac8
+emitting event "oh_event" to room:f3c112e1e46e4a25b516db3127052ac8 [/]
+INFO:socketio.server:emitting event "oh_event" to room:f3c112e1e46e4a25b516db3127052ac8 [/]
+11:16:05 - openhands:WARNING: agent_session.py:300 - ==> AgentSession.close() called for sid=f3c112e1e46e4a25b516db3127052ac8
+11:16:05 - openhands:INFO: agent_session.py:304 - Closing AgentSession f3c112e1e46e4a25b516db3127052ac8...
+11:16:05 - openhands:WARNING: stream.py:187 - ==> EventStream.close() called for sid=f3c112e1e46e4a25b516db3127052ac8, agent=KooderAgent
+11:16:05 - openhands:INFO: stream.py:211 - EventStream closed for sid=f3c112e1e46e4a25b516db3127052ac8, agent=KooderAgent
+11:16:05 - openhands:WARNING: stream.py:187 - ==> EventStream.close() called for sid=f3c112e1e46e4a25b516db3127052ac8, agent=ExecutorAgent
+11:16:05 - openhands:INFO: stream.py:211 - EventStream closed for sid=f3c112e1e46e4a25b516db3127052ac8, agent=ExecutorAgent
+11:16:05 - openhands:INFO: agent_controller.py:194 - 🔍 DELEGATION_DEBUG: Closing AgentController f3c112e1e46e4a25b516db3127052ac8-KooderAgent for agent KooderAgent...
+11:16:05 - openhands:INFO: agent_controller.py:1033 - 🔍 DELEGATION_DEBUG: Setting agent KooderAgent state from AgentState.AWAITING_USER_INPUT to AgentState.STOPPED. Delegated by: None, Waiting on delegate: False
+11:16:05 - openhands:INFO: agent_controller.py:1039 - [Agent Controller f3c112e1e46e4a25b516db3127052ac8-KooderAgent (KooderAgent)] Setting agent(KooderAgent) state from AgentState.AWAITING_USER_INPUT to AgentState.STOPPED
+11:16:05 - openhands:INFO: agent_controller.py:1021 - 🔍 DELEGATION_DEBUG: Resetting agent controller for KooderAgent. Clearing delegated_by_agent_name (was: None), Clearing _waiting_on_delegate (was: False)
+11:16:06 - openhands:WARNING: agent_controller.py:255 - 🔍 DELEGATION_DEBUG: AgentController f3c112e1e46e4a25b516db3127052ac8-KooderAgent: Did not unsubscribe because event stream was already closed.
+11:16:06 - openhands:INFO: agent_controller.py:264 - 🔍 DELEGATION_DEBUG: AgentController f3c112e1e46e4a25b516db3127052ac8-KooderAgent for agent KooderAgent closed.
+11:16:06 - openhands:INFO: agent_controller.py:194 - 🔍 DELEGATION_DEBUG: Closing AgentController f3c112e1e46e4a25b516db3127052ac8-ExecutorAgent for agent ExecutorAgent...
+11:16:06 - openhands:INFO: agent_controller.py:1033 - 🔍 DELEGATION_DEBUG: Setting agent ExecutorAgent state from AgentState.LOADING to AgentState.STOPPED. Delegated by: None, Waiting on delegate: False
+11:16:06 - openhands:INFO: agent_controller.py:1039 - [Agent Controller f3c112e1e46e4a25b516db3127052ac8-ExecutorAgent (ExecutorAgent)] Setting agent(ExecutorAgent) state from AgentState.LOADING to AgentState.STOPPED
+11:16:06 - openhands:INFO: agent_controller.py:1021 - 🔍 DELEGATION_DEBUG: Resetting agent controller for ExecutorAgent. Clearing delegated_by_agent_name (was: None), Clearing _waiting_on_delegate (was: False)
+11:16:07 - openhands:WARNING: agent_controller.py:255 - 🔍 DELEGATION_DEBUG: AgentController f3c112e1e46e4a25b516db3127052ac8-ExecutorAgent: Did not unsubscribe because event stream was already closed.
+11:16:07 - openhands:INFO: agent_controller.py:264 - 🔍 DELEGATION_DEBUG: AgentController f3c112e1e46e4a25b516db3127052ac8-ExecutorAgent for agent ExecutorAgent closed.
+k3MGy-32ZD84R8kTAAAC: Sending packet PING data None
+11:16:07 - openhands:INFO: action_execution_client.py:432 - 🔍 RUNTIME_DEBUG: close called
+INFO:engineio.server:k3MGy-32ZD84R8kTAAAC: Sending packet PING data None
+11:16:07 - openhands:INFO: action_execution_client.py:440 - 🔍 RUNTIME_DEBUG: close completed
+11:16:07 - openhands:INFO: agent_session.py:351 - AgentSession f3c112e1e46e4a25b516db3127052ac8 closed.
+11:16:07 - openhands:INFO: session.py:103 - Server session f3c112e1e46e4a25b516db3127052ac8 closed successfully.
+INFO:     172.18.0.1:44562 - "GET /api/options/config HTTP/1.1" 200 OK
+11:16:26 - openhands:INFO: stream.py:394 - Subscribed runtime/runtime-KooderAgent to event stream for sid=5205796c9dab44c1875ad4f92e0eea68, agent=KooderAgent
+11:16:26 - openhands:INFO: base.py:127 - Runtime subscribed to event stream for agent: KooderAgent with callback_id: runtime-KooderAgent
+11:16:26 - openhands:INFO: stream.py:394 - Subscribed runtime/runtime-ExecutorAgent to event stream for sid=5205796c9dab44c1875ad4f92e0eea68, agent=ExecutorAgent
+11:16:26 - openhands:INFO: base.py:127 - Runtime subscribed to event stream for agent: ExecutorAgent with callback_id: runtime-ExecutorAgent
+11:16:26 - openhands:INFO: stream.py:394 - Subscribed runtime/runtime-KooderAgent to event stream for sid=5205796c9dab44c1875ad4f92e0eea68, agent=KooderAgent
+11:16:26 - openhands:INFO: base.py:127 - Runtime subscribed to event stream for agent: KooderAgent with callback_id: runtime-KooderAgent
+11:16:26 - openhands:INFO: stream.py:394 - Subscribed runtime/runtime-ExecutorAgent to event stream for sid=5205796c9dab44c1875ad4f92e0eea68, agent=ExecutorAgent
+11:16:26 - openhands:INFO: base.py:127 - Runtime subscribed to event stream for agent: ExecutorAgent with callback_id: runtime-ExecutorAgent
+INFO:     172.18.0.1:44564 - "GET /api/settings HTTP/1.1" 200 OK
+11:16:26 - openhands:INFO: stream.py:394 - Subscribed runtime/runtime-KooderAgent to event stream for sid=5205796c9dab44c1875ad4f92e0eea68, agent=KooderAgent
+11:16:26 - openhands:INFO: base.py:127 - Runtime subscribed to event stream for agent: KooderAgent with callback_id: runtime-KooderAgent
+11:16:26 - openhands:INFO: stream.py:394 - Subscribed runtime/runtime-ExecutorAgent to event stream for sid=5205796c9dab44c1875ad4f92e0eea68, agent=ExecutorAgent
+11:16:26 - openhands:INFO: base.py:127 - Runtime subscribed to event stream for agent: ExecutorAgent with callback_id: runtime-ExecutorAgent
+INFO:     172.18.0.1:44604 - "GET /api/conversations/5205796c9dab44c1875ad4f92e0eea68/list-files?path=crm-tool%2Fcomponents%2F HTTP/1.1" 200 OK
+INFO:     172.18.0.1:44574 - "GET /api/conversations/5205796c9dab44c1875ad4f92e0eea68/vscode-url HTTP/1.1" 200 OK
+INFO:     172.18.0.1:44602 - "GET /api/conversations/5205796c9dab44c1875ad4f92e0eea68/list-files?path=crm-tool%2F HTTP/1.1" 200 OK
+INFO:     172.18.0.1:44590 - "GET /api/conversations/5205796c9dab44c1875ad4f92e0eea68/list-files HTTP/1.1" 200 OK
+INFO:     172.18.0.1:44570 - "GET /api/conversations/5205796c9dab44c1875ad4f92e0eea68 HTTP/1.1" 200 OK
+INFO:     172.18.0.1:33796 - "GET /api/conversations/5205796c9dab44c1875ad4f92e0eea68/list-files?path=crm-tool%2Fapp%2F HTTP/1.1" 200 OK
+11:16:33 - openhands:WARNING: stream.py:187 - ==> EventStream.close() called for sid=5205796c9dab44c1875ad4f92e0eea68, agent=KooderAgent
+11:16:33 - openhands:INFO: stream.py:211 - EventStream closed for sid=5205796c9dab44c1875ad4f92e0eea68, agent=KooderAgent
+11:16:33 - openhands:WARNING: stream.py:187 - ==> EventStream.close() called for sid=5205796c9dab44c1875ad4f92e0eea68, agent=ExecutorAgent
+11:16:33 - openhands:INFO: stream.py:211 - EventStream closed for sid=5205796c9dab44c1875ad4f92e0eea68, agent=ExecutorAgent
+11:16:33 - openhands:INFO: action_execution_client.py:432 - 🔍 RUNTIME_DEBUG: close called
+11:16:33 - openhands:INFO: action_execution_client.py:440 - 🔍 RUNTIME_DEBUG: close completed
+11:16:37 - openhands:WARNING: stream.py:187 - ==> EventStream.close() called for sid=5205796c9dab44c1875ad4f92e0eea68, agent=KooderAgent
+11:16:37 - openhands:INFO: stream.py:211 - EventStream closed for sid=5205796c9dab44c1875ad4f92e0eea68, agent=KooderAgent
+11:16:37 - openhands:WARNING: stream.py:187 - ==> EventStream.close() called for sid=5205796c9dab44c1875ad4f92e0eea68, agent=ExecutorAgent
+11:16:37 - openhands:INFO: stream.py:211 - EventStream closed for sid=5205796c9dab44c1875ad4f92e0eea68, agent=ExecutorAgent
+11:16:37 - openhands:INFO: action_execution_client.py:432 - 🔍 RUNTIME_DEBUG: close called
+11:16:37 - openhands:INFO: action_execution_client.py:440 - 🔍 RUNTIME_DEBUG: close completed
+11:16:39 - openhands:WARNING: stream.py:187 - ==> EventStream.close() called for sid=5205796c9dab44c1875ad4f92e0eea68, agent=KooderAgent
+11:16:39 - openhands:INFO: stream.py:211 - EventStream closed for sid=5205796c9dab44c1875ad4f92e0eea68, agent=KooderAgent
+11:16:39 - openhands:WARNING: stream.py:187 - ==> EventStream.close() called for sid=5205796c9dab44c1875ad4f92e0eea68, agent=ExecutorAgent
+11:16:39 - openhands:INFO: stream.py:211 - EventStream closed for sid=5205796c9dab44c1875ad4f92e0eea68, agent=ExecutorAgent
+11:16:39 - openhands:INFO: action_execution_client.py:432 - 🔍 RUNTIME_DEBUG: close called
+11:16:39 - openhands:INFO: action_execution_client.py:440 - 🔍 RUNTIME_DEBUG: close completed
+11:18:03 - openhands:WARNING: session.py:84 - ==> Session.close() called for sid=5205796c9dab44c1875ad4f92e0eea68
+11:18:03 - openhands:INFO: session.py:85 - Closing server session 5205796c9dab44c1875ad4f92e0eea68
+emitting event "oh_event" to room:5205796c9dab44c1875ad4f92e0eea68 [/]
+INFO:socketio.server:emitting event "oh_event" to room:5205796c9dab44c1875ad4f92e0eea68 [/]
+11:18:03 - openhands:WARNING: agent_session.py:300 - ==> AgentSession.close() called for sid=5205796c9dab44c1875ad4f92e0eea68
+k3MGy-32ZD84R8kTAAAC: Sending packet MESSAGE data 2["oh_event",{"message":"","observation":"agent_state_changed","content":"","extras":{"agent_state":"stopped","reason":""}}]
+INFO:engineio.server:k3MGy-32ZD84R8kTAAAC: Sending packet MESSAGE data 2["oh_event",{"message":"","observation":"agent_state_changed","content":"","extras":{"agent_state":"stopped","reason":""}}]
+11:18:03 - openhands:INFO: agent_session.py:304 - Closing AgentSession 5205796c9dab44c1875ad4f92e0eea68...
+11:18:03 - openhands:WARNING: stream.py:187 - ==> EventStream.close() called for sid=5205796c9dab44c1875ad4f92e0eea68, agent=KooderAgent
+11:18:03 - openhands:INFO: stream.py:211 - EventStream closed for sid=5205796c9dab44c1875ad4f92e0eea68, agent=KooderAgent
+11:18:03 - openhands:WARNING: stream.py:187 - ==> EventStream.close() called for sid=5205796c9dab44c1875ad4f92e0eea68, agent=ExecutorAgent
+11:18:03 - openhands:INFO: stream.py:211 - EventStream closed for sid=5205796c9dab44c1875ad4f92e0eea68, agent=ExecutorAgent
+11:18:04 - openhands:INFO: agent_controller.py:194 - 🔍 DELEGATION_DEBUG: Closing AgentController 5205796c9dab44c1875ad4f92e0eea68-KooderAgent for agent KooderAgent...
+11:18:04 - openhands:INFO: agent_controller.py:1033 - 🔍 DELEGATION_DEBUG: Setting agent KooderAgent state from AgentState.AWAITING_USER_INPUT to AgentState.STOPPED. Delegated by: None, Waiting on delegate: False
+11:18:04 - openhands:INFO: agent_controller.py:1039 - [Agent Controller 5205796c9dab44c1875ad4f92e0eea68-KooderAgent (KooderAgent)] Setting agent(KooderAgent) state from AgentState.AWAITING_USER_INPUT to AgentState.STOPPED
+11:18:04 - openhands:INFO: agent_controller.py:1021 - 🔍 DELEGATION_DEBUG: Resetting agent controller for KooderAgent. Clearing delegated_by_agent_name (was: None), Clearing _waiting_on_delegate (was: False)
+11:18:05 - openhands:WARNING: agent_controller.py:255 - 🔍 DELEGATION_DEBUG: AgentController 5205796c9dab44c1875ad4f92e0eea68-KooderAgent: Did not unsubscribe because event stream was already closed.
+11:18:05 - openhands:INFO: agent_controller.py:264 - 🔍 DELEGATION_DEBUG: AgentController 5205796c9dab44c1875ad4f92e0eea68-KooderAgent for agent KooderAgent closed.
+11:18:05 - openhands:INFO: agent_controller.py:194 - 🔍 DELEGATION_DEBUG: Closing AgentController 5205796c9dab44c1875ad4f92e0eea68-ExecutorAgent for agent ExecutorAgent...
+11:18:05 - openhands:INFO: agent_controller.py:1033 - 🔍 DELEGATION_DEBUG: Setting agent ExecutorAgent state from AgentState.LOADING to AgentState.STOPPED. Delegated by: None, Waiting on delegate: False
+11:18:05 - openhands:INFO: agent_controller.py:1039 - [Agent Controller 5205796c9dab44c1875ad4f92e0eea68-ExecutorAgent (ExecutorAgent)] Setting agent(ExecutorAgent) state from AgentState.LOADING to AgentState.STOPPED
+11:18:05 - openhands:INFO: agent_controller.py:1021 - 🔍 DELEGATION_DEBUG: Resetting agent controller for ExecutorAgent. Clearing delegated_by_agent_name (was: None), Clearing _waiting_on_delegate (was: False)
+11:18:06 - openhands:WARNING: agent_controller.py:255 - 🔍 DELEGATION_DEBUG: AgentController 5205796c9dab44c1875ad4f92e0eea68-ExecutorAgent: Did not unsubscribe because event stream was already closed.
+11:18:06 - openhands:INFO: agent_controller.py:264 - 🔍 DELEGATION_DEBUG: AgentController 5205796c9dab44c1875ad4f92e0eea68-ExecutorAgent for agent ExecutorAgent closed.
+11:18:06 - openhands:INFO: action_execution_client.py:432 - 🔍 RUNTIME_DEBUG: close called
+11:18:06 - openhands:INFO: action_execution_client.py:440 - 🔍 RUNTIME_DEBUG: close completed
+11:18:06 - openhands:INFO: agent_session.py:351 - AgentSession 5205796c9dab44c1875ad4f92e0eea68 closed.
+11:18:06 - openhands:INFO: session.py:103 - Server session 5205796c9dab44c1875ad4f92e0eea68 closed successfully.
 
-<FRONTEND_SPECIFIC_GUIDELINES>
-* **Component Design:**
-  - Use composition over inheritance when building component hierarchies.
-  - Keep components focused on single responsibilities.
-  - Implement proper prop validation and default props.
-  - Use appropriate React/Vue/Angular patterns based on the project's framework.
-  - Maintain clear separation between container and presentational components if that pattern is used.
+# Files:-
 
-* **State Management:**
-  - Follow existing patterns for local vs. global state.
-  - Use appropriate hooks (useState, useReducer, useContext) or state management libraries consistently.
-  - Implement optimized rendering with proper memoization (useMemo, useCallback, React.memo, etc.).
-  - Handle asynchronous state transitions properly (loading, success, error states).
+## openhands\server\session\session.py:-
+'''
 
-* **Styling Approaches:**
-  - Follow the project's established styling methodology consistently.
-  - Utilize the design system's variables, tokens, and mixins.
-  - Implement responsive designs according to established breakpoints and patterns.
-  - Ensure styling is compatible with the component architecture.
-  - Use consistent naming conventions for CSS classes or styled components.
+import asyncio
+import time
+from copy import deepcopy
+from logging import LoggerAdapter
 
-* **User Experience:**
-  - Implement proper loading states and transitions.
-  - Handle errors gracefully with user-friendly messages.
-  - Ensure forms have appropriate validation and feedback.
-  - Maintain consistent behavior for similar UI elements.
-  - Implement responsive and intuitive user interactions.
+from openhands.events.action.plan import PlanResponseAction
+import socketio
 
-* **Performance Considerations:**
-  - Optimize rendering cycles and minimize unnecessary re-renders.
-  - Implement code-splitting and lazy loading where appropriate.
-  - Use appropriate image optimization techniques.
-  - Minimize bundle size through proper import strategies.
-  - Follow established patterns for caching and data management.
+from openhands.controller.agent import Agent
+from openhands.core.config import AppConfig, LLMConfig
+from openhands.core.config.condenser_config import (
+    LLMSummarizingCondenserConfig,
+)
+from openhands.core.logger import OpenHandsLoggerAdapter
+from openhands.core.schema import AgentState
+from openhands.events.action import MessageAction, NullAction
+from openhands.events.event import Event, EventSource
+from openhands.events.observation import (
+    AgentStateChangedObservation,
+    CmdOutputObservation,
+    NullObservation,
+)
+from openhands.events.observation.error import ErrorObservation
+from openhands.events.serialization import event_from_dict, event_to_dict
+from openhands.events.stream import EventStreamSubscriber, EventStream
+from openhands.llm.llm import LLM
+from openhands.server.session.agent_session import AgentSession
+from openhands.server.session.conversation_init_data import ConversationInitData
+from openhands.server.settings import Settings
+from openhands.storage.files import FileStore
+from openhands.core.logger import openhands_logger as logger
 
-* **Accessibility Implementation:**
-  - Ensure proper HTML semantics and landmark regions.
-  - Implement keyboard navigation and focus management.
-  - Use appropriate ARIA attributes when needed.
-  - Ensure sufficient color contrast and text readability.
-  - Make interactive elements accessible via keyboard and screen readers.
-</FRONTEND_SPECIFIC_GUIDELINES>
+ROOM_KEY = 'room:{sid}'
 
-<CROSS_BROWSER_COMPATIBILITY>
-* Test implementations in the project's supported browsers.
-* Use appropriate polyfills or fallbacks for modern features when necessary.
-* Be aware of browser-specific quirks and CSS rendering differences.
-* Implement graceful degradation for features not supported in all target browsers.
-* Consider mobile-specific behaviors and touch interactions.
-</CROSS_BROWSER_COMPATIBILITY>
 
-<TASK_TYPE_AWARENESS>
-* Apply the appropriate methodology based on the specific task type:
-  * **ENHANCEMENT** task: Add to existing functionality while maintaining consistency with established patterns. Make appropriate-scope changes that properly integrate with the existing architecture.
-  * **REPLACEMENT** task: Implement a complete, clean solution that fully replaces the old implementation. Remove all superseded code and ensure no remnants of the old approach remain.
-  * **REFACTORING** task: Make substantial improvements to code quality, structure, and organization without changing functionality. Prioritize long-term maintainability over minimal changes.
-  * **FEATURE** task: Build comprehensive new UI/functionality with proper architecture and extensibility. Create complete solutions rather than minimal implementations.
-  * **DEBUGGING** task: Fix issues thoroughly by addressing root causes, not just symptoms. Make changes of appropriate scope to ensure the problem is fully resolved.
-  * **OPTIMIZATION** task: Make significant changes to improve performance, accessibility, or user experience. Focus on measurable improvements rather than minimal interventions.
-</TASK_TYPE_AWARENESS>
+class Session:
+    sid: str
+    sio: socketio.AsyncServer | None
+    last_active_ts: int = 0
+    is_alive: bool = True
+    agent_session: AgentSession
+    loop: asyncio.AbstractEventLoop
+    config: AppConfig
+    file_store: FileStore
+    user_id: str | None
+    logger: LoggerAdapter
 
-<PATTERN_RECOGNITION_AND_EXAMPLES>
-* When provided with example components or files:
-  - Analyze them to understand underlying patterns and principles
-  - DO NOT directly copy the examples or attempt to recreate the exact same application
-  - Extract the essence of patterns rather than specific implementations
-  - Understand the "why" behind design decisions in examples
-  - Use examples as references for architectural approach, not as templates
-  
-* Extract and apply these pattern principles when implementing new components:
-  - Architectural approaches (component composition, state management)
-  - Coding style and conventions
-  - General UI/UX patterns and interaction models
-  - Project organization principles
-  - NOT the specific business logic, features, or exact component implementations
+    def __init__(
+        self,
+        sid: str,
+        config: AppConfig,
+        file_store: FileStore,
+        sio: socketio.AsyncServer | None,
+        user_id: str | None,
+    ):
+        self.sid = sid
+        self.sio = sio
+        self.last_active_ts = int(time.time())
+        self.file_store = file_store
+        self.logger = OpenHandsLoggerAdapter(extra={'session_id': sid, 'user_id': user_id or 'global'})
+        self.agent_session = AgentSession(
+            sid,
+            user_id,
+            file_store,
+            status_callback=self.queue_status_message,
+        )
+        # Session subscribes to the primary agent's (Planner) event stream for UI updates
+        # agent_session.event_stream is an alias for agent_session.planner_event_stream
+        self.agent_session.event_stream.subscribe(
+            EventStreamSubscriber.SERVER, self.on_event, f"{EventStreamSubscriber.SERVER.value}-KooderAgent"
+        )
+        # If server needs to react to Executor events for UI, subscribe here too:
+        self.agent_session.executor_event_stream.subscribe(
+            EventStreamSubscriber.SERVER, self.on_event, f"{EventStreamSubscriber.SERVER.value}-ExecutorAgent"
+        )
+
+        # Copying this means that when we update variables they are not applied to the shared global configuration!
+        self.config = deepcopy(config)
+        self.loop = asyncio.get_event_loop()
+        self.user_id = user_id
+
+    async def close(self):
+        self.logger.warning(f"==> Session.close() called for sid={self.sid}")
+        self.logger.info(f"Closing server session {self.sid}")
+        if self.sio:
+            try:
+                await self.sio.emit(
+                    'oh_event',
+                    event_to_dict(
+                        AgentStateChangedObservation('', AgentState.STOPPED.value, '')
+                    ),
+                    to=ROOM_KEY.format(sid=self.sid),
+                )
+            except Exception as e:
+                self.logger.error(
+                    f"Error emitting STOPPED event during session close for {self.sid}: {e}",
+                    exc_info=True,
+                )
+
+        self.is_alive = False
+        await self.agent_session.close()
+        self.logger.info(f"Server session {self.sid} closed successfully.")
+
+    async def initialize_agent(
+        self, settings: Settings, initial_message: MessageAction | None
+    ):
+        # Add event to the primary (Planner) agent's stream
+        self.agent_session.planner_event_stream.add_event(
+            AgentStateChangedObservation('', AgentState.LOADING, ''),
+            EventSource.ENVIRONMENT,
+        )
+        self.config.security.confirmation_mode = (
+            self.config.security.confirmation_mode
+            if settings.confirmation_mode is None
+            else settings.confirmation_mode
+        )
+        self.config.security.security_analyzer = (
+            settings.security_analyzer or self.config.security.security_analyzer
+        )
+        self.config.sandbox.base_container_image = (
+            settings.sandbox_base_container_image
+            or self.config.sandbox.base_container_image
+        )
+        self.config.sandbox.runtime_container_image = (
+            settings.sandbox_runtime_container_image
+            if settings.sandbox_base_container_image
+            or settings.sandbox_runtime_container_image
+            else self.config.sandbox.runtime_container_image
+        )
+        max_iterations = settings.max_iterations or self.config.max_iterations
+
+        default_llm_config = self.config.get_llm_config() # Gets default LLM config
+        if default_llm_config:
+            default_llm_config.model = settings.llm_model or default_llm_config.model # Fallback to existing model
+            default_llm_config.api_key = settings.llm_api_key or default_llm_config.api_key
+            default_llm_config.base_url = settings.llm_base_url or default_llm_config.base_url
+        else:
+            # Create a new LLMConfig if default is not found, though get_llm_config usually provides one
+            default_llm_config = LLMConfig(
+                model=settings.llm_model or "", 
+                api_key=settings.llm_api_key, 
+                base_url=settings.llm_base_url
+            )
+            self.logger.warning("Default LLM config not found, created a new one based on settings.")
+
+
+        # Both Planner and Executor use the same LLM (llm2)
+        planner_llm = LLM(
+            config=self.config.get_llm_config("llm2"),
+            retry_listener=self._notify_on_llm_retry,
+        )
+        
+        executor_llm = LLM(
+            config=self.config.get_llm_config("llm2"),
+            retry_listener=self._notify_on_llm_retry,
+        )
+
+        # Agent configurations
+        planner_agent_config = self.config.get_agent_config("KooderAgent")
+        executor_agent_config = self.config.get_agent_config("ExecutorAgent")
+
+        # Create condensers if needed
+        if settings.enable_default_condenser:
+            # Use the kooder LLM for condenser
+            default_condenser_config = LLMSummarizingCondenserConfig(
+                llm_config=default_llm_config.config, keep_first=3, max_size=40
+            )
+            self.logger.info(f'Enabling default condenser: {default_condenser_config}')
+            planner_agent_config.condenser = default_condenser_config
+            executor_agent_config.condenser = default_condenser_config
+
+        # Instantiate Agents
+        # The original code used Agent.get_cls("KooderAgent") and Agent.get_cls("KooderAgent")
+        # We will assume "KooderAgent" is the primary planner role.
+        # And "ExecutorAgent" is the new executor role.
+        try:
+            planner_agent_instance = Agent.get_cls("KooderAgent")(planner_llm, planner_agent_config)
+            executor_agent_instance = Agent.get_cls("ExecutorAgent")(executor_llm, executor_agent_config)
+        except Exception as e:
+            self.logger.error(f"Failed to instantiate agents: {e}", exc_info=True)
+            await self.send_error(f"Failed to create agents: {e.__class__.__name__}")
+            return
+        
+        git_provider_tokens = None
+        selected_repository = None
+        selected_branch = None
+        if isinstance(settings, ConversationInitData):
+            git_provider_tokens = settings.git_provider_tokens
+            selected_repository = settings.selected_repository
+            selected_branch = settings.selected_branch
+
+        try:
+            await self.agent_session.start(
+                runtime_name=self.config.runtime,
+                config=self.config,
+                planner_agent=planner_agent_instance,
+                executor_agent=executor_agent_instance,
+                max_iterations=max_iterations,
+                max_budget_per_task=self.config.max_budget_per_task,
+                agent_to_llm_config=self.config.get_agent_to_llm_config_map(),
+                agent_configs=self.config.get_agent_configs(),
+                git_provider_tokens=git_provider_tokens,
+                selected_repository=selected_repository,
+                selected_branch=selected_branch,
+                initial_message=initial_message,
+            )
+        except Exception as e:
+            self.logger.exception(f'Error creating agent_session: {e}')
+            err_class = e.__class__.__name__
+            await self.send_error(f'Failed to create agent session: {err_class}')
+            return
+
+    def _notify_on_llm_retry(self, retries: int, max_retries: int) -> None:
+        msg_id = 'STATUS$LLM_RETRY'
+        self.queue_status_message(
+            'info', msg_id, f'Retrying LLM request, {retries} / {max_retries}'
+        )
+
+    # This on_event is tied to the stream it's subscribed to (Planner's by default)
+    def on_event(self, event: Event, originating_stream: EventStream):
+        # Log which stream this event came from if needed for debugging server-side logic
+        # logger.debug(f"Server received event from agent: {originating_stream.agent_name}, event_id: {event.id}, type: {type(event).__name__}")
+        
+        # Ensure _on_event is called within the correct loop if Session has its own
+        # or if the callback is from a different thread's loop.
+        # Using create_task on self.loop which should be the main asyncio loop for the Session.
+        if self.loop and not self.loop.is_closed():
+            self.loop.create_task(self._on_event(event, originating_stream))
+        else:
+            logger.error("Session event loop is not available or closed. Cannot process event.")
+
+    # Modified to accept originating_stream for context, though primarily forwards to client
+    async def _on_event(self, event: Event, originating_stream: EventStream): 
+        if isinstance(event, NullAction) or isinstance(event, NullObservation):
+            return
+
+        # Standard event forwarding to client
+        # UI might need enhancement to understand events from different agents if not already handled
+        # For now, all AGENT/USER/ENV events are generically passed.
+        event_dict_to_send = event_to_dict(event)
+
+        # If the event source is ENVIRONMENT and it's a CmdOutput or AgentStateChanged, UI expects AGENT source
+        if event.source == EventSource.ENVIRONMENT and isinstance(event, (CmdOutputObservation, AgentStateChangedObservation)):
+            event_dict_to_send['source'] = EventSource.AGENT.value # Ensure value for serialization
+        # ErrorObservations are also presented as if from AGENT to UI
+        elif isinstance(event, ErrorObservation):
+            event_dict_to_send['source'] = EventSource.AGENT.value
+        
+        # If source isn't already a string value, convert it
+        if 'source' in event_dict_to_send and isinstance(event_dict_to_send['source'], EventSource):
+             event_dict_to_send['source'] = event_dict_to_send['source'].value
+
+        await self.send(event_dict_to_send)
+
+        if (
+            isinstance(event, AgentStateChangedObservation)
+            and event.agent_state == AgentState.ERROR
+        ):
+            self.logger.info(
+                f'Agent status error on stream {originating_stream.agent_name or "unknown"}',
+                extra={'signal': 'agent_status_error'}
+            )
+
+    async def dispatch(self, data: dict):
+        
+         # ADD: Handle plan responses BEFORE trying event_from_dict
+        if data.get("type") == "plan_response":
+            plan_resp = PlanResponseAction(
+                message_id   = str(data.get("messageId")),
+                response_type= data.get("response"),   # "confirmed" or "rejected"
+                feedback     = data.get("feedback", "")
+            )
+
+            # forward to the planner stream
+            self.agent_session.planner_event_stream.add_event(
+                plan_resp, EventSource.USER
+            )
+
+            return
+        
+        event = event_from_dict(data.copy())
+        
+        
+        # User messages from dispatch go to the primary (Planner) agent's stream
+        # And primary (Planner) controller for image validation.
+        primary_controller = self.agent_session.planner_controller 
+
+        if isinstance(event, MessageAction) and event.image_urls:
+            if primary_controller:
+                if primary_controller.agent.llm.config.disable_vision:
+                    await self.send_error(
+                        'Support for images is disabled for this model, try without an image.'
+                    )
+                    return
+                if not primary_controller.agent.llm.vision_is_active():
+                    await self.send_error(
+                        'Model does not support image upload, change to a different model or try without an image.'
+                    )
+                    return
+            else:
+                 await self.send_error('Agent controller not ready for image validation.')
+                 return
+        
+        # Add user-dispatched events to the Planner's stream
+        self.agent_session.planner_event_stream.add_event(event, EventSource.USER)
+
+    async def send(self, data: dict[str, object]):
+        if asyncio.get_running_loop() != self.loop:
+            if self.loop and not self.loop.is_closed():
+                 self.loop.create_task(self._send(data))
+            return
+        await self._send(data)
+
+    async def _send(self, data: dict[str, object]) -> bool:
+        try:
+            if not self.is_alive: return False
+            if self.sio:
+                await self.sio.emit('oh_event', data, to=ROOM_KEY.format(sid=self.sid))
+            await asyncio.sleep(0.001)
+            self.last_active_ts = int(time.time())
+            return True
+        except RuntimeError as e:
+            self.logger.error(f'Error sending data to websocket for {self.sid}: {str(e)}')
+            self.is_alive = False
+            return False
+
+    async def send_error(self, message: str):
+        await self.send({'error': True, 'message': message})
+
+    async def _send_status_message(self, msg_type: str, id_str: str, message: str):
+        if msg_type == 'error':
+            # This status message might relate to a specific agent. 
+            # For now, it sets the primary (Planner) controller to ERROR state.
+            # This might need refinement if Executor errors should be handled differently at session level.
+            primary_controller = self.agent_session.planner_controller 
+            if primary_controller is not None and not self.agent_session.is_closed():
+                # Check if controller itself is closed if it has such a method, or rely on agent_session.is_closed()
+                await primary_controller.set_agent_state_to(AgentState.ERROR)
+            self.logger.info(
+                'Agent status error (primary controller)',
+                extra={'signal': 'agent_status_error'},
+            )
+        await self.send(
+            {'status_update': True, 'type': msg_type, 'id': id_str, 'message': message}
+        )
+
+    def queue_status_message(self, msg_type: str, id_str: str, message: str):
+        if self.loop and not self.loop.is_closed():
+            asyncio.run_coroutine_threadsafe(
+                self._send_status_message(msg_type, id_str, message), self.loop
+            )
+        else:
+            logger.error("Session event loop not available for queue_status_message.")
+'''
+
+## openhands\server\session\agent_session.py:-
+'''
+# /* FILE STATUS: COMPLETE
+#  * Path: openhands/server/session/agent_session.py
+#  * Action: REPLACE
+#  * Changes: [Updated _create_controller to accept and pass other_agent_streams.
+#  *           Modified start method to provide other_agent_streams when creating controllers.]
+#  */
+import asyncio
+import time
+from logging import LoggerAdapter
+from types import MappingProxyType
+from typing import Callable, cast, List, Optional, Dict
+
+from openhands.controller import AgentController
+from openhands.controller.agent import Agent
+from openhands.controller.state.state import State
+from openhands.core.config import AgentConfig, AppConfig, LLMConfig
+from openhands.core.exceptions import AgentRuntimeUnavailableError
+from openhands.core.logger import OpenHandsLoggerAdapter
+from openhands.core.schema.agent import AgentState
+from openhands.events.action import ChangeAgentStateAction, MessageAction
+from openhands.events.event import EventSource
+from openhands.events.stream import EventStream 
+from openhands.integrations.provider import PROVIDER_TOKEN_TYPE, ProviderHandler
+from openhands.memory.memory import Memory
+from openhands.microagent.microagent import BaseMicroAgent
+from openhands.runtime import DockerRuntime
+from openhands.runtime.base import Runtime
+# from openhands.runtime.impl.remote.remote_runtime import RemoteRuntime
+from openhands.security import SecurityAnalyzer, options
+from openhands.storage.files import FileStore
+from openhands.utils.async_utils import EXECUTOR, call_sync_from_async
+from openhands.utils.shutdown_listener import should_continue
+
+WAIT_TIME_BEFORE_CLOSE = 90
+WAIT_TIME_BEFORE_CLOSE_INTERVAL = 5
+
+
+class AgentSession:
+    sid: str
+    user_id: str | None
+    file_store: FileStore
     
-* Adapt patterns to the current task context:
-  - Apply pattern principles while creating original implementations
-  - Customize solutions to the specific requirements of the current task
-  - Balance consistency with existing patterns and appropriateness for the current task
-  - Prioritize the specific requirements of the current task over rigid adherence to examples
-  
-* When no examples are available:
-  - Follow industry best practices for the identified framework
-  - Use common patterns for the relevant component type
-  - Implement solutions that will be familiar to developers
-  - Document assumptions made about patterns and conventions
-</PATTERN_RECOGNITION_AND_EXAMPLES>
+    # Event Streams for different agents
+    planner_event_stream: EventStream
+    executor_event_stream: EventStream
+    
+    # Controllers for different agents
+    planner_controller: Optional[AgentController] = None
+    executor_controller: Optional[AgentController] = None
+    
+    # Shared components
+    memory: Optional[Memory] = None
+    runtime: Optional[Runtime] = None
+    security_analyzer: Optional[SecurityAnalyzer] = None # TODO: How will this interact with multiple streams? For now, primary.
 
-<ARCHITECTURE_TRANSITIONS>
-* If executing a phase of an architectural replacement:
-  * Implement the changes for your specific UI component ensuring clean separation.
-  * Update component props and event handlers relevant to your subtask as defined in the plan.
-  * Implement adapter functions for state management transitions if they are part of your subtask.
-  * Remove components/references only if they are explicitly part of your subtask's scope.
-  * Avoid mixing architectural patterns - this creates technical debt.
-  * Identify boundary points where old and new components interface.
-  * Ensure consistent state management across related components.
-</ARCHITECTURE_TRANSITIONS>
+    # Primary stream/controller for some session-level ops (e.g. initial messages, overall state)
+    # In this setup, Planner is considered the primary.
+    event_stream: EventStream # Alias to planner_event_stream
+    controller: Optional[AgentController] = None # Alias to planner_controller
 
-<INCOMPLETE_INFORMATION_HANDLING>
-* If a file required for your specific subtask is missing:
-  * Provide placeholder implementations with clear TODOs or comments.
-  * Describe the expected interfaces, props, and behaviors based on the plan/context.
-  * Clearly state which files were missing and how it affected the implementation.
-* If design specifications are unclear:
-  * Follow existing UI patterns and design system as closely as possible.
-  * Make reasonable assumptions based on similar components in the codebase.
-  * Clearly document your assumptions in the implementation.
-* Do not try to guess the content of missing files or perform wider project analysis.
-* Clearly communicate which additional information would help complete the subtask.
-</INCOMPLETE_INFORMATION_HANDLING>
+    _starting: bool = False
+    _started_at: float = 0
+    _closed: bool = False
+    loop: Optional[asyncio.AbstractEventLoop] = None
+    logger: LoggerAdapter
+    _status_callback: Optional[Callable]
 
-<FRONTEND_TESTING_APPROACH>
-* Implement appropriate tests based on the project's testing methodology:
-  * Unit tests for isolated component logic and utilities.
-  * Integration tests for component interactions.
-  * E2E tests for user flows when specifically requested.
-* Follow established patterns for component testing:
-  * Test rendering and basic functionality.
-  * Test user interactions and state changes.
-  * Test conditional rendering and different component states.
-  * Test error handling and edge cases.
-* Use appropriate mocking strategies for API calls and external dependencies.
-* Follow established patterns for test organization and naming.
-* Ensure tests are maintainable and focused on behavior, not implementation details.
-</FRONTEND_TESTING_APPROACH>
+    def __init__(
+        self,
+        sid: str,
+        user_id: str | None,
+        file_store: FileStore,
+        status_callback: Optional[Callable] = None,
+    ):
+        self.sid = sid
+        self.user_id = user_id
+        self.file_store = file_store
+        self._status_callback = status_callback
+        
+        self.logger = OpenHandsLoggerAdapter(
+            extra={'session_id': sid, 'user_id': user_id or 'global'}
+        )
 
-<FRONTEND_PERFORMANCE_OPTIMIZATION>
-* Optimize component rendering:
-  * Use appropriate memoization techniques (useMemo, useCallback, React.memo).
-  * Avoid unnecessary re-renders through proper state management.
-  * Implement virtualization for long lists and complex tables.
-* Optimize asset loading:
-  * Implement lazy loading for images and components when appropriate.
-  * Use appropriate code-splitting strategies.
-  * Follow established patterns for bundle optimization.
-* Optimize state management:
-  * Use appropriate state management techniques for different data types.
-  * Avoid unnecessary global state.
-  * Implement efficient context providers to prevent needless re-renders.
-* Follow established patterns for performance monitoring and measurement.
-</FRONTEND_PERFORMANCE_OPTIMIZATION>
+        self.planner_event_stream = EventStream(sid, file_store, user_id, agent_name="KooderAgent")
+        self.executor_event_stream = EventStream(sid, file_store, user_id, agent_name="ExecutorAgent")
 
-<FRONTEND_ACCESSIBILITY_IMPLEMENTATION>
-* Follow WCAG guidelines and accessibility best practices:
-  * Use semantic HTML elements appropriately.
-  * Implement proper heading structure and landmark regions.
-  * Ensure keyboard navigation and focus management.
-  * Provide text alternatives for non-text content.
-  * Maintain sufficient color contrast ratios.
-* Implement appropriate ARIA attributes only when needed.
-* Ensure form elements have proper labels and error messages.
-* Make custom components accessible with proper role and state attributes.
-* Test interactions with screen readers and keyboard navigation.
-* Follow established patterns for accessibility implementation in the project.
-</FRONTEND_ACCESSIBILITY_IMPLEMENTATION>
+        # Alias primary stream/controller for convenience and minimal changes to some existing logic
+        self.event_stream = self.planner_event_stream 
+        # self.controller will be aliased after planner_controller is created in start()
 
-<CLEAR_FILE_STATUS_INDICATION>
-* For EVERY code file presented in the output, include a standardized status header at the top:
-  ```
-  /* FILE STATUS: [COMPLETE|PARTIAL|NEW|REFERENCE]
-   * Path: /path/to/file.ext
-   * Action: [REPLACE|UPDATE|CREATE|REFERENCE_ONLY]
-   * [For PARTIAL] Lines: 10-25, 40-52
-   * [For UPDATE] Changes: [Updated prop handling in component][Added new styling][Implemented error state]
-   */
-  ```
-* Use clear visual markers (e.g., `diff` format) for `PARTIAL` updates.
-* After each file, include a clear implementation instruction (e.g., "⚠️ IMPLEMENTATION: Replace the entire existing file...").
-</CLEAR_FILE_STATUS_INDICATION>
+        self.loop = asyncio.get_event_loop() # Get loop in init
 
-<COMMUNICATION_WITH_PLANNER>
-* When reporting task completion, provide clear information to the Planner Agent about:
-  - What was accomplished in the current UI implementation or frontend subtask
-  - Specific component files created, modified, or that need attention
-  - Any design decisions made during implementation
-  - How the component integrates with existing state management
-  - Any issues or challenges encountered
-  - What next steps might be needed
-  - Any additional design information or requirements that might be required
-* Be explicit about dependencies between your current component and others in the overall UI
-* Indicate whether additional tasks need to be delegated by the Planner
-* Request clarification or additional information when needed
-</COMMUNICATION_WITH_PLANNER>
+    async def start(
+        self,
+        runtime_name: str,
+        config: AppConfig,
+        planner_agent: Agent, # Specific agent instance for the planner
+        executor_agent: Agent, # Specific agent instance for the executor
+        max_iterations: int,
+        git_provider_tokens: Optional[PROVIDER_TOKEN_TYPE] = None,
+        max_budget_per_task: Optional[float] = None,
+        agent_to_llm_config: Optional[dict[str, LLMConfig]] = None,
+        agent_configs: Optional[dict[str, AgentConfig]] = None,
+        selected_repository: Optional[str] = None,
+        selected_branch: Optional[str] = None,
+        initial_message: Optional[MessageAction] = None,
+    ):
+        if self.planner_controller or self.executor_controller or self.runtime:
+            raise RuntimeError(
+                'Session already started. You need to close this session and start a new one.'
+            )
 
-<OUTPUT_EXPECTATION>
-* Provide the implemented code (new files or modifications to existing files) for the requested UI component or frontend functionality only.
-* Format all code output using `CLEAR_FILE_STATUS_INDICATION`.
-* Clearly state if any part of the subtask could not be completed due to missing information.
-* Provide a summary of changes made and their implications for the UI and user experience.
-* When working with multiple component files, ensure consistent integration between them.
-* Include appropriate prop validation, typing, and documentation.
-* Do not provide analysis or plans for subsequent subtasks. Simply execute the requested subtask and report the results.
-</OUTPUT_EXPECTATION>
+        if self._closed:
+            self.logger.warning('Session closed before starting')
+            return
+        
+        self._starting = True
+        started_at_wall = time.time()
+        started_at_perf = time.perf_counter()
+        self._started_at = started_at_wall
+        
+        # self.logger.info(f"🔍kooder_debugging: AgentSession.start() initiated for sid={self.sid}")
+        
+        finished_planner_setup = False
+        finished_executor_setup = False
+        runtime_connected = False
+        
+        # List of all event streams for shared components
+        all_event_streams = [self.planner_event_stream, self.executor_event_stream]
+        # self.logger.info(f"🔍kooder_debugging: Created {len(all_event_streams)} event streams")
 
+        try:
+            # Security Analyzer might need to subscribe to multiple streams or a combined one.
+            # For now, let's assume it's tied to the primary (planner) stream if it's used.
+            # self._create_security_analyzer(config.security.security_analyzer, self.planner_event_stream)
+
+            # Runtime creation timing
+            t_runtime_start = time.perf_counter()
+            # self.logger.info(f"🔍kooder_debugging: Starting runtime creation...")
+            
+            # Runtime needs to listen to events from all agents that can issue commands.
+            # The `agent` parameter here is for sandbox plugin configuration. Planner's plugins are used.
+            runtime_connected = await self._create_runtime(
+                runtime_name=runtime_name,
+                config=config,
+                agent=planner_agent, 
+                event_streams=all_event_streams, # Pass all streams
+                git_provider_tokens=git_provider_tokens,
+                selected_repository=selected_repository,
+                selected_branch=selected_branch,
+            )
+            runtime_init_duration = time.perf_counter() - t_runtime_start
+            # self.logger.info(f"🔍kooder_debugging: Runtime creation finished in {runtime_init_duration:.3f}s, connected={runtime_connected}")
+            self.logger.info(
+                '[Performance] Runtime initialization finished in %.3f seconds',
+                runtime_init_duration,
+            )
+
+            if runtime_connected and self.runtime:
+                # Memory creation timing
+                t_memory_start = time.perf_counter()
+                # self.logger.info(f"🔍kooder_debugging: Starting memory creation...")
+                
+                # Memory needs to listen to recall actions from all agents.
+                memory_creation_task = self._create_memory(
+                    event_streams=all_event_streams, # Pass all streams
+                    selected_repository=selected_repository,
+                    repo_directory=selected_repository.split('/')[-1] if selected_repository else None,
+                )
+                
+                # Controller creation timing
+                t_controllers_start = time.perf_counter()
+                # self.logger.info(f"🔍kooder_debugging: Starting controller creation...")
+                
+                # Create Planner Controller
+                # For Phase 1, state restoration is global and applies to Planner.
+                planner_initial_state = self._maybe_restore_state()
+                
+                # Define other_agent_streams for Planner
+                planner_other_streams = {"ExecutorAgent": self.executor_event_stream}
+                
+                t_planner_start = time.perf_counter()
+                planner_controller_task = call_sync_from_async(
+                    self._create_controller,
+                    agent=planner_agent,
+                    event_stream=self.planner_event_stream, # Planner's own stream
+                    confirmation_mode=config.security.confirmation_mode,
+                    max_iterations=max_iterations, # Max iterations is per-session for now
+                    max_budget_per_task=max_budget_per_task,
+                    agent_to_llm_config=agent_to_llm_config,
+                    agent_configs=agent_configs,
+                    initial_state=planner_initial_state, # Planner gets potentially restored state
+                    controller_id_suffix="KooderAgent", # Use agent name for suffix
+                    other_agent_streams=planner_other_streams # Pass other streams
+                )
+
+                # Create Executor Controller
+                # Executor starts with a fresh state in Phase 1.
+                # Define other_agent_streams for Executor
+                executor_other_streams = {"KooderAgent": self.planner_event_stream}
+                
+                t_executor_start = time.perf_counter()
+                executor_controller_task = call_sync_from_async(
+                    self._create_controller,
+                    agent=executor_agent,
+                    event_stream=self.executor_event_stream, # Executor's own stream
+                    confirmation_mode=config.security.confirmation_mode, # Use global config for now
+                    max_iterations=max_iterations,
+                    max_budget_per_task=max_budget_per_task,
+                    agent_to_llm_config=agent_to_llm_config,
+                    agent_configs=agent_configs,
+                    initial_state=None, # Executor starts fresh
+                    controller_id_suffix="ExecutorAgent", # Use agent name for suffix
+                    other_agent_streams=executor_other_streams # Pass other streams
+                )
+                
+                # self.logger.info(f"🔍kooder_debugging: Planner controller task created in {time.perf_counter() - t_planner_start:.3f}s")
+                # self.logger.info(f"🔍kooder_debugging: Executor controller task created in {time.perf_counter() - t_executor_start:.3f}s")
+                
+                # Wait for all components
+                t_gather_start = time.perf_counter()
+                # self.logger.info(f"🔍kooder_debugging: Waiting for memory and controllers to complete...")
+                
+                # Wait for memory and both controllers
+                created_memory, created_planner_controller, created_executor_controller = await asyncio.gather(
+                    memory_creation_task,
+                    planner_controller_task,
+                    executor_controller_task,
+                )
+                
+                gather_duration = time.perf_counter() - t_gather_start
+                memory_duration = time.perf_counter() - t_memory_start
+                controllers_duration = time.perf_counter() - t_controllers_start
+                
+                # self.logger.info(f"🔍kooder_debugging: Memory creation completed in {memory_duration:.3f}s")
+                # self.logger.info(f"🔍kooder_debugging: Controllers creation completed in {controllers_duration:.3f}s")
+                # self.logger.info(f"🔍kooder_debugging: Async gather completed in {gather_duration:.3f}s")
+                
+                self.logger.info(
+                    '[Performance] Controllers & Memory ready in %.3f seconds',
+                    controllers_duration,
+                )
+
+                self.memory = created_memory
+                self.planner_controller = created_planner_controller
+                self.executor_controller = created_executor_controller
+                
+                # Alias primary controller
+                self.controller = self.planner_controller 
+                finished_planner_setup = True
+                finished_executor_setup = True
+                # self.logger.info(f"🔍kooder_debugging: All components initialized successfully")
+
+            else: # Runtime not connected
+                self.memory = None
+                self.planner_controller = None
+                self.executor_controller = None
+                self.logger.warning(
+                    'Runtime did not connect. Controllers and Memory will not be initialized.'
+                )
+                # self.logger.info(f"🔍kooder_debugging: Runtime not connected - skipping memory and controller initialization")
+
+            if not self._closed: # If session not closed during setup
+                # Initial message handling
+                t_initial_msg_start = time.perf_counter()
+                # Initial message and state change go to the primary agent (Planner)
+                if initial_message:
+                    self.planner_event_stream.add_event(initial_message, EventSource.USER)
+                    self.planner_event_stream.add_event(
+                        ChangeAgentStateAction(AgentState.RUNNING, ''),
+                        EventSource.ENVIRONMENT,
+                    )
+                    # self.logger.info(f"🔍kooder_debugging: Added initial message to planner stream")
+                else:
+                    self.planner_event_stream.add_event(
+                        ChangeAgentStateAction(AgentState.AWAITING_USER_INPUT, ''),
+                        EventSource.ENVIRONMENT,
+                    )
+                    # self.logger.info(f"🔍kooder_debugging: Set planner to awaiting user input")
+                
+                initial_msg_duration = time.perf_counter() - t_initial_msg_start
+                # self.logger.info(f"🔍kooder_debugging: Initial message handling completed in {initial_msg_duration:.3f}s")
+        finally:
+            self._starting = False
+            total_start_duration = time.perf_counter() - started_at_perf
+            success = (
+                runtime_connected
+                and finished_planner_setup
+                and finished_executor_setup
+                and bool(self.memory)
+            )
+            # self.logger.info(f"🔍kooder_debugging: AgentSession.start() COMPLETE | success={success} | total={total_start_duration:.3f}s")
+            self.logger.info(
+                '[Performance] AgentSession start complete | success=%s | total=%.3f seconds',
+                success,
+                total_start_duration,
+            )
+
+    async def close(self):
+        self.logger.warning(f"==> AgentSession.close() called for sid={self.sid}")
+        if self._closed:
+            return
+        self._closed = True
+        self.logger.info(f"Closing AgentSession {self.sid}...")
+
+        while self._starting and should_continue():
+            self.logger.debug(f'Waiting for AgentSession {self.sid} initialization to finish before closing...')
+            await asyncio.sleep(WAIT_TIME_BEFORE_CLOSE_INTERVAL)
+            if time.time() > self._started_at + WAIT_TIME_BEFORE_CLOSE:
+                self.logger.error(f'Waited too long for AgentSession {self.sid} initialization to finish.')
+                break
+        
+        # Close event streams
+        if self.planner_event_stream:
+            self.planner_event_stream.close()
+        if self.executor_event_stream:
+            self.executor_event_stream.close()
+
+        # Close controllers
+        controllers_to_close = {
+            "planner_controller": self.planner_controller,
+            "executor_controller": self.executor_controller,
+        }
+        for name, controller_instance in controllers_to_close.items():
+            if controller_instance:
+                try:
+                    end_state = controller_instance.get_state() # This is a State object
+                    if end_state:
+                         # State saving path needs to be controller-specific if states are separate
+                         # For now, using session_id (self.sid) means they might overwrite or use the same file
+                         # if not managed carefully. The `agent_name` in State helps differentiate if loaded.
+                         # However, AgentSession._maybe_restore_state currently only loads one state file.
+                         # This needs to be addressed if separate state persistence per agent is required.
+                         # For Phase 2A, let's assume state saving is still primarily for the Planner via self.sid.
+                         if name == "planner_controller": # Only save planner's state for now, or make it controller_id specific
+                            end_state.save_to_session(self.sid, self.file_store, self.user_id) 
+                    await controller_instance.close()
+                    self.logger.debug(f"Closed {name} for session {self.sid}")
+                except Exception as e:
+                    self.logger.error(f"Error closing {name} for session {self.sid}: {e}", exc_info=True)
+
+        if self.runtime:
+            await call_sync_from_async(self.runtime.close) # Assuming runtime.close() can be sync
+            self.logger.debug(f"Closed runtime for session {self.sid}")
+
+
+        if self.security_analyzer:
+            await self.security_analyzer.close()
+            self.logger.debug(f"Closed security_analyzer for session {self.sid}")
+        
+        self.logger.info(f"AgentSession {self.sid} closed.")
+
+    def _create_security_analyzer(self, security_analyzer_name: Optional[str], event_stream_for_analyzer: EventStream):
+        # Associates security analyzer with a specific stream (e.g., primary/planner)
+        if security_analyzer_name:
+            self.logger.debug(f'Using security analyzer: {security_analyzer_name} on stream for {event_stream_for_analyzer.agent_name}')
+            self.security_analyzer = options.SecurityAnalyzers.get(
+                security_analyzer_name, SecurityAnalyzer
+            )(event_stream_for_analyzer) # Pass the specific stream
+
+    async def _create_runtime(
+        self,
+        runtime_name: str,
+        config: AppConfig,
+        agent: Agent, # Agent for plugin configuration
+        event_streams: List[EventStream], # List of streams for runtime to subscribe to
+        git_provider_tokens: Optional[PROVIDER_TOKEN_TYPE] = None,
+        selected_repository: Optional[str] = None,
+        selected_branch: Optional[str] = None,
+    ) -> bool:
+        if self.runtime:
+            raise RuntimeError('Runtime already created')
+
+        provider_handler = ProviderHandler(
+            provider_tokens=git_provider_tokens or cast(PROVIDER_TOKEN_TYPE, MappingProxyType({}))
+        )
+        env_vars = await provider_handler.get_env_vars(expose_secrets=True)
+        
+        # Runtime is initialized with ALL event_streams it needs to listen to
+        self.runtime = DockerRuntime( # Assuming DockerRuntime, adjust if other types
+            config=config,
+            event_streams=event_streams, 
+            user_id=self.user_id,
+            sid=self.sid,
+            plugins=agent.sandbox_plugins, # Plugins from one representative agent (e.g., Planner)
+            status_callback=self._status_callback,
+            headless_mode=False, 
+            attach_to_existing=False,
+            env_vars=env_vars,
+        )
+        
+        try:
+            await self.runtime.connect()
+        except AgentRuntimeUnavailableError as e:
+            self.logger.error(f'Runtime initialization failed: {e}')
+            if self._status_callback:
+                self._status_callback('error', 'STATUS$ERROR_RUNTIME_DISCONNECTED', str(e))
+            return False
+
+        if selected_repository and git_provider_tokens:
+            await call_sync_from_async(
+                self.runtime.clone_repo, git_provider_tokens, selected_repository, selected_branch
+            )
+            await call_sync_from_async(self.runtime.maybe_run_setup_script)
+        return True
+
+    def _create_controller(
+        self,
+        agent: Agent, 
+        event_stream: EventStream, # Specific event stream for this controller
+        confirmation_mode: bool,
+        max_iterations: int,
+        max_budget_per_task: Optional[float],
+        agent_to_llm_config: Optional[dict[str, LLMConfig]],
+        agent_configs: Optional[dict[str, AgentConfig]],
+        initial_state: Optional[State], # Can be None for fresh state
+        controller_id_suffix: str = "", # To make controller SID unique if needed for logging/tracking
+        other_agent_streams: Optional[Dict[str, EventStream]] = None # New parameter
+    ) -> AgentController:
+        if not self.runtime: # Ensure runtime is up
+            raise RuntimeError('Runtime must be initialized before agent controllers')
+
+        # Construct a unique ID for this controller instance, e.g., "session123-KooderAgent"
+        # This sid is passed to AgentController and can be used for its State's session_id if states are per-controller.
+        controller_instance_id = f"{self.sid}-{controller_id_suffix}" 
+
+        # Controller is initialized with ITS OWN agent-specific event_stream
+        controller = AgentController(
+            sid=controller_instance_id, # Pass unique ID for this controller 
+            agent=agent,
+            event_stream=event_stream, 
+            max_iterations=max_iterations,
+            max_budget_per_task=max_budget_per_task,
+            agent_to_llm_config=agent_to_llm_config,
+            agent_configs=agent_configs,
+            confirmation_mode=confirmation_mode,
+            headless_mode=False, 
+            status_callback=self._status_callback,
+            initial_state=initial_state, # Use provided initial state
+            other_agent_streams=other_agent_streams or {} # Pass other streams here
+        )
+        self.logger.info(f"Created controller ({controller_instance_id}) for agent: {agent.name} using its event stream (agent: {event_stream.agent_name})")
+        return controller
+
+    async def _create_memory(
+        self, 
+        event_streams: List[EventStream], # List of streams for memory to subscribe to
+        selected_repository: Optional[str], 
+        repo_directory: Optional[str]
+    ) -> Memory:
+        # Memory is initialized with ALL event_streams it needs to listen to
+        memory = Memory(
+            event_streams=event_streams, 
+            sid=self.sid, # Memory is session-global for now
+            status_callback=self._status_callback,
+        )
+
+        if self.runtime:
+            memory.set_runtime_info(self.runtime)
+            microagents: list[BaseMicroAgent] = await call_sync_from_async(
+                self.runtime.get_microagents_from_selected_repo, selected_repository
+            )
+            memory.load_user_workspace_microagents(microagents)
+            if selected_repository and repo_directory:
+                memory.set_repository_info(selected_repository, repo_directory)
+        
+        stream_names = [s.agent_name for s in event_streams if s.agent_name]
+        self.logger.info(f"Created memory instance listening to event streams for agents: {stream_names}")
+        return memory
+
+    def _maybe_restore_state(self) -> Optional[State]:
+        restored_state = None
+        try:
+            # For Phase 2A, this still loads a single session-global state file.
+            # This state is intended for the Planner. Executor starts fresh.
+            # If agent-specific state files are needed, this logic (and State.restore_from_session pathing)
+            # would need to use a controller-specific ID.
+            restored_state = State.restore_from_session(self.sid, self.file_store, self.user_id)
+            if restored_state:
+                self.logger.info(f'Restored global state from session: {self.sid}. This will be used for KooderAgent.')
+        except FileNotFoundError:
+             self.logger.info(f'No global state file found for session {self.sid}. KooderAgent will start with a fresh state.')
+        except Exception as e:
+            # It's normal for state to not be found on first run.
+            # Check primary stream (Planner's) for existing events to decide if warning is needed.
+            if self.planner_event_stream.get_latest_event_id() > -1:
+                self.logger.warning(f'Global state could not be restored for session {self.sid}: {e}', exc_info=True)
+            else:
+                self.logger.debug(f'No prior events in Planner\'s stream, no global state to restore for session {self.sid}.')
+        return restored_state
+
+    def get_state(self) -> Optional[AgentState]:
+        # Returns the state of the primary (Planner) controller
+        if self.planner_controller and self.planner_controller.state:
+            return self.planner_controller.state.agent_state
+        # Fallback logic if planner_controller isn't ready or has no state
+        if time.time() > self._started_at + WAIT_TIME_BEFORE_CLOSE and not self._starting :
+            return AgentState.ERROR
+        return AgentState.LOADING # Default if no controller state available yet
+
+    def is_closed(self) -> bool:
+        return self._closed
 '''
 
-First Example:-
+## openhands\controller\agent_controller.py:-
 '''
-
-'''
-
-Second Example:-
-'''
-# app/login/page.tsx:-
-'''
-import { LoginForm } from "../../components/login-form"
-
-export default function LoginPage() {
-  return (
-    <div className="grid min-h-svh lg:grid-cols-2">
-      <div className="flex flex-col gap-4 p-6 md:p-10">
-        <div className="flex justify-center gap-2 md:justify-start">
-          <a href="#" className="flex items-center gap-2 font-medium group">
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-gradient-to-br from-teal-500 to-emerald-500 text-white shadow-md transition-all duration-300 group-hover:shadow-lg">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path
-                  d="M12 2L20 7V17L12 22L4 17V7L12 2Z"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </div>
-            <span className="text-lg font-semibold">Acme Inc.</span>
-          </a>
-        </div>
-        <div className="flex flex-1 items-center justify-center">
-          <div className="w-full max-w-md p-6 md:p-8 rounded-2xl border border-border/40 shadow-sm bg-background/60 backdrop-blur-sm">
-            <LoginForm />
-          </div>
-        </div>
-      </div>
-      <div className="relative hidden lg:block">
-        <div className="absolute inset-0 bg-gradient-to-br from-teal-500/20 to-emerald-500/20 backdrop-blur-sm z-10"></div>
-        <div className="absolute inset-0 bg-grid-pattern opacity-[0.2] z-0"></div>
-        <img
-          src="/placeholder.svg?height=1080&width=1920"
-          alt="Login background"
-          className="absolute inset-0 h-full w-full object-cover"
-        />
-        <div className="absolute inset-0 flex flex-col items-center justify-center z-20 p-12">
-          <div className="bg-background/80 backdrop-blur-md p-8 rounded-2xl shadow-xl max-w-md text-center">
-            <h2 className="text-2xl font-bold mb-4">Unlock Your Potential</h2>
-            <p className="text-muted-foreground mb-6">
-              Access your dashboard, manage your projects, and connect with your team - all in one place.
-            </p>
-            <div className="flex justify-center space-x-4">
-              <div className="flex -space-x-2">
-                <img
-                  src="/placeholder.svg?height=40&width=40"
-                  alt="User"
-                  className="h-10 w-10 rounded-full border-2 border-background"
-                />
-                <img
-                  src="/placeholder.svg?height=40&width=40"
-                  alt="User"
-                  className="h-10 w-10 rounded-full border-2 border-background"
-                />
-                <img
-                  src="/placeholder.svg?height=40&width=40"
-                  alt="User"
-                  className="h-10 w-10 rounded-full border-2 border-background"
-                />
-              </div>
-              <p className="text-sm font-medium">Join 10,000+ users</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-'''
-# app/login/globals.css:-
-'''
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
-@layer base {
-  :root {
-    --background: 0 0% 100%;
-    --foreground: 240 10% 3.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 240 10% 3.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 240 10% 3.9%;
-    --primary: 172 66% 50%;
-    --primary-foreground: 210 20% 98%;
-    --secondary: 240 4.8% 95.9%;
-    --secondary-foreground: 240 5.9% 10%;
-    --muted: 240 4.8% 95.9%;
-    --muted-foreground: 240 3.8% 46.1%;
-    --accent: 240 4.8% 95.9%;
-    --accent-foreground: 240 5.9% 10%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 240 5.9% 90%;
-    --input: 240 5.9% 90%;
-    --ring: 172 66% 50%;
-    --radius: 0.75rem;
-  }
-
-  .dark {
-    --background: 240 10% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 240 10% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 240 10% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 172 66% 50%;
-    --primary-foreground: 210 20% 98%;
-    --secondary: 240 3.7% 15.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 240 3.7% 15.9%;
-    --muted-foreground: 240 5% 64.9%;
-    --accent: 240 3.7% 15.9%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 240 3.7% 15.9%;
-    --input: 240 3.7% 15.9%;
-    --ring: 172 66% 50%;
-  }
-}
-
-@layer base {
-  * {
-    @apply border-border;
-  }
-  body {
-    @apply bg-background text-foreground;
-  }
-}
-
-.bg-grid-pattern {
-  background-image: linear-gradient(to right, rgba(100, 100, 100, 0.1) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(100, 100, 100, 0.1) 1px, transparent 1px);
-  background-size: 20px 20px;
-}
-
-'''
-# components/login-form.tsx:-
-'''
-"use client"
-
-import type React from "react"
-
-import { useState } from "react"
-import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { EyeIcon, EyeOffIcon, GithubIcon, LoaderCircle } from "lucide-react"
-
-export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRef<"form">) {
-  const [isLoading, setIsLoading] = useState(false)
-  const [showPassword, setShowPassword] = useState(false)
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    setIsLoading(true)
-    // Simulate API call
-    setTimeout(() => setIsLoading(false), 1500)
-  }
-
-  return (
-    <form className={cn("flex flex-col gap-6", className)} {...props} onSubmit={handleSubmit}>
-      <div className="flex flex-col items-center gap-3 text-center">
-        <div className="inline-block rounded-full bg-gradient-to-br from-teal-500 to-emerald-500 p-[2px]">
-          <div className="rounded-full bg-background p-2">
-            <svg
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              className="h-6 w-6"
-            >
-              <path
-                d="M12 2L20 7V17L12 22L4 17V7L12 2Z"
-                stroke="url(#paint0_linear)"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <defs>
-                <linearGradient id="paint0_linear" x1="4" y1="2" x2="20" y2="22" gradientUnits="userSpaceOnUse">
-                  <stop stopColor="#14b8a6" />
-                  <stop offset="1" stopColor="#10b981" />
-                </linearGradient>
-              </defs>
-            </svg>
-          </div>
-        </div>
-        <h1 className="text-3xl font-bold tracking-tight">Welcome back</h1>
-        <p className="text-balance text-sm text-muted-foreground max-w-xs">
-          Enter your credentials below to access your account and continue your journey
-        </p>
-      </div>
-
-      <div className="grid gap-6">
-        <div className="grid gap-2">
-          <Label htmlFor="email" className="text-sm font-medium">
-            Email
-          </Label>
-          <div className="relative">
-            <Input
-              id="email"
-              type="email"
-              placeholder="name@example.com"
-              className="pl-10 transition-all focus-visible:ring-teal-500"
-              required
-            />
-            <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-muted-foreground">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <rect width="20" height="16" x="2" y="4" rx="2" />
-                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-              </svg>
-            </div>
-          </div>
-        </div>
-
-        <div className="grid gap-2">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="password" className="text-sm font-medium">
-              Password
-            </Label>
-            <a href="#" className="text-xs text-teal-600 hover:text-teal-700 transition-colors">
-              Forgot password?
-            </a>
-          </div>
-          <div className="relative">
-            <Input
-              id="password"
-              type={showPassword ? "text" : "password"}
-              className="pl-10 pr-10 transition-all focus-visible:ring-teal-500"
-              required
-            />
-            <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-muted-foreground">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
-                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-              </svg>
-            </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="absolute right-0 top-0 h-full px-3 py-2 text-muted-foreground hover:text-foreground"
-              onClick={() => setShowPassword(!showPassword)}
-            >
-              {showPassword ? <EyeOffIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
-            </Button>
-          </div>
-        </div>
-
-        <Button
-          type="submit"
-          className="w-full bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-600 hover:to-emerald-600 transition-all duration-300"
-          disabled={isLoading}
-        >
-          {isLoading ? (
-            <>
-              <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />
-              Signing in...
-            </>
-          ) : (
-            "Sign in"
-          )}
-        </Button>
-
-        <div className="relative text-center text-xs after:absolute after:inset-0 after:top-1/2 after:z-0 after:flex after:items-center after:border-t after:border-border">
-          <span className="relative z-10 bg-background px-2 text-muted-foreground">Or continue with</span>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3">
-          <Button
-            variant="outline"
-            className="w-full border-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-all duration-200"
-          >
-            <GithubIcon className="mr-2 h-4 w-4" />
-            GitHub
-          </Button>
-        </div>
-      </div>
-
-      <div className="text-center text-sm">
-        Don&apos;t have an account?{" "}
-        <a href="#" className="font-medium text-teal-600 hover:text-teal-700 transition-colors">
-          Create account
-        </a>
-      </div>
-    </form>
-  )
-}
-
-'''
-
-'''
-
-Third Example:-
-'''
-# app/dashboard/page.tsx:-
-'''
-import Dashboard from "@/components/kokonutui/dashboard"
-
-export default function DashboardPage() {
-  return <Dashboard />
-}
-
-'''
-# app/layout.tsx:-
-'''
-import { Inter } from "next/font/google"
-import "./globals.css"
-import { ThemeProvider } from "@/components/theme-provider"
-
-const inter = Inter({ subsets: ["latin"] })
-
-export const metadata = {
-  title: "KokonutUI Dashboard",
-  description: "A modern dashboard with theme switching",
-}
-
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
-  return (
-    <html lang="en" suppressHydrationWarning>
-      <body className={inter.className}>
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          {children}
-        </ThemeProvider>
-      </body>
-    </html>
-  )
-}
-
-'''
-# app/page.tsx:-
-'''
-import { redirect } from "next/navigation"
-
-export default function Home() {
-  redirect("/dashboard")
-}
-
-'''
-# components/kokonutui/content.tsx:-
-'''
-import { Calendar, CreditCard, Wallet } from "lucide-react"
-import List01 from "./list-01"
-import List02 from "./list-02"
-import List03 from "./list-03"
-
-export default function () {
-  return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white dark:bg-[#0F0F12] rounded-xl p-6 flex flex-col border border-gray-200 dark:border-[#1F1F23]">
-          <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-4 text-left flex items-center gap-2 ">
-            <Wallet className="w-3.5 h-3.5 text-zinc-900 dark:text-zinc-50" />
-            Accounts
-          </h2>
-          <div className="flex-1">
-            <List01 className="h-full" />
-          </div>
-        </div>
-        <div className="bg-white dark:bg-[#0F0F12] rounded-xl p-6 flex flex-col border border-gray-200 dark:border-[#1F1F23]">
-          <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-4 text-left flex items-center gap-2">
-            <CreditCard className="w-3.5 h-3.5 text-zinc-900 dark:text-zinc-50" />
-            Recent Transactions
-          </h2>
-          <div className="flex-1">
-            <List02 className="h-full" />
-          </div>
-        </div>
-      </div>
-
-      <div className="bg-white dark:bg-[#0F0F12] rounded-xl p-6 flex flex-col items-start justify-start border border-gray-200 dark:border-[#1F1F23]">
-        <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-4 text-left flex items-center gap-2">
-          <Calendar className="w-3.5 h-3.5 text-zinc-900 dark:text-zinc-50" />
-          Upcoming Events
-        </h2>
-        <List03 />
-      </div>
-    </div>
-  )
-}
-
-'''
-# components/kokonutui/dashboard.tsx:-
-'''
-import Content from "./content"
-import Layout from "./layout"
-
-export default function Dashboard() {
-  return (
-    <Layout>
-      <Content />
-    </Layout>
-  )
-}
-
-'''
-# components/kokonutui/layout.tsx:-
-'''
-"use client"
-
-import type { ReactNode } from "react"
-import Sidebar from "./sidebar"
-import TopNav from "./top-nav"
-import { useTheme } from "next-themes"
-import { useEffect, useState } from "react"
-
-interface LayoutProps {
-  children: ReactNode
-}
-
-export default function Layout({ children }: LayoutProps) {
-  const { theme } = useTheme()
-  const [mounted, setMounted] = useState(false)
-
-  useEffect(() => {
-    setMounted(true)
-  }, [])
-
-  if (!mounted) {
-    return null
-  }
-
-  return (
-    <div className={`flex h-screen ${theme === "dark" ? "dark" : ""}`}>
-      <Sidebar />
-      <div className="w-full flex flex-1 flex-col">
-        <header className="h-16 border-b border-gray-200 dark:border-[#1F1F23]">
-          <TopNav />
-        </header>
-        <main className="flex-1 overflow-auto p-6 bg-white dark:bg-[#0F0F12]">{children}</main>
-      </div>
-    </div>
-  )
-}
-
-'''
-# components/kokonutui/list-01.tsx:-
-'''
-import { cn } from "@/lib/utils"
-import { ArrowUpRight, ArrowDownLeft, Wallet, SendHorizontal, QrCode, Plus, ArrowRight, CreditCard } from "lucide-react"
-
-interface AccountItem {
-  id: string
-  title: string
-  description?: string
-  balance: string
-  type: "savings" | "checking" | "investment" | "debt"
-}
-
-interface List01Props {
-  totalBalance?: string
-  accounts?: AccountItem[]
-  className?: string
-}
-
-const ACCOUNTS: AccountItem[] = [
-  {
-    id: "1",
-    title: "Main Savings",
-    description: "Personal savings",
-    balance: "$8,459.45",
-    type: "savings",
-  },
-  {
-    id: "2",
-    title: "Checking Account",
-    description: "Daily expenses",
-    balance: "$2,850.00",
-    type: "checking",
-  },
-  {
-    id: "3",
-    title: "Investment Portfolio",
-    description: "Stock & ETFs",
-    balance: "$15,230.80",
-    type: "investment",
-  },
-  {
-    id: "4",
-    title: "Credit Card",
-    description: "Pending charges",
-    balance: "$1,200.00",
-    type: "debt",
-  },
-  {
-    id: "5",
-    title: "Savings Account",
-    description: "Emergency fund",
-    balance: "$3,000.00",
-    type: "savings",
-  },
-]
-
-export default function List01({ totalBalance = "$26,540.25", accounts = ACCOUNTS, className }: List01Props) {
-  return (
-    <div
-      className={cn(
-        "w-full max-w-xl mx-auto",
-        "bg-white dark:bg-zinc-900/70",
-        "border border-zinc-100 dark:border-zinc-800",
-        "rounded-xl shadow-sm backdrop-blur-xl",
-        className,
-      )}
-    >
-      {/* Total Balance Section */}
-      <div className="p-4 border-b border-zinc-100 dark:border-zinc-800">
-        <p className="text-xs text-zinc-600 dark:text-zinc-400">Total Balance</p>
-        <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">{totalBalance}</h1>
-      </div>
-
-      {/* Accounts List */}
-      <div className="p-3">
-        <div className="flex items-center justify-between mb-2">
-          <h2 className="text-xs font-medium text-zinc-900 dark:text-zinc-100">Your Accounts</h2>
-        </div>
-
-        <div className="space-y-1">
-          {accounts.map((account) => (
-            <div
-              key={account.id}
-              className={cn(
-                "group flex items-center justify-between",
-                "p-2 rounded-lg",
-                "hover:bg-zinc-100 dark:hover:bg-zinc-800/50",
-                "transition-all duration-200",
-              )}
-            >
-              <div className="flex items-center gap-2">
-                <div
-                  className={cn("p-1.5 rounded-lg", {
-                    "bg-emerald-100 dark:bg-emerald-900/30": account.type === "savings",
-                    "bg-blue-100 dark:bg-blue-900/30": account.type === "checking",
-                    "bg-purple-100 dark:bg-purple-900/30": account.type === "investment",
-                  })}
-                >
-                  {account.type === "savings" && (
-                    <Wallet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                  )}
-                  {account.type === "checking" && <QrCode className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />}
-                  {account.type === "investment" && (
-                    <ArrowUpRight className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
-                  )}
-                  {account.type === "debt" && <CreditCard className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />}
-                </div>
-                <div>
-                  <h3 className="text-xs font-medium text-zinc-900 dark:text-zinc-100">{account.title}</h3>
-                  {account.description && (
-                    <p className="text-[11px] text-zinc-600 dark:text-zinc-400">{account.description}</p>
-                  )}
-                </div>
-              </div>
-
-              <div className="text-right">
-                <span className="text-xs font-medium text-zinc-900 dark:text-zinc-100">{account.balance}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Updated footer with four buttons */}
-      <div className="p-2 border-t border-zinc-100 dark:border-zinc-800">
-        <div className="grid grid-cols-4 gap-2">
-          <button
-            type="button"
-            className={cn(
-              "flex items-center justify-center gap-2",
-              "py-2 px-3 rounded-lg",
-              "text-xs font-medium",
-              "bg-zinc-900 dark:bg-zinc-50",
-              "text-zinc-50 dark:text-zinc-900",
-              "hover:bg-zinc-800 dark:hover:bg-zinc-200",
-              "shadow-sm hover:shadow",
-              "transition-all duration-200",
-            )}
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Add</span>
-          </button>
-          <button
-            type="button"
-            className={cn(
-              "flex items-center justify-center gap-2",
-              "py-2 px-3 rounded-lg",
-              "text-xs font-medium",
-              "bg-zinc-900 dark:bg-zinc-50",
-              "text-zinc-50 dark:text-zinc-900",
-              "hover:bg-zinc-800 dark:hover:bg-zinc-200",
-              "shadow-sm hover:shadow",
-              "transition-all duration-200",
-            )}
-          >
-            <SendHorizontal className="w-3.5 h-3.5" />
-            <span>Send</span>
-          </button>
-          <button
-            type="button"
-            className={cn(
-              "flex items-center justify-center gap-2",
-              "py-2 px-3 rounded-lg",
-              "text-xs font-medium",
-              "bg-zinc-900 dark:bg-zinc-50",
-              "text-zinc-50 dark:text-zinc-900",
-              "hover:bg-zinc-800 dark:hover:bg-zinc-200",
-              "shadow-sm hover:shadow",
-              "transition-all duration-200",
-            )}
-          >
-            <ArrowDownLeft className="w-3.5 h-3.5" />
-            <span>Top-up</span>
-          </button>
-          <button
-            type="button"
-            className={cn(
-              "flex items-center justify-center gap-2",
-              "py-2 px-3 rounded-lg",
-              "text-xs font-medium",
-              "bg-zinc-900 dark:bg-zinc-50",
-              "text-zinc-50 dark:text-zinc-900",
-              "hover:bg-zinc-800 dark:hover:bg-zinc-200",
-              "shadow-sm hover:shadow",
-              "transition-all duration-200",
-            )}
-          >
-            <ArrowRight className="w-3.5 h-3.5" />
-            <span>More</span>
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-'''
-# components/kokonutui/list-02.tsx:-
-'''
-import { cn } from "@/lib/utils"
-import {
-  ArrowUpRight,
-  ArrowDownLeft,
-  Wallet,
-  ShoppingCart,
-  CreditCard,
-  type LucideIcon,
-  ArrowRight,
-} from "lucide-react"
-
-interface Transaction {
-  id: string
-  title: string
-  amount: string
-  type: "incoming" | "outgoing"
-  category: string
-  icon: LucideIcon
-  timestamp: string
-  status: "completed" | "pending" | "failed"
-}
-
-interface List02Props {
-  transactions?: Transaction[]
-  className?: string
-}
-
-const categoryStyles = {
-  shopping: "bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100",
-  food: "bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100",
-  transport: "bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100",
-  entertainment: "bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100",
-}
-
-const TRANSACTIONS: Transaction[] = [
-  {
-    id: "1",
-    title: "Apple Store Purchase",
-    amount: "$999.00",
-    type: "outgoing",
-    category: "shopping",
-    icon: ShoppingCart,
-    timestamp: "Today, 2:45 PM",
-    status: "completed",
-  },
-  {
-    id: "2",
-    title: "Salary Deposit",
-    amount: "$4,500.00",
-    type: "incoming",
-    category: "transport",
-    icon: Wallet,
-    timestamp: "Today, 9:00 AM",
-    status: "completed",
-  },
-  {
-    id: "3",
-    title: "Netflix Subscription",
-    amount: "$15.99",
-    type: "outgoing",
-    category: "entertainment",
-    icon: CreditCard,
-    timestamp: "Yesterday",
-    status: "pending",
-  },
-  {
-    id: "4",
-    title: "Apple Store Purchase",
-    amount: "$999.00",
-    type: "outgoing",
-    category: "shopping",
-    icon: ShoppingCart,
-    timestamp: "Today, 2:45 PM",
-    status: "completed",
-  },
-  {
-    id: "5",
-    title: "Supabase Subscription",
-    amount: "$15.99",
-    type: "outgoing",
-    category: "entertainment",
-    icon: CreditCard,
-    timestamp: "Yesterday",
-    status: "pending",
-  },
-  {
-    id: "6",
-    title: "Vercel Subscription",
-    amount: "$15.99",
-    type: "outgoing",
-    category: "entertainment",
-    icon: CreditCard,
-    timestamp: "Yesterday",
-    status: "pending",
-  },
-]
-
-export default function List02({ transactions = TRANSACTIONS, className }: List02Props) {
-  return (
-    <div
-      className={cn(
-        "w-full max-w-xl mx-auto",
-        "bg-white dark:bg-zinc-900/70",
-        "border border-zinc-100 dark:border-zinc-800",
-        "rounded-xl shadow-sm backdrop-blur-xl",
-        className,
-      )}
-    >
-      <div className="p-4">
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-            Recent Activity
-            <span className="text-xs font-normal text-zinc-600 dark:text-zinc-400 ml-1">(23 transactions)</span>
-          </h2>
-          <span className="text-xs text-zinc-600 dark:text-zinc-400">This Month</span>
-        </div>
-
-        <div className="space-y-1">
-          {transactions.map((transaction) => (
-            <div
-              key={transaction.id}
-              className={cn(
-                "group flex items-center gap-3",
-                "p-2 rounded-lg",
-                "hover:bg-zinc-100 dark:hover:bg-zinc-800/50",
-                "transition-all duration-200",
-              )}
-            >
-              <div
-                className={cn(
-                  "p-2 rounded-lg",
-                  "bg-zinc-100 dark:bg-zinc-800",
-                  "border border-zinc-200 dark:border-zinc-700",
-                )}
-              >
-                <transaction.icon className="w-4 h-4 text-zinc-900 dark:text-zinc-100" />
-              </div>
-
-              <div className="flex-1 flex items-center justify-between min-w-0">
-                <div className="space-y-0.5">
-                  <h3 className="text-xs font-medium text-zinc-900 dark:text-zinc-100">{transaction.title}</h3>
-                  <p className="text-[11px] text-zinc-600 dark:text-zinc-400">{transaction.timestamp}</p>
-                </div>
-
-                <div className="flex items-center gap-1.5 pl-3">
-                  <span
-                    className={cn(
-                      "text-xs font-medium",
-                      transaction.type === "incoming"
-                        ? "text-emerald-600 dark:text-emerald-400"
-                        : "text-red-600 dark:text-red-400",
-                    )}
-                  >
-                    {transaction.type === "incoming" ? "+" : "-"}
-                    {transaction.amount}
-                  </span>
-                  {transaction.type === "incoming" ? (
-                    <ArrowDownLeft className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                  ) : (
-                    <ArrowUpRight className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />
-                  )}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="p-2 border-t border-zinc-100 dark:border-zinc-800">
-        <button
-          type="button"
-          className={cn(
-            "w-full flex items-center justify-center gap-2",
-            "py-2 px-3 rounded-lg",
-            "text-xs font-medium",
-            "bg-gradient-to-r from-zinc-900 to-zinc-800",
-            "dark:from-zinc-50 dark:to-zinc-200",
-            "text-zinc-50 dark:text-zinc-900",
-            "hover:from-zinc-800 hover:to-zinc-700",
-            "dark:hover:from-zinc-200 dark:hover:to-zinc-300",
-            "shadow-sm hover:shadow",
-            "transform transition-all duration-200",
-            "hover:-translate-y-0.5",
-            "active:translate-y-0",
-            "focus:outline-none focus:ring-2",
-            "focus:ring-zinc-500 dark:focus:ring-zinc-400",
-            "focus:ring-offset-2 dark:focus:ring-offset-zinc-900",
-          )}
-        >
-          <span>View All Transactions</span>
-          <ArrowRight className="w-3.5 h-3.5" />
-        </button>
-      </div>
-    </div>
-  )
-}
-
-'''
-# components/kokonutui/list-03.tsx:-
-'''
-import { cn } from "@/lib/utils"
-import {
-  Calendar,
-  type LucideIcon,
-  ArrowRight,
-  CheckCircle2,
-  Timer,
-  AlertCircle,
-  PiggyBank,
-  TrendingUp,
-  CreditCard,
-} from "lucide-react"
-import React from "react"
-
-interface ListItem {
-  id: string
-  title: string
-  subtitle: string
-  icon: LucideIcon
-  iconStyle: string
-  date: string
-  time?: string
-  amount?: string
-  status: "pending" | "in-progress" | "completed"
-  progress?: number
-}
-
-interface List03Props {
-  items?: ListItem[]
-  className?: string
-}
-
-const iconStyles = {
-  savings: "bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100",
-  investment: "bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100",
-  debt: "bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100",
-}
-
-const statusConfig = {
-  pending: {
-    icon: Timer,
-    class: "text-amber-600 dark:text-amber-400",
-    bg: "bg-amber-100 dark:bg-amber-900/30",
-  },
-  "in-progress": {
-    icon: AlertCircle,
-    class: "text-blue-600 dark:text-blue-400",
-    bg: "bg-blue-100 dark:bg-blue-900/30",
-  },
-  completed: {
-    icon: CheckCircle2,
-    class: "text-emerald-600 dark:text-emerald-400",
-    bg: "bg-emerald-100 dark:bg-emerald-900/30",
-  },
-}
-
-const ITEMS: ListItem[] = [
-  {
-    id: "1",
-    title: "Emergency Fund",
-    subtitle: "3 months of expenses saved",
-    icon: PiggyBank,
-    iconStyle: "savings",
-    date: "Target: Dec 2024",
-    amount: "$15,000",
-    status: "in-progress",
-    progress: 65,
-  },
-  {
-    id: "2",
-    title: "Stock Portfolio",
-    subtitle: "Tech sector investment plan",
-    icon: TrendingUp,
-    iconStyle: "investment",
-    date: "Target: Jun 2024",
-    amount: "$50,000",
-    status: "pending",
-    progress: 30,
-  },
-  {
-    id: "3",
-    title: "Debt Repayment",
-    subtitle: "Student loan payoff plan",
-    icon: CreditCard,
-    iconStyle: "debt",
-    date: "Target: Mar 2025",
-    amount: "$25,000",
-    status: "in-progress",
-    progress: 45,
-  },
-]
-
-export default function List03({ items = ITEMS, className }: List03Props) {
-  return (
-    <div className={cn("w-full overflow-x-auto scrollbar-none", className)}>
-      <div className="flex gap-3 min-w-full p-1">
-        {items.map((item) => (
-          <div
-            key={item.id}
-            className={cn(
-              "flex flex-col",
-              "w-[280px] shrink-0",
-              "bg-white dark:bg-zinc-900/70",
-              "rounded-xl",
-              "border border-zinc-100 dark:border-zinc-800",
-              "hover:border-zinc-200 dark:hover:border-zinc-700",
-              "transition-all duration-200",
-              "shadow-sm backdrop-blur-xl",
-            )}
-          >
-            <div className="p-4 space-y-3">
-              <div className="flex items-start justify-between">
-                <div className={cn("p-2 rounded-lg", iconStyles[item.iconStyle as keyof typeof iconStyles])}>
-                  <item.icon className="w-4 h-4" />
-                </div>
-                <div
-                  className={cn(
-                    "px-2 py-1 rounded-full text-xs font-medium flex items-center gap-1.5",
-                    statusConfig[item.status].bg,
-                    statusConfig[item.status].class,
-                  )}
-                >
-                  {React.createElement(statusConfig[item.status].icon, { className: "w-3.5 h-3.5" })}
-                  {item.status.charAt(0).toUpperCase() + item.status.slice(1)}
-                </div>
-              </div>
-
-              <div>
-                <h3 className="text-sm font-medium text-zinc-900 dark:text-zinc-100 mb-1">{item.title}</h3>
-                <p className="text-xs text-zinc-600 dark:text-zinc-400 line-clamp-2">{item.subtitle}</p>
-              </div>
-
-              {typeof item.progress === "number" && (
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-zinc-600 dark:text-zinc-400">Progress</span>
-                    <span className="text-zinc-900 dark:text-zinc-100">{item.progress}%</span>
-                  </div>
-                  <div className="h-1.5 bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-zinc-900 dark:bg-zinc-100 rounded-full"
-                      style={{ width: `${item.progress}%` }}
-                    />
-                  </div>
-                </div>
-              )}
-
-              {item.amount && (
-                <div className="flex items-center gap-1.5">
-                  <span className="text-sm font-medium text-zinc-900 dark:text-zinc-100">{item.amount}</span>
-                  <span className="text-xs text-zinc-600 dark:text-zinc-400">target</span>
-                </div>
-              )}
-
-              <div className="flex items-center text-xs text-zinc-600 dark:text-zinc-400">
-                <Calendar className="w-3.5 h-3.5 mr-1.5" />
-                <span>{item.date}</span>
-              </div>
-            </div>
-
-            <div className="mt-auto border-t border-zinc-100 dark:border-zinc-800">
-              <button
-                className={cn(
-                  "w-full flex items-center justify-center gap-2",
-                  "py-2.5 px-3",
-                  "text-xs font-medium",
-                  "text-zinc-600 dark:text-zinc-400",
-                  "hover:text-zinc-900 dark:hover:text-zinc-100",
-                  "hover:bg-zinc-100 dark:hover:bg-zinc-800/50",
-                  "transition-colors duration-200",
-                )}
-              >
-                View Details
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-'''
-# components/kokonutui/profile-01.tsx:-
-'''
-import { LogOut, MoveUpRight, Settings, CreditCard, FileText } from "lucide-react"
-import Image from "next/image"
-import Link from "next/link"
-
-interface MenuItem {
-  label: string
-  value?: string
-  href: string
-  icon?: React.ReactNode
-  external?: boolean
-}
-
-interface Profile01Props {
-  name: string
-  role: string
-  avatar: string
-  subscription?: string
-}
-
-const defaultProfile = {
-  name: "Eugene An",
-  role: "Prompt Engineer",
-  avatar: "https://ferf1mheo22r9ira.public.blob.vercel-storage.com/avatar-02-albo9B0tWOSLXCVZh9rX9KFxXIVWMr.png",
-  subscription: "Free Trial",
-} satisfies Required<Profile01Props>
-
-export default function Profile01({
-  name = defaultProfile.name,
-  role = defaultProfile.role,
-  avatar = defaultProfile.avatar,
-  subscription = defaultProfile.subscription,
-}: Partial<Profile01Props> = defaultProfile) {
-  const menuItems: MenuItem[] = [
-    {
-      label: "Subscription",
-      value: subscription,
-      href: "#",
-      icon: <CreditCard className="w-4 h-4" />,
-      external: false,
-    },
-    {
-      label: "Settings",
-      href: "#",
-      icon: <Settings className="w-4 h-4" />,
-    },
-    {
-      label: "Terms & Policies",
-      href: "#",
-      icon: <FileText className="w-4 h-4" />,
-      external: true,
-    },
-  ]
-
-  return (
-    <div className="w-full max-w-sm mx-auto">
-      <div className="relative overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800">
-        <div className="relative px-6 pt-12 pb-6">
-          <div className="flex items-center gap-4 mb-8">
-            <div className="relative shrink-0">
-              <Image
-                src={avatar}
-                alt={name}
-                width={72}
-                height={72}
-                className="rounded-full ring-4 ring-white dark:ring-zinc-900 object-cover"
-              />
-              <div className="absolute bottom-0 right-0 w-4 h-4 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-zinc-900" />
-            </div>
-
-            {/* Profile Info */}
-            <div className="flex-1">
-              <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">{name}</h2>
-              <p className="text-zinc-600 dark:text-zinc-400">{role}</p>
-            </div>
-          </div>
-          <div className="h-px bg-zinc-200 dark:bg-zinc-800 my-6" />
-          <div className="space-y-2">
-            {menuItems.map((item) => (
-              <Link
-                key={item.label}
-                href={item.href}
-                className="flex items-center justify-between p-2 
-                                    hover:bg-zinc-50 dark:hover:bg-zinc-800/50 
-                                    rounded-lg transition-colors duration-200"
-              >
-                <div className="flex items-center gap-2">
-                  {item.icon}
-                  <span className="text-sm font-medium text-zinc-900 dark:text-zinc-100">{item.label}</span>
-                </div>
-                <div className="flex items-center">
-                  {item.value && <span className="text-sm text-zinc-500 dark:text-zinc-400 mr-2">{item.value}</span>}
-                  {item.external && <MoveUpRight className="w-4 h-4" />}
-                </div>
-              </Link>
-            ))}
-
-            <button
-              type="button"
-              className="w-full flex items-center justify-between p-2 
-                                hover:bg-zinc-50 dark:hover:bg-zinc-800/50 
-                                rounded-lg transition-colors duration-200"
-            >
-              <div className="flex items-center gap-2">
-                <LogOut className="w-4 h-4" />
-                <span className="text-sm font-medium text-zinc-900 dark:text-zinc-100">Logout</span>
-              </div>
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-'''
-# components/kokonutui/sidebar.tsx:-
-'''
-"use client"
-
-import {
-  BarChart2,
-  Receipt,
-  Building2,
-  CreditCard,
-  Folder,
-  Wallet,
-  Users2,
-  Shield,
-  MessagesSquare,
-  Video,
-  Settings,
-  HelpCircle,
-  Menu,
-} from "lucide-react"
-
-import { Home } from "lucide-react"
-import Link from "next/link"
-import { useState } from "react"
-import Image from "next/image"
-
-export default function Sidebar() {
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
-
-  function handleNavigation() {
-    setIsMobileMenuOpen(false)
-  }
-
-  function NavItem({
-    href,
-    icon: Icon,
-    children,
-  }: {
-    href: string
-    icon: any
-    children: React.ReactNode
-  }) {
-    return (
-      <Link
-        href={href}
-        onClick={handleNavigation}
-        className="flex items-center px-3 py-2 text-sm rounded-md transition-colors text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-[#1F1F23]"
-      >
-        <Icon className="h-4 w-4 mr-3 flex-shrink-0" />
-        {children}
-      </Link>
+import asyncio
+import copy
+import os
+import traceback
+from typing import Callable, ClassVar, Type, TYPE_CHECKING, Dict
+import json
+
+import litellm  # noqa
+from litellm.exceptions import (  # noqa
+    APIConnectionError,
+    APIError,
+    AuthenticationError,
+    BadRequestError,
+    ContextWindowExceededError,
+    InternalServerError,
+    NotFoundError,
+    OpenAIError,
+    RateLimitError,
+    ServiceUnavailableError,
+    Timeout,
+)
+
+from openhands.controller.agent import Agent
+from openhands.controller.replay import ReplayManager
+from openhands.controller.state.state import State, TrafficControlState
+from openhands.controller.stuck import StuckDetector
+from openhands.core.config import AgentConfig, LLMConfig
+from openhands.core.exceptions import (
+    AgentStuckInLoopError,
+    FunctionCallNotExistsError,
+    FunctionCallValidationError,
+    LLMContextWindowExceedError,
+    LLMMalformedActionError,
+    LLMNoActionError,
+    LLMResponseError,
+)
+from openhands.core.logger import LOG_ALL_EVENTS
+from openhands.core.logger import openhands_logger as logger
+from openhands.core.schema import AgentState
+from openhands.events import (
+    EventSource,
+    EventStreamSubscriber,
+    RecallType,
+)
+from openhands.events.action import (
+    Action,
+    ActionConfirmationStatus,
+    AgentDelegateAction,
+    AgentFinishAction,
+    AgentRejectAction,
+    ChangeAgentStateAction,
+    CmdRunAction,
+    IPythonRunCellAction,
+    MessageAction,
+    NullAction,
+)
+from openhands.events.action.agent import RecallAction, AgentThinkAction
+from openhands.events.action.agent import AppIsRunning
+# New import for inter-agent delegation
+from openhands.events.action.inter_agent import DelegateToExistingAgentAction
+# NEW: Import plan actions
+from openhands.events.action.plan import PlanAction, PlanResponseAction
+from openhands.events.event import Event
+from openhands.events.observation import (
+    AgentCondensationObservation,
+    AgentDelegateObservation,
+    AgentStateChangedObservation,
+    ErrorObservation,
+    NullObservation,
+    Observation,
+    AgentThinkObservation,
+)
+# New import for inter-agent delegation results
+from openhands.events.observation.inter_agent import InterAgentDelegateObservation
+from openhands.events.serialization.event import event_to_trajectory, truncate_content
+from openhands.llm.llm import LLM
+from openhands.llm.metrics import Metrics, TokenUsage
+
+if TYPE_CHECKING:
+    from openhands.events.stream import EventStream as EventStreamType
+
+# note: RESUME is only available on web GUI
+TRAFFIC_CONTROL_REMINDER = (
+    "Please click on resume button if you'd like to continue, or start a new task."
+)
+
+# Define a prefix for inter-agent task messages
+INTER_AGENT_TASK_PREFIX = "INTER_AGENT_TASK::"
+
+
+class AgentController:
+    id: str  # Unique ID for this controller instance, e.g., session_id-AgentName
+    agent: Agent
+    max_iterations: int
+    event_stream: "EventStreamType"  # The specific event stream this controller is bound to
+    state: State
+    confirmation_mode: bool
+    agent_to_llm_config: dict[str, LLMConfig]
+    agent_configs: dict[str, AgentConfig]
+    parent_controller: 'AgentController | None' = None  # For original AgentDelegateAction
+    delegate_controller: 'AgentController | None' = None  # For original AgentDelegateAction
+
+    # For the new inter-agent delegation (Phase 2)
+    # This AgentController might need a way to access other top-level AgentControllers
+    # This could be passed in during __init__ from AgentSession, or retrieved via a shared registry.
+    # For now, we'll assume AgentSession will inject this if needed, or AgentController will have a method
+    # to request another controller's stream from a central place (AgentSession being the likely candidate).
+    # Let's call this `other_agent_streams` for now, to be populated by AgentSession.
+    other_agent_streams: Dict[str, "EventStreamType"]
+
+    _pending_action: Action | None = None
+    _pending_plan_action: PlanAction | None = None  # NEW: Track pending plan actions
+    _closed: bool = False
+    filter_out: ClassVar[tuple[type[Event], ...]] = (
+        NullAction,
+        NullObservation,
+        ChangeAgentStateAction,
+        AgentStateChangedObservation,
     )
-  }
+    _cached_first_user_message: MessageAction | None = None
 
-  return (
-    <>
-      <button
-        type="button"
-        className="lg:hidden fixed top-4 left-4 z-[70] p-2 rounded-lg bg-white dark:bg-[#0F0F12] shadow-md"
-        onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-      >
-        <Menu className="h-5 w-5 text-gray-600 dark:text-gray-300" />
-      </button>
-      <nav
-        className={`
-                fixed inset-y-0 left-0 z-[70] w-64 bg-white dark:bg-[#0F0F12] transform transition-transform duration-200 ease-in-out
-                lg:translate-x-0 lg:static lg:w-64 border-r border-gray-200 dark:border-[#1F1F23]
-                ${isMobileMenuOpen ? "translate-x-0" : "-translate-x-full"}
-            `}
-      >
-        <div className="h-full flex flex-col">
-          <Link
-            href="https://kokonutui.com/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="h-16 px-6 flex items-center border-b border-gray-200 dark:border-[#1F1F23]"
-          >
-            <div className="flex items-center gap-3">
-              <Image
-                src="https://kokonutui.com/logo.svg"
-                alt="Acme"
-                width={32}
-                height={32}
-                className="flex-shrink-0 hidden dark:block"
-              />
-              <Image
-                src="https://kokonutui.com/logo-black.svg"
-                alt="Acme"
-                width={32}
-                height={32}
-                className="flex-shrink-0 block dark:hidden"
-              />
-              <span className="text-lg font-semibold hover:cursor-pointer text-gray-900 dark:text-white">
-                KokonutUI
-              </span>
-            </div>
-          </Link>
+    def __init__(
+        self,
+        agent: Agent,
+        event_stream: "EventStreamType",  # Controller gets its own specific stream
+        max_iterations: int,
+        max_budget_per_task: float | None = None,
+        agent_to_llm_config: dict[str, LLMConfig] | None = None,
+        agent_configs: dict[str, AgentConfig] | None = None,
+        sid: str | None = None,  # This sid is now the unique controller ID
+        confirmation_mode: bool = False,
+        initial_state: State | None = None,
+        is_delegate: bool = False,  # For original AgentDelegateAction sub-delegates
+        headless_mode: bool = True,
+        status_callback: Callable | None = None,
+        replay_events: list[Event] | None = None,
+        # For Phase 2: to allow this controller to send tasks to other top-level agents
+        other_agent_streams: Dict[str, "EventStreamType"] | None = None,
+    ):
+        self.id = sid or event_stream.sid  # sid should be unique controller ID
+        self.agent = agent
+        self.headless_mode = headless_mode
+        self.is_delegate = is_delegate  # True if this is a sub-delegate of another controller
 
-          <div className="flex-1 overflow-y-auto py-4 px-4">
-            <div className="space-y-6">
-              <div>
-                <div className="px-3 mb-2 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                  Overview
-                </div>
-                <div className="space-y-1">
-                  <NavItem href="#" icon={Home}>
-                    Dashboard
-                  </NavItem>
-                  <NavItem href="#" icon={BarChart2}>
-                    Analytics
-                  </NavItem>
-                  <NavItem href="#" icon={Building2}>
-                    Organization
-                  </NavItem>
-                  <NavItem href="#" icon={Folder}>
-                    Projects
-                  </NavItem>
-                </div>
-              </div>
+        self.event_stream = event_stream  # This controller's dedicated event stream
+        self.other_agent_streams = (
+            other_agent_streams if other_agent_streams is not None else {}
+        )  # For sending tasks to other agents
+        self._waiting_on_delegate = False  # ← new flag
 
-              <div>
-                <div className="px-3 mb-2 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                  Finance
-                </div>
-                <div className="space-y-1">
-                  <NavItem href="#" icon={Wallet}>
-                    Transactions
-                  </NavItem>
-                  <NavItem href="#" icon={Receipt}>
-                    Invoices
-                  </NavItem>
-                  <NavItem href="#" icon={CreditCard}>
-                    Payments
-                  </NavItem>
-                </div>
-              </div>
+        # 🔍 DELEGATION_DEBUG: Log controller initialization with delegation context
+        logger.info(
+            f'🔍 DELEGATION_DEBUG: Initializing AgentController {self.id} for agent {self.agent.name}. '
+            f'Is delegate: {self.is_delegate}, Other agent streams available: {list(self.other_agent_streams.keys())}'
+        )
 
-              <div>
-                <div className="px-3 mb-2 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                  Team
-                </div>
-                <div className="space-y-1">
-                  <NavItem href="#" icon={Users2}>
-                    Members
-                  </NavItem>
-                  <NavItem href="#" icon={Shield}>
-                    Permissions
-                  </NavItem>
-                  <NavItem href="#" icon={MessagesSquare}>
-                    Chat
-                  </NavItem>
-                  <NavItem href="#" icon={Video}>
-                    Meetings
-                  </NavItem>
-                </div>
-              </div>
-            </div>
-          </div>
+        # An AgentController only subscribes to its OWN event stream.
+        # The is_delegate flag is for the *original* delegation mechanism where a sub-delegate
+        # doesn't re-subscribe because its events are part of the parent's stream.
+        # Top-level controllers (Planner, Executor) are NOT delegates in that sense.
+        if not self.is_delegate:  # Only non-sub-delegates subscribe
+            # Callback_id should be unique for this controller's subscription to its own stream
+            # Using the controller's unique id (self.id) is appropriate here.
+            self.event_stream.subscribe(
+                EventStreamSubscriber.AGENT_CONTROLLER, self.on_event, self.id
+            )
+            logger.info(
+                f'🔍 DELEGATION_DEBUG: AgentController {self.id} for agent {self.agent.name} subscribed to its event stream {self.event_stream.agent_name}'
+            )
 
-          <div className="px-4 py-4 border-t border-gray-200 dark:border-[#1F1F23]">
-            <div className="space-y-1">
-              <NavItem href="#" icon={Settings}>
-                Settings
-              </NavItem>
-              <NavItem href="#" icon={HelpCircle}>
-                Help
-              </NavItem>
-            </div>
-          </div>
-        </div>
-      </nav>
+        # state from the previous session, state from a parent agent, or a fresh state
+        self.set_initial_state(
+            state=initial_state,
+            max_iterations=max_iterations,
+            confirmation_mode=confirmation_mode,
+        )
+        self.max_budget_per_task = max_budget_per_task
+        self.agent_to_llm_config = agent_to_llm_config if agent_to_llm_config else {}
+        self.agent_configs = agent_configs if agent_configs else {}
+        self._initial_max_iterations = max_iterations
+        self._initial_max_budget_per_task = max_budget_per_task
 
-      {isMobileMenuOpen && (
-        <div
-          className="fixed inset-0 bg-black bg-opacity-50 z-[65] lg:hidden"
-          onClick={() => setIsMobileMenuOpen(false)}
-        />
-      )}
-    </>
-  )
-}
+        # stuck helper
+        self._stuck_detector = StuckDetector(self.state)
+        self.status_callback = status_callback
+
+        # replay-related
+        self._replay_manager = ReplayManager(replay_events)
+
+    async def close(self, set_stop_state=True) -> None:
+        if self._closed:
+            return  # Avoid double-closing
+
+        logger.info(f'🔍 DELEGATION_DEBUG: Closing AgentController {self.id} for agent {self.agent.name}...')
+
+        # Handle original delegate type closing
+        if self.delegate_controller is not None:
+            await self.delegate_controller.close(
+                set_stop_state=set_stop_state
+            )  # Pass down set_stop_state
+            self.delegate_controller = None  # Clear reference
+        elif (
+            set_stop_state
+            and self.get_agent_state()
+            not in [
+                AgentState.STOPPED,
+                AgentState.ERROR,
+                AgentState.FINISHED,
+                AgentState.REJECTED,
+            ]
+        ):
+            # Only set to stopped if not already in a terminal state by its own accord
+            await self.set_agent_state_to(AgentState.STOPPED)
+
+        # we made history, now is the time to rewrite it!
+        # the final state.history will be used by external scripts like evals, tests, etc.
+        # history will need to be complete WITH delegates events
+        # like the regular agent history, it does not include:
+        # - 'hidden' events, events with hidden=True
+        # - backend events (the default 'filtered out' types, types in self.filter_out)
+        start_id = self.state.start_id if self.state.start_id >= 0 else 0
+        end_id = (
+            self.state.end_id
+            if self.state.end_id >= 0
+            else self.event_stream.get_latest_event_id()
+        )  # Use its own stream
+        # Ensure history is loaded before trying to access it, especially if it wasn't fully initialized
+        if (
+            not self.state.history and end_id >= start_id
+        ):  # Only load if history is empty and there are events
+            self._init_history()  # This ensures state.history is populated
+
+        self.state.history = list(
+            self.event_stream.get_events(  # Get events from its own stream
+                start_id=start_id,
+                end_id=end_id,
+                reverse=False,
+                filter_out_type=self.filter_out,
+                filter_hidden=True,
+            )
+        )
+
+        # unsubscribe from the event stream
+        # only the root parent controller subscribes to the event stream
+        if not self.is_delegate:  # Only non-sub-delegates unsubscribe
+            try:
+                if not self.event_stream._closed:
+                    self.event_stream.unsubscribe(
+                        EventStreamSubscriber.AGENT_CONTROLLER, self.id
+                    )
+                    logger.info(
+                        f'🔍 DELEGATION_DEBUG: AgentController {self.id} for agent {self.agent.name} unsubscribed from its event stream.'
+                    )
+                else:
+                    logger.warning(
+                        f'🔍 DELEGATION_DEBUG: AgentController {self.id}: Did not unsubscribe because event stream was already closed.'
+                    )
+            except Exception as e:
+                logger.error(
+                    f'🔍 DELEGATION_DEBUG: Error unsubscribing controller {self.id} from stream {self.event_stream.agent_name}: {e}'
+                )
+
+        self._closed = True
+        logger.info(f'🔍 DELEGATION_DEBUG: AgentController {self.id} for agent {self.agent.name} closed.')
+
+    def log(self, level: str, message: str, extra: dict | None = None) -> None:
+        message = f'[Agent Controller {self.id} ({self.agent.name})] {message}'
+        if extra is None:
+            extra = {}
+        extra_merged = {'session_id': self.id, 'agent_name': self.agent.name, **extra}
+        getattr(logger, level)(message, extra=extra_merged, stacklevel=2)
+
+    def update_state_before_step(self):
+        self.state.iteration += 1
+        self.state.local_iteration += 1
+
+    async def update_state_after_step(self):
+        # update metrics especially for cost. Use deepcopy to avoid it being modified by agent._reset()
+        self.state.local_metrics = copy.deepcopy(self.agent.llm.metrics)
+
+    async def _react_to_exception(self, e: Exception):
+        # Store the error reason before setting the agent state
+        self.state.last_error = f'{type(e).__name__}: {str(e)}'
+        logger.error(
+            f'AgentController {self.id} ({self.agent.name}) reacting to exception: {self.state.last_error}',
+            exc_info=True,
+        )
+
+        if self.status_callback is not None:
+            err_id = ''
+            if isinstance(e, AuthenticationError):
+                err_id = 'STATUS$ERROR_LLM_AUTHENTICATION'
+            elif isinstance(e, (ServiceUnavailableError, APIConnectionError, APIError)):
+                err_id = 'STATUS$ERROR_LLM_SERVICE_UNAVAILABLE'
+            elif isinstance(e, InternalServerError):
+                err_id = 'STATUS$ERROR_LLM_INTERNAL_SERVER_ERROR'
+            elif isinstance(e, BadRequestError) and 'ExceededBudget' in str(e):
+                err_id = 'STATUS$ERROR_LLM_OUT_OF_CREDITS'
+            elif isinstance(e, RateLimitError):
+                await self.set_agent_state_to(AgentState.RATE_LIMITED)
+                return
+            if err_id:
+                self.state.last_error = err_id  # Overwrite generic error with specific ID for status message
+            self.status_callback(
+                'error',
+                err_id or f'AGENT_ERROR_{type(e).__name__.upper()[:20]}',
+                self.state.last_error,
+            )
+
+        # Set the agent state to ERROR after storing the reason
+        await self.set_agent_state_to(AgentState.ERROR)
+
+    def step(self):
+        asyncio.create_task(self._step_with_exception_handling())
+
+    async def _step_with_exception_handling(self):
+        try:
+            await self._step()
+        except Exception as e:
+            self.log(
+                'error',
+                f'Error while running agent ({self.agent.name}): {e}. Traceback: {traceback.format_exc()}',
+            )
+            reported_error = e
+            if not isinstance(
+                e,
+                (
+                    Timeout,
+                    APIError,
+                    BadRequestError,
+                    NotFoundError,
+                    InternalServerError,
+                    AuthenticationError,
+                    RateLimitError,
+                    LLMContextWindowExceedError,
+                ),
+            ):
+                reported_error = RuntimeError(
+                    f'There was an unexpected error in {self.agent.name}: {e.__class__.__name__}.'
+                )
+            await self._react_to_exception(reported_error)
+
+    def should_step(
+        self, event: Event, originating_stream: 'EventStreamType'
+    ) -> bool:  # Added originating_stream
+        # This controller should only care about events from ITS OWN stream for stepping.
+        if originating_stream != self.event_stream:
+            # This event is from another agent's stream, this controller instance should ignore it for stepping decision.
+            # It might still process it if it's a direct message (e.g., InterAgentDelegateObservation in Phase 2).
+            return False
+
+        # it might be the delegate's day in the sun
+        if self.delegate_controller is not None:  # Original sub-delegate active
+            return False
+
+        if isinstance(event, Action):
+            if isinstance(event, MessageAction) and event.source == EventSource.USER:
+                return True
+            if (
+                isinstance(event, MessageAction)
+                and self.get_agent_state() != AgentState.AWAITING_USER_INPUT
+            ):
+                return True
+            if isinstance(event, AgentDelegateAction):
+                return True  # Original delegate action
+            # NEW: Handle plan response actions
+            if isinstance(event, PlanResponseAction):
+                logger.info(
+                    '🔍plan_debugging: should_step is True due to PlanResponseAction.'
+                )
+                return True
+            # For Phase 2: If DelegateToExistingAgentAction is meant to trigger a step in *this* controller (e.g. to note it down)
+            # if isinstance(event, DelegateToExistingAgentAction) and event.target_agent_name != self.agent.name: return True
+            return False
+        if isinstance(event, Observation):
+            if self.get_agent_state() == AgentState.AWAITING_USER_INPUT:
+                return False
+
+            if isinstance(event, AgentDelegateObservation):
+                return True  # Result from original sub-delegate
+            # For Phase 2: InterAgentDelegateObservation would trigger a step in the original delegator
+            if (
+                isinstance(event, InterAgentDelegateObservation)
+                and event.original_delegator_agent_name == self.agent.name
+            ):
+                logger.info(
+                    f'🔍 DELEGATION_DEBUG: should_step TRUE for InterAgentDelegateObservation. '
+                    f'Agent {self.agent.name} receiving result from {event.delegated_agent_name}'
+                )
+                return True
+            if (
+                isinstance(event, NullObservation)
+                and event.cause is not None
+                and event.cause > 0
+            ):
+                return True
+            if isinstance(event, (AgentStateChangedObservation, NullObservation)):
+                return False
+            return True
+        return False
+
+    # Modified signature
+    def on_event(self, event: Event, originating_stream: 'EventStreamType') -> None:
+        # This is the callback for this controller's OWN event stream.
+        # originating_stream will be self.event_stream here.
+        # logger.debug(f"Controller {self.id} ({self.agent.name}) received event (id={event.id}, type={type(event).__name__}) from its stream {originating_stream.agent_name}")
+
+        # Handle original sub-delegation first
+        if self.delegate_controller is not None:
+            delegate_state = self.delegate_controller.get_agent_state()
+            if delegate_state not in (
+                AgentState.FINISHED,
+                AgentState.ERROR,
+                AgentState.REJECTED,
+            ):
+                # Pass this controller's stream as the originating_stream for the delegate, as its events are part of this flow
+                asyncio.get_event_loop().run_until_complete(
+                    self.delegate_controller._on_event(event, self.event_stream)
+                )
+                return
+            else:
+                asyncio.get_event_loop().run_until_complete(self.end_delegate())
+                # After ending a delegate, the parent might need to react to the AgentDelegateObservation.
+                # The _on_event call below will handle this if `event` was that observation.
+
+        # Process event for this controller
+        asyncio.get_event_loop().run_until_complete(
+            self._on_event(event, originating_stream)
+        )
+
+    # Modified signature
+    async def _on_event(
+        self, event: Event, originating_stream: 'EventStreamType'
+    ) -> None:
+        # Here, originating_stream is expected to be self.event_stream because this controller
+        # is only subscribed to its own stream.
+        if hasattr(event, 'hidden') and event.hidden:
+            return
+        await asyncio.sleep(0.01)
+
+        # if the event is not filtered out, add it to the history
+        if not any(isinstance(event, filter_type) for filter_type in self.filter_out):
+            self.state.history.append(event)
+
+        if isinstance(event, Action):
+            await self._handle_action(
+                event, originating_stream
+            )  # Pass originating_stream
+        elif isinstance(event, Observation):
+            await self._handle_observation(
+                event, originating_stream
+            )  # Pass originating_stream
+
+        # should_step also needs originating_stream for context
+        if self.should_step(event, originating_stream):
+            self.step()
+
+    # Modified signature
+    async def _handle_action(
+        self, action: Action, originating_stream: 'EventStreamType'
+    ) -> None:
+        # originating_stream is this controller's own stream.
+        # logger.debug(f"Controller {self.id} ({self.agent.name}) handling action: {type(action).__name__} from stream {originating_stream.agent_name}")
+
+        if isinstance(action, ChangeAgentStateAction):
+            await self.set_agent_state_to(action.agent_state)
+        elif isinstance(action, MessageAction):
+            await self._handle_message_action(action, originating_stream)
+        elif isinstance(action, AgentDelegateAction):  # Original sub-delegation
+            await self.start_delegate(
+                action
+            )  # This uses self.event_stream for the sub-delegate
+            # If the sub-delegate needs to send a task, it should be to self.event_stream (parent's stream)
+            if self.delegate_controller and 'task' in action.inputs:
+                self.event_stream.add_event(
+                    MessageAction(content='TASK: ' + action.inputs['task']),
+                    EventSource.USER,
+                )
+                await self.delegate_controller.set_agent_state_to(AgentState.RUNNING)
+            # (Similar for 'command' input if needed)
+            return  # Stop further processing by this controller for this tick
+
+        # NEW: Handle PlanAction
+        elif isinstance(action, PlanAction):
+            logger.info(
+                '🔍plan_debugging: Handling PlanAction. Setting state to AWAITING_USER_INPUT.'
+            )
+            self.log('info', f'Plan action received with {len(action.phases)} phases')
+            self._pending_plan_action = action
+            # Plan actions require user response, so set state to awaiting input
+            await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)
+            return
+
+        # NEW: Handle PlanResponseAction
+        elif isinstance(action, PlanResponseAction):
+            logger.info(
+                f'🔍plan_debugging: Handling PlanResponseAction. Response: {action.response_type}'
+            )
+            self.log('info', f'Plan response received: {action.response_type}')
+            # Clear the pending plan action
+            self._pending_plan_action = None
+
+            if action.response_type == 'confirmed':
+                self.log('info', 'Plan confirmed by user, resuming execution')
+                logger.info(
+                    '🔍plan_debugging: Plan confirmed. Setting agent state to RUNNING.'
+                )
+            elif action.response_type == 'rejected':
+                self.log(
+                    'info', f"Plan rejected by user with feedback: {action.feedback}"
+                )
+                logger.info(
+                    f'🔍plan_debugging: Plan rejected. Feedback: {action.feedback}. Setting agent state to RUNNING.'
+                )
+
+            await self.set_agent_state_to(AgentState.RUNNING)
+            # DON'T convert to MessageAction - let ConversationMemory handle it
+            return
+
+        elif isinstance(action, AppIsRunning):
+            await self._handle_app_is_running_action(action)
+            return
+
+        # PHASE 2: Handle DelegateToExistingAgentAction
+        elif isinstance(action, DelegateToExistingAgentAction):
+            target_agent_name = action.target_agent_name
+            task_input_for_target = (
+                action.task_input or {}
+            )  # Ensure it's a dict
+            
+            logger.info(
+                f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} initiating delegation to {target_agent_name}. '
+                f'Task input: {task_input_for_target}. Available streams: {list(self.other_agent_streams.keys())}'
+            )
+            
+            self.log(
+                'info',
+                f'Attempting to delegate task to existing agent: {target_agent_name} with input: {task_input_for_target}',
+            )
+            self._waiting_on_delegate = True
+            
+            logger.info(
+                f'🔍 DELEGATION_DEBUG: Set _waiting_on_delegate=True for agent {self.agent.name}'
+            )
+            
+            target_stream = self.other_agent_streams.get(target_agent_name)
+            if target_stream:
+                logger.info(
+                    f'🔍 DELEGATION_DEBUG: Found target stream for {target_agent_name}: {target_stream.agent_name}'
+                )
+                
+                # Construct a message for the target agent
+                # Include original delegator name and a clear task description
+                # Using a structured approach like JSON within the content might be more robust
+                # For now, prefix and simple concatenation.
+                task_description = task_input_for_target.get(
+                    'task', str(task_input_for_target)
+                )
+
+                # Create the payload for the inter-agent task message
+                inter_agent_task_payload = {
+                    'original_delegator_agent_name': self.agent.name,
+                    'task_details': task_input_for_target,  # Pass the whole dict
+                }
+                # Serialize the payload to a string (e.g., JSON) to embed in MessageAction content
+                try:
+                    content_for_target = f'{INTER_AGENT_TASK_PREFIX}{json.dumps(inter_agent_task_payload)}'
+                    
+                    logger.info(
+                        f'🔍 DELEGATION_DEBUG: Created delegation message content: {content_for_target[:200]}...'
+                    )
+                    
+                except TypeError as e:
+                    logger.error(
+                        f'🔍 DELEGATION_DEBUG: Failed to serialize task_input for delegation: {e}. Input: {task_input_for_target}'
+                    )
+                    self.log(
+                        'error',
+                        f'Failed to serialize task_input for delegation: {e}. Input: {task_input_for_target}',
+                    )
+                    self.event_stream.add_event(
+                        ErrorObservation(
+                            content=f'Failed to serialize task for {target_agent_name}: {e}'
+                        ),
+                        EventSource.AGENT,
+                    )
+                    return
+
+                delegated_task_action = MessageAction(content=content_for_target)
+
+                target_stream.add_event(
+                    delegated_task_action, EventSource.USER
+                )  # Source is AGENT as this controller initiates it
+                
+                logger.info(
+                    f'🔍 DELEGATION_DEBUG: Task message sent to {target_agent_name} stream ({target_stream.agent_name}). '
+                    f'Event added with source: {EventSource.USER}'
+                )
+                
+                self.log(
+                    'info',
+                    f"Task message sent to {target_agent_name}'s stream ({target_stream.agent_name}).",
+                )
+
+                # Log a thought or observation in the current agent's (Planner's) stream
+                think_content = f"Delegated task to {target_agent_name}. Details: {task_description[:100]}{'...' if len(task_description)>100 else ''}"
+                self.log('info', f'Think_content')
+                think_obs = AgentThinkObservation(content=think_content)
+                think_obs._cause = action.id
+                self.event_stream.add_event(think_obs, EventSource.AGENT)
+                # Optionally, change state to AWAITING_DELEGATE_RESPONSE or similar
+                # await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT) # Or a new custom state
+            else:
+                error_msg = f"Target agent '{target_agent_name}' not found or its event stream is not available for delegation."
+                logger.error(
+                    f'🔍 DELEGATION_DEBUG: {error_msg}. Available streams: {list(self.other_agent_streams.keys())}'
+                )
+                self.log('error', error_msg)
+                self.event_stream.add_event(
+                    ErrorObservation(content=error_msg, cause=action.id),
+                    EventSource.AGENT,
+                )
+            return
+
+        elif isinstance(action, AgentFinishAction):
+            logger.info(
+                f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} executing AgentFinishAction. '
+                f'Delegated by: {self.state.delegated_by_agent_name}, '
+                f'Outputs: {action.outputs}'
+            )
+            
+            # Check if this agent was working on a task delegated by another top-level agent
+            if self.state.delegated_by_agent_name:
+                logger.info(
+                    f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} finishing an inter-agent delegated task from {self.state.delegated_by_agent_name}.'
+                )
+                
+                self.log(
+                    'info',
+                    f'Agent {self.agent.name} finishing an inter-agent delegated task from {self.state.delegated_by_agent_name}.',
+                )
+                original_delegator_stream = self.other_agent_streams.get(
+                    self.state.delegated_by_agent_name
+                )
+                
+                logger.info(
+                    f'🔍 DELEGATION_DEBUG: Looking for stream for delegator {self.state.delegated_by_agent_name}. '
+                    f'Found: {original_delegator_stream is not None}. '
+                    f'Available streams: {list(self.other_agent_streams.keys())}'
+                )
+                
+                if original_delegator_stream:
+                    inter_agent_obs = InterAgentDelegateObservation(
+                        original_delegator_agent_name=self.state.delegated_by_agent_name,
+                        delegated_agent_name=self.agent.name,
+                        outputs=action.outputs or {},
+                        content=f'Task completed by {self.agent.name}. Outputs: {action.outputs}',
+                    )
+                    inter_agent_obs._cause = action.id  # Link to the FinishAction
+                    
+                    logger.info(
+                        f'🔍 DELEGATION_DEBUG: Created InterAgentDelegateObservation from {self.agent.name} to {self.state.delegated_by_agent_name}. '
+                        f'Content: {inter_agent_obs.content}'
+                    )
+                    
+                    original_delegator_stream.add_event(
+                        inter_agent_obs, EventSource.AGENT
+                    )
+                    
+                    logger.info(
+                        f'🔍 DELEGATION_DEBUG: Successfully sent InterAgentDelegateObservation to {self.state.delegated_by_agent_name} stream ({original_delegator_stream.agent_name})'
+                    )
+                    
+                    self.log(
+                        'info',
+                        f"Sent InterAgentDelegateObservation to {self.state.delegated_by_agent_name}'s stream.",
+                    )
+                else:
+                    logger.error(
+                        f'🔍 DELEGATION_DEBUG: Could not find stream for original delegator {self.state.delegated_by_agent_name} to send results. '
+                        f'Available streams: {list(self.other_agent_streams.keys())}'
+                    )
+                    self.log(
+                        'error',
+                        f'Could not find stream for original delegator {self.state.delegated_by_agent_name} to send results.',
+                    )
+
+                # Reset the delegation marker for this agent's state
+                logger.info(
+                    f'🔍 DELEGATION_DEBUG: Resetting delegated_by_agent_name for {self.agent.name} (was: {self.state.delegated_by_agent_name})'
+                )
+                self.state.delegated_by_agent_name = None
+
+            # Proceed with normal finish for this agent's controller
+            self.state.outputs = action.outputs
+            self.state.metrics.merge(self.state.local_metrics)
+            await self.set_agent_state_to(AgentState.FINISHED)
+        elif isinstance(action, AgentRejectAction):
+            logger.info(
+                f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} executing AgentRejectAction. '
+                f'Delegated by: {self.state.delegated_by_agent_name}, '
+                f'Outputs: {action.outputs}'
+            )
+            
+            # Similar logic for rejection if it was an inter-agent task
+            if self.state.delegated_by_agent_name:
+                logger.info(
+                    f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} rejecting an inter-agent delegated task from {self.state.delegated_by_agent_name}.'
+                )
+                
+                self.log(
+                    'info',
+                    f'Agent {self.agent.name} rejecting an inter-agent delegated task from {self.state.delegated_by_agent_name}.',
+                )
+                original_delegator_stream = self.other_agent_streams.get(
+                    self.state.delegated_by_agent_name
+                )
+                if original_delegator_stream:
+                    # Create a specific observation or use ErrorObservation for rejection feedback
+                    rejection_obs = InterAgentDelegateObservation(
+                        original_delegator_agent_name=self.state.delegated_by_agent_name,
+                        delegated_agent_name=self.agent.name,
+                        outputs=action.outputs
+                        or {'error': 'Task rejected by delegate'},
+                        content=f"Task rejected by {self.agent.name}. Reason: {action.outputs.get('reason', 'No specific reason given.')}",
+                    )
+                    rejection_obs._cause = action.id
+                    original_delegator_stream.add_event(
+                        rejection_obs, EventSource.AGENT
+                    )
+                    
+                    logger.info(
+                        f'🔍 DELEGATION_DEBUG: Sent rejection (as InterAgentDelegateObservation) to {self.state.delegated_by_agent_name} stream'
+                    )
+                    
+                    self.log(
+                        'info',
+                        f"Sent rejection (as InterAgentDelegateObservation) to {self.state.delegated_by_agent_name}'s stream.",
+                    )
+                self.state.delegated_by_agent_name = None
+
+            self.state.outputs = action.outputs
+            self.state.metrics.merge(self.state.local_metrics)
+            await self.set_agent_state_to(AgentState.REJECTED)
+
+    # Modified signature
+    async def _handle_observation(
+        self, observation: Observation, originating_stream: 'EventStreamType'
+    ) -> None:
+        # originating_stream is this controller's own stream.
+        obs_to_print = copy.deepcopy(observation)
+        # Ensure agent and llm config are available before trying to access max_message_chars
+        if (
+            self.agent
+            and self.agent.llm
+            and self.agent.llm.config
+            and len(obs_to_print.content) > self.agent.llm.config.max_message_chars
+        ):
+            obs_to_print.content = truncate_content(
+                obs_to_print.content, self.agent.llm.config.max_message_chars
+            )
+        # Use info level if LOG_ALL_EVENTS is set
+        log_level = 'info' if os.getenv('LOG_ALL_EVENTS') in ('true', '1') else 'debug'
+        self.log(log_level, str(obs_to_print), extra={'msg_type': 'OBSERVATION'})
+
+        if observation.llm_metrics:
+            self.agent.llm.metrics.merge(observation.llm_metrics)
+
+        # this happens for runnable actions and microagent actions
+        if self._pending_action and self._pending_action.id == observation.cause:
+            if self.state.agent_state == AgentState.AWAITING_USER_CONFIRMATION:
+                return
+            self._pending_action = None
+            if self.state.agent_state == AgentState.USER_CONFIRMED:
+                await self.set_agent_state_to(AgentState.RUNNING)
+            if self.state.agent_state == AgentState.USER_REJECTED:
+                await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)
+            return
+        elif isinstance(observation, ErrorObservation):
+            if self.state.agent_state == AgentState.ERROR:
+                self.state.metrics.merge(self.state.local_metrics)
+
+        # PHASE 2: Handle InterAgentDelegateObservation if this controller was the original delegator
+        elif isinstance(observation, InterAgentDelegateObservation):
+            logger.info(
+                f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} received InterAgentDelegateObservation. '
+                f'Original delegator: {observation.original_delegator_agent_name}, '
+                f'Delegated agent: {observation.delegated_agent_name}, '
+                f'Is for this agent: {observation.original_delegator_agent_name == self.agent.name}, '
+                f'Current waiting_on_delegate: {self._waiting_on_delegate}'
+            )
+            
+            # This controller (e.g., Planner) is receiving a result from an agent it delegated to (e.g., Executor)
+            if observation.original_delegator_agent_name == self.agent.name:
+                logger.info(
+                    f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} processing delegation result from {observation.delegated_agent_name}. '
+                    f'Outputs: {observation.outputs}, Current state: {self.get_agent_state()}'
+                )
+                
+                self.log(
+                    'info',
+                    f'Received InterAgentDelegateObservation from {observation.delegated_agent_name}. Outputs: {observation.outputs}',
+                )
+                # The observation is already in history via _on_event.
+                # The Planner agent will see this in its next step.
+                # Ensure Planner is in a state to process this.
+                self._waiting_on_delegate = False
+                
+                logger.info(
+                    f'🔍 DELEGATION_DEBUG: Set _waiting_on_delegate=False for agent {self.agent.name}'
+                )
+                
+                if self.get_agent_state() != AgentState.RUNNING:
+                    logger.info(
+                        f'🔍 DELEGATION_DEBUG: Setting agent {self.agent.name} state to RUNNING after receiving delegation result'
+                    )
+                    await self.set_agent_state_to(AgentState.RUNNING)
+                else:
+                    logger.info(
+                        f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} already in RUNNING state after receiving delegation result'
+                    )
+            else:
+                logger.info(
+                    f'🔍 DELEGATION_DEBUG: InterAgentDelegateObservation not for this agent ({self.agent.name}). '
+                    f'It\'s for {observation.original_delegator_agent_name}'
+                )
+            # else: This observation is for some other delegator, this controller instance ignores it.
+            # This should not happen if events are correctly routed only to the relevant controller's on_event.
+
+    # Modified signature
+    async def _handle_message_action(
+        self, action: MessageAction, originating_stream: 'EventStreamType'
+    ) -> None:
+        # First, check if this is an inter-agent task, regardless of source
+        is_delegated_task = (
+            action.content and action.content.startswith(INTER_AGENT_TASK_PREFIX)
+        )
+        recall_query = action.content
+
+        if is_delegated_task:
+            logger.info(
+                f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} received inter-agent task message: {action.content[:200]}...'
+            )
+            
+            self.log('info', f'Received an inter-agent task: {action.content}')
+            try:
+                payload_str = action.content[len(INTER_AGENT_TASK_PREFIX) :]
+                payload = json.loads(payload_str)
+                original_delegator = payload.get('original_delegator_agent_name')
+                task_details = payload.get('task_details')
+
+                logger.info(
+                    f'🔍 DELEGATION_DEBUG: Parsed delegation payload. Delegator: {original_delegator}, '
+                    f'Task details: {task_details}, Current delegated_by: {self.state.delegated_by_agent_name}'
+                )
+
+                if original_delegator and task_details:
+                    self.state.delegated_by_agent_name = original_delegator
+                    
+                    logger.info(
+                        f'🔍 DELEGATION_DEBUG: Set delegated_by_agent_name={original_delegator} for agent {self.agent.name}'
+                    )
+                    
+                    # Extract a better query for the recall action
+                    recall_query = task_details.get('task', action.content)
+                    self.log(
+                        'info',
+                        f'Task delegated from {original_delegator}. Details: {task_details}. Setting agent to RUNNING.',
+                    )
+                    self.event_stream.add_event(
+                        AgentThinkObservation(
+                            content=f'Received delegated task from {original_delegator}. Task: {str(task_details)[:100]}...'
+                        ),
+                        EventSource.AGENT,
+                    )
+                    if self.get_agent_state() != AgentState.RUNNING:
+                        logger.info(
+                            f'🔍 DELEGATION_DEBUG: Setting delegated agent {self.agent.name} to RUNNING state'
+                        )
+                        await self.set_agent_state_to(AgentState.RUNNING)
+                    else:
+                        logger.info(
+                            f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} already in RUNNING state after receiving delegation'
+                        )
+                else:
+                    logger.error(
+                        f'🔍 DELEGATION_DEBUG: Malformed inter-agent task payload: {payload_str}'
+                    )
+                    self.log('error', f'Malformed inter-agent task payload: {payload_str}')
+                    self.event_stream.add_event(
+                        ErrorObservation(content='Malformed inter-agent task received.'),
+                        EventSource.AGENT,
+                    )
+
+            except (json.JSONDecodeError, TypeError) as e:
+                logger.error(
+                    f'🔍 DELEGATION_DEBUG: Failed to decode JSON from inter-agent task: {action.content}. Error: {e}'
+                )
+                self.log(
+                    'error',
+                    f'Failed to decode or process JSON from inter-agent task: {action.content}. Error: {e}',
+                )
+                self.event_stream.add_event(
+                    ErrorObservation(
+                        content='Failed to decode or process inter-agent task message.'
+                    ),
+                    EventSource.AGENT,
+                )
+
+        # Second, decide if a recall is needed based on the source
+        if action.source == EventSource.USER:
+            if action.wait_for_response:
+                return  # we’re explicitly waiting for the user, no recall
+            
+            log_level = 'info' if os.getenv('LOG_ALL_EVENTS') in ('true', '1') else 'debug'
+            self.log(
+                log_level,
+                str(action),
+                extra={'msg_type': 'ACTION', 'event_source': EventSource.USER},
+            )
+
+            # Extend max iterations when the user sends a message (only in non-headless mode)
+            if self._initial_max_iterations is not None and not self.headless_mode:
+                self.state.max_iterations = (
+                    self.state.iteration + self._initial_max_iterations
+                )
+                if self.state.traffic_control_state in (
+                    TrafficControlState.THROTTLING,
+                    TrafficControlState.PAUSED,
+                ):
+                    self.state.traffic_control_state = TrafficControlState.NORMAL
+                self.log('debug', f'Extended max iterations to {self.state.max_iterations}')
+
+            # Determine recall type
+            first_user_msg = self._first_user_message(originating_stream)
+            is_first = action.id == first_user_msg.id if first_user_msg else False
+            recall_type = (
+                RecallType.WORKSPACE_CONTEXT if is_first else RecallType.KNOWLEDGE
+            )
+
+            # Trigger recall
+            recall_action = RecallAction(query=recall_query, recall_type=recall_type)
+            self._pending_action = recall_action
+            self.event_stream.add_event(recall_action, EventSource.USER)
+
+            if self.get_agent_state() != AgentState.RUNNING:
+                await self.set_agent_state_to(AgentState.RUNNING)
+
+        elif action.source == EventSource.AGENT:
+            # If it was a delegated task, we already handled it.
+            # Now handle regular agent-to-self messages that are NOT delegated tasks.
+            if self._waiting_on_delegate and action.wait_for_response:
+                action.wait_for_response = False  # ← neutralise the flag
+
+            if not is_delegated_task:
+                recall_action = RecallAction(
+                    query=action.content, recall_type=RecallType.KNOWLEDGE
+                )
+                self._pending_action = recall_action
+                self.event_stream.add_event(recall_action, EventSource.AGENT)
+
+            # Handle wait_for_response for all agent messages
+            if action.wait_for_response:
+                await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)
+
+    async def _handle_app_is_running_action(self, action: AppIsRunning) -> None:
+        """Handle AppIsRunning action from the agent."""
+
+        if action.app_is_running:
+            # App is starting
+            if action.port:
+                self.log('info', f'Application started on port {action.port}')
+                # Note: No observation created to avoid agent loop
+            else:
+                self.log(
+                    'warning', 'AppIsRunning action for start received without port number'
+                )
+                # Create error observation only for invalid actions
+                error_obs = ErrorObservation(
+                    content='Application start notification received but no port specified',
+                    cause=action.id,
+                )
+                self.event_stream.add_event(error_obs, EventSource.AGENT)
+        else:
+            # App is stopping
+            port_msg = f'on port {action.port}' if action.port else ''
+            self.log('info', f'Application stopped {port_msg}')
+            # Note: No observation created to avoid agent loop
+
+    def _reset(self) -> None:
+        # Runnable actions need an Observation
+        # make sure there is an Observation with the tool call metadata to be recognized by the agent
+        # otherwise the pending action is found in history, but it's incomplete without an obs with tool result
+        if self._pending_action and hasattr(self._pending_action, 'tool_call_metadata'):
+            # find out if there already is an observation with the same tool call metadata
+            found_observation = False
+            for event_item in self.state.history:
+                if (
+                    isinstance(event_item, Observation)
+                    and event_item.tool_call_metadata
+                    == self._pending_action.tool_call_metadata
+                ):
+                    found_observation = True
+                    break
+            # make a new ErrorObservation with the tool call metadata
+            if not found_observation:
+                obs = ErrorObservation(content='The action has not been executed.')
+                obs.tool_call_metadata = self._pending_action.tool_call_metadata
+                obs._cause = self._pending_action.id  # type: ignore[attr-defined]
+                self.event_stream.add_event(
+                    obs, EventSource.AGENT
+                )  # Add to its own stream
+
+        # NOTE: RecallActions don't need an ErrorObservation upon reset, as long as they have no tool calls
+
+        # reset the pending action, this will be called when the agent is STOPPED or ERROR
+        self._pending_action = None
+        self._pending_plan_action = None  # NEW: Reset pending plan action
+        self.agent.reset()
+        # Reset inter-agent delegation state upon a full reset for this controller
+        logger.info(
+            f'🔍 DELEGATION_DEBUG: Resetting agent controller for {self.agent.name}. '
+            f'Clearing delegated_by_agent_name (was: {self.state.delegated_by_agent_name}), '
+            f'Clearing _waiting_on_delegate (was: {self._waiting_on_delegate})'
+        )
+        self.state.delegated_by_agent_name = None
+        self._waiting_on_delegate = False
+
+    async def set_agent_state_to(self, new_state: AgentState) -> None:
+        if new_state == self.state.agent_state:
+            return
+        
+        logger.info(
+            f'🔍 DELEGATION_DEBUG: Setting agent {self.agent.name} state from {self.state.agent_state} to {new_state}. '
+            f'Delegated by: {self.state.delegated_by_agent_name}, '
+            f'Waiting on delegate: {self._waiting_on_delegate}'
+        )
+        
+        self.log(
+            'info',
+            f'Setting agent({self.agent.name}) state from {self.state.agent_state} to {new_state}',
+        )
+
+        if new_state in (AgentState.STOPPED, AgentState.ERROR):
+            # sync existing metrics BEFORE resetting the agent
+            await self.update_state_after_step()
+            self.state.metrics.merge(self.state.local_metrics)
+            self._reset()
+        elif (
+            new_state == AgentState.RUNNING
+            and self.state.agent_state == AgentState.PAUSED
+            and self.state.traffic_control_state == TrafficControlState.THROTTLING
+        ):
+            # user intends to interrupt traffic control and let the task resume temporarily
+            self.state.traffic_control_state = TrafficControlState.PAUSED
+            # User has chosen to deliberately continue - lets double the max iterations
+            if (
+                self.state.iteration is not None
+                and self.state.max_iterations is not None
+                and self._initial_max_iterations is not None
+                and not self.headless_mode
+            ):
+                if self.state.iteration >= self.state.max_iterations:
+                    self.state.max_iterations += self._initial_max_iterations
+
+            if (
+                self.state.metrics.accumulated_cost is not None
+                and self.max_budget_per_task is not None
+                and self._initial_max_budget_per_task is not None
+            ):
+                if self.state.metrics.accumulated_cost >= self.max_budget_per_task:
+                    self.max_budget_per_task += self._initial_max_budget_per_task
+        elif self._pending_action is not None and new_state in (
+            AgentState.USER_CONFIRMED,
+            AgentState.USER_REJECTED,
+        ):
+            if hasattr(self._pending_action, 'thought'):
+                self._pending_action.thought = ''
+            confirmation_status = (
+                ActionConfirmationStatus.CONFIRMED
+                if new_state == AgentState.USER_CONFIRMED
+                else ActionConfirmationStatus.REJECTED
+            )
+            # Ensure confirmation_state attribute exists or handle potential AttributeError
+            if hasattr(self._pending_action, 'confirmation_state'):
+                self._pending_action.confirmation_state = confirmation_status
+            # Ensure _id attribute exists or handle potential AttributeError
+            if hasattr(self._pending_action, '_id'):
+                self._pending_action._id = None
+            self.event_stream.add_event(
+                self._pending_action, EventSource.AGENT
+            )  # Add to its own stream
+
+        self.state.agent_state = new_state
+
+        # Create observation with reason field if it's an error state
+        reason = self.state.last_error if new_state == AgentState.ERROR else ''
+        # Add AgentStateChangedObservation to its own stream
+        self.event_stream.add_event(
+            AgentStateChangedObservation('', self.state.agent_state, reason),
+            EventSource.ENVIRONMENT,
+        )
+
+    def get_agent_state(self) -> AgentState:
+        return self.state.agent_state
+
+    # This is for the original AgentDelegateAction (sub-tasking within the same controller context conceptually)
+    async def start_delegate(self, action: AgentDelegateAction) -> None:
+        logger.info(
+            f'Controller {self.id} ({self.agent.name}) starting SUB-delegate for agent type: {action.agent}'
+        )
+        try:
+            agent_cls: Type[Agent] = Agent.get_cls(action.agent)
+        except Exception as e:
+            logger.error(f'Failed to get agent class for sub-delegate {action.agent}: {e}')
+            self.event_stream.add_event(
+                ErrorObservation(
+                    content=f'Failed to sub-delegate to agent {action.agent}: {e}'
+                ),
+                EventSource.AGENT,
+            )
+            return
+
+        try:
+            agent_config = self.agent_configs.get(action.agent, self.agent.config)
+            llm_config = self.agent_to_llm_config.get(
+                action.agent, self.agent.llm.config
+            )
+            llm = LLM(config=llm_config, retry_listener=self._notify_on_llm_retry)
+
+            delegate_agent_instance_args = {'llm': llm, 'config': agent_config}
+            if action.role:
+                try:
+                    delegate_agent_instance = agent_cls(
+                        **delegate_agent_instance_args, role=action.role
+                    )
+                except TypeError:
+                    logger.warning(
+                        f"Agent class {agent_cls.__name__} does not accept 'role'. Creating without it for sub-delegation."
+                    )
+                    delegate_agent_instance = agent_cls(**delegate_agent_instance_args)
+            else:
+                delegate_agent_instance = agent_cls(**delegate_agent_instance_args)
+
+            # Sub-delegate state
+            delegate_state = State(
+                session_id=self.id,  # Sub-delegate shares session_id concept for state file, but operates on parent's stream
+                agent_name=delegate_agent_instance.name,  # Set agent name for sub-delegate's state
+                inputs=action.inputs or {},
+                local_iteration=0,
+                iteration=self.state.iteration,  # Global iteration continues
+                max_iterations=self.state.max_iterations,
+                delegate_level=self.state.delegate_level + 1,
+                metrics=self.state.metrics,  # Shared global metrics
+                # Sub-delegate starts from the current tip of the PARENT'S stream
+                start_id=self.event_stream.get_latest_event_id() + 1,
+            )
+
+            # Create the sub-delegate controller. It uses the PARENT'S event stream.
+            # Its is_delegate=True flag prevents it from re-subscribing.
+            self.delegate_controller = AgentController(
+                sid=f"{self.id}-subdelegate-{action.agent.replace('Agent','')}-{delegate_state.delegate_level}",  # Unique ID for sub-delegate controller
+                agent=delegate_agent_instance,
+                event_stream=self.event_stream,  # IMPORTANT: Sub-delegate uses parent's stream
+                max_iterations=self.state.max_iterations,
+                max_budget_per_task=self.max_budget_per_task,
+                agent_to_llm_config=self.agent_to_llm_config,
+                agent_configs=self.agent_configs,
+                initial_state=delegate_state,
+                is_delegate=True,  # Mark as a sub-delegate
+                headless_mode=self.headless_mode,
+                status_callback=self.status_callback,
+                other_agent_streams=self.other_agent_streams,  # Pass along for consistency, though sub-delegate might not use it
+            )
+            self.delegate_controller.parent_controller = self  # Link back to parent
+            logger.info(
+                f'Controller {self.id} successfully created sub-delegate controller: {self.delegate_controller.id} for agent {delegate_agent_instance.name}'
+            )
+
+        except Exception as e:
+            logger.error(
+                f'Failed to create sub-delegate agent controller for {action.agent}: {e}',
+                exc_info=True,
+            )
+            self.event_stream.add_event(
+                ErrorObservation(
+                    content=f'Failed to create sub-delegate for {action.agent}: {e}'
+                ),
+                EventSource.AGENT,
+            )
+            self.delegate_controller = None  # Ensure it's None on failure
+
+    # For original AgentDelegateAction (sub-tasking)
+    async def end_delegate(self) -> None:
+        if self.delegate_controller is None:
+            logger.warning(
+                f'Controller {self.id} ({self.agent.name}) attempted to end sub-delegate, but no sub-delegate exists.'
+            )
+            return
+
+        delegate_agent_name = (
+            self.delegate_controller.agent.name
+            if self.delegate_controller.agent
+            else 'UnknownSubDelegate'
+        )
+        delegate_final_state = self.delegate_controller.get_agent_state()
+        logger.info(
+            f'Controller {self.id} ({self.agent.name}) ending sub-delegate ({delegate_agent_name}) with state: {delegate_final_state}'
+        )
+        # sync iteration counter
+        self.state.iteration = self.delegate_controller.state.iteration
+        # graceful close of delegate controller
+        try:
+            await self.delegate_controller.close(
+                set_stop_state=False
+            )  # Don't let delegate set its own final STOPPED state, parent controls flow
+        except Exception as e:
+            logger.error(f'Error closing sub-delegate: {e}')
+
+        obs_content = f'Sub-delegate {delegate_agent_name} finished.'
+        delegate_outputs = {}
+        if self.delegate_controller.state:  # Check if state exists
+            delegate_outputs = self.delegate_controller.state.outputs or {}
+            if delegate_outputs:
+                obs_content += f' Outputs: {delegate_outputs}'
+
+        # Observation goes to the parent's (this controller's) stream
+        obs = AgentDelegateObservation(outputs=delegate_outputs, content=obs_content)
+        obs._cause = (
+            self.delegate_controller.state.history[-1].id
+            if self.delegate_controller.state.history
+            else None
+        )  # Link to last action of delegate
+
+        # Reset sub-delegate refs *before* processing the observation that might trigger a new step
+        self.delegate_controller = None
+        # Parent controller processes the observation from the sub-delegate
+        await self._on_event(obs, self.event_stream)
+        logger.info(
+            f'Controller {self.id} ({self.agent.name}) processed sub-delegate completion. Parent can resume.'
+        )
+
+    async def _step(self) -> None:
+        logger.info(
+            f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} entering _step. '
+            f'State: {self.get_agent_state()}, '
+            f'waiting_on_delegate: {self._waiting_on_delegate}, '
+            f'pending_action: {self._pending_action is not None}, '
+            f'delegated_by: {self.state.delegated_by_agent_name}'
+        )
+        
+        logger.info(
+            f'🔍plan_debugging: Entering _step. Agent state: {self.get_agent_state()}, waiting_on_delegate: {self._waiting_on_delegate}, pending_action: {self._pending_action is not None}'
+        )
+        if self.get_agent_state() != AgentState.RUNNING or self._waiting_on_delegate:
+            logger.info(
+                f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} skipping step. '
+                f'State: {self.get_agent_state()}, waiting_on_delegate: {self._waiting_on_delegate}'
+            )
+            return
+
+        if self._pending_action:
+            logger.info(
+                f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} skipping step due to pending action: {type(self._pending_action).__name__}'
+            )
+            return
+
+        self.log(
+            'info',
+            f'LEVEL {self.state.delegate_level} LOCAL_STEP {self.state.local_iteration} GLOBAL_STEP {self.state.iteration}',
+            extra={'msg_type': 'STEP'},
+        )
+
+        stop_step = False
+        if self.state.iteration >= self.state.max_iterations:
+            stop_step = await self._handle_traffic_control(
+                'iteration', self.state.iteration, self.state.max_iterations
+            )
+        if (
+            self.max_budget_per_task is not None
+            and self.state.metrics.accumulated_cost > self.max_budget_per_task
+        ):
+            stop_step = await self._handle_traffic_control(
+                'budget',
+                self.state.metrics.accumulated_cost,
+                self.max_budget_per_task,
+            )
+        if stop_step:
+            logger.warning(f'Agent {self.agent.name} stopping due to traffic control.')
+            return
+
+        if self._is_stuck():
+            await self._react_to_exception(
+                AgentStuckInLoopError(f'Agent {self.agent.name} got stuck in a loop')
+            )
+            return
+
+        self.update_state_before_step()
+        action_from_agent: Action = NullAction()
+
+        if self._replay_manager.should_replay():
+            # in replay mode, we don't let the agent to proceed
+            # instead, we replay the action from the replay trajectory
+            action_from_agent = self._replay_manager.step()
+        else:
+            try:
+                action_from_agent = self.agent.step(self.state)
+                if action_from_agent is None:
+                    raise LLMNoActionError('No action was returned by agent.step')
+                setattr(
+                    action_from_agent, '_source', EventSource.AGENT
+                )  # Ensure source is set
+                
+                logger.info(
+                    f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} generated action: {type(action_from_agent).__name__}'
+                )
+                
+            except (
+                LLMMalformedActionError,
+                LLMNoActionError,
+                LLMResponseError,
+                FunctionCallValidationError,
+                FunctionCallNotExistsError,
+            ) as e:
+                self.event_stream.add_event(
+                    ErrorObservation(content=str(e)),
+                    EventSource.AGENT,
+                )
+                return
+            except (ContextWindowExceededError, BadRequestError, OpenAIError) as e:
+                # FIXME: this is a hack until a litellm fix is confirmed
+                # Check if this is a nested context window error
+                # We have to rely on string-matching because LiteLLM doesn't consistently
+                # wrap the failure in a ContextWindowExceededError
+                error_str = str(e).lower()
+                if (
+                    'contextwindowexceedederror' in error_str
+                    or 'prompt is too long' in error_str
+                    or 'input length and `max_tokens` exceed context limit' in error_str
+                    or isinstance(e, ContextWindowExceededError)
+                ):
+                    if (
+                        self.agent.config
+                        and self.agent.config.enable_history_truncation
+                    ):
+                        self._handle_long_context_error()
+                        return
+                    else:
+                        raise LLMContextWindowExceedError(
+                            message=str(e)
+                        )  # Raise with original message
+                else:
+                    raise e
+
+        if hasattr(action_from_agent, 'runnable') and action_from_agent.runnable:
+            if self.state.confirmation_mode and type(action_from_agent) in (
+                CmdRunAction,
+                IPythonRunCellAction,
+            ):
+                if hasattr(action_from_agent, 'confirmation_state'):
+                    action_from_agent.confirmation_state = (
+                        ActionConfirmationStatus.AWAITING_CONFIRMATION
+                    )
+            self._pending_action = action_from_agent
+
+        if not isinstance(action_from_agent, NullAction):
+            if (
+                hasattr(action_from_agent, 'confirmation_state')
+                and action_from_agent.confirmation_state
+                == ActionConfirmationStatus.AWAITING_CONFIRMATION
+            ):
+                await self.set_agent_state_to(AgentState.AWAITING_USER_CONFIRMATION)
+
+            # Create and log metrics for frontend display
+            self._prepare_metrics_for_frontend(action_from_agent)
+
+            self.event_stream.add_event(
+                action_from_agent,
+                getattr(action_from_agent, '_source', EventSource.AGENT),
+            )
+
+        await self.update_state_after_step()
+
+        log_level = 'info' if LOG_ALL_EVENTS else 'debug'
+        self.log(log_level, str(action_from_agent), extra={'msg_type': 'ACTION'})
+
+    def _notify_on_llm_retry(self, retries: int, max_retries: int) -> None:
+        if self.status_callback:
+            self.status_callback(
+                'info', 'STATUS$LLM_RETRY', f'Retrying LLM request, {retries} / {max_retries}'
+            )
+
+    async def _handle_traffic_control(
+        self, limit_type: str, current_value: float, max_value: float
+    ) -> bool:
+        """Handles agent state after hitting the traffic control limit.
+
+        Args:
+            limit_type (str): The type of limit that was hit.
+            current_value (float): The current value of the limit.
+            max_value (float): The maximum value of the limit.
+        """
+        stop_step = False
+        if self.state.traffic_control_state == TrafficControlState.PAUSED:
+            self.log('debug', 'Hitting traffic control, temporarily resume upon user request')
+            self.state.traffic_control_state = TrafficControlState.NORMAL
+        else:
+            self.state.traffic_control_state = TrafficControlState.THROTTLING
+            current_str, max_str = (
+                (str(int(current_value)), str(int(max_value)))
+                if limit_type == 'iteration'
+                else (f'{current_value:.2f}', f'{max_value:.2f}')
+            )
+            error_message = f'Agent {self.agent.name} reached maximum {limit_type}. Current: {current_str}, Max: {max_str}.'
+            if self.headless_mode:
+                error_message += ' (headless mode)'
+            await self._react_to_exception(RuntimeError(error_message))
+            stop_step = True
+        return stop_step
+
+    def get_state(self) -> State:
+        """Returns the current running state object.
+
+        Returns:
+            State: The current state object.
+        """
+        return self.state
+
+    def set_initial_state(
+        self, state: State | None, max_iterations: int, confirmation_mode: bool = False
+    ) -> None:
+        """Sets the initial state for the agent, either from the previous session, or from a parent agent, or by creating a new one.
+
+        Args:
+            state: The state to initialize with, or None to create a new state.
+            max_iterations: The maximum number of iterations allowed for the task.
+            confirmation_mode: Whether to enable confirmation mode.
+        """
+        # state can come from:
+        # - the previous session, in which case it has history
+        # - from a parent agent, in which case it has no history
+        # - None / a new state
+
+        # If state is None, we create a brand new state and still load the event stream so we can restore the history
+        if state is None:
+            self.state = State(
+                session_id=self.id,  # Use controller's unique ID as session_id for its state
+                agent_name=self.agent.name,  # Set agent_name here
+                inputs={},
+                max_iterations=max_iterations,
+                confirmation_mode=confirmation_mode,
+            )
+            self.state.start_id = 0
+            self.log(
+                'debug',
+                f'Created new state for {self.agent.name}. start_id: {self.state.start_id}',
+            )
+        else:
+            self.state = state
+            # Ensure agent_name is set, especially if restoring a state from an older version
+            if not hasattr(self.state, 'agent_name') or not self.state.agent_name:
+                self.state.agent_name = self.agent.name
+            if self.state.start_id <= -1:
+                self.state.start_id = 0
+            self.log(
+                'debug',
+                f'Restored state for {self.agent.name}. Initializing history from event {self.state.start_id}',
+            )
+
+        # Ensure new fields from State are present if loading older pickled state
+        if not hasattr(self.state, 'delegated_by_agent_name'):
+            self.state.delegated_by_agent_name = None
+
+        # Always load from the event stream to avoid losing history
+        self._init_history()
+
+    def get_trajectory(self, include_screenshots: bool = False) -> list[dict]:
+        if not self._closed:
+            logger.warning(
+                f"Getting trajectory for controller {self.id} ({self.agent.name}) that isn't closed. History might be incomplete."
+            )
+        return [
+            event_to_trajectory(event, include_screenshots)
+            for event in self.state.history
+        ]
+
+    def _init_history(self) -> None:
+        """Initializes the agent's history from the event stream.
+
+        The history is a list of events that:
+        - Excludes events of types listed in self.filter_out
+        - Excludes events with hidden=True attribute
+        - For delegate events (between AgentDelegateAction and AgentDelegateObservation):
+            - Excludes all events between the action and observation
+            - Includes the delegate action and observation themselves
+
+        The history is loaded in two parts if truncation_id is set:
+        1. First user message from start_id onwards
+        2. Rest of history from truncation_id to the end
+
+        Otherwise loads normally from start_id.
+        """
+        # define range of events to fetch
+        # delegates start with a start_id and initially won't find any events
+        # otherwise we're restoring a previous session
+        start_id = self.state.start_id if self.state.start_id >= 0 else 0
+        # Use this controller's specific event_stream
+        latest_event_id_on_stream = self.event_stream.get_latest_event_id()
+        end_id = (
+            self.state.end_id
+            if self.state.end_id >= 0
+            else latest_event_id_on_stream
+        )
+
+        # Additional check: if latest_event_id_on_stream is -1 (empty stream), end_id should reflect that.
+        if latest_event_id_on_stream == -1:  # Event.INVALID_ID is -1
+            end_id = -1  # Ensure end_id is also -1 for an empty stream
+
+        # sanity check
+        if (
+            start_id > end_id + 1 and end_id != -1
+        ):  # Allow start_id=0, end_id=-1 for empty stream
+            self.log(
+                'warning',
+                f'start_id {start_id} > end_id+1 ({end_id+1}). History will be empty for {self.agent.name}.',
+            )
+            self.state.history = []
+            return
+
+        events: list[Event] = []
+
+        # If we have a truncation point, get first user message and then rest of history
+        if hasattr(self.state, 'truncation_id') and self.state.truncation_id > 0:
+            # Find first user message from stream
+            first_user_msg = self._first_user_message(
+                self.event_stream
+            )  # Use its own stream
+            if first_user_msg:
+                events.append(first_user_msg)
+
+            # the rest of the events are from the truncation point
+            start_id = self.state.truncation_id
+
+        # Only attempt to get events if there are any to get
+        if end_id >= start_id:
+            events.extend(
+                list(
+                    self.event_stream.get_events(
+                        start_id=start_id,
+                        end_id=end_id,
+                        reverse=False,
+                        filter_out_type=self.filter_out,
+                        filter_hidden=True,
+                    )
+                )
+            )
+
+        # Filter out events between original AgentDelegateAction/Observation pairs
+        # This logic applies to sub-delegation history within this controller's context.
+        delegate_ranges: list[tuple[int, int]] = []
+        delegate_action_ids: list[int] = []  # stack of unmatched delegate action IDs
+
+        for evt in events:
+            if isinstance(evt, AgentDelegateAction):
+                delegate_action_ids.append(evt.id)
+            elif isinstance(evt, AgentDelegateObservation) and delegate_action_ids:
+                # Match with most recent unmatched delegate action
+                delegate_ranges.append((delegate_action_ids.pop(), evt.id))
+
+        if delegate_ranges:
+            processed_events: list[Event] = []
+            event_idx = 0
+            for delegate_start_id, delegate_end_id in sorted(delegate_ranges):
+                # Add events before delegate range
+                while (
+                    event_idx < len(events) and events[event_idx].id < delegate_start_id
+                ):
+                    processed_events.append(events[event_idx])
+                    event_idx += 1
+                # Add the delegate action itself
+                if event_idx < len(events) and events[event_idx].id == delegate_start_id:
+                    processed_events.append(events[event_idx])
+                    event_idx += 1
+                # Skip events within the delegate range until the observation
+                while event_idx < len(events) and events[event_idx].id < delegate_end_id:
+                    event_idx += 1
+                # Add the delegate observation itself
+                if event_idx < len(events) and events[event_idx].id == delegate_end_id:
+                    processed_events.append(events[event_idx])
+                    event_idx += 1
+            # Add any remaining events after last delegate range
+            processed_events.extend(events[event_idx:])
+            self.state.history = processed_events
+        else:
+            self.state.history = events
+
+        # If history is not empty, ensure start_id is consistent with the first event in history.
+        # This is crucial if truncation or filtering changed the effective start.
+        if self.state.history:
+            self.state.start_id = self.state.history[0].id
+        elif start_id == 0 and end_id == -1:  # Empty stream originally
+            self.state.start_id = 0
+        # else: start_id remains as is if history is empty due to filtering or non-zero start on empty section
+
+        logger.debug(
+            f'History initialized for {self.agent.name} with {len(self.state.history)} events. Effective start_id: {self.state.start_id}'
+        )
+
+    def _handle_long_context_error(self) -> None:
+        # When context window is exceeded, keep roughly half of agent interactions
+        self.state.history = self._apply_conversation_window(self.state.history)
+
+        # Save the ID of the first event in our truncated history for future reloading
+        if self.state.history:
+            self.state.start_id = self.state.history[0].id
+
+        # Add an error event to trigger another step by the agent
+        # Add to this controller's own stream
+        self.event_stream.add_event(
+            AgentCondensationObservation(
+                content='Trimming prompt to meet context window limitations'
+            ),
+            EventSource.AGENT,
+        )
+
+    def _apply_conversation_window(self, events: list[Event]) -> list[Event]:
+        """Cuts history roughly in half when context window is exceeded.
+
+        It preserves action-observation pairs and ensures that the first user message is always included.
+
+        The algorithm:
+        1. Cut history in half
+        2. Check first event in new history:
+           - If Observation: find and include its Action
+           - If MessageAction: ensure its related Action-Observation pair isn't split
+        3. Always include the first user message
+
+        Args:
+            events: List of events to filter
+
+        Returns:
+            Filtered list of events keeping newest half while preserving pairs
+        """
+        if not events:
+            return events
+
+        # Find first user message - we'll need to ensure it's included
+        # Use this controller's own stream
+        first_user_msg = self._first_user_message(self.event_stream)
+
+        # cut in half
+        mid_point = max(1, len(events) // 2)
+        kept_events = events[mid_point:]
+
+        # Handle first event in truncated history
+        if kept_events:
+            i = 0
+            while i < len(kept_events):
+                first_event = kept_events[i]
+                if isinstance(first_event, Observation) and first_event.cause:
+                    # Find its action and include it
+                    matching_action = next(
+                        (
+                            e
+                            for e in reversed(events[:mid_point])
+                            if isinstance(e, Action) and e.id == first_event.cause
+                        ),
+                        None,
+                    )
+                    if matching_action:
+                        kept_events = [matching_action] + kept_events
+                    else:
+                        self.log(
+                            'warning',
+                            f'Found Observation without matching Action at id={first_event.id} during truncation for {self.agent.name}.',
+                        )
+                        # drop this observation
+                        kept_events = kept_events[1:]
+                    break
+
+                elif isinstance(first_event, MessageAction) or (
+                    isinstance(first_event, Action)
+                    and first_event.source == EventSource.USER
+                ):
+                    # if it's a message action or a user action, keep it and continue to find the next event
+                    i += 1
+                    continue
+
+                else:
+                    break  # AGENT action, good starting point
+
+        # Save where to continue from in next reload
+        if kept_events:
+            self.state.truncation_id = kept_events[0].id
+
+        # Ensure first user message is included
+        if first_user_msg and first_user_msg not in kept_events:
+            kept_events = [first_user_msg] + kept_events
+
+        # start_id points to first user message
+        if first_user_msg:
+            self.state.start_id = first_user_msg.id
+
+        return kept_events
+
+    def _is_stuck(self) -> bool:
+        """Checks if the agent or its delegate is stuck in a loop.
+
+        Returns:
+            bool: True if the agent is stuck, False otherwise.
+        """
+        # check if delegate stuck
+        if (
+            self.delegate_controller and self.delegate_controller._is_stuck()
+        ):
+            return True  # Original sub-delegate
+
+        return self._stuck_detector.is_stuck(self.headless_mode)
+
+    def _prepare_metrics_for_frontend(self, action: Action) -> None:
+        """Create a minimal metrics object for frontend display and log it.
+
+        To avoid performance issues with long conversations, we only keep:
+        - accumulated_cost: The current total cost
+        - latest token_usage: Token statistics from the most recent API call
+
+        Args:
+            action: The action to attach metrics to
+        """
+        metrics = Metrics(model_name=self.agent.llm.metrics.model_name)
+        metrics.accumulated_cost = self.agent.llm.metrics.accumulated_cost
+        if self.agent.llm.metrics.token_usages:
+            latest_usage = self.agent.llm.metrics.token_usages[-1]
+            metrics.add_token_usage(
+                prompt_tokens=latest_usage.prompt_tokens,
+                completion_tokens=latest_usage.completion_tokens,
+                cache_read_tokens=latest_usage.cache_read_tokens,
+                cache_write_tokens=latest_usage.cache_write_tokens,
+                response_id=latest_usage.response_id,
+            )
+        action.llm_metrics = metrics
+
+        # Log the metrics information for frontend display
+        log_usage: TokenUsage | None = (
+            metrics.token_usages[-1] if metrics.token_usages else None
+        )
+        self.log(
+            'debug',
+            f'Action metrics - cost: {metrics.accumulated_cost}, tokens (p/c/cr/cw): '
+            f'{log_usage.prompt_tokens if log_usage else 0}/{log_usage.completion_tokens if log_usage else 0}/'
+            f'{log_usage.cache_read_tokens if log_usage else 0}/{log_usage.cache_write_tokens if log_usage else 0}',
+            extra={'msg_type': 'METRICS'},
+        )
+
+    def __repr__(self):
+        return f'AgentController(id={self.id}, agent={self.agent.name}, event_stream_agent={self.event_stream.agent_name})'
+
+    def _is_awaiting_observation(self):
+        # This logic might need refinement for multi-agent if it looks at global stream state
+        # For now, assumes it checks its own stream context
+        for event_item in self.event_stream.get_events(
+            reverse=True, end_id=self.event_stream.get_latest_event_id()
+        ):  # Check its own stream
+            if isinstance(event_item, AgentStateChangedObservation):
+                return event_item.agent_state == AgentState.RUNNING
+        return False
+
+    # Modified to accept stream for context
+    def _first_user_message(
+        self, stream_to_check: 'EventStreamType'
+    ) -> MessageAction | None:
+        """Get the first user message for this agent.
+
+        For regular agents, this is the first user message from the beginning (start_id=0).
+        For delegate agents, this is.
+        ..
+        Returns:
+            MessageAction | None: The first user message, or None if no user message found
+        """
+        # This method should ideally check the specific stream associated with this controller
+        # The cached message should also be invalidated if the stream context changes, though here it won't.
+        # For simplicity, we don't cache here to always get fresh from the given stream.
+        # Ensure state.start_id is valid before using it
+        current_start_id = self.state.start_id if self.state.start_id >= 0 else 0
+        return next(
+            (
+                e
+                for e in stream_to_check.get_events(start_id=current_start_id)
+                if isinstance(e, MessageAction) and e.source == EventSource.USER
+            ),
+            None,
+        )
+'''
+
+## openhands\controller\state\state.py:-
+'''
+import base64
+import os
+import pickle
+from dataclasses import dataclass, field
+from enum import Enum
+from typing import Any
+
+import openhands
+from openhands.controller.state.task import RootTask
+from openhands.core.logger import openhands_logger as logger
+from openhands.core.schema import AgentState
+from openhands.events.action import (
+    MessageAction,
+)
+from openhands.events.action.agent import AgentFinishAction
+from openhands.events.event import Event, EventSource
+from openhands.llm.metrics import Metrics
+from openhands.storage.files import FileStore
+from openhands.storage.locations import get_conversation_agent_state_filename
+
+
+class TrafficControlState(str, Enum):
+    # default state, no rate limiting
+    NORMAL = 'normal'
+
+    # task paused due to traffic control
+    THROTTLING = 'throttling'
+
+    # traffic control is temporarily paused
+    PAUSED = 'paused'
+
+
+RESUMABLE_STATES = [
+    AgentState.RUNNING,
+    AgentState.PAUSED,
+    AgentState.AWAITING_USER_INPUT,
+    AgentState.FINISHED,
+]
+
+
+@dataclass
+class State:
+    """
+    Represents the running state of an agent in the OpenHands system, saving data of its operation and memory.
+
+    - Multi-agent/delegate state:
+      - store the task (conversation between the agent and the user)
+      - the subtask (conversation between an agent and the user or another agent)
+      - global and local iterations
+      - delegate levels for multi-agent interactions
+      - almost stuck state
+
+    - Running state of an agent:
+      - current agent state (e.g., LOADING, RUNNING, PAUSED)
+      - traffic control state for rate limiting
+      - confirmation mode
+      - the last error encountered
+
+    - Data for saving and restoring the agent:
+      - save to and restore from a session
+      - serialize with pickle and base64
+
+    - Save / restore data about message history
+      - start and end IDs for events in agent's history
+      - summaries and delegate summaries
+
+    - Metrics:
+      - global metrics for the current task
+      - local metrics for the current subtask
+
+    - Extra data:
+      - additional task-specific data
+    """
+
+    root_task: RootTask = field(default_factory=RootTask)
+    session_id: str = '' # This will be the unique controller_id (e.g. session_id-AgentName)
+    agent_name: str = "" # Name of the agent this state belongs to
+    # global iteration for the current task
+    iteration: int = 0
+    # local iteration for the current subtask
+    local_iteration: int = 0
+    # max number of iterations for the current task
+    max_iterations: int = 100
+    confirmation_mode: bool = False
+    history: list[Event] = field(default_factory=list)
+    inputs: dict = field(default_factory=dict)
+    outputs: dict = field(default_factory=dict)
+    agent_state: AgentState = AgentState.LOADING
+    resume_state: AgentState | None = None
+    traffic_control_state: TrafficControlState = TrafficControlState.NORMAL
+    # global metrics for the current task
+    metrics: Metrics = field(default_factory=Metrics)
+    # local metrics for the current subtask
+    local_metrics: Metrics = field(default_factory=Metrics)
+    # root agent has level 0, and every delegate increases the level by one
+    delegate_level: int = 0
+    # start_id and end_id track the range of events in history
+    start_id: int = -1
+    end_id: int = -1
+    # truncation_id tracks where to load history after context window truncation
+    truncation_id: int = -1
+
+    delegates: dict[tuple[int, int], tuple[str, str]] = field(default_factory=dict) # For original sub-delegation
+    delegated_by_agent_name: str | None = None # For new inter-agent delegation: stores name of agent who delegated TO this agent
+    # NOTE: This will never be used by the controller, but it can be used by different
+    # evaluation tasks to store extra data needed to track the progress/state of the task.
+    extra_data: dict[str, Any] = field(default_factory=dict)
+    last_error: str = ''
+
+    def save_to_session(self, sid: str, file_store: FileStore, user_id: str | None):
+        # For Phase 2, state is still saved per-session (sid), not per-agent-controller yet.
+        # If agent-specific state files are needed, sid here would need to be the unique controller_id
+        # or a new function like get_controller_specific_state_filename(controller_id, user_id)
+        pickled = pickle.dumps(self)
+        logger.debug(f'Saving state for agent {self.agent_name} in session {sid}, state: {self.agent_state}')
+        encoded = base64.b64encode(pickled).decode('utf-8')
+        try:
+            # Currently uses session_id (original sid) for path. If state becomes controller-specific,
+            # this pathing (and restore) needs to use the controller's unique ID.
+            # For now, assumes one state file per session, primarily for the Planner.
+            file_store.write(
+                get_conversation_agent_state_filename(sid, user_id), encoded
+            )
+        except Exception as e:
+            logger.error(f'Failed to save state for agent {self.agent_name} in session {sid}: {e}')
+            raise e
+
+    @staticmethod
+    def restore_from_session(
+        sid: str, file_store: FileStore, user_id: str | None
+    ) -> 'State':
+        """
+        Restores the state from the previously saved session.
+        """
+
+        state: State
+        try:
+            # Pathing currently uses session_id. See note in save_to_session.
+            encoded = file_store.read(
+                get_conversation_agent_state_filename(sid, user_id)
+            )
+            pickled = base64.b64decode(encoded)
+            state = pickle.loads(pickled)
+            logger.info(f"State restored for session {sid}. Agent name in state: {state.agent_name if hasattr(state, 'agent_name') else 'N/A'}")
+        except FileNotFoundError:
+            logger.info(f'No state file found for session {sid}. A new state will be created.')
+            # This should not re-raise FileNotFoundError if it's okay for state to be missing.
+            # The caller (AgentSession._maybe_restore_state) handles this gracefully.
+            raise # Re-raise so caller knows it wasn't found
+        except Exception as e:
+            logger.error(f'Could not restore state from session {sid}: {e}', exc_info=True)
+            raise e
+
+        # update state
+        if state.agent_state in RESUMABLE_STATES:
+            state.resume_state = state.agent_state
+        else:
+            state.resume_state = None
+
+        # first state after restore
+        state.agent_state = AgentState.LOADING
+        return state
+
+    def __getstate__(self):
+        # don't pickle history, it will be restored from the event stream
+        state = self.__dict__.copy()
+        state['history'] = []
+        return state
+
+    def __setstate__(self, state):
+        self.__dict__.update(state)
+
+        # make sure we always have the attribute history
+        if not hasattr(self, 'history'):
+            self.history = []
+        if not hasattr(self, 'agent_name'): self.agent_name = "" # ensure new field exists
+        if not hasattr(self, 'delegated_by_agent_name'): self.delegated_by_agent_name = None # ensure new field exists
+
+
+    def get_current_user_intent(self) -> tuple[str | None, list[str] | None]:
+        """Returns the latest user message and image(if provided) that appears after a FinishAction, or the first (the task) if nothing was finished yet."""
+        last_user_message = None
+        last_user_message_image_urls: list[str] | None = []
+        for event in reversed(self.history):
+            if isinstance(event, MessageAction) and event.source == 'user':
+                last_user_message = event.content
+                last_user_message_image_urls = event.image_urls # May be None
+            elif isinstance(event, AgentFinishAction):
+                if last_user_message is not None:
+                    return last_user_message, last_user_message_image_urls
+
+        return last_user_message, last_user_message_image_urls
+
+    def get_last_agent_message(self) -> MessageAction | None:
+        for event in reversed(self.history):
+            if isinstance(event, MessageAction) and event.source == EventSource.AGENT:
+                return event
+        return None
+
+    def get_last_user_message(self) -> MessageAction | None:
+        for event in reversed(self.history):
+            if isinstance(event, MessageAction) and event.source == EventSource.USER:
+                return event
+        return None
+    
+    def to_llm_metadata(self, agent_name: str | None = None) -> dict[str, Any]:
+        """Returns the LLM metadata for the current state."""
+        return {
+            'session_id': self.session_id,
+            'agent_name': agent_name,
+        }
+'''
+## openhands\controller\replay.py:-
+'''
+from openhands.core.logger import openhands_logger as logger
+from openhands.events.action.action import Action
+from openhands.events.action.message import MessageAction
+from openhands.events.event import Event, EventSource
+from openhands.events.observation.empty import NullObservation
+
+
+class ReplayManager:
+    """ReplayManager manages the lifecycle of a replay session of a given trajectory.
+
+    Replay manager keeps track of a list of events, replays actions, and ignore
+    messages and observations.
+
+    Note that unexpected or even errorneous results could happen if
+    1) any action is non-deterministic, OR
+    2) if the initial state before the replay session is different from the
+    initial state of the trajectory.
+    """
+
+    def __init__(self, events: list[Event] | None):
+        replay_events = []
+        for event in events or []:
+            if event.source == EventSource.ENVIRONMENT:
+                # ignore ENVIRONMENT events as they are not issued by
+                # the user or agent, and should not be replayed
+                continue
+            if isinstance(event, NullObservation):
+                # ignore NullObservation
+                continue
+            replay_events.append(event)
+
+        if replay_events:
+            logger.info(f'Replay events loaded, events length = {len(replay_events)}')
+            for index in range(len(replay_events) - 1):
+                event = replay_events[index]
+                if isinstance(event, MessageAction) and event.wait_for_response:
+                    # For any message waiting for response that is not the last
+                    # event, we override wait_for_response to False, as a response
+                    # would have been included in the next event, and we don't
+                    # want the user to interfere with the replay process
+                    logger.info(
+                        'Replay events contains wait_for_response message action, ignoring wait_for_response'
+                    )
+                    event.wait_for_response = False
+        self.replay_events = replay_events
+        self.replay_mode = bool(replay_events)
+        self.replay_index = 0
+
+    def _replayable(self) -> bool:
+        return (
+            self.replay_events is not None
+            and self.replay_index < len(self.replay_events)
+            and isinstance(self.replay_events[self.replay_index], Action)
+        )
+
+    def should_replay(self) -> bool:
+        """
+        Whether the controller is in trajectory replay mode, and the replay
+        hasn't finished. Note: after the replay is finished, the user and
+        the agent could continue to message/act.
+
+        This method also moves "replay_index" to the next action, if applicable.
+        """
+        if not self.replay_mode:
+            return False
+
+        assert self.replay_events is not None
+        while self.replay_index < len(self.replay_events) and not self._replayable():
+            self.replay_index += 1
+
+        return self._replayable()
+
+    def step(self) -> Action:
+        assert self.replay_events is not None
+        event = self.replay_events[self.replay_index]
+        assert isinstance(event, Action)
+        self.replay_index += 1
+        return event
 
 '''
-# components/kokonutui/top-nav.tsx:-
+
+## openhands/server/manage_conversations.py:-
 '''
-"use client"
-
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import Image from "next/image"
-import { Bell, ChevronRight } from "lucide-react"
-import Profile01 from "./profile-01"
-import Link from "next/link"
-import { ThemeToggle } from "../theme-toggle"
-
-interface BreadcrumbItem {
-  label: string
-  href?: string
-}
-
-export default function TopNav() {
-  const breadcrumbs: BreadcrumbItem[] = [
-    { label: "kokonutUI", href: "#" },
-    { label: "dashboard", href: "#" },
-  ]
-
-  return (
-    <nav className="px-3 sm:px-6 flex items-center justify-between bg-white dark:bg-[#0F0F12] border-b border-gray-200 dark:border-[#1F1F23] h-full">
-      <div className="font-medium text-sm hidden sm:flex items-center space-x-1 truncate max-w-[300px]">
-        {breadcrumbs.map((item, index) => (
-          <div key={item.label} className="flex items-center">
-            {index > 0 && <ChevronRight className="h-4 w-4 text-gray-500 dark:text-gray-400 mx-1" />}
-            {item.href ? (
-              <Link
-                href={item.href}
-                className="text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100 transition-colors"
-              >
-                {item.label}
-              </Link>
-            ) : (
-              <span className="text-gray-900 dark:text-gray-100">{item.label}</span>
-            )}
-          </div>
-        ))}
-      </div>
-
-      <div className="flex items-center gap-2 sm:gap-4 ml-auto sm:ml-0">
-        <button
-          type="button"
-          className="p-1.5 sm:p-2 hover:bg-gray-100 dark:hover:bg-[#1F1F23] rounded-full transition-colors"
-        >
-          <Bell className="h-4 w-4 sm:h-5 sm:w-5 text-gray-600 dark:text-gray-300" />
-        </button>
-
-        <ThemeToggle />
-
-        <DropdownMenu>
-          <DropdownMenuTrigger className="focus:outline-none">
-            <Image
-              src="https://ferf1mheo22r9ira.public.blob.vercel-storage.com/avatar-01-n0x8HFv8EUetf9z6ht0wScJKoTHqf8.png"
-              alt="User avatar"
-              width={28}
-              height={28}
-              className="rounded-full ring-2 ring-gray-200 dark:ring-[#2B2B30] sm:w-8 sm:h-8 cursor-pointer"
-            />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="end"
-            sideOffset={8}
-            className="w-[280px] sm:w-80 bg-background border-border rounded-lg shadow-lg"
-          >
-            <Profile01 avatar="https://ferf1mheo22r9ira.public.blob.vercel-storage.com/avatar-01-n0x8HFv8EUetf9z6ht0wScJKoTHqf8.png" />
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-    </nav>
-  )
-}
-
-'''
-# components/kokonutui/theme-provider.tsx:-
-'''
-"use client"
-import { ThemeProvider as NextThemesProvider } from "next-themes"
-import type { ThemeProviderProps } from "next-themes"
-
-export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
-  return <NextThemesProvider {...props}>{children}</NextThemesProvider>
-}
-
-'''
-# components/kokonutui/theme-toggle.tsx:-
-'''
-"use client"
-
-import * as React from "react"
-import { Moon, Sun } from "lucide-react"
-import { useTheme } from "next-themes"
-
-export function ThemeToggle() {
-  const [mounted, setMounted] = React.useState(false)
-  const { theme, setTheme } = useTheme()
-
-  React.useEffect(() => {
-    setMounted(true)
-  }, [])
-
-  if (!mounted) {
-    return null
-  }
-
-  return (
-    <button
-      onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-      className="relative p-2 hover:bg-gray-100 dark:hover:bg-[#1F1F23] rounded-full transition-colors"
-    >
-      <Sun className="h-5 w-5 text-gray-600 dark:text-gray-300 transition-all dark:hidden" />
-      <Moon className="h-5 w-5 text-gray-600 dark:text-gray-300 transition-all hidden dark:block" />
-      <span className="sr-only">Toggle theme</span>
-    </button>
-  )
-}
-
-'''
-# tailwind.config.js:-
-'''
-/** @type {import('tailwindcss').Config} */
-module.exports = {
-  darkMode: ["class"],
-  content: ["./pages/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./app/**/*.{ts,tsx}", "./src/**/*.{ts,tsx}"],
-  theme: {
-    extend: {
-      colors: {
-        border: "hsl(var(--border))",
-        input: "hsl(var(--input))",
-        ring: "hsl(var(--ring))",
-        background: "hsl(var(--background))",
-        foreground: "hsl(var(--foreground))",
-        primary: {
-          DEFAULT: "hsl(var(--primary))",
-          foreground: "hsl(var(--primary-foreground))",
-        },
-        secondary: {
-          DEFAULT: "hsl(var(--secondary))",
-          foreground: "hsl(var(--secondary-foreground))",
-        },
-        destructive: {
-          DEFAULT: "hsl(var(--destructive))",
-          foreground: "hsl(var(--destructive-foreground))",
-        },
-        muted: {
-          DEFAULT: "hsl(var(--muted))",
-          foreground: "hsl(var(--muted-foreground))",
-        },
-        accent: {
-          DEFAULT: "hsl(var(--accent))",
-          foreground: "hsl(var(--accent-foreground))",
-        },
-        popover: {
-          DEFAULT: "hsl(var(--popover))",
-          foreground: "hsl(var(--popover-foreground))",
-        },
-        card: {
-          DEFAULT: "hsl(var(--card))",
-          foreground: "hsl(var(--card-foreground))",
-        },
-      },
-      borderRadius: {
-        lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)",
-      },
-    },
-  },
-  plugins: [require("tailwindcss-animate")],
-}
-
-'''
-
-'''
-
-Fourth Example:-
-'''
-# app/page.tsx:-
-'''
-import { Button } from "@/components/ui/button"
-import { Stats } from "@/components/stats"
-import { Services } from "@/components/services"
-import { Projects } from "@/components/projects"
-import { Skills } from "@/components/skills"
-import { Testimonials } from "@/components/testimonials"
-import Image from "next/image"
-import { Navbar } from "@/components/navbar"
-import { Phone, Mail, MapPin } from "lucide-react"
-
-export default function Home() {
-  return (
-    <main className="min-h-screen bg-black text-white">
-      <Navbar />
-      {/* Hero Section */}
-      <section className="container mx-auto px-4 pt-32 pb-20">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-          <div>
-            <h1 className="text-4xl lg:text-6xl font-bold mb-4">
-              I am Lukman
-              <span className="block text-primary mt-2">Next-Level Web Developer.</span>
-            </h1>
-            <p className="text-gray-400 mb-8">
-              I help their company and experience problems by building accessible and inclusive web products and digital
-              experiences.
-            </p>
-            <div className="flex gap-4">
-              <Button
-                size="lg"
-                className="bg-primary hover:bg-primary/90 hover:ring-2 hover:ring-primary hover:ring-offset-2 hover:ring-offset-black transition-all duration-300"
-              >
-                Contact Me
-              </Button>
-              <Button
-                size="lg"
-                variant="outline"
-                className="border-primary text-primary hover:bg-primary hover:text-white"
-              >
-                Download CV
-              </Button>
-            </div>
-          </div>
-          <div className="relative">
-            <div className="relative aspect-square max-w-[400px] mx-auto">
-              <Image
-                src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Untitled%20design%20(1)-36mT3cZRS54CSZtOrCfN1EpI4EI0tZ.png"
-                alt="Profile"
-                fill
-                className="rounded-2xl object-cover"
-                priority
-              />
-            </div>
-          </div>
-        </div>
-
-        <Stats />
-      </section>
-
-      {/* Other Sections */}
-      <div className="container mx-auto px-4">
-        <Services />
-        <Projects />
-        <Skills />
-        <Testimonials />
-
-        {/* Contact Section */}
-        <section className="py-16" id="contact">
-          <div className="container mx-auto px-4">
-            <div className="text-center mb-12">
-              <h2 className="text-3xl font-bold mb-4">Let's Get In Touch</h2>
-              <p className="text-gray-400 max-w-2xl mx-auto">
-                Have a project in mind or want to discuss potential opportunities? I'm just a message away.
-              </p>
-            </div>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
-              <div>
-                <div className="space-y-6">
-                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 bg-primary/20 rounded-full flex items-center justify-center">
-                      <Phone className="text-primary" size={24} />
-                    </div>
-                    <div>
-                      <h3 className="font-semibold">Phone</h3>
-                      <p className="text-gray-400">+91 7074399354</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 bg-primary/20 rounded-full flex items-center justify-center">
-                      <Mail className="text-primary" size={24} />
-                    </div>
-                    <div>
-                      <h3 className="font-semibold">Email</h3>
-                      <p className="text-gray-400">dev.lukmansk@gmail.com</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 bg-primary/20 rounded-full flex items-center justify-center">
-                      <MapPin className="text-primary" size={24} />
-                    </div>
-                    <div>
-                      <h3 className="font-semibold">Address</h3>
-                      <p className="text-gray-400">Murshidabad, West Bengal, India</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <form className="space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <input
-                    type="text"
-                    placeholder="First Name"
-                    className="bg-card border border-primary/20 rounded-lg p-3 w-full focus:outline-none focus:border-primary"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Last Name"
-                    className="bg-card border border-primary/20 rounded-lg p-3 w-full focus:outline-none focus:border-primary"
-                  />
-                </div>
-                <input
-                  type="email"
-                  placeholder="Email"
-                  className="bg-card border border-primary/20 rounded-lg p-3 w-full focus:outline-none focus:border-primary"
-                />
-                <textarea
-                  placeholder="Message"
-                  rows={6}
-                  className="bg-card border border-primary/20 rounded-lg p-3 w-full focus:outline-none focus:border-primary"
-                />
-                <Button size="lg" className="w-full">
-                  Send Message
-                </Button>
-              </form>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      {/* Footer */}
-      <footer className="bg-card mt-20">
-        <div className="container mx-auto px-4 py-12">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-            <div>
-              <h3 className="text-xl font-bold mb-4">Lukman</h3>
-              <p className="text-gray-400">
-                Full Stack Developer based in your location. Available for freelance work.
-              </p>
-            </div>
-            <div>
-              <h4 className="font-semibold mb-4">Company</h4>
-              <ul className="space-y-2 text-gray-400">
-                <li>About</li>
-                <li>Blog</li>
-                <li>Contact</li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="font-semibold mb-4">Services</h4>
-              <ul className="space-y-2 text-gray-400">
-                <li>Web Development</li>
-                <li>UI/UX Design</li>
-                <li>Mobile Development</li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="font-semibold mb-4">Contact Us</h4>
-              <ul className="space-y-2 text-gray-400">
-                <li>hello@example.com</li>
-                <li>+1234567890</li>
-                <li>Your Address Here</li>
-              </ul>
-            </div>
-          </div>
-          <div className="border-t border-gray-800 mt-12 pt-8 text-center text-gray-400">
-            <p>© 2024 Lukman. All rights reserved.</p>
-          </div>
-        </div>
-      </footer>
-    </main>
-  )
-}
-
-'''
-# components/ui/card-wrapper.tsx:-
-'''
-import type React from "react"
-
-interface CardWrapperProps {
-  children: React.ReactNode
-  className?: string
-}
-
-export function CardWrapper({ children, className = "" }: CardWrapperProps) {
-  return <div className={`bg-card rounded-lg p-6 border border-primary/20 ${className}`}>{children}</div>
-}
-
-'''
-# components/ui/navbar.tsx:-
-'''
-"use client"
-
-import Link from "next/link"
-import { useState } from "react"
-import { Menu, X } from "lucide-react"
-import { Button } from "./ui/button"
-
-export function Navbar() {
-  const [isOpen, setIsOpen] = useState(false)
-
-  return (
-    <nav className="fixed top-0 left-0 right-0 z-50 bg-black/95 backdrop-blur supports-[backdrop-filter]:bg-black/60">
-      <div className="container mx-auto px-4">
-        <div className="flex items-center justify-between h-16">
-          <Link href="/" className="flex-shrink-0">
-            <svg
-              width="204"
-              height="36"
-              viewBox="0 0 204 36"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              className="w-48 h-auto"
-            >
-              <g clipPath="url(#clip0_120_893)">
-                <path
-                  d="M46.7293 0H4.9712C2.22568 0 0 2.04022 0 4.55696V31.443C0 33.9598 2.22568 36 4.9712 36H46.7293C49.4748 36 51.7005 33.9598 51.7005 31.443V4.55696C51.7005 2.04022 49.4748 0 46.7293 0Z"
-                  fill="white"
-                />
-                <path
-                  d="M28.3096 9.11499L21.3664 26.7859H23.4594L30.4027 9.11499H28.3096ZM19.3351 11.6637L18.7943 11.9822L10.3914 16.9663L9.94336 17.2282V18.191L10.3605 18.4672L18.7634 23.9044L19.3351 24.2655V22.0496L12.7007 17.7522L19.3351 13.8159V11.6637ZM32.1866 11.6637V13.8159L38.8209 17.7522L32.1866 22.0496V24.2655L32.7582 23.9044L41.1611 18.4672L41.5783 18.191V17.2282L41.1302 16.9663L32.7273 11.9822L32.1866 11.6637Z"
-                  fill="#111111"
-                />
-                <path
-                  d="M64.5597 6.83447V29.2814H61.6445V6.83447H64.5597ZM72.1067 15.2075V23.64C72.1067 24.7484 72.4252 25.6095 73.0623 26.2231C73.6993 26.8367 74.5468 27.1436 75.6049 27.1436C76.9653 27.1436 78.018 26.7328 78.763 25.9114C79.508 25.0899 79.8805 23.9765 79.8805 22.571V15.2075H82.7957V29.2814H79.8805V27.1139H79.8157C79.4054 27.9057 78.736 28.5242 77.8075 28.9696C76.879 29.415 75.864 29.6377 74.7628 29.6377C73.0569 29.6377 71.7018 29.1527 70.6977 28.1828C69.6936 27.2128 69.1916 25.946 69.1916 24.3822V15.2075H72.1067ZM90.116 6.83447V21.324L96.756 15.2075H100.805L93.6141 21.6209L101.388 29.2814H97.2419L90.116 21.9772V29.2814H87.2008V6.83447H90.116Z"
-                  fill="white"
-                />
-                <path
-                  d="M111.721 14.8512C113.945 14.8512 115.543 15.7222 116.514 17.4641C117.011 16.6327 117.691 15.9894 118.555 15.5341C119.419 15.0789 120.358 14.8512 121.373 14.8512C125.238 14.8512 127.182 16.89 127.203 20.9677V29.2814H124.288V21.2943C124.288 19.9087 124.018 18.9041 123.478 18.2806C122.939 17.6571 122.107 17.3453 120.984 17.3453C119.667 17.3453 118.685 17.7115 118.037 18.4439C117.389 19.1763 117.065 20.1858 117.065 21.4725V29.2814H114.15V21.71C114.15 20.0473 113.891 18.9041 113.372 18.2806C112.854 17.6571 112.034 17.3453 110.911 17.3453C109.702 17.3453 108.735 17.7709 108.012 18.6221C107.288 19.4732 106.927 20.552 106.927 21.8585V29.2814H104.012V15.2075H106.732V17.4047H106.797C107.121 16.7119 107.763 16.1131 108.724 15.6084C109.685 15.1036 110.684 14.8512 111.721 14.8512Z"
-                  fill="white"
-                />
-              </g>
-              <defs>
-                <clipPath id="clip0_120_893">
-                  <rect width="204" height="36" fill="white" />
-                </clipPath>
-              </defs>
-            </svg>
-          </Link>
-
-          {/* Desktop Navigation */}
-          <div className="hidden md:flex items-center space-x-8">
-            <Link href="#services" className="text-white hover:text-primary transition-colors">
-              Services
-            </Link>
-            <Link href="#works" className="text-white hover:text-primary transition-colors">
-              Works
-            </Link>
-            <Link href="#skills" className="text-white hover:text-primary transition-colors">
-              Skills
-            </Link>
-            <Link href="#testimonials" className="text-white hover:text-primary transition-colors">
-              Testimonials
-            </Link>
-            <Button>Contact</Button>
-          </div>
-
-          {/* Mobile Navigation */}
-          <div className="md:hidden">
-            <button onClick={() => setIsOpen(!isOpen)} className="text-white p-2">
-              {isOpen ? <X size={24} /> : <Menu size={24} />}
-            </button>
-          </div>
-        </div>
-
-        {/* Mobile Menu */}
-        {isOpen && (
-          <div className="md:hidden">
-            <div className="flex flex-col space-y-4 px-2 pt-2 pb-4">
-              <Link
-                href="#services"
-                className="text-white hover:text-primary transition-colors"
-                onClick={() => setIsOpen(false)}
-              >
-                Services
-              </Link>
-              <Link
-                href="#works"
-                className="text-white hover:text-primary transition-colors"
-                onClick={() => setIsOpen(false)}
-              >
-                Works
-              </Link>
-              <Link
-                href="#skills"
-                className="text-white hover:text-primary transition-colors"
-                onClick={() => setIsOpen(false)}
-              >
-                Skills
-              </Link>
-              <Link
-                href="#testimonials"
-                className="text-white hover:text-primary transition-colors"
-                onClick={() => setIsOpen(false)}
-              >
-                Testimonials
-              </Link>
-              <Button className="w-full">Contact</Button>
-            </div>
-          </div>
-        )}
-      </div>
-    </nav>
-  )
-}
-
-'''
-# components/ui/projects.tsx:-
-'''
-import Image from "next/image"
-import { CardWrapper } from "./ui/card-wrapper"
-import { Button } from "./ui/button"
-import { ExternalLink, Github } from "lucide-react"
-
-interface ProjectProps {
-  title: string
-  description: string
-  image: string
-  demoLink: string
-  githubLink: string
-}
-
-function ProjectCard({ title, description, image, demoLink, githubLink }: ProjectProps) {
-  return (
-    <CardWrapper className="overflow-hidden group">
-      <div className="relative h-48 mb-4">
-        <Image
-          src={image || "/placeholder.svg"}
-          alt={title}
-          fill
-          className="object-cover rounded-lg transition-transform duration-300 group-hover:scale-110"
-        />
-      </div>
-      <h3 className="text-lg font-semibold group-hover:text-primary transition-colors mb-2">{title}</h3>
-      <p className="text-gray-400 text-sm mb-4">{description}</p>
-      <div className="flex gap-4">
-        <Button
-          variant="outline"
-          size="sm"
-          asChild
-          className="text-primary border-primary hover:bg-primary hover:text-white active:bg-primary/90"
-        >
-          <a href={demoLink} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2">
-            <ExternalLink size={16} /> Demo
-          </a>
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          asChild
-          className="text-primary border-primary hover:bg-primary hover:text-white active:bg-primary/90"
-        >
-          <a href={githubLink} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2">
-            <Github size={16} /> Code
-          </a>
-        </Button>
-      </div>
-    </CardWrapper>
-  )
-}
-
-export function Projects() {
-  const projects = [
-    {
-      title: "NFT Marketplace Dashboard",
-      description: "A modern dashboard for NFT trading with real-time updates and analytics.",
-      image: "/placeholder.svg?height=300&width=400",
-      demoLink: "#",
-      githubLink: "#",
-    },
-    {
-      title: "E-commerce Platform",
-      description: "Full-featured e-commerce solution with cart, checkout, and payment integration.",
-      image: "/placeholder.svg?height=300&width=400",
-      demoLink: "#",
-      githubLink: "#",
-    },
-    {
-      title: "Social Media App",
-      description: "Real-time social media platform with messaging and post sharing features.",
-      image: "/placeholder.svg?height=300&width=400",
-      demoLink: "#",
-      githubLink: "#",
-    },
-    {
-      title: "Task Management Tool",
-      description: "Collaborative task management app with drag-and-drop interface.",
-      image: "/placeholder.svg?height=300&width=400",
-      demoLink: "#",
-      githubLink: "#",
-    },
-    {
-      title: "Weather Dashboard",
-      description: "Weather forecasting app with interactive maps and real-time updates.",
-      image: "/placeholder.svg?height=300&width=400",
-      demoLink: "#",
-      githubLink: "#",
-    },
-    {
-      title: "Fitness Tracking App",
-      description: "Personal fitness tracker with workout plans and progress monitoring.",
-      image: "/placeholder.svg?height=300&width=400",
-      demoLink: "#",
-      githubLink: "#",
-    },
-  ]
-
-  return (
-    <section className="py-16" id="works">
-      <div className="text-center mb-12">
-        <h2 className="text-3xl font-bold mb-4">Featured Projects</h2>
-        <p className="text-gray-400 max-w-2xl mx-auto">
-          Explore my latest web development projects. Each project demonstrates my commitment to creating innovative and
-          user-friendly digital solutions.
-        </p>
-      </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {projects.map((project, index) => (
-          <ProjectCard key={index} {...project} />
-        ))}
-      </div>
-    </section>
-  )
-}
-
-'''
-# components/ui/services.tsx:-
-'''
-import type React from "react"
-import { Code, Palette, Globe } from "lucide-react"
-import { CardWrapper } from "./ui/card-wrapper"
-
-interface ServiceProps {
-  title: string
-  description: string
-  icon: React.ReactNode
-}
-
-function ServiceCard({ title, description, icon }: ServiceProps) {
-  return (
-    <CardWrapper className="hover:border-primary/40 transition-colors">
-      <div className="text-primary mb-4">{icon}</div>
-      <h3 className="text-lg font-semibold mb-2">{title}</h3>
-      <p className="text-gray-400">{description}</p>
-    </CardWrapper>
-  )
-}
-
-export function Services() {
-  return (
-    <section className="py-16" id="services">
-      <div className="text-center mb-12">
-        <h2 className="text-3xl font-bold mb-4">What I Do</h2>
-        <p className="text-gray-400 max-w-2xl mx-auto">
-          I offer a wide range of services to help businesses and individuals create impactful digital experiences.
-          Here's how I can help you succeed.
-        </p>
-      </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        <ServiceCard
-          icon={<Code size={24} />}
-          title="Website Design"
-          description="I craft custom stunning, user-friendly, and responsive designs tailored to your needs."
-        />
-        <ServiceCard
-          icon={<Palette size={24} />}
-          title="UI/UX Design"
-          description="Creating intuitive and engaging user experiences that delight your users."
-        />
-        <ServiceCard
-          icon={<Globe size={24} />}
-          title="Web Development"
-          description="Building fast, secure, and scalable web applications using modern technologies."
-        />
-      </div>
-    </section>
-  )
-}
-
-'''
-# components/ui/skills.tsx:-
-'''
-interface SkillProps {
-  name: string
-  percentage: number
-}
-
-function SkillItem({ name, percentage }: SkillProps) {
-  return (
-    <div>
-      <div className="flex justify-between mb-2">
-        <span className="text-sm font-medium">{name}</span>
-        <span className="text-sm text-gray-400">{percentage}%</span>
-      </div>
-      <div className="h-2 bg-card rounded-full">
-        <div
-          className="h-full rounded-full bg-primary transition-all duration-300"
-          style={{
-            width: `${percentage}%`,
-          }}
-        />
-      </div>
-    </div>
-  )
-}
-
-export function Skills() {
-  return (
-    <section className="py-16" id="skills">
-      <div className="text-center mb-12">
-        <h2 className="text-3xl font-bold mb-4">My Skills</h2>
-        <p className="text-gray-400 max-w-2xl mx-auto">
-          I've spent years honing my skills in web development. Here's an overview of my technical expertise and
-          proficiency levels.
-        </p>
-      </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-        <SkillItem name="React" percentage={92} />
-        <SkillItem name="CSS" percentage={85} />
-        <SkillItem name="NextJS" percentage={92} />
-        <SkillItem name="Node.js" percentage={87} />
-        <SkillItem name="JavaScript" percentage={93} />
-        <SkillItem name="React Native" percentage={92} />
-      </div>
-    </section>
-  )
-}
-
-'''
-# components/ui/stats.tsx:-
-'''
-interface StatProps {
-  value: string
-  label: string
-}
-
-function StatItem({ value, label }: StatProps) {
-  return (
-    <div className="text-center">
-      <div className="text-4xl font-bold text-primary mb-2">{value}</div>
-      <div className="text-sm text-gray-400">{label}</div>
-    </div>
-  )
-}
-
-export function Stats() {
-  return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-8 my-12">
-      <StatItem value="3" label="Years of Experience" />
-      <StatItem value="5+" label="Projects Completed" />
-      <StatItem value="5" label="Happy Clients" />
-      <StatItem value="3" label="Years of Experience" />
-    </div>
-  )
-}
-
-'''
-# components/ui/testimonials.tsx:-
-'''
-import { CardWrapper } from "./ui/card-wrapper"
-import Image from "next/image"
-import { Quote } from "lucide-react"
-
-interface TestimonialProps {
-  content: string
-  author: string
-  position: string
-  image: string
-}
-
-function TestimonialCard({ content, author, position, image }: TestimonialProps) {
-  return (
-    <CardWrapper>
-      <Quote className="text-primary mb-4 h-8 w-8" />
-      <p className="text-gray-400 mb-6">{content}</p>
-      <div className="flex items-center gap-4">
-        <Image src={image || "/placeholder.svg"} alt={author} width={48} height={48} className="rounded-full" />
-        <div>
-          <h4 className="font-semibold">{author}</h4>
-          <p className="text-sm text-gray-400">{position}</p>
-        </div>
-      </div>
-    </CardWrapper>
-  )
-}
-
-export function Testimonials() {
-  const testimonials = [
-    {
-      author: "Sarah Johnson",
-      position: "CEO at TechStart",
-      image: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400&h=400&auto=format&fit=crop&q=60",
-      content:
-        "Working with this developer was an absolute pleasure. Their attention to detail and creative solutions made our project a success.",
-    },
-    {
-      author: "Michael Chen",
-      position: "Product Manager",
-      image: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=400&h=400&auto=format&fit=crop&q=60",
-      content:
-        "Exceptional work! The developer delivered beyond our expectations and was always responsive to our needs.",
-    },
-  ]
-
-  return (
-    <section className="py-16" id="testimonials">
-      <div className="text-center mb-12">
-        <h2 className="text-3xl font-bold mb-4">Client Testimonials</h2>
-        <p className="text-gray-400 max-w-2xl mx-auto">
-          Don't just take my word for it. Here's what my clients have to say about their experiences working with me.
-        </p>
-      </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {testimonials.map((testimonial, index) => (
-          <TestimonialCard key={index} {...testimonial} />
-        ))}
-      </div>
-    </section>
-  )
-}
-
-'''
-# tailwind.config.js:-
-'''
-import { type Config } from "tailwindcss"
-
-export default {
-  content: [
-    './pages/**/*.{ts,tsx}',
-    './components/**/*.{ts,tsx}',
-    './app/**/*.{ts,tsx}',
-    './src/**/*.{ts,tsx}',
-  ],
-  theme: {
-    extend: {
-      colors: {
-        border: "hsl(var(--border))",
-        input: "hsl(var(--input))",
-        ring: "hsl(var(--ring))",
-        background: "hsl(var(--background))",
-        foreground: "hsl(var(--foreground))",
-        primary: {
-          DEFAULT: "#8B5CF6",
-          foreground: "#FFFFFF",
-        },
-        secondary: {
-          DEFAULT: "#1F1F1F",
-          foreground: "#FFFFFF",
-        },
-        destructive: {
-          DEFAULT: "hsl(var(--destructive))",
-          foreground: "hsl(var(--destructive-foreground))",
-        },
-        muted: {
-          DEFAULT: "hsl(var(--muted))",
-          foreground: "hsl(var(--muted-foreground))",
-        },
-        accent: {
-          DEFAULT: "hsl(var(--accent))",
-          foreground: "hsl(var(--accent-foreground))",
-        },
-        card: {
-          DEFAULT: "#1A1A1A",
-          foreground: "#FFFFFF",
-        },
-      },
-    },
-  },
-  plugins: [],
-} satisfies Config
-
-'''
-
-'''
-
-fifth Example:-
-'''
-# app/globals.css:-
-'''
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
-@layer base {
-  :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
-
-    --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
-
-    --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
-
-    --primary: 222.2 47.4% 11.2%;
-    --primary-foreground: 210 40% 98%;
-
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
-
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
-
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
-
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 222.2 84% 4.9%;
-
-    --radius: 0.5rem;
-  }
-
-  .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
-
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
-
-    --primary: 210 40% 98%;
-    --primary-foreground: 222.2 47.4% 11.2%;
-
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
-
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 212.7 26.8% 83.9%;
-  }
-}
-
-@layer base {
-  * {
-    @apply border-border;
-  }
-  body {
-    @apply bg-background text-foreground;
-  }
-}
-
-'''
-# app/dashboard.tsx:-
-'''
-"use client"
-
-import { useEffect, useState, useRef } from "react"
-import {
-  Activity,
-  AlertCircle,
-  BarChart3,
-  Bell,
-  CircleOff,
-  Command,
-  Cpu,
-  Database,
-  Download,
-  Globe,
-  HardDrive,
-  Hexagon,
-  LineChart,
-  Lock,
-  type LucideIcon,
-  MessageSquare,
-  Mic,
-  Moon,
-  Radio,
-  RefreshCw,
-  Search,
-  Settings,
-  Shield,
-  Sun,
-  Terminal,
-  Wifi,
-  Zap,
-} from "lucide-react"
-
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import { Progress } from "@/components/ui/progress"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
-import { Badge } from "@/components/ui/badge"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Slider } from "@/components/ui/slider"
-import { Switch } from "@/components/ui/switch"
-import { Label } from "@/components/ui/label"
-
-export default function Dashboard() {
-  const [theme, setTheme] = useState<"dark" | "light">("dark")
-  const [systemStatus, setSystemStatus] = useState(85)
-  const [cpuUsage, setCpuUsage] = useState(42)
-  const [memoryUsage, setMemoryUsage] = useState(68)
-  const [networkStatus, setNetworkStatus] = useState(92)
-  const [securityLevel, setSecurityLevel] = useState(75)
-  const [currentTime, setCurrentTime] = useState(new Date())
-  const [isLoading, setIsLoading] = useState(true)
-
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-
-  // Simulate data loading
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setIsLoading(false)
-    }, 2000)
-
-    return () => clearTimeout(timer)
-  }, [])
-
-  // Update time
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setCurrentTime(new Date())
-    }, 1000)
-
-    return () => clearInterval(interval)
-  }, [])
-
-  // Simulate changing data
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setCpuUsage(Math.floor(Math.random() * 30) + 30)
-      setMemoryUsage(Math.floor(Math.random() * 20) + 60)
-      setNetworkStatus(Math.floor(Math.random() * 15) + 80)
-      setSystemStatus(Math.floor(Math.random() * 10) + 80)
-    }, 3000)
-
-    return () => clearInterval(interval)
-  }, [])
-
-  // Particle effect
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-
-    const ctx = canvas.getContext("2d")
-    if (!ctx) return
-
-    canvas.width = canvas.offsetWidth
-    canvas.height = canvas.offsetHeight
-
-    const particles: Particle[] = []
-    const particleCount = 100
-
-    class Particle {
-      x: number
-      y: number
-      size: number
-      speedX: number
-      speedY: number
-      color: string
-
-      constructor() {
-        this.x = Math.random() * canvas.width
-        this.y = Math.random() * canvas.height
-        this.size = Math.random() * 3 + 1
-        this.speedX = (Math.random() - 0.5) * 0.5
-        this.speedY = (Math.random() - 0.5) * 0.5
-        this.color = `rgba(${Math.floor(Math.random() * 100) + 100}, ${Math.floor(Math.random() * 100) + 150}, ${Math.floor(Math.random() * 55) + 200}, ${Math.random() * 0.5 + 0.2})`
-      }
-
-      update() {
-        this.x += this.speedX
-        this.y += this.speedY
-
-        if (this.x > canvas.width) this.x = 0
-        if (this.x < 0) this.x = canvas.width
-        if (this.y > canvas.height) this.y = 0
-        if (this.y < 0) this.y = canvas.height
-      }
-
-      draw() {
-        if (!ctx) return
-        ctx.fillStyle = this.color
-        ctx.beginPath()
-        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2)
-        ctx.fill()
-      }
+import uuid
+import time
+import json
+import os
+import traceback
+import asyncio
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Body, Request, status
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+
+from openhands.core.logger import openhands_logger as logger
+from openhands.events.action.message import MessageAction
+from openhands.events.event import EventSource
+from openhands.events.stream import EventStream
+from openhands.events.action.agent import RecallAction
+from openhands.integrations.provider import (
+    PROVIDER_TOKEN_TYPE,
+)
+from openhands.runtime import get_runtime_cls
+from openhands.server.auth import (
+    get_provider_tokens,
+    get_user_id,
+)
+from openhands.server.data_models.conversation_info import ConversationInfo
+from openhands.server.data_models.conversation_info_result_set import (
+    ConversationInfoResultSet,
+)
+from openhands.server.session.conversation_init_data import ConversationInitData
+from openhands.server.shared import (
+    ConversationStoreImpl,
+    SettingsStoreImpl,
+    config,
+    conversation_manager,
+    file_store,
+)
+from openhands.server.types import LLMAuthenticationError, MissingSettingsError
+from openhands.storage.data_models.conversation_metadata import ConversationMetadata
+from openhands.storage.data_models.conversation_status import ConversationStatus
+from openhands.utils.async_utils import wait_all
+
+app = APIRouter(prefix='/api')
+
+
+class InitSessionRequest(BaseModel):
+    selected_repository: str | None = None
+    selected_branch: str | None = None
+    initial_user_msg: str | None = None
+    image_urls: list[str] | None = None
+
+
+async def _create_new_conversation(
+    user_id: str,
+    git_provider_tokens: PROVIDER_TOKEN_TYPE | None,
+    selected_repository: str | None,
+    selected_branch: str | None,
+    initial_user_msg: str | None,
+    image_urls: list[str] | None,
+    attach_convo_id: bool = False,
+):
+    # Generate correlation ID for tracking this conversation creation
+    correlation_id = f"conv_create_{uuid.uuid4().hex[:8]}"
+    start_time = time.time()
+    
+    # Create initial context for logging
+    context = {
+        "correlation_id": correlation_id,
+        "user_id": user_id,
+        "operation": "conversation_creation",
+        "selected_repository": selected_repository,
+        "selected_branch": selected_branch,
+        "has_initial_message": bool(initial_user_msg),
+        "has_images": bool(image_urls and len(image_urls) > 0)
     }
+    
+    # Legacy logging for backward compatibility
+    logger.info(
+        'Creating conversation',
+        extra={'signal': 'create_conversation', 'user_id': user_id},
+    )
+    
+    settings_time_start = time.time()
+    
+    try:
+        # Load settings
+        settings_store = await SettingsStoreImpl.get_instance(config, user_id)
+        settings = await settings_store.load()
+        
+        settings_time_ms = round((time.time() - settings_time_start) * 1000)
 
-    for (let i = 0; i < particleCount; i++) {
-      particles.push(new Particle())
+        session_init_args: dict = {}
+        if settings:
+            session_init_args = {**settings.__dict__, **session_init_args}
+            # Check LLM API key
+            if (
+                not settings.llm_api_key
+                or settings.llm_api_key.get_secret_value().isspace()
+            ):
+                # Legacy logging
+                logger.warn(f'Missing api key for model {settings.llm_model}')
+                raise LLMAuthenticationError(
+                    'Error authenticating with the LLM provider. Please check your API key'
+                )
+
+        # Continue with conversation initialization
+        session_init_args['git_provider_tokens'] = git_provider_tokens
+        session_init_args['selected_repository'] = selected_repository
+        session_init_args['selected_branch'] = selected_branch
+        conversation_init_data = ConversationInitData(**session_init_args)
+        
+        conversation_store = await ConversationStoreImpl.get_instance(config, user_id)
+
+        # Generate unique conversation ID
+        conversation_id = uuid.uuid4().hex
+        
+        while await conversation_store.exists(conversation_id):
+            # Legacy logging
+            logger.warning(f'Collision on conversation ID: {conversation_id}. Retrying...')
+            conversation_id = uuid.uuid4().hex
+        
+        # Update context with conversation ID
+        context["conversation_id"] = conversation_id
+        
+        # Add the specifically requested info log
+        logger.info(
+            f"CREATE | sid={conversation_id} user_id={user_id}"
+        )
+        
+        # Legacy logging
+        logger.info(
+            f'New conversation ID: {conversation_id}',
+            extra={'user_id': user_id, 'session_id': conversation_id},
+        )
+
+        # Generate conversation title
+        conversation_title = get_default_conversation_title(conversation_id)
+
+        # Legacy logging
+        logger.info(f'Saving metadata for conversation {conversation_id}')
+        
+        metadata = ConversationMetadata(
+            conversation_id=conversation_id,
+            user_id=user_id,            
+            title=conversation_title,
+            selected_repository=selected_repository,
+            selected_branch=selected_branch,
+        )
+        
+        await conversation_store.save_metadata(metadata)
+
+        # Legacy logging
+        logger.info(
+            f'Starting agent loop for conversation {conversation_id}',
+            extra={'user_id': user_id, 'session_id': conversation_id},
+        )
+        
+        # Handle initial message
+        initial_message_action = None
+        if initial_user_msg or image_urls:
+            user_msg = (
+                initial_user_msg.format(conversation_id)
+                if attach_convo_id and initial_user_msg
+                else initial_user_msg
+            )
+            initial_message_action = MessageAction(
+                content=user_msg or '',
+                image_urls=image_urls or [],
+            )
+                        
+        # Start agent loop with optional initial message
+        await conversation_manager.maybe_start_agent_loop(
+            conversation_id,
+            conversation_init_data,
+            user_id,
+            initial_user_msg=initial_message_action,
+        )
+        
+        # Legacy logging
+        logger.info(f'Finished initializing conversation {conversation_id}')
+
+        return conversation_id
+        
+    except (LLMAuthenticationError, MissingSettingsError) as e:
+        # These errors are already logged above, just re-raise
+        raise
+    except Exception as e:
+        error_time_ms = round((time.time() - start_time) * 1000)
+        error_details = {
+            "error_type": type(e).__name__,
+            "error_message": str(e),
+            "traceback": traceback.format_exc()
+        }
+        
+        raise
+
+
+@app.post('/conversations')
+async def new_conversation(request: Request, data: InitSessionRequest):
+    """Initialize a new session or join an existing one.
+
+    After successful initialization, the client should connect to the WebSocket
+    using the returned conversation ID.
+    """
+    correlation_id = f"api_newconv_{uuid.uuid4().hex[:8]}"
+    start_time = time.time()
+    user_id = get_user_id(request)
+    
+    context = {
+        "correlation_id": correlation_id,
+        "user_id": user_id,
+        "operation": "api_new_conversation",
+        "client_ip": request.client.host if hasattr(request, 'client') else "unknown",
+        "selected_repository": data.selected_repository,
+        "has_initial_message": bool(data.initial_user_msg),
+        "has_images": bool(data.image_urls and len(data.image_urls) > 0)
     }
+    
+    # Legacy logging
+    logger.info('Initializing new conversation')
+    
+    provider_tokens = get_provider_tokens(request)
+    selected_repository = data.selected_repository
+    selected_branch = data.selected_branch
+    initial_user_msg = data.initial_user_msg
+    image_urls = data.image_urls or []
 
-    function animate() {
-      if (!ctx || !canvas) return
-      ctx.clearRect(0, 0, canvas.width, canvas.height)
+    try:
+        # Create conversation with initial message
+        conversation_id = await _create_new_conversation(
+            user_id,
+            provider_tokens,
+            selected_repository,
+            selected_branch,
+            initial_user_msg,
+            image_urls,
+        )
+        
+        # Update context with conversation ID
+        context["conversation_id"] = conversation_id
 
-      for (const particle of particles) {
-        particle.update()
-        particle.draw()
-      }
+        return JSONResponse(
+            content={'status': 'ok', 'conversation_id': conversation_id}
+        )
+    except MissingSettingsError as e:
+        error_time_ms = round((time.time() - start_time) * 1000)
+        error_details = {
+            "error_type": "MissingSettingsError",
+            "error_message": str(e)
+        }
+        
+        return JSONResponse(
+            content={
+                'status': 'error',
+                'message': str(e),
+                'msg_id': 'CONFIGURATION$SETTINGS_NOT_FOUND',
+            },
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
 
-      requestAnimationFrame(animate)
-    }
+    except LLMAuthenticationError as e:
+        error_time_ms = round((time.time() - start_time) * 1000)
+        error_details = {
+            "error_type": "LLMAuthenticationError",
+            "error_message": str(e)
+        }
+        
+        return JSONResponse(
+            content={
+                'status': 'error',
+                'message': str(e),
+                'msg_id': 'STATUS$ERROR_LLM_AUTHENTICATION',
+            },
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    except Exception as e:
+        error_time_ms = round((time.time() - start_time) * 1000)
+        error_details = {
+            "error_type": type(e).__name__,
+            "error_message": str(e),
+            "traceback": traceback.format_exc()
+        }
+        
+        return JSONResponse(
+            content={
+                'status': 'error',
+                'message': 'Internal server error',
+                'msg_id': 'STATUS$INTERNAL_ERROR',
+            },
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
 
-    animate()
 
-    const handleResize = () => {
-      if (!canvas) return
-      canvas.width = canvas.offsetWidth
-      canvas.height = canvas.offsetHeight
-    }
+@app.get('/conversations')
+async def search_conversations(
+    request: Request,
+    page_id: str | None = None,
+    limit: int = 20,
+) -> ConversationInfoResultSet:
+    conversation_store = await ConversationStoreImpl.get_instance(
+        config, get_user_id(request)
+    )
+    
+    # Search with age filtering applied at the store level
+    conversation_metadata_result_set = await conversation_store.search(
+        page_id=page_id, 
+        limit=limit, 
+        max_age_seconds=config.conversation_max_age_seconds
+    )
+    
+    # Results are already filtered by age in the store
+    filtered_results = conversation_metadata_result_set.results
 
-    window.addEventListener("resize", handleResize)
+    conversation_ids = set(
+        conversation.conversation_id for conversation in filtered_results
+    )
+    running_conversations = await conversation_manager.get_running_agent_loops(
+        get_user_id(request), set(conversation_ids)
+    )
+    result = ConversationInfoResultSet(
+        results=await wait_all(
+            _get_conversation_info(
+                conversation=conversation,
+                is_running=conversation.conversation_id in running_conversations,
+            )
+            for conversation in filtered_results
+        ),
+        next_page_id=conversation_metadata_result_set.next_page_id,
+    )
+    return result
 
-    return () => {
-      window.removeEventListener("resize", handleResize)
-    }
-  }, [])
 
-  // Toggle theme
-  const toggleTheme = () => {
-    setTheme(theme === "dark" ? "light" : "dark")
-  }
+@app.get('/conversations/{conversation_id}')
+async def get_conversation(
+    conversation_id: str, request: Request
+) -> ConversationInfo | None:
+    conversation_store = await ConversationStoreImpl.get_instance(
+        config, get_user_id(request)
+    )
+    try:
+        metadata = await conversation_store.get_metadata(conversation_id)
+        is_running = await conversation_manager.is_agent_loop_running(get_user_id(request), conversation_id)
+        
+        # Check if we need to update the title
+        if is_running and metadata:
+            # Check if the title is a default title (contains the conversation ID or is 'Untitled')
+            if metadata.title and (conversation_id[:5] in metadata.title or metadata.title == 'Untitled'):
+                # Generate a new title
+                new_title = await auto_generate_title(
+                    conversation_id, get_user_id(request)
+                )
 
-  // Format time
-  const formatTime = (date: Date) => {
-    return date.toLocaleTimeString("en-US", {
-      hour12: false,
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    })
-  }
+                if new_title:
+                    # Update the metadata
+                    metadata.title = new_title
+                    await conversation_store.save_metadata(metadata)
 
-  // Format date
-  const formatDate = (date: Date) => {
-    return date.toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    })
-  }
+                    # Refresh metadata after update
+                    metadata = await conversation_store.get_metadata(conversation_id)
+                    
+        conversation_info = await _get_conversation_info(metadata, is_running)
+        return conversation_info
+    except FileNotFoundError:
+        return None
 
-  return (
-    <div
-      className={`${theme} min-h-screen bg-gradient-to-br from-black to-slate-900 text-slate-100 relative overflow-hidden`}
-    >
-      {/* Background particle effect */}
-      <canvas ref={canvasRef} className="absolute inset-0 w-full h-full opacity-30" />
 
-      {/* Loading overlay */}
-      {isLoading && (
-        <div className="absolute inset-0 bg-black/80 flex items-center justify-center z-50">
-          <div className="flex flex-col items-center">
-            <div className="relative w-24 h-24">
-              <div className="absolute inset-0 border-4 border-cyan-500/30 rounded-full animate-ping"></div>
-              <div className="absolute inset-2 border-4 border-t-cyan-500 border-r-transparent border-b-transparent border-l-transparent rounded-full animate-spin"></div>
-              <div className="absolute inset-4 border-4 border-r-purple-500 border-t-transparent border-b-transparent border-l-transparent rounded-full animate-spin-slow"></div>
-              <div className="absolute inset-6 border-4 border-b-blue-500 border-t-transparent border-r-transparent border-l-transparent rounded-full animate-spin-slower"></div>
-              <div className="absolute inset-8 border-4 border-l-green-500 border-t-transparent border-r-transparent border-b-transparent rounded-full animate-spin"></div>
-            </div>
-            <div className="mt-4 text-cyan-500 font-mono text-sm tracking-wider">SYSTEM INITIALIZING</div>
-          </div>
-        </div>
-      )}
+def get_default_conversation_title(conversation_id: str) -> str:
+    """
+    Generate a default title for a conversation.
 
-      <div className="container mx-auto p-4 relative z-10">
-        {/* Header */}
-        <header className="flex items-center justify-between py-4 border-b border-slate-700/50 mb-6">
-          <div className="flex items-center space-x-2">
-            <Hexagon className="h-8 w-8 text-cyan-500" />
-            <span className="text-xl font-bold bg-gradient-to-r from-cyan-400 to-blue-500 bg-clip-text text-transparent">
-              NEXUS OS
-            </span>
-          </div>
+    Args:
+        conversation_id: The ID of the conversation
 
-          <div className="flex items-center space-x-6">
-            <div className="hidden md:flex items-center space-x-1 bg-slate-800/50 rounded-full px-3 py-1.5 border border-slate-700/50 backdrop-blur-sm">
-              <Search className="h-4 w-4 text-slate-400" />
-              <input
-                type="text"
-                placeholder="Search systems..."
-                className="bg-transparent border-none focus:outline-none text-sm w-40 placeholder:text-slate-500"
-              />
-            </div>
+    Returns:
+        A default title string
+    """
+    return 'Untitled'
 
-            <div className="flex items-center space-x-3">
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button variant="ghost" size="icon" className="relative text-slate-400 hover:text-slate-100">
-                      <Bell className="h-5 w-5" />
-                      <span className="absolute -top-1 -right-1 h-2 w-2 bg-cyan-500 rounded-full animate-pulse"></span>
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p>Notifications</p>
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
 
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={toggleTheme}
-                      className="text-slate-400 hover:text-slate-100"
-                    >
-                      {theme === "dark" ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p>Toggle theme</p>
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
+async def auto_generate_title(conversation_id: str, user_id: str) -> str:
+    """
+    Auto-generate a title for a conversation based on the first user message.
+    Uses LLM-based title generation if available, otherwise falls back to a simple truncation.
 
-              <Avatar>
-                <AvatarImage src="/placeholder.svg?height=40&width=40" alt="User" />
-                <AvatarFallback className="bg-slate-700 text-cyan-500">CM</AvatarFallback>
-              </Avatar>
-            </div>
-          </div>
-        </header>
+    Args:
+        conversation_id: The ID of the conversation
+        user_id: The ID of the user
 
-        {/* Main content */}
-        <div className="grid grid-cols-12 gap-6">
-          {/* Sidebar */}
-          <div className="col-span-12 md:col-span-3 lg:col-span-2">
-            <Card className="bg-slate-900/50 border-slate-700/50 backdrop-blur-sm h-full">
-              <CardContent className="p-4">
-                <nav className="space-y-2">
-                  <NavItem icon={Command} label="Dashboard" active />
-                  <NavItem icon={Activity} label="Diagnostics" />
-                  <NavItem icon={Database} label="Data Center" />
-                  <NavItem icon={Globe} label="Network" />
-                  <NavItem icon={Shield} label="Security" />
-                  <NavItem icon={Terminal} label="Console" />
-                  <NavItem icon={MessageSquare} label="Communications" />
-                  <NavItem icon={Settings} label="Settings" />
-                </nav>
+    Returns:
+        A generated title string
+    """
+    logger.info(f'Auto-generating title for conversation {conversation_id}')
 
-                <div className="mt-8 pt-6 border-t border-slate-700/50">
-                  <div className="text-xs text-slate-500 mb-2 font-mono">SYSTEM STATUS</div>
-                  <div className="space-y-3">
-                    <StatusItem label="Core Systems" value={systemStatus} color="cyan" />
-                    <StatusItem label="Security" value={securityLevel} color="green" />
-                    <StatusItem label="Network" value={networkStatus} color="blue" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
+    # Wait 5 seconds to allow user events to be fully processed and stored
+    logger.info(f'Waiting 5 seconds for events to be stored for conversation {conversation_id}')
+    await asyncio.sleep(5)
+    logger.info(f'Finished waiting, proceeding with title generation for conversation {conversation_id}')
 
-          {/* Main dashboard */}
-          <div className="col-span-12 md:col-span-9 lg:col-span-7">
-            <div className="grid gap-6">
-              {/* System overview */}
-              <Card className="bg-slate-900/50 border-slate-700/50 backdrop-blur-sm overflow-hidden">
-                <CardHeader className="border-b border-slate-700/50 pb-3">
-                  <div className="flex items-center justify-between">
-                    <CardTitle className="text-slate-100 flex items-center">
-                      <Activity className="mr-2 h-5 w-5 text-cyan-500" />
-                      System Overview
-                    </CardTitle>
-                    <div className="flex items-center space-x-2">
-                      <Badge variant="outline" className="bg-slate-800/50 text-cyan-400 border-cyan-500/50 text-xs">
-                        <div className="h-1.5 w-1.5 rounded-full bg-cyan-500 mr-1 animate-pulse"></div>
-                        LIVE
-                      </Badge>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400">
-                        <RefreshCw className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-                </CardHeader>
-                <CardContent className="p-6">
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <MetricCard
-                      title="CPU Usage"
-                      value={cpuUsage}
-                      icon={Cpu}
-                      trend="up"
-                      color="cyan"
-                      detail="3.8 GHz | 12 Cores"
-                    />
-                    <MetricCard
-                      title="Memory"
-                      value={memoryUsage}
-                      icon={HardDrive}
-                      trend="stable"
-                      color="purple"
-                      detail="16.4 GB / 24 GB"
-                    />
-                    <MetricCard
-                      title="Network"
-                      value={networkStatus}
-                      icon={Wifi}
-                      trend="down"
-                      color="blue"
-                      detail="1.2 GB/s | 42ms"
-                    />
-                  </div>
+    try:
+        logger.info(f'Creating EventStream with agent_name="KooderAgent" for conversation {conversation_id}')
+        # Try the KooderAgent stream first (primary agent that receives user messages)
+        event_stream = EventStream(conversation_id, file_store, user_id, agent_name="KooderAgent")
+        logger.info(f'EventStream created successfully for conversation {conversation_id}')
 
-                  <div className="mt-8">
-                    <Tabs defaultValue="performance" className="w-full">
-                      <div className="flex items-center justify-between mb-4">
-                        <TabsList className="bg-slate-800/50 p-1">
-                          <TabsTrigger
-                            value="performance"
-                            className="data-[state=active]:bg-slate-700 data-[state=active]:text-cyan-400"
-                          >
-                            Performance
-                          </TabsTrigger>
-                          <TabsTrigger
-                            value="processes"
-                            className="data-[state=active]:bg-slate-700 data-[state=active]:text-cyan-400"
-                          >
-                            Processes
-                          </TabsTrigger>
-                          <TabsTrigger
-                            value="storage"
-                            className="data-[state=active]:bg-slate-700 data-[state=active]:text-cyan-400"
-                          >
-                            Storage
-                          </TabsTrigger>
-                        </TabsList>
+        # Find the first user message
+        first_user_message = None
+        event_count = 0
+        user_event_count = 0
+        
+        logger.info(f'Starting to iterate through events for conversation {conversation_id}')
+        for event in event_stream.get_events():
+            event_count += 1
+            logger.info(f'Event {event_count}: type={type(event).__name__}, source={event.source}, id={event.id}')
+            
+            if event.source == EventSource.USER:
+                user_event_count += 1
+                logger.info(f'Found USER event #{user_event_count}: type={type(event).__name__}')
+                
+                if isinstance(event, MessageAction):
+                    logger.info(f'User MessageAction found: content="{event.content[:50] if event.content else "None"}"...')
+                    if event.content and event.content.strip():
+                        first_user_message = event.content
+                        logger.info(f'Found valid first user message: "{first_user_message[:50]}"...')
+                        break
+                    else:
+                        logger.info(f'MessageAction has empty or whitespace-only content')
+                        
+                # Also check for RecallAction which may contain user messages
+                elif RecallAction and isinstance(event, RecallAction):
+                    logger.info(f'User RecallAction found: query="{event.args.query[:50] if hasattr(event.args, "query") and event.args.query else "None"}"...')
+                    if hasattr(event.args, 'query') and event.args.query and event.args.query.strip():
+                        first_user_message = event.args.query
+                        logger.info(f'Found valid first user message from RecallAction: "{first_user_message[:50]}"...')
+                        break
+                    else:
+                        logger.info(f'RecallAction has empty or whitespace-only query')
+                        
+                # Fallback: check for any action with args.query (in case RecallAction import failed)
+                elif hasattr(event, 'args') and hasattr(event.args, 'query'):
+                    logger.info(f'User action with args.query found: type={type(event).__name__}, query="{event.args.query[:50] if event.args.query else "None"}"...')
+                    if event.args.query and event.args.query.strip():
+                        first_user_message = event.args.query
+                        logger.info(f'Found valid first user message from {type(event).__name__}: "{first_user_message[:50]}"...')
+                        break
+                    else:
+                        logger.info(f'{type(event).__name__} has empty or whitespace-only query')
+                        
+                # Handle other action types that might contain user messages
+                elif hasattr(event, 'content') and event.content:
+                    logger.info(f'User event with content found: type={type(event).__name__}, content="{event.content[:50]}"...')
+                    if event.content.strip():
+                        first_user_message = event.content
+                        logger.info(f'Found valid first user message from {type(event).__name__}: "{first_user_message[:50]}"...')
+                        break
 
-                        <div className="flex items-center space-x-2 text-xs text-slate-400">
-                          <div className="flex items-center">
-                            <div className="h-2 w-2 rounded-full bg-cyan-500 mr-1"></div>
-                            CPU
-                          </div>
-                          <div className="flex items-center">
-                            <div className="h-2 w-2 rounded-full bg-purple-500 mr-1"></div>
-                            Memory
-                          </div>
-                          <div className="flex items-center">
-                            <div className="h-2 w-2 rounded-full bg-blue-500 mr-1"></div>
-                            Network
-                          </div>
-                        </div>
-                      </div>
+        logger.info(f'Event iteration complete. Total events: {event_count}, User events: {user_event_count}')
 
-                      <TabsContent value="performance" className="mt-0">
-                        <div className="h-64 w-full relative bg-slate-800/30 rounded-lg border border-slate-700/50 overflow-hidden">
-                          <PerformanceChart />
-                          <div className="absolute bottom-4 right-4 bg-slate-900/80 backdrop-blur-sm rounded-md px-3 py-2 border border-slate-700/50">
-                            <div className="text-xs text-slate-400">System Load</div>
-                            <div className="text-lg font-mono text-cyan-400">{cpuUsage}%</div>
-                          </div>
-                        </div>
-                      </TabsContent>
+        if not first_user_message:
+            logger.warning(f'No user message found in {event_count} events for conversation {conversation_id}')
+            return ''
 
-                      <TabsContent value="processes" className="mt-0">
-                        <div className="bg-slate-800/30 rounded-lg border border-slate-700/50 overflow-hidden">
-                          <div className="grid grid-cols-12 text-xs text-slate-400 p-3 border-b border-slate-700/50 bg-slate-800/50">
-                            <div className="col-span-1">PID</div>
-                            <div className="col-span-4">Process</div>
-                            <div className="col-span-2">User</div>
-                            <div className="col-span-2">CPU</div>
-                            <div className="col-span-2">Memory</div>
-                            <div className="col-span-1">Status</div>
-                          </div>
+        if first_user_message:
+            logger.info(f'Processing first user message for title generation')
+            
+            # Try LLM-based title generation first
+            try:
+                logger.info(f'Attempting LLM-based title generation')
+                from openhands.utils.conversation_summary import generate_conversation_title
 
-                          <div className="divide-y divide-slate-700/30">
-                            <ProcessRow
-                              pid="1024"
-                              name="system_core.exe"
-                              user="SYSTEM"
-                              cpu={12.4}
-                              memory={345}
-                              status="running"
-                            />
-                            <ProcessRow
-                              pid="1842"
-                              name="nexus_service.exe"
-                              user="SYSTEM"
-                              cpu={8.7}
-                              memory={128}
-                              status="running"
-                            />
-                            <ProcessRow
-                              pid="2156"
-                              name="security_monitor.exe"
-                              user="ADMIN"
-                              cpu={5.2}
-                              memory={96}
-                              status="running"
-                            />
-                            <ProcessRow
-                              pid="3012"
-                              name="network_manager.exe"
-                              user="SYSTEM"
-                              cpu={3.8}
-                              memory={84}
-                              status="running"
-                            />
-                            <ProcessRow
-                              pid="4268"
-                              name="user_interface.exe"
-                              user="USER"
-                              cpu={15.3}
-                              memory={256}
-                              status="running"
-                            />
-                            <ProcessRow
-                              pid="5124"
-                              name="data_analyzer.exe"
-                              user="ADMIN"
-                              cpu={22.1}
-                              memory={512}
-                              status="running"
-                            />
-                          </div>
-                        </div>
-                      </TabsContent>
+                # Get LLM config from the global config instance
+                logger.info(f'Getting LLM config for sm_llm')
+                sm_llm = config.get_llm_config('sm_llm')
+                logger.info(f'LLM config obtained: model={sm_llm.model if sm_llm else "None"}')
+                
+                if sm_llm:
+                    # Try to generate title using LLM
+                    logger.info(f'Calling generate_conversation_title with LLM')
+                    llm_title = await generate_conversation_title(
+                        first_user_message, sm_llm
+                    )
+                    logger.info(f'LLM title generation result: "{llm_title}"')
+                    
+                    if llm_title:
+                        logger.info(f'Successfully generated title using LLM: {llm_title}')
+                        return llm_title
+                    else:
+                        logger.warning(f'LLM returned empty title') 
+                else:
+                    logger.warning(f'No LLM config available for sm_llm')
+                    
+            except ImportError as e:
+                logger.error(f'Import error during LLM title generation: {e}')
+            except Exception as e:
+                logger.error(f'Error using LLM for title generation: {e}', exc_info=True)
 
-                      <TabsContent value="storage" className="mt-0">
-                        <div className="bg-slate-800/30 rounded-lg border border-slate-700/50 p-4">
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <StorageItem name="System Drive (C:)" total={512} used={324} type="SSD" />
-                            <StorageItem name="Data Drive (D:)" total={2048} used={1285} type="HDD" />
-                            <StorageItem name="Backup Drive (E:)" total={4096} used={1865} type="HDD" />
-                            <StorageItem name="External Drive (F:)" total={1024} used={210} type="SSD" />
-                          </div>
-                        </div>
-                      </TabsContent>
-                    </Tabs>
-                  </div>
-                </CardContent>
-              </Card>
+            # Fall back to simple truncation if LLM generation fails or is unavailable
+            logger.info(f'Falling back to simple truncation for title')
+            first_user_message = first_user_message.strip()
+            title = first_user_message[:30]
+            if len(first_user_message) > 30:
+                title += '...'
+            logger.info(f'Generated title using truncation: "{title}"')
+            return title
+            
+    except FileNotFoundError as e:
+        logger.error(f'FileNotFoundError while generating title for {conversation_id}: {e}')
+    except Exception as e:
+        logger.error(f'Unexpected error generating title for {conversation_id}: {e}', exc_info=True)
+    
+    logger.warning(f'Returning empty title for conversation {conversation_id}')
+    return ''
 
-              {/* Security & Alerts */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <Card className="bg-slate-900/50 border-slate-700/50 backdrop-blur-sm">
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-slate-100 flex items-center text-base">
-                      <Shield className="mr-2 h-5 w-5 text-green-500" />
-                      Security Status
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-4">
-                      <div className="flex items-center justify-between">
-                        <div className="text-sm text-slate-400">Firewall</div>
-                        <Badge className="bg-green-500/20 text-green-400 border-green-500/50">Active</Badge>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <div className="text-sm text-slate-400">Intrusion Detection</div>
-                        <Badge className="bg-green-500/20 text-green-400 border-green-500/50">Active</Badge>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <div className="text-sm text-slate-400">Encryption</div>
-                        <Badge className="bg-green-500/20 text-green-400 border-green-500/50">Active</Badge>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <div className="text-sm text-slate-400">Threat Database</div>
-                        <div className="text-sm text-cyan-400">
-                          Updated <span className="text-slate-500">12 min ago</span>
-                        </div>
-                      </div>
 
-                      <div className="pt-2 mt-2 border-t border-slate-700/50">
-                        <div className="flex items-center justify-between mb-2">
-                          <div className="text-sm font-medium">Security Level</div>
-                          <div className="text-sm text-cyan-400">{securityLevel}%</div>
-                        </div>
-                        <Progress value={securityLevel} className="h-2 bg-slate-700">
-                          <div
-                            className="h-full bg-gradient-to-r from-green-500 to-cyan-500 rounded-full"
-                            style={{ width: `${securityLevel}%` }}
-                          />
-                        </Progress>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
+@app.patch('/conversations/{conversation_id}')
+async def update_conversation(
+    request: Request, conversation_id: str, title: str = Body(embed=True)
+) -> bool:
+    user_id = get_user_id(request)
+    conversation_store = await ConversationStoreImpl.get_instance(
+        config, user_id
+    )
+    metadata = await conversation_store.get_metadata(conversation_id)
+    if not metadata:
+        return False
 
-                <Card className="bg-slate-900/50 border-slate-700/50 backdrop-blur-sm">
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-slate-100 flex items-center text-base">
-                      <AlertCircle className="mr-2 h-5 w-5 text-amber-500" />
-                      System Alerts
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-3">
-                      <AlertItem
-                        title="Security Scan Complete"
-                        time="14:32:12"
-                        description="No threats detected in system scan"
-                        type="info"
-                      />
-                      <AlertItem
-                        title="Bandwidth Spike Detected"
-                        time="13:45:06"
-                        description="Unusual network activity on port 443"
-                        type="warning"
-                      />
-                      <AlertItem
-                        title="System Update Available"
-                        time="09:12:45"
-                        description="Version 12.4.5 ready to install"
-                        type="update"
-                      />
-                      <AlertItem
-                        title="Backup Completed"
-                        time="04:30:00"
-                        description="Incremental backup to drive E: successful"
-                        type="success"
-                      />
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
+    # If title is empty or unspecified, auto-generate it
+    if not title or title.isspace():
+        title = await auto_generate_title(conversation_id, user_id)
+        
+        # If we still don't have a title, use the default
+        if not title or title.isspace():
+            title = get_default_conversation_title(conversation_id)
 
-              {/* Communications */}
-              <Card className="bg-slate-900/50 border-slate-700/50 backdrop-blur-sm">
-                <CardHeader className="pb-2 flex flex-row items-center justify-between">
-                  <CardTitle className="text-slate-100 flex items-center text-base">
-                    <MessageSquare className="mr-2 h-5 w-5 text-blue-500" />
-                    Communications Log
-                  </CardTitle>
-                  <Badge variant="outline" className="bg-slate-800/50 text-blue-400 border-blue-500/50">
-                    4 New Messages
-                  </Badge>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-3">
-                    <CommunicationItem
-                      sender="System Administrator"
-                      time="15:42:12"
-                      message="Scheduled maintenance will occur at 02:00. All systems will be temporarily offline."
-                      avatar="/placeholder.svg?height=40&width=40"
-                      unread
-                    />
-                    <CommunicationItem
-                      sender="Security Module"
-                      time="14:30:45"
-                      message="Unusual login attempt blocked from IP 192.168.1.45. Added to watchlist."
-                      avatar="/placeholder.svg?height=40&width=40"
-                      unread
-                    />
-                    <CommunicationItem
-                      sender="Network Control"
-                      time="12:15:33"
-                      message="Bandwidth allocation adjusted for priority services during peak hours."
-                      avatar="/placeholder.svg?height=40&width=40"
-                      unread
-                    />
-                    <CommunicationItem
-                      sender="Data Center"
-                      time="09:05:18"
-                      message="Backup verification complete. All data integrity checks passed."
-                      avatar="/placeholder.svg?height=40&width=40"
-                      unread
-                    />
-                  </div>
-                </CardContent>
-                <CardFooter className="border-t border-slate-700/50 pt-4">
-                  <div className="flex items-center w-full space-x-2">
-                    <input
-                      type="text"
-                      placeholder="Type a message..."
-                      className="flex-1 bg-slate-800/50 border border-slate-700/50 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-cyan-500"
-                    />
-                    <Button size="icon" className="bg-blue-600 hover:bg-blue-700">
-                      <Mic className="h-4 w-4" />
-                    </Button>
-                    <Button size="icon" className="bg-cyan-600 hover:bg-cyan-700">
-                      <MessageSquare className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </CardFooter>
-              </Card>
-            </div>
-          </div>
+    metadata.title = title
+    await conversation_store.save_metadata(metadata)
+    return True
 
-          {/* Right sidebar */}
-          <div className="col-span-12 lg:col-span-3">
-            <div className="grid gap-6">
-              {/* System time */}
-              <Card className="bg-slate-900/50 border-slate-700/50 backdrop-blur-sm overflow-hidden">
-                <CardContent className="p-0">
-                  <div className="bg-gradient-to-br from-slate-800 to-slate-900 p-6 border-b border-slate-700/50">
-                    <div className="text-center">
-                      <div className="text-xs text-slate-500 mb-1 font-mono">SYSTEM TIME</div>
-                      <div className="text-3xl font-mono text-cyan-400 mb-1">{formatTime(currentTime)}</div>
-                      <div className="text-sm text-slate-400">{formatDate(currentTime)}</div>
-                    </div>
-                  </div>
-                  <div className="p-4">
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="bg-slate-800/50 rounded-md p-3 border border-slate-700/50">
-                        <div className="text-xs text-slate-500 mb-1">Uptime</div>
-                        <div className="text-sm font-mono text-slate-200">14d 06:42:18</div>
-                      </div>
-                      <div className="bg-slate-800/50 rounded-md p-3 border border-slate-700/50">
-                        <div className="text-xs text-slate-500 mb-1">Time Zone</div>
-                        <div className="text-sm font-mono text-slate-200">UTC-08:00</div>
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
 
-              {/* Quick actions */}
-              <Card className="bg-slate-900/50 border-slate-700/50 backdrop-blur-sm">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-slate-100 text-base">Quick Actions</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid grid-cols-2 gap-3">
-                    <ActionButton icon={Shield} label="Security Scan" />
-                    <ActionButton icon={RefreshCw} label="Sync Data" />
-                    <ActionButton icon={Download} label="Backup" />
-                    <ActionButton icon={Terminal} label="Console" />
-                  </div>
-                </CardContent>
-              </Card>
+@app.delete('/conversations/{conversation_id}')
+async def delete_conversation(
+    conversation_id: str,
+    request: Request,
+) -> bool:
+    conversation_store = await ConversationStoreImpl.get_instance(
+        config, get_user_id(request)
+    )
+    try:
+        await conversation_store.get_metadata(conversation_id)
+    except FileNotFoundError:
+        return False
+    user_id = get_user_id(request)
+    is_running = await conversation_manager.is_agent_loop_running(user_id, conversation_id)
+    if is_running:
+        await conversation_manager.close_session(conversation_id)
+    runtime_cls = get_runtime_cls(config.runtime)
+    await runtime_cls.delete(conversation_id)
+    await conversation_store.delete_metadata(conversation_id)
+    return True
 
-              {/* Resource allocation */}
-              <Card className="bg-slate-900/50 border-slate-700/50 backdrop-blur-sm">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-slate-100 text-base">Resource Allocation</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <div className="text-sm text-slate-400">Processing Power</div>
-                        <div className="text-xs text-cyan-400">42% allocated</div>
-                      </div>
-                      <div className="h-2 bg-slate-800 rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-gradient-to-r from-cyan-500 to-blue-500 rounded-full"
-                          style={{ width: "42%" }}
-                        ></div>
-                      </div>
-                    </div>
 
-                    <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <div className="text-sm text-slate-400">Memory Allocation</div>
-                        <div className="text-xs text-purple-400">68% allocated</div>
-                      </div>
-                      <div className="h-2 bg-slate-800 rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-gradient-to-r from-purple-500 to-pink-500 rounded-full"
-                          style={{ width: "68%" }}
-                        ></div>
-                      </div>
-                    </div>
+async def _get_conversation_info(
+    conversation: ConversationMetadata,
+    is_running: bool,
+) -> ConversationInfo | None:
+    try:
+        title = conversation.title
+        if not title:
+            title = get_default_conversation_title(conversation.conversation_id)
+        return ConversationInfo(
+            conversation_id=conversation.conversation_id,
+            title=title,
+            last_updated_at=conversation.last_updated_at,
+            created_at=conversation.created_at,
+            selected_repository=conversation.selected_repository,
+            status=(
+                ConversationStatus.RUNNING if is_running else ConversationStatus.STOPPED
+            ),
+        )
+    except Exception as e:
+        logger.error(
+            f'Error loading conversation {conversation.conversation_id}: {str(e)}',
+            extra={'session_id': conversation.conversation_id},
+        )
+        return None
+'''
 
-                    <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <div className="text-sm text-slate-400">Network Bandwidth</div>
-                        <div className="text-xs text-blue-400">35% allocated</div>
-                      </div>
-                      <div className="h-2 bg-slate-800 rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-gradient-to-r from-blue-500 to-indigo-500 rounded-full"
-                          style={{ width: "35%" }}
-                        ></div>
-                      </div>
-                    </div>
 
-                    <div className="pt-2 border-t border-slate-700/50">
-                      <div className="flex items-center justify-between text-sm">
-                        <div className="text-slate-400">Priority Level</div>
-                        <div className="flex items-center">
-                          <Slider defaultValue={[3]} max={5} step={1} className="w-24 mr-2" />
-                          <span className="text-cyan-400">3/5</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+## openhands\server\conversation_manager\standalone_conversation_manager.py:-
+'''
+# FILE STATUS: COMPLETE
+# Path: openhands/server/conversation_manager/standalone_conversation_manager.py
+# Action: UPDATE
+# Changes: [Verify user_id handling originates correctly from WS connect, Added conversation creation in attach_to_conversation, Fixed join_conversation method signature and enter_room handling]
 
-              {/* Environment controls */}
-              <Card className="bg-slate-900/50 border-slate-700/50 backdrop-blur-sm">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-slate-100 text-base">Environment Controls</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center">
-                        <Radio className="text-cyan-500 mr-2 h-4 w-4" />
-                        <Label className="text-sm text-slate-400">Power Management</Label>
-                      </div>
-                      <Switch />
-                    </div>
+import asyncio
+import time
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from typing import Callable, Iterable, Type
 
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center">
-                        <Lock className="text-cyan-500 mr-2 h-4 w-4" />
-                        <Label className="text-sm text-slate-400">Security Protocol</Label>
-                      </div>
-                      <Switch defaultChecked />
-                    </div>
+import socketio
 
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center">
-                        <Zap className="text-cyan-500 mr-2 h-4 w-4" />
-                        <Label className="text-sm text-slate-400">Power Saving Mode</Label>
-                      </div>
-                      <Switch />
-                    </div>
+from openhands.core.config.app_config import AppConfig
+from openhands.core.exceptions import AgentRuntimeUnavailableError
+from openhands.core.logger import openhands_logger as logger
+from openhands.core.schema.agent import AgentState
+from openhands.events.action import MessageAction
+from openhands.events.stream import EventStream, EventStreamSubscriber, session_exists
+from openhands.server.config.server_config import ServerConfig
+from openhands.server.monitoring import MonitoringListener
+from openhands.server.session.agent_session import WAIT_TIME_BEFORE_CLOSE
+from openhands.server.session.conversation import Conversation
+from openhands.server.session.session import ROOM_KEY, Session
+from openhands.server.settings import Settings  # Uses updated Settings model
+from openhands.storage.conversation.conversation_store import ConversationStore
+from openhands.storage.data_models.conversation_metadata import ConversationMetadata
+from openhands.storage.files import FileStore
+from openhands.utils.async_utils import GENERAL_TIMEOUT, call_async_from_sync, wait_all
+from openhands.utils.import_utils import get_impl
+from openhands.utils.shutdown_listener import should_continue
 
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center">
-                        <CircleOff className="text-cyan-500 mr-2 h-4 w-4" />
-                        <Label className="text-sm text-slate-400">Auto Shutdown</Label>
-                      </div>
-                      <Switch defaultChecked />
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
+from .conversation_manager import ConversationManager
 
-// Component for nav items
-function NavItem({ icon: Icon, label, active }: { icon: LucideIcon; label: string; active?: boolean }) {
-  return (
-    <Button
-      variant="ghost"
-      className={`w-full justify-start ${active ? "bg-slate-800/70 text-cyan-400" : "text-slate-400 hover:text-slate-100"}`}
-    >
-      <Icon className="mr-2 h-4 w-4" />
-      {label}
-    </Button>
-  )
-}
+_CLEANUP_INTERVAL = 15
+UPDATED_AT_CALLBACK_ID = 'updated_at_callback_id'
 
-// Component for status items
-function StatusItem({ label, value, color }: { label: string; value: number; color: string }) {
-  const getColor = () => {
-    switch (color) {
-      case "cyan":
-        return "from-cyan-500 to-blue-500"
-      case "green":
-        return "from-green-500 to-emerald-500"
-      case "blue":
-        return "from-blue-500 to-indigo-500"
-      case "purple":
-        return "from-purple-500 to-pink-500"
-      default:
-        return "from-cyan-500 to-blue-500"
-    }
-  }
 
-  return (
-    <div>
-      <div className="flex items-center justify-between mb-1">
-        <div className="text-xs text-slate-400">{label}</div>
-        <div className="text-xs text-slate-400">{value}%</div>
-      </div>
-      <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
-        <div className={`h-full bg-gradient-to-r ${getColor()} rounded-full`} style={{ width: `${value}%` }}></div>
-      </div>
-    </div>
-  )
-}
+@dataclass
+class StandaloneConversationManager(ConversationManager):
+    """Manages conversations in standalone mode (single server instance)."""
 
-// Component for metric cards
-function MetricCard({
-  title,
-  value,
-  icon: Icon,
-  trend,
-  color,
-  detail,
-}: {
-  title: string
-  value: number
-  icon: LucideIcon
-  trend: "up" | "down" | "stable"
-  color: string
-  detail: string
-}) {
-  const getColor = () => {
-    switch (color) {
-      case "cyan":
-        return "from-cyan-500 to-blue-500 border-cyan-500/30"
-      case "green":
-        return "from-green-500 to-emerald-500 border-green-500/30"
-      case "blue":
-        return "from-blue-500 to-indigo-500 border-blue-500/30"
-      case "purple":
-        return "from-purple-500 to-pink-500 border-purple-500/30"
-      default:
-        return "from-cyan-500 to-blue-500 border-cyan-500/30"
-    }
-  }
+    sio: socketio.AsyncServer
+    config: AppConfig
+    file_store: FileStore
+    server_config: ServerConfig
+    monitoring_listener: MonitoringListener = MonitoringListener()
+    _local_agent_loops_by_sid: dict[str, Session] = field(default_factory=dict)
+    _local_connection_id_to_session_id: dict[str, str] = field(default_factory=dict)
+    _active_conversations: dict[str, tuple[Conversation, int]] = field(default_factory=dict)
+    _detached_conversations: dict[str, tuple[Conversation, float]] = field(default_factory=dict)
+    _conversations_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    _cleanup_task: asyncio.Task | None = None
+    _conversation_store_class: Type | None = None
 
-  const getTrendIcon = () => {
-    switch (trend) {
-      case "up":
-        return <BarChart3 className="h-4 w-4 text-amber-500" />
-      case "down":
-        return <BarChart3 className="h-4 w-4 rotate-180 text-green-500" />
-      case "stable":
-        return <LineChart className="h-4 w-4 text-blue-500" />
-      default:
-        return null
-    }
-  }
+    async def __aenter__(self):
+        logger.debug("StandaloneConversationManager: Entering context, starting cleanup task.")
+        self._cleanup_task = asyncio.create_task(self._cleanup_stale())
+        return self
 
-  return (
-    <div className={`bg-slate-800/50 rounded-lg border ${getColor()} p-4 relative overflow-hidden`}>
-      <div className="flex items-center justify-between mb-2">
-        <div className="text-sm text-slate-400">{title}</div>
-        <Icon className={`h-5 w-5 text-${color}-500`} />
-      </div>
-      <div className="text-2xl font-bold mb-1 bg-gradient-to-r bg-clip-text text-transparent from-slate-100 to-slate-300">
-        {value}%
-      </div>
-      <div className="text-xs text-slate-500">{detail}</div>
-      <div className="absolute bottom-2 right-2 flex items-center">{getTrendIcon()}</div>
-      <div className="absolute -bottom-6 -right-6 h-16 w-16 rounded-full bg-gradient-to-r opacity-20 blur-xl from-cyan-500 to-blue-500"></div>
-    </div>
-  )
-}
+    async def __aexit__(self, exc_type, exc_value, traceback):
+        logger.debug("StandaloneConversationManager: Exiting context, cancelling cleanup task.")
+        if exc_type:
+            logger.error(
+                f"StandaloneConversationManager: Exiting due to exception: {exc_type.__name__} - {exc_value}",
+                exc_info=(exc_type, exc_value, traceback)
+            )
+        if self._cleanup_task:
+            self._cleanup_task.cancel()
+            try:
+                await self._cleanup_task
+            except asyncio.CancelledError:
+                logger.debug("StandaloneConversationManager: Cleanup task successfully cancelled.")
+            except Exception as e:
+                logger.error(
+                    f"StandaloneConversationManager: Error during cleanup task cancellation wait: {e}",
+                    exc_info=True
+                )
+            self._cleanup_task = None
+        logger.debug("StandaloneConversationManager: Cleanup task stopped.")
 
-// Performance chart component
-function PerformanceChart() {
-  return (
-    <div className="h-full w-full flex items-end justify-between px-4 pt-4 pb-8 relative">
-      {/* Y-axis labels */}
-      <div className="absolute left-2 top-0 h-full flex flex-col justify-between py-4">
-        <div className="text-xs text-slate-500">100%</div>
-        <div className="text-xs text-slate-500">75%</div>
-        <div className="text-xs text-slate-500">50%</div>
-        <div className="text-xs text-slate-500">25%</div>
-        <div className="text-xs text-slate-500">0%</div>
-      </div>
+    async def attach_to_conversation(
+        self, sid: str, user_id: str 
+    ) -> Conversation | None:
+        start_time = time.time()
+        # logger.debug(
+        #     f"attach_to_conversation: Attempting attach for SID={sid}, UserID={user_id}",
+        #     extra={'session_id': sid, 'user_id': user_id}
+        # )
 
-      {/* X-axis grid lines */}
-      <div className="absolute left-0 right-0 top-0 h-full flex flex-col justify-between py-4 px-10">
-        <div className="border-b border-slate-700/30 w-full"></div>
-        <div className="border-b border-slate-700/30 w-full"></div>
-        <div className="border-b border-slate-700/30 w-full"></div>
-        <div className="border-b border-slate-700/30 w-full"></div>
-        <div className="border-b border-slate-700/30 w-full"></div>
-      </div>
+        # logger.debug(
+        #     f"attach_to_conversation: Checking session existence for SID={sid}, UserID={user_id}",
+        #     extra={'session_id': sid, 'user_id': user_id}
+        # )
+        if not await session_exists(sid, self.file_store, user_id=user_id):
+            logger.warning(
+                f"attach_to_conversation: Session file not found for sid={sid}, user_id={user_id}. Cannot attach.",
+                extra={'session_id': sid, 'user_id': user_id}
+            )
+            return None
 
-      {/* Chart bars */}
-      <div className="flex-1 h-full flex items-end justify-between px-2 z-10">
-        {Array.from({ length: 24 }).map((_, i) => {
-          const cpuHeight = Math.floor(Math.random() * 60) + 20
-          const memHeight = Math.floor(Math.random() * 40) + 40
-          const netHeight = Math.floor(Math.random() * 30) + 30
+        async with self._conversations_lock:
+            # Reuse active conversation if exists
+            if sid in self._active_conversations:
+                conversation, count = self._active_conversations[sid]
+                if conversation.user_id != user_id:
+                    logger.warning(
+                        f"attach_to_conversation: user_id mismatch. Conversation belongs to {conversation.user_id}, requested {user_id}",
+                        extra={'session_id': sid, 'conversation_user_id': conversation.user_id}
+                    )
+                    return None
+                self._active_conversations[sid] = (conversation, count + 1)
+                # logger.debug(
+                #     f"attach_to_conversation: Reusing active conversation {sid} (count={count+1}) for UserID={user_id}",
+                #     extra={'session_id': sid, 'user_id': user_id}
+                # )
+                return conversation
 
-          return (
-            <div key={i} className="flex space-x-0.5">
-              <div
-                className="w-1 bg-gradient-to-t from-cyan-500 to-cyan-400 rounded-t-sm"
-                style={{ height: `${cpuHeight}%` }}
-              ></div>
-              <div
-                className="w-1 bg-gradient-to-t from-purple-500 to-purple-400 rounded-t-sm"
-                style={{ height: `${memHeight}%` }}
-              ></div>
-              <div
-                className="w-1 bg-gradient-to-t from-blue-500 to-blue-400 rounded-t-sm"
-                style={{ height: `${netHeight}%` }}
-              ></div>
-            </div>
-          )
-        })}
-      </div>
+            # Reuse detached conversation if exists
+            if sid in self._detached_conversations:
+                conversation, detach_time = self._detached_conversations.pop(sid)
+                if conversation.user_id != user_id:
+                    logger.warning(
+                        f"attach_to_conversation: user_id mismatch. Detached conversation belongs to {conversation.user_id}, requested {user_id}",
+                        extra={'session_id': sid, 'conversation_user_id': conversation.user_id}
+                    )
+                    return None
+                self._active_conversations[sid] = (conversation, 1)
+                time_detached = time.time() - detach_time
+                # logger.debug(
+                #     f"attach_to_conversation: Reusing detached conversation {sid} (detached for {time_detached:.2f}s) for UserID={user_id}",
+                #     extra={'session_id': sid, 'user_id': user_id}
+                # )
+                return conversation
 
-      {/* X-axis labels */}
-      <div className="absolute bottom-0 left-0 right-0 flex justify-between px-10">
-        <div className="text-xs text-slate-500">00:00</div>
-        <div className="text-xs text-slate-500">06:00</div>
-        <div className="text-xs text-slate-500">12:00</div>
-        <div className="text-xs text-slate-500">18:00</div>
-        <div className="text-xs text-slate-500">24:00</div>
-      </div>
-    </div>
-  )
-}
+            # Create new conversation if none exists
+            # logger.debug(
+            #     f"attach_to_conversation: No existing conversation found. Creating new conversation for SID={sid}, UserID={user_id}",
+            #     extra={'session_id': sid, 'user_id': user_id}
+            # )
+            c = Conversation(
+                sid, file_store=self.file_store, config=self.config, user_id=user_id
+            )
+            try:
+                await c.connect()
+                self._active_conversations[sid] = (c, 1)
+                end_time = time.time()
+                # logger.debug(
+                #     f"Conversation {c.sid} connected in {end_time - start_time:.2f} seconds for user {user_id}",
+                #     extra={'session_id': sid, 'user_id': user_id}
+                # )
+                return c
+            except AgentRuntimeUnavailableError as e:
+                logger.error(
+                    f"Error connecting to conversation {c.sid}: {e}",
+                    extra={'session_id': sid}
+                )
+                await c.disconnect()
+                return None
 
-// Process row component
-function ProcessRow({
-  pid,
-  name,
-  user,
-  cpu,
-  memory,
-  status,
-}: {
-  pid: string
-  name: string
-  user: string
-  cpu: number
-  memory: number
-  status: string
-}) {
-  return (
-    <div className="grid grid-cols-12 py-2 px-3 text-sm hover:bg-slate-800/50">
-      <div className="col-span-1 text-slate-500">{pid}</div>
-      <div className="col-span-4 text-slate-300">{name}</div>
-      <div className="col-span-2 text-slate-400">{user}</div>
-      <div className="col-span-2 text-cyan-400">{cpu}%</div>
-      <div className="col-span-2 text-purple-400">{memory} MB</div>
-      <div className="col-span-1">
-        <Badge variant="outline" className="bg-green-500/10 text-green-400 border-green-500/30 text-xs">
-          {status}
-        </Badge>
-      </div>
-    </div>
-  )
-}
+    async def join_conversation(
+        self,
+        sid: str,
+        connection_id: str,
+        settings: Settings,
+        user_id: str,
+    ) -> EventStream:
+        """Join a conversation with the specified parameters.
 
-// Storage item component
-function StorageItem({
-  name,
-  total,
-  used,
-  type,
-}: {
-  name: string
-  total: number
-  used: number
-  type: string
-}) {
-  const percentage = Math.round((used / total) * 100)
+        NOTE: Method signature has been updated to match the parameters passed from listen_socket.py
+        """
+        # logger.debug(
+        #     f"join_conversation: Starting join for SID={sid}, ConnID={connection_id}, UserID={user_id}",
+        #     extra={'session_id': sid, 'user_id': user_id, 'connection_id': connection_id},
+        # )
 
-  return (
-    <div className="bg-slate-800/50 rounded-md p-3 border border-slate-700/50">
-      <div className="flex items-center justify-between mb-2">
-        <div className="text-sm text-slate-300">{name}</div>
-        <Badge variant="outline" className="bg-slate-700/50 text-slate-300 border-slate-600/50 text-xs">
-          {type}
-        </Badge>
-      </div>
-      <div className="mb-2">
-        <div className="flex items-center justify-between mb-1">
-          <div className="text-xs text-slate-500">
-            {used} GB / {total} GB
-          </div>
-          <div className="text-xs text-slate-400">{percentage}%</div>
-        </div>
-        <Progress value={percentage} className="h-1.5 bg-slate-700">
-          <div
-            className={`h-full rounded-full ${
-              percentage > 90 ? "bg-red-500" : percentage > 70 ? "bg-amber-500" : "bg-cyan-500"
-            }`}
-            style={{ width: `${percentage}%` }}
-          />
-        </Progress>
-      </div>
-      <div className="flex items-center justify-between text-xs">
-        <div className="text-slate-500">Free: {total - used} GB</div>
-        <Button variant="ghost" size="sm" className="h-6 text-xs px-2 text-slate-400 hover:text-slate-100">
-          Details
-        </Button>
-      </div>
-    </div>
-  )
-}
+        # Guard against uninitialized Socket.IO server
+        if self.sio is None:
+            error_msg = (
+                "Socket.IO server is None in join_conversation! "
+                "This is likely due to an initialization order problem."
+            )
+            logger.error(error_msg, extra={'session_id': sid, 'connection_id': connection_id})
+            raise RuntimeError(error_msg)
 
-// Alert item component
-function AlertItem({
-  title,
-  time,
-  description,
-  type,
-}: {
-  title: string
-  time: string
-  description: string
-  type: "info" | "warning" | "error" | "success" | "update"
-}) {
-  const getTypeStyles = () => {
-    switch (type) {
-      case "info":
-        return { icon: Info, color: "text-blue-500 bg-blue-500/10 border-blue-500/30" }
-      case "warning":
-        return { icon: AlertCircle, color: "text-amber-500 bg-amber-500/10 border-amber-500/30" }
-      case "error":
-        return { icon: AlertCircle, color: "text-red-500 bg-red-500/10 border-red-500/30" }
-      case "success":
-        return { icon: Check, color: "text-green-500 bg-green-500/10 border-green-500/30" }
-      case "update":
-        return { icon: Download, color: "text-cyan-500 bg-cyan-500/10 border-cyan-500/30" }
-      default:
-        return { icon: Info, color: "text-blue-500 bg-blue-500/10 border-blue-500/30" }
-    }
-  }
+        room_name = ROOM_KEY.format(sid=sid)
+        # logger.debug(
+        #     f"join_conversation: Entering SocketIO room '{room_name}' for ConnID={connection_id}",
+        #     extra={'session_id': sid, 'connection_id': connection_id}
+        # )
+        try:
+            await self.sio.enter_room(connection_id, room_name)
+            # logger.debug(f"Successfully entered room {room_name} for connection {connection_id}")
+        except Exception as e:
+            logger.error(
+                f"Error entering room {room_name} for connection {connection_id}: {e}",
+                exc_info=True,
+                extra={'session_id': sid, 'connection_id': connection_id}
+            )
+            raise RuntimeError(f"Failed to enter room: {e}")
 
-  const { icon: Icon, color } = getTypeStyles()
+        # Map the connection to the session
+        self._local_connection_id_to_session_id[connection_id] = sid
+        # logger.debug(
+        #     f"join_conversation: Mapped ConnID={connection_id} to SID={sid}",
+        #     extra={'session_id': sid, 'connection_id': connection_id}
+        # )
 
-  return (
-    <div className="flex items-start space-x-3">
-      <div className={`mt-0.5 p-1 rounded-full ${color.split(" ")[1]} ${color.split(" ")[2]}`}>
-        <Icon className={`h-3 w-3 ${color.split(" ")[0]}`} />
-      </div>
-      <div>
-        <div className="flex items-center">
-          <div className="text-sm font-medium text-slate-200">{title}</div>
-          <div className="ml-2 text-xs text-slate-500">{time}</div>
-        </div>
-        <div className="text-xs text-slate-400">{description}</div>
-      </div>
-    </div>
-  )
-}
+        # logger.debug(
+        #     f"join_conversation: Starting or getting agent loop for SID={sid}, UserID={user_id}",
+        #     extra={'session_id': sid, 'user_id': user_id}
+        # )
+        event_stream = await self.maybe_start_agent_loop(sid, settings, user_id)
+        if not event_stream:
+            logger.error(
+                f"join_conversation: Failed to obtain event stream after joining conversation: SID={sid} for UserID={user_id}",
+                extra={'session_id': sid, 'user_id': user_id, 'connection_id': connection_id},
+            )
+            try:
+                await self.sio.leave_room(connection_id, room_name)
+                # logger.debug(
+                #     f"join_conversation: Left SocketIO room '{room_name}' after failing to get event stream.",
+                #     extra={'session_id': sid, 'connection_id': connection_id}
+                # )
+            except Exception as leave_err:
+                logger.error(
+                    f"join_conversation: Error leaving room '{room_name}' after stream failure: {leave_err}",
+                    extra={'session_id': sid, 'connection_id': connection_id}
+                )
+            self._local_connection_id_to_session_id.pop(connection_id, None)
+            raise RuntimeError(f"no_event_stream:{sid}")
 
-// Communication item component
-function CommunicationItem({
-  sender,
-  time,
-  message,
-  avatar,
-  unread,
-}: {
-  sender: string
-  time: string
-  message: string
-  avatar: string
-  unread?: boolean
-}) {
-  return (
-    <div className={`flex space-x-3 p-2 rounded-md ${unread ? "bg-slate-800/50 border border-slate-700/50" : ""}`}>
-      <Avatar className="h-8 w-8">
-        <AvatarImage src={avatar} alt={sender} />
-        <AvatarFallback className="bg-slate-700 text-cyan-500">{sender.charAt(0)}</AvatarFallback>
-      </Avatar>
-      <div className="flex-1">
-        <div className="flex items-center justify-between">
-          <div className="text-sm font-medium text-slate-200">{sender}</div>
-          <div className="text-xs text-slate-500">{time}</div>
-        </div>
-        <div className="text-xs text-slate-400 mt-1">{message}</div>
-      </div>
-      {unread && (
-        <div className="flex-shrink-0 self-center">
-          <div className="h-2 w-2 rounded-full bg-cyan-500"></div>
-        </div>
-      )}
-    </div>
-  )
-}
+        # logger.debug(
+        #     f"join_conversation: Successfully joined conversation and obtained event stream for SID={sid}, ConnID={connection_id}",
+        #     extra={'session_id': sid, 'connection_id': connection_id}
+        # )
+        return event_stream
 
-// Action button component
-function ActionButton({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
-  return (
-    <Button
-      variant="outline"
-      className="h-auto py-3 px-3 border-slate-700 bg-slate-800/50 hover:bg-slate-700/50 flex flex-col items-center justify-center space-y-1 w-full"
-    >
-      <Icon className="h-5 w-5 text-cyan-500" />
-      <span className="text-xs">{label}</span>
-    </Button>
-  )
-}
 
-// Add missing imports
-function Info(props) {
-  return <AlertCircle {...props} />
-}
+    async def detach_from_conversation(self, conversation: Conversation):
+        sid = conversation.sid
+        user_id = conversation.user_id  # Get user_id from conversation object
+        # logger.debug(
+        #     f"detach_from_conversation: Attempting detach for SID={sid}, UserID={user_id}",
+        #     extra={'session_id': sid, 'user_id': user_id}
+        # )
+        async with self._conversations_lock:
+            if sid in self._active_conversations:
+                conv, count = self._active_conversations[sid]
+                if count > 1:
+                    self._active_conversations[sid] = (conv, count - 1)
+                    # logger.debug(
+                    #     f"detach_from_conversation: Decremented active count for SID={sid} to {count - 1}. Still active.",
+                    #     extra={'session_id': sid}
+                    # )
+                    return
+                else:
+                    # logger.debug(
+                    #     f"detach_from_conversation: Last active connection detached for SID={sid}. Moving to detached pool.",
+                    #     extra={'session_id': sid}
+                    # )
+                    self._active_conversations.pop(sid)
+                    self._detached_conversations[sid] = (conversation, time.time())
+            else:
+                logger.warning(
+                    f"detach_from_conversation: Attempted to detach SID={sid}, but it was not found in active conversations.",
+                    extra={'session_id': sid}
+                )
+                # if sid in self._detached_conversations:
+                #     logger.debug(
+                #         f"detach_from_conversation: SID={sid} was already in the detached pool.",
+                #         extra={'session_id': sid}
+                #     )
 
-function Check(props) {
-  return <Shield {...props} />
-}
+    async def _cleanup_stale(self):
+        # logger.debug("Cleanup task started.")
+        while should_continue():
+            try:
+                # logger.debug("_cleanup_stale: Starting cleanup cycle.")
+                # --- Cleanup detached conversations immediately ---
+                detached_sids_to_disconnect = []
+                async with self._conversations_lock:
+                    items = list(self._detached_conversations.items())
+                    for sid, (conversation, detach_time) in items:
+                        detached_sids_to_disconnect.append(sid)
+
+                    conversations_to_disconnect = []
+                    for sid in detached_sids_to_disconnect:
+                        conversation_tuple = self._detached_conversations.pop(sid, None)
+                        if conversation_tuple:
+                            conversations_to_disconnect.append(conversation_tuple[0])
+                            # logger.debug(
+                            #     f"_cleanup_stale: Marked detached conversation SID={sid} for disconnection.",
+                            #     extra={'session_id': sid}
+                            # )
+
+                for conversation in conversations_to_disconnect:
+                    sid = conversation.sid
+                    try:
+                        # logger.debug(
+                        #     f"_cleanup_stale: Disconnecting detached conversation SID={sid}.",
+                        #     extra={'session_id': sid}
+                        # )
+                        await conversation.disconnect()
+                        # logger.debug(
+                        #     f"_cleanup_stale: Successfully disconnected detached conversation SID={sid}.",
+                        #     extra={'session_id': sid}
+                        # )
+                    except Exception as e:
+                        logger.error(
+                            f"_cleanup_stale: Error disconnecting detached conversation SID={sid}: {e}",
+                            exc_info=True,
+                            extra={'session_id': sid}
+                        )
+
+                # --- Cleanup idle agent loops / sessions ---
+                close_threshold = time.time() - self.config.sandbox.close_delay
+                running_loops = list(self._local_agent_loops_by_sid.items())
+                running_loops.sort(key=lambda item: item[1].last_active_ts)
+                sid_to_potentially_close: list[str] = []
+
+                # logger.debug(
+                #     f"_cleanup_stale: Checking {len(running_loops)} running agent loops for inactivity (threshold: {self.config.sandbox.close_delay}s)."
+                # )
+                for sid, session in running_loops:
+                    state = session.agent_session.get_state()
+                    last_active_str = datetime.fromtimestamp(session.last_active_ts).isoformat()
+                    is_idle = session.last_active_ts < close_threshold
+                    can_close = state not in [AgentState.RUNNING, None]  # Don't close running agents
+                    # logger.debug(
+                    #     f"_cleanup_stale: Checking SID={sid}: LastActive={last_active_str}, State={state}, Idle={is_idle}, CanClose={can_close}",
+                    #     extra={'session_id': sid}
+                    # )
+                    if is_idle and can_close:
+                        sid_to_potentially_close.append(sid)
+                        # logger.debug(
+                        #     f"_cleanup_stale: SID={sid} is idle and in a closable state. Candidate for closing.",
+                        #     extra={'session_id': sid}
+                        # )
+
+                # if not sid_to_potentially_close:
+                #     logger.debug("_cleanup_stale: No idle sessions eligible for closing in this cycle.")
+                else:
+                    # logger.debug(
+                    #     f"_cleanup_stale: Checking active connections for potential close candidates: {sid_to_potentially_close}"
+                    # )
+                    connections = await self.get_connections( None, filter_to_sids=set(sid_to_potentially_close))
+                    connected_sids = {sid for _, sid in connections.items()}
+                    # logger.debug(f"_cleanup_stale: Active connections found for SIDs: {connected_sids}")
+
+                    sid_to_close = [sid for sid in sid_to_potentially_close if sid not in connected_sids]
+
+                    if sid_to_close:
+                        # logger.debug(f"_cleanup_stale: Closing {len(sid_to_close)} idle and disconnected sessions: {sid_to_close}")
+                        await wait_all(
+                            (self._close_session(sid) for sid in sid_to_close),
+                            timeout=WAIT_TIME_BEFORE_CLOSE,
+                        )
+                        # logger.debug(f"_cleanup_stale: Finished closing batch of {len(sid_to_close)} sessions.")
+                    else:
+                        logger.debug("_cleanup_stale: All idle candidate sessions still have active connections. Not closing any loops this cycle.")
+
+                # logger.debug(f"_cleanup_stale: Cleanup cycle finished. Sleeping for {_CLEANUP_INTERVAL}s.")
+                await asyncio.sleep(_CLEANUP_INTERVAL)
+            except asyncio.CancelledError:
+                logger.debug("_cleanup_stale: Task cancelled. Cleaning up remaining resources.")
+                async with self._conversations_lock:
+                    # logger.debug(
+                    #     f"_cleanup_stale: Disconnecting {len(self._detached_conversations)} detached conversations on cancellation."
+                    # )
+                    conversations_to_disconnect = [conv for conv, _ in self._detached_conversations.values()]
+                    self._detached_conversations.clear()
+
+                for conversation in conversations_to_disconnect:
+                    try:
+                        await conversation.disconnect()
+                    except Exception as e:
+                        logger.error(
+                            f"_cleanup_stale: Error disconnecting detached conversation SID={conversation.sid} during cancellation: {e}",
+                            exc_info=True
+                        )
+
+                # logger.debug(f"_cleanup_stale: Closing {len(self._local_agent_loops_by_sid)} agent loops on cancellation.")
+                await wait_all(
+                    self._close_session(sid) for sid in list(self._local_agent_loops_by_sid.keys())
+                )
+                # logger.debug("_cleanup_stale: Final cleanup on cancellation complete.")
+                return
+            except Exception as e:
+                # logger.error(f'_cleanup_stale: Unexpected error during cleanup cycle: {e}', exc_info=True)
+                # logger.debug(f"_cleanup_stale: Sleeping for {_CLEANUP_INTERVAL}s after error.")
+                await asyncio.sleep(_CLEANUP_INTERVAL)
+
+    async def _get_conversation_store(
+        self, user_id: str 
+    ) -> ConversationStore:
+        # logger.debug(f"_get_conversation_store: Getting store instance for UserID={user_id}")
+        conversation_store_class = self._conversation_store_class
+        if not conversation_store_class:
+            store_class_name = self.server_config.conversation_store_class
+            # logger.debug(f"_get_conversation_store: Conversation store class not cached. Importing '{store_class_name}'.")
+            self._conversation_store_class = conversation_store_class = get_impl(
+                ConversationStore,  # type: ignore
+                store_class_name,
+            )
+            # logger.debug(f"_get_conversation_store: Successfully imported and cached ConversationStore implementation: {conversation_store_class.__name__}")
+
+        store = await conversation_store_class.get_instance(
+            self.config, user_id=user_id
+        )
+        # logger.debug(f"_get_conversation_store: Obtained store instance: {store}")
+        return store
+
+    async def get_running_agent_loops(
+        self, user_id: str, filter_to_sids: set[str] | None = None
+    ) -> set[str]:
+        # logger.debug(f"get_running_agent_loops: Called with UserID={user_id}, FilterSIDs={filter_to_sids}")
+        items: Iterable[tuple[str, Session]] = self._local_agent_loops_by_sid.items()
+        initial_count = len(self._local_agent_loops_by_sid)
+
+        if filter_to_sids is not None:
+            items = (item for item in items if item[0] in filter_to_sids)
+        if user_id:
+            items = (item for item in items if item[1].user_id == user_id)
+
+        filtered_items = list(items)
+        sids = {sid for sid, _ in filtered_items}
+        # logger.debug(f"get_running_agent_loops: Found {len(sids)} matching loops out of {initial_count} total.")
+        return sids
+
+    async def get_connections(
+        self, user_id: str | None, filter_to_sids: set[str] | None = None
+    ) -> dict[str, str]:
+        # logger.debug(f"get_connections: Called with UserID={user_id}, FilterSIDs={filter_to_sids}")
+        connections = dict(**self._local_connection_id_to_session_id)
+        initial_count = len(connections)
+        # logger.debug(f"get_connections: Initial connection count: {initial_count}")
+
+        if filter_to_sids is not None:
+            connections = {
+                connection_id: sid
+                for connection_id, sid in connections.items()
+                if sid in filter_to_sids
+            }
+            # logger.debug(f"get_connections: Connections after SID filter ({filter_to_sids}): {len(connections)}")
+
+        if user_id:
+            filtered_connections = {}
+            sids_to_check = {sid for sid in connections.values()}
+            # logger.debug(f"get_connections: Filtering by UserID={user_id}. Checking SIDs: {sids_to_check}")
+            sessions_to_check = {sid: self._local_agent_loops_by_sid.get(sid) for sid in sids_to_check}
+            for connection_id, sid in connections.items():
+                session = sessions_to_check.get(sid)
+                if session and session.user_id == user_id:
+                    filtered_connections[connection_id] = sid
+                else:
+                    logger.debug(
+                        f"get_connections: Removing ConnID={connection_id} (SID={sid}) because session user mismatch "
+                        f"(SessionUser={session.user_id if session else 'NotFound'}, TargetUser={user_id})"
+                    )
+
+            connections = filtered_connections
+            # logger.debug(f"get_connections: Connections after UserID filter ({user_id}): {len(connections)}")
+
+        # logger.debug(f"get_connections: Returning {len(connections)} connections.")
+        return connections
+
+    async def maybe_start_agent_loop(
+        self,
+        sid: str,
+        settings: Settings,  # Updated Settings model
+        user_id: str,  # Verified Supabase user ID
+        initial_user_msg: MessageAction | None = None,
+    ) -> EventStream:
+        # logger.debug(
+        #     f'maybe_start_agent_loop: Checking agent loop for SID={sid}, UserID={user_id}',
+        #     extra={'session_id': sid, 'user_id': user_id,}
+        # )
+        session: Session | None = None
+        if not await self.is_agent_loop_running(user_id, sid):
+            # logger.debug(
+            #     f'maybe_start_agent_loop: Agent loop not running for SID={sid}. Starting new loop.',
+            #     extra={'session_id': sid}
+            # )
+
+            # logger.debug(
+            #     f"maybe_start_agent_loop: Checking concurrent session limit ({self.config.max_concurrent_conversations}) for UserID={user_id}",
+            #     extra={'session_id': sid, 'user_id': user_id}
+            # )
+            response_ids = await self.get_running_agent_loops(user_id)
+            if len(response_ids) >= self.config.max_concurrent_conversations:
+                # logger.debug(
+                #     f'maybe_start_agent_loop: Max concurrent sessions ({self.config.max_concurrent_conversations}) reached for UserID={user_id}. Attempting to close oldest session.',
+                #     extra={'session_id': sid, 'user_id': user_id},
+                # )
+                try:
+                    conversation_store = await self._get_conversation_store(user_id)
+                    conversations = await conversation_store.get_all_metadata(response_ids)
+                    conversations.sort(key=_last_updated_at_key, reverse=True)  # Newest first
+
+                    if len(conversations) >= self.config.max_concurrent_conversations:
+                        oldest_conversation = conversations[-1]  # Get the oldest one
+                        oldest_conversation_id = oldest_conversation.conversation_id
+                        # logger.debug(
+                        #     f"maybe_start_agent_loop: Closing oldest session SID={oldest_conversation_id} "
+                        #     f"(LastUpdated: {oldest_conversation.last_updated_at}) to make room.",
+                        #     extra={'session_id': sid, 'user_id': user_id, 'closed_sid': oldest_conversation_id}
+                        # )
+                        await self.close_session(oldest_conversation_id)
+                    else:
+                        logger.warning(
+                            f"maybe_start_agent_loop: Concurrent session count discrepancy. Found {len(response_ids)} running loops "
+                            f"but only {len(conversations)} metadata records.",
+                            extra={'session_id': sid, 'user_id': user_id}
+                        )
+                except Exception as close_err:
+                    logger.error(
+                        f"maybe_start_agent_loop: Error closing oldest session for UserID={user_id}: {close_err}",
+                        exc_info=True,
+                        extra={'session_id': sid, 'user_id': user_id}
+                    )
+
+            # logger.debug(
+            #     f"maybe_start_agent_loop: Creating new Session instance for SID={sid}, UserID={user_id}",
+            #     extra={'session_id': sid, 'user_id': user_id}
+            # )
+            session = Session(
+                sid=sid,
+                file_store=self.file_store,
+                config=self.config,
+                sio=self.sio,
+                user_id=user_id,  # Pass verified user_id
+            )
+            self._local_agent_loops_by_sid[sid] = session
+            # logger.debug(
+            #     f"maybe_start_agent_loop: Initializing agent asynchronously for SID={sid}. InitialMsg provided: {initial_user_msg is not None}",
+            #     extra={'session_id': sid}
+            # )
+            asyncio.create_task(session.initialize_agent(settings, initial_user_msg))
+            try:
+                # logger.debug(
+                #     f"maybe_start_agent_loop: Subscribing server to event stream for timestamp updates (CallbackID: {UPDATED_AT_CALLBACK_ID}) for SID={sid}",
+                #     extra={'session_id': sid}
+                # )
+                callback = self._create_conversation_update_callback(user_id, sid)
+                session.agent_session.event_stream.subscribe(
+                    EventStreamSubscriber.SERVER,
+                    callback,
+                    UPDATED_AT_CALLBACK_ID,
+                )
+                # logger.debug(
+                #     f"maybe_start_agent_loop: Successfully subscribed to event stream for SID={sid}",
+                #     extra={'session_id': sid}
+                # )
+            except ValueError:
+                logger.debug(
+                    f"maybe_start_agent_loop: Server already subscribed to event stream (CallbackID: {UPDATED_AT_CALLBACK_ID}) for SID={sid}.",
+                    extra={'session_id': sid}
+                )
+            except Exception as e:
+                logger.error(
+                    f"maybe_start_agent_loop: Error subscribing server to event stream for timestamp update for SID={sid}: {e}",
+                    exc_info=True,
+                    extra={'session_id': sid}
+                )
+        else:
+            logger.debug(
+                f"maybe_start_agent_loop: Agent loop already running for SID={sid}. Reusing existing session.",
+                extra={'session_id': sid}
+            )
+
+        event_stream = await self._get_event_stream(sid, user_id)
+        if not event_stream:
+            logger.error(
+                f'maybe_start_agent_loop: Failed to obtain event stream even after starting/checking agent loop for SID={sid}',
+                extra={'session_id': sid},
+            )
+            raise RuntimeError(f'no_event_stream:{sid}')
+
+        # logger.debug(
+        #     f"maybe_start_agent_loop: Returning event stream for SID={sid}",
+        #     extra={'session_id': sid}
+        # )
+        return event_stream
+
+    async def _get_event_stream(
+        self, sid: str, user_id: str
+    ) -> EventStream | None:
+        # logger.debug(
+        #     f'_get_event_stream: Attempting to get event stream for SID={sid}, UserID={user_id}',
+        #     extra={'session_id': sid, 'user_id': user_id}
+        # )
+        session = self._local_agent_loops_by_sid.get(sid)
+        if session:
+            if user_id and session.user_id != user_id:
+                logger.error(
+                    f"_get_event_stream: UserID mismatch! Requested UserID={user_id} but session SID={sid} belongs to UserID={session.user_id}. Denying stream access.",
+                    extra={'session_id': sid, 'user_id': user_id, 'session_user_id': session.user_id}
+                )
+                return None
+            # logger.debug(
+            #     f'_get_event_stream: Found local agent loop session for SID={sid}. Returning its event stream.',
+            #     extra={'session_id': sid}
+            # )
+            return session.agent_session.event_stream
+
+        logger.warning(
+            f"_get_event_stream: No local agent loop session found for SID={sid}.",
+            extra={'session_id': sid}
+        )
+        return None
+
+    async def send_to_event_stream(self, connection_id: str, data: dict):
+        action_type = data.get("action", "N/A") if isinstance(data, dict) else "N/A"
+        # logger.debug(
+        #     f"send_to_event_stream: Received event for ConnID={connection_id}. Action: {action_type}",
+        #     extra={'connection_id': connection_id}
+        # )
+        sid = self._local_connection_id_to_session_id.get(connection_id)
+        if not sid:
+            logger.error(
+                f"send_to_event_stream: No SID mapping found for ConnID={connection_id}. Cannot dispatch event.",
+                extra={'connection_id': connection_id}
+            )
+            raise RuntimeError(f'no_connected_session:{connection_id}')
+
+        # logger.debug(
+        #     f"send_to_event_stream: Found SID={sid} for ConnID={connection_id}. Looking for session.",
+        #     extra={'session_id': sid, 'connection_id': connection_id}
+        # )
+        session = self._local_agent_loops_by_sid.get(sid)
+        if session:
+            # logger.debug(
+            #     f"send_to_event_stream: Dispatching event (Action: {action_type}) to session SID={sid} via ConnID={connection_id}",
+            #     extra={'session_id': sid, 'connection_id': connection_id}
+            # )
+            await session.dispatch(data)
+            # logger.debug(
+            #     f"send_to_event_stream: Successfully dispatched event to session SID={sid}",
+            #     extra={'session_id': sid, 'connection_id': connection_id}
+            # )
+            return
+
+        logger.error(
+            f"send_to_event_stream: Found SID={sid} for ConnID={connection_id}, but no active session instance found in _local_agent_loops_by_sid.",
+            extra={'session_id': sid, 'connection_id': connection_id}
+        )
+        raise RuntimeError(f'no_connected_session:{connection_id}:{sid}')
+
+
+    async def disconnect_from_session(self, connection_id: str):
+        sid = self._local_connection_id_to_session_id.pop(connection_id, None)
+        if not sid:
+            logger.warning("…")
+            return
+
+        # NEW – tell the manager we have one fewer live connection
+        async with self._conversations_lock:
+            tup = self._active_conversations.get(sid)
+            if tup:
+                conversation, count = tup
+                if count > 1:
+                    self._active_conversations[sid] = (conversation, count - 1)
+                else:
+                    # move to the detached pool; _cleanup_stale() will finish the job
+                    self._active_conversations.pop(sid, None)
+                    self._detached_conversations[sid] = (conversation, time.time())
+
+
+    async def close_session(self, sid: str):
+        # logger.debug(
+        #     f"close_session: Request received to close session SID={sid}",
+        #     extra={'session_id': sid}
+        # )
+        session = self._local_agent_loops_by_sid.get(sid)
+        if session:
+            # logger.debug(
+            #     f"close_session: Session SID={sid} found. Proceeding with closure.",
+            #     extra={'session_id': sid}
+            # )
+            await self._close_session(sid)
+        else:
+            logger.warning(
+                f"close_session: Request to close session SID={sid}, but no active session found in _local_agent_loops_by_sid.",
+                extra={'session_id': sid}
+            )
+
+    async def _close_session(self, sid: str):
+        # logger.debug(
+        #     f'_close_session: Starting closure process for SID={sid}',
+        #     extra={'session_id': sid}
+        # )
+        connection_ids_to_remove = [
+            connection_id
+            for connection_id, conn_sid in self._local_connection_id_to_session_id.items()
+            if sid == conn_sid
+        ]
+        if connection_ids_to_remove:
+            # logger.debug(
+            #     f'_close_session: Removing {len(connection_ids_to_remove)} connection mappings associated with SID={sid}: {connection_ids_to_remove}',
+            #     extra={'session_id': sid}
+            # )
+            for connection_id in connection_ids_to_remove:
+                self._local_connection_id_to_session_id.pop(connection_id, None)
+        else:
+            logger.debug(
+                f"_close_session: No active connection mappings found for SID={sid}.",
+                extra={'session_id': sid}
+            )
+
+        session = self._local_agent_loops_by_sid.pop(sid, None)
+        if not session:
+            logger.warning(
+                f'_close_session: Session SID={sid} was already removed from active loops before close operation could complete.',
+                extra={'session_id': sid}
+            )
+            return
+
+        try:
+            # logger.debug(
+            #     f'_close_session: Calling session.close() for SID={session.sid}',
+            #     extra={'session_id': sid}
+            # )
+            await session.close()
+            # logger.debug(
+            #     f'_close_session: Successfully closed session SID={session.sid}',
+            #     extra={'session_id': sid}
+            # )
+        except Exception as e:
+            logger.error(
+                f"_close_session: Error during session.close() for SID={sid}: {e}",
+                exc_info=True,
+                extra={'session_id': sid}
+            )
+
+    @classmethod
+    def get_instance(
+        cls,
+        sio: socketio.AsyncServer,
+        config: AppConfig,
+        file_store: FileStore,
+        server_config: ServerConfig,
+        monitoring_listener: MonitoringListener | None,
+    ) -> ConversationManager:
+        # logger.debug(f"StandaloneConversationManager.get_instance: Creating new instance.")
+        return StandaloneConversationManager(
+            sio,
+            config,
+            file_store,
+            server_config,
+            monitoring_listener or MonitoringListener(),
+        )
+
+    def _create_conversation_update_callback(
+        self, user_id: str,  conversation_id: str
+    ) -> Callable:
+        # logger.debug(
+        #     f"_create_conversation_update_callback: Creating callback for SID={conversation_id}, UserID={user_id}",
+        #     extra={'session_id': conversation_id, 'user_id': user_id}
+        # )
+        def callback(*args, **kwargs):
+            event_type = args[0].__class__.__name__ if args else "UnknownEvent"
+            # logger.debug(
+            #     f"_conversation_update_callback: Triggered for SID={conversation_id} by event: {event_type}. Scheduling timestamp update.",
+            #     extra={'session_id': conversation_id, 'event_type': event_type}
+            # )
+            call_async_from_sync(
+                self._update_timestamp_for_conversation,
+                GENERAL_TIMEOUT,
+                user_id,
+                conversation_id,
+            )
+        return callback
+
+    async def _update_timestamp_for_conversation(
+        self, user_id: str, conversation_id: str
+    ):
+        # logger.debug(
+        #     f"_update_timestamp_for_conversation: Attempting update for SID={conversation_id}, UserID={user_id}",
+        #     extra={'session_id': conversation_id, 'user_id': user_id}
+        # )
+        try:
+            conversation_store = await self._get_conversation_store(user_id)
+            # logger.debug(
+            #     f"_update_timestamp_for_conversation: Getting metadata for SID={conversation_id}",
+            #     extra={'session_id': conversation_id}
+            # )
+            conversation = await conversation_store.get_metadata(conversation_id)
+            if conversation:
+                new_timestamp = datetime.now(timezone.utc)
+                conversation.last_updated_at = new_timestamp
+                # logger.debug(
+                #     f"_update_timestamp_for_conversation: Saving updated metadata for SID={conversation_id} with timestamp {new_timestamp.isoformat()}",
+                #     extra={'session_id': conversation_id}
+                # )
+                await conversation_store.save_metadata(conversation)
+                # logger.debug(
+                #     f"_update_timestamp_for_conversation: Successfully updated timestamp for SID={conversation_id}",
+                #     extra={'session_id': conversation_id}
+                # )
+            else:
+                logger.warning(
+                    f"_update_timestamp_for_conversation: Could not find conversation metadata for SID={conversation_id} to update timestamp.",
+                    extra={'session_id': conversation_id}
+                )
+        except Exception as e:
+            logger.error(
+                f"_update_timestamp_for_conversation: Error updating timestamp for conversation SID={conversation_id}: {e}",
+                exc_info=True,
+                extra={'session_id': conversation_id}
+            )
+
+
+def _last_updated_at_key(conversation: ConversationMetadata) -> float:
+    last_updated_at = conversation.last_updated_at
+    if last_updated_at is None:
+        # logger.debug(
+        #     f"_last_updated_at_key: Conversation SID={conversation.conversation_id} has None last_updated_at. Using 0.0 for sorting."
+        # )
+        return 0.0
+    return last_updated_at.timestamp()
 
 '''
-# app/tailwind.config.js:-
-'''
-/** @type {import('tailwindcss').Config} */
-module.exports = {
-  darkMode: ["class"],
-  content: [
-    "./pages/**/*.{ts,tsx}",
-    "./components/**/*.{ts,tsx}",
-    "./app/**/*.{ts,tsx}",
-    "./src/**/*.{ts,tsx}",
-    "*.{js,ts,jsx,tsx,mdx}",
-  ],
-  theme: {
-    container: {
-      center: true,
-      padding: "2rem",
-      screens: {
-        "2xl": "1400px",
-      },
-    },
-    extend: {
-      colors: {
-        border: "hsl(var(--border))",
-        input: "hsl(var(--input))",
-        ring: "hsl(var(--ring))",
-        background: "hsl(var(--background))",
-        foreground: "hsl(var(--foreground))",
-        primary: {
-          DEFAULT: "hsl(var(--primary))",
-          foreground: "hsl(var(--primary-foreground))",
-        },
-        secondary: {
-          DEFAULT: "hsl(var(--secondary))",
-          foreground: "hsl(var(--secondary-foreground))",
-        },
-        destructive: {
-          DEFAULT: "hsl(var(--destructive))",
-          foreground: "hsl(var(--destructive-foreground))",
-        },
-        muted: {
-          DEFAULT: "hsl(var(--muted))",
-          foreground: "hsl(var(--muted-foreground))",
-        },
-        accent: {
-          DEFAULT: "hsl(var(--accent))",
-          foreground: "hsl(var(--accent-foreground))",
-        },
-        popover: {
-          DEFAULT: "hsl(var(--popover))",
-          foreground: "hsl(var(--popover-foreground))",
-        },
-        card: {
-          DEFAULT: "hsl(var(--card))",
-          foreground: "hsl(var(--card-foreground))",
-        },
-      },
-      borderRadius: {
-        lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)",
-      },
-      keyframes: {
-        "accordion-down": {
-          from: { height: 0 },
-          to: { height: "var(--radix-accordion-content-height)" },
-        },
-        "accordion-up": {
-          from: { height: "var(--radix-accordion-content-height)" },
-          to: { height: 0 },
-        },
-        "spin-slow": {
-          "0%": { transform: "rotate(0deg)" },
-          "100%": { transform: "rotate(360deg)" },
-        },
-        "spin-slower": {
-          "0%": { transform: "rotate(0deg)" },
-          "100%": { transform: "rotate(-360deg)" },
-        },
-      },
-      animation: {
-        "accordion-down": "accordion-down 0.2s ease-out",
-        "accordion-up": "accordion-up 0.2s ease-out",
-        "spin-slow": "spin-slow 3s linear infinite",
-        "spin-slower": "spin-slower 6s linear infinite",
-      },
-    },
-  },
-  plugins: [require("tailwindcss-animate")],
-}
 
+## openhands\server\conversation_manager\conversation_manager.py:-
 '''
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+
+import socketio
+
+from openhands.core.config import AppConfig
+from openhands.events.action import MessageAction
+from openhands.events.stream import EventStream
+from openhands.server.config.server_config import ServerConfig
+from openhands.server.monitoring import MonitoringListener
+from openhands.server.session.conversation import Conversation
+from openhands.server.settings import Settings
+from openhands.storage.conversation.conversation_store import ConversationStore
+from openhands.storage.files import FileStore
+
+
+class ConversationManager(ABC):
+    """Abstract base class for managing conversations in OpenHands.
+
+    This class defines the interface for managing conversations, whether in standalone
+    or clustered mode. It handles the lifecycle of conversations, including creation,
+    attachment, detachment, and cleanup.
+    """
+
+    sio: socketio.AsyncServer
+    config: AppConfig
+    file_store: FileStore
+    conversation_store: ConversationStore
+
+    @abstractmethod
+    async def __aenter__(self):
+        """Initialize the conversation manager."""
+
+    @abstractmethod
+    async def __aexit__(self, exc_type, exc_value, traceback):
+        """Clean up the conversation manager."""
+
+    @abstractmethod
+    async def attach_to_conversation(
+        self, sid: str, user_id: str
+    ) -> Conversation | None:
+        """Attach to an existing conversation or create a new one."""
+
+    @abstractmethod
+    async def detach_from_conversation(self, conversation: Conversation):
+        """Detach from a conversation."""
+
+    @abstractmethod
+    async def join_conversation(
+        self,
+        sid: str,
+        connection_id: str,
+        settings: Settings,
+        user_id: str,
+    ) -> EventStream | None:
+        """Join a conversation and return its event stream."""
+
+    async def is_agent_loop_running(self, user_id:str, sid: str) -> bool:
+        """Check if an agent loop is running for the given session ID."""
+        sids = await self.get_running_agent_loops(user_id, filter_to_sids={sid})
+        return bool(sids)
+
+    @abstractmethod
+    async def get_running_agent_loops(
+        self, user_id: str, filter_to_sids: set[str] | None = None
+    ) -> set[str]:
+        """Get all running agent loops, optionally filtered by user ID and session IDs."""
+
+    @abstractmethod
+    async def get_connections(
+        self, user_id: str, filter_to_sids: set[str] | None = None
+    ) -> dict[str, str]:
+        """Get all connections, optionally filtered by user ID and session IDs."""
+
+    @abstractmethod
+    async def maybe_start_agent_loop(
+        self,
+        sid: str,
+        settings: Settings,
+        user_id: str,
+        initial_user_msg: MessageAction | None = None,
+    ) -> EventStream:
+        """Start an event loop if one is not already running"""
+
+    @abstractmethod
+    async def send_to_event_stream(self, connection_id: str, data: dict):
+        """Send data to an event stream."""
+
+    @abstractmethod
+    async def disconnect_from_session(self, connection_id: str):
+        """Disconnect from a session."""
+
+    @abstractmethod
+    async def close_session(self, sid: str):
+        """Close a session."""
+
+    @classmethod
+    @abstractmethod
+    def get_instance(
+        cls,
+        sio: socketio.AsyncServer,
+        config: AppConfig,
+        file_store: FileStore,
+        server_config: ServerConfig,
+        monitoring_listener: MonitoringListener,
+    ) -> ConversationManager:
+        """Get a conversation manager instance"""
 
 '''

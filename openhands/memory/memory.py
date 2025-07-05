@@ -158,14 +158,14 @@ class Memory:
             repo_instructions += microagent.content
 
         # Find any matched microagents based on the query
-        microagent_knowledge = self._find_microagent_knowledge(event.query)
+        # microagent_knowledge = self._find_microagent_knowledge(event.query)
 
         # Create observation if we have anything
         if (
             self.repository_info
             or self.runtime_info
             or repo_instructions
-            or microagent_knowledge
+            # or microagent_knowledge
         ):
             obs = RecallObservation(
                 recall_type=RecallType.WORKSPACE_CONTEXT,
@@ -174,7 +174,7 @@ class Memory:
                 repo_instructions=repo_instructions or '',
                 runtime_hosts=self.runtime_info.available_hosts if self.runtime_info and self.runtime_info.available_hosts is not None else {},
                 additional_agent_instructions=self.runtime_info.additional_agent_instructions if self.runtime_info and self.runtime_info.additional_agent_instructions is not None else '',
-                microagent_knowledge=microagent_knowledge,
+                # microagent_knowledge=microagent_knowledge,
                 content='Added workspace context',
                 date=self.runtime_info.date if self.runtime_info is not None else '',
             )

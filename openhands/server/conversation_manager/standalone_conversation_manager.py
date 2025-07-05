@@ -169,11 +169,10 @@ class StandaloneConversationManager(ConversationManager):
 
         NOTE: Method signature has been updated to match the parameters passed from listen_socket.py
         """
-        
-        # NEW – register this connection as an attachment
-        conversation = await self.attach_to_conversation(sid, user_id)
-        if conversation is None:
-            raise RuntimeError(f"conversation_not_found:{sid}")
+        # logger.debug(
+        #     f"join_conversation: Starting join for SID={sid}, ConnID={connection_id}, UserID={user_id}",
+        #     extra={'session_id': sid, 'user_id': user_id, 'connection_id': connection_id},
+        # )
 
         # Guard against uninitialized Socket.IO server
         if self.sio is None:
@@ -280,10 +279,14 @@ class StandaloneConversationManager(ConversationManager):
                 # logger.debug("_cleanup_stale: Starting cleanup cycle.")
                 # --- Cleanup detached conversations immediately ---
                 detached_sids_to_disconnect = []
+                
+                DETACHED_CONVERSATION_TIMEOUT = 60  # seconds
+                current_time = time.time()
                 async with self._conversations_lock:
                     items = list(self._detached_conversations.items())
                     for sid, (conversation, detach_time) in items:
-                        detached_sids_to_disconnect.append(sid)
+                        if current_time - detach_time > DETACHED_CONVERSATION_TIMEOUT:
+                            detached_sids_to_disconnect.append(sid)
 
                     conversations_to_disconnect = []
                     for sid in detached_sids_to_disconnect:
@@ -652,15 +655,20 @@ class StandaloneConversationManager(ConversationManager):
     async def disconnect_from_session(self, connection_id: str):
         sid = self._local_connection_id_to_session_id.pop(connection_id, None)
         if not sid:
-            logger.warning("disconnect_from_session: unknown connection %s", connection_id)
+            logger.warning("…")
             return
 
-        # Tell the manager that one attachment is gone
+        # NEW – tell the manager we have one fewer live connection
         async with self._conversations_lock:
             tup = self._active_conversations.get(sid)
             if tup:
-                await self.detach_from_conversation(tup[0])
-
+                conversation, count = tup
+                if count > 1:
+                    self._active_conversations[sid] = (conversation, count - 1)
+                else:
+                    # move to the detached pool; _cleanup_stale() will finish the job
+                    self._active_conversations.pop(sid, None)
+                    self._detached_conversations[sid] = (conversation, time.time())
 
 
     async def close_session(self, sid: str):

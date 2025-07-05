@@ -389,124 +389,86 @@ async def auto_generate_title(conversation_id: str, user_id: str) -> str:
     Returns:
         A generated title string
     """
-    logger.info(f'Auto-generating title for conversation {conversation_id}')
-
     # Wait 5 seconds to allow user events to be fully processed and stored
-    logger.info(f'Waiting 5 seconds for events to be stored for conversation {conversation_id}')
     await asyncio.sleep(5)
-    logger.info(f'Finished waiting, proceeding with title generation for conversation {conversation_id}')
 
     try:
-        logger.info(f'Creating EventStream with agent_name="KooderAgent" for conversation {conversation_id}')
         # Try the KooderAgent stream first (primary agent that receives user messages)
         event_stream = EventStream(conversation_id, file_store, user_id, agent_name="KooderAgent")
-        logger.info(f'EventStream created successfully for conversation {conversation_id}')
 
         # Find the first user message
         first_user_message = None
         event_count = 0
         user_event_count = 0
-        
-        logger.info(f'Starting to iterate through events for conversation {conversation_id}')
+
         for event in event_stream.get_events():
             event_count += 1
-            logger.info(f'Event {event_count}: type={type(event).__name__}, source={event.source}, id={event.id}')
-            
+
             if event.source == EventSource.USER:
                 user_event_count += 1
-                logger.info(f'Found USER event #{user_event_count}: type={type(event).__name__}')
-                
+
                 if isinstance(event, MessageAction):
-                    logger.info(f'User MessageAction found: content="{event.content[:50] if event.content else "None"}"...')
                     if event.content and event.content.strip():
                         first_user_message = event.content
-                        logger.info(f'Found valid first user message: "{first_user_message[:50]}"...')
-                        break
-                    else:
-                        logger.info(f'MessageAction has empty or whitespace-only content')
-                        
-                # Also check for RecallAction which may contain user messages
-                elif RecallAction and isinstance(event, RecallAction):
-                    logger.info(f'User RecallAction found: query="{event.args.query[:50] if hasattr(event.args, "query") and event.args.query else "None"}"...')
-                    if hasattr(event.args, 'query') and event.args.query and event.args.query.strip():
-                        first_user_message = event.args.query
-                        logger.info(f'Found valid first user message from RecallAction: "{first_user_message[:50]}"...')
-                        break
-                    else:
-                        logger.info(f'RecallAction has empty or whitespace-only query')
-                        
-                # Fallback: check for any action with args.query (in case RecallAction import failed)
-                elif hasattr(event, 'args') and hasattr(event.args, 'query'):
-                    logger.info(f'User action with args.query found: type={type(event).__name__}, query="{event.args.query[:50] if event.args.query else "None"}"...')
-                    if event.args.query and event.args.query.strip():
-                        first_user_message = event.args.query
-                        logger.info(f'Found valid first user message from {type(event).__name__}: "{first_user_message[:50]}"...')
-                        break
-                    else:
-                        logger.info(f'{type(event).__name__} has empty or whitespace-only query')
-                        
-                # Handle other action types that might contain user messages
-                elif hasattr(event, 'content') and event.content:
-                    logger.info(f'User event with content found: type={type(event).__name__}, content="{event.content[:50]}"...')
-                    if event.content.strip():
-                        first_user_message = event.content
-                        logger.info(f'Found valid first user message from {type(event).__name__}: "{first_user_message[:50]}"...')
                         break
 
-        logger.info(f'Event iteration complete. Total events: {event_count}, User events: {user_event_count}')
+                elif RecallAction and isinstance(event, RecallAction):
+                    if hasattr(event.args, 'query') and event.args.query and event.args.query.strip():
+                        first_user_message = event.args.query
+                        break
+
+                elif hasattr(event, 'args') and hasattr(event.args, 'query'):
+                    if event.args.query and event.args.query.strip():
+                        first_user_message = event.args.query
+                        break
+
+                elif hasattr(event, 'content') and event.content:
+                    if event.content.strip():
+                        first_user_message = event.content
+                        break
 
         if not first_user_message:
             logger.warning(f'No user message found in {event_count} events for conversation {conversation_id}')
             return ''
 
-        if first_user_message:
-            logger.info(f'Processing first user message for title generation')
-            
-            # Try LLM-based title generation first
-            try:
-                logger.info(f'Attempting LLM-based title generation')
-                from openhands.utils.conversation_summary import generate_conversation_title
+        # Try LLM-based title generation first
+        try:
+            from openhands.utils.conversation_summary import generate_conversation_title
 
-                # Get LLM config from the global config instance
-                logger.info(f'Getting LLM config for sm_llm')
-                sm_llm = config.get_llm_config('sm_llm')
-                logger.info(f'LLM config obtained: model={sm_llm.model if sm_llm else "None"}')
-                
-                if sm_llm:
-                    # Try to generate title using LLM
-                    logger.info(f'Calling generate_conversation_title with LLM')
-                    llm_title = await generate_conversation_title(
-                        first_user_message, sm_llm
-                    )
-                    logger.info(f'LLM title generation result: "{llm_title}"')
-                    
-                    if llm_title:
-                        logger.info(f'Successfully generated title using LLM: {llm_title}')
-                        return llm_title
-                    else:
-                        logger.warning(f'LLM returned empty title') 
+            sm_llm = config.get_llm_config('sm_llm')
+            if sm_llm:
+                llm_title = await generate_conversation_title(first_user_message, sm_llm)
+                if llm_title:
+                    return llm_title
                 else:
-                    logger.warning(f'No LLM config available for sm_llm')
-                    
-            except ImportError as e:
-                logger.error(f'Import error during LLM title generation: {e}')
-            except Exception as e:
-                logger.error(f'Error using LLM for title generation: {e}', exc_info=True)
+                    logger.warning('LLM returned empty title')
+            else:
+                logger.warning('No LLM config available for sm_llm')
 
-            # Fall back to simple truncation if LLM generation fails or is unavailable
-            logger.info(f'Falling back to simple truncation for title')
-            first_user_message = first_user_message.strip()
-            title = first_user_message[:30]
-            if len(first_user_message) > 30:
-                title += '...'
-            logger.info(f'Generated title using truncation: "{title}"')
-            return title
-            
+        except ImportError as e:
+            logger.error(f'Import error during LLM title generation: {e}')
+        except Exception as e:
+            logger.error(f'Error using LLM for title generation: {e}', exc_info=True)
+
+        # Fall back to simple truncation if LLM generation fails or is unavailable
+        first_user_message = first_user_message.strip()
+        title = first_user_message[:30]
+        if len(first_user_message) > 30:
+            title += '...'
+        return title
+
     except FileNotFoundError as e:
         logger.error(f'FileNotFoundError while generating title for {conversation_id}: {e}')
     except Exception as e:
         logger.error(f'Unexpected error generating title for {conversation_id}: {e}', exc_info=True)
-    
+    finally:
+        # CRITICAL: Always close the EventStream
+        if event_stream:
+            try:
+                event_stream.close()
+            except Exception as close_err:
+                logger.error(f'Error closing EventStream for {conversation_id}: {close_err}')
+
     logger.warning(f'Returning empty title for conversation {conversation_id}')
     return ''
 

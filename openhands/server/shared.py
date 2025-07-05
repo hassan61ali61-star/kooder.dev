@@ -50,21 +50,29 @@ sm_smart_ll = LLMConfig(
     reasoning_effort='low',
 )
 draft_editor = LLMConfig(
-    model="gemini/gemini-2.5-flash-preview-05-20",
+    model="gemini/gemini-2.5-flash-lite-preview-06-17",
     api_key=SecretStr(os.environ.get("GOOGLE_API_KEY", "")),
+    reasoning_effort='low',
 )
 
 anthropic_model = LLMConfig(
     model="claude-sonnet-4-20250514",
     api_key=SecretStr(os.environ.get("ANTHROPIC_API_KEY", "")),
 )
+openai_model = LLMConfig(
+    model="o3-2025-04-16",
+    api_key=SecretStr(os.environ.get("OPENAI_API_KEY", "")),
+)
+
 # Add them to the config with unique names
 config.llms["llm2"] = llm2
 config.llms["draft_editor"] = draft_editor
 config.llms["sm_llm"] = sm_llm
 config.llms["anthropic_model"] = anthropic_model
+config.llms["openai_model"] = openai_model
+
 # Configure agent configs to use specific LLMs
-agent2_config = AgentConfig(llm_config="llm2")
+agent2_config = AgentConfig(llm_config="anthropic_model")
 agent3_config = AgentConfig(llm_config="anthropic_model")
 
 # Set these agent configs

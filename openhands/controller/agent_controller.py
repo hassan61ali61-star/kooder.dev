@@ -373,6 +373,9 @@ class AgentController:
             # if isinstance(event, DelegateToExistingAgentAction) and event.target_agent_name != self.agent.name: return True
             return False
         if isinstance(event, Observation):
+            if self.get_agent_state() == AgentState.AWAITING_USER_INPUT:
+                return False
+
             if isinstance(event, AgentDelegateObservation):
                 return True  # Result from original sub-delegate
             # For Phase 2: InterAgentDelegateObservation would trigger a step in the original delegator
@@ -454,23 +457,23 @@ class AgentController:
 
     # Modified signature
     async def _handle_action(
-        self, action: Action, originating_stream: 'EventStreamType'
+        self, action: Action, originating_stream: "EventStreamType"
     ) -> None:
         # originating_stream is this controller's own stream.
         # logger.debug(f"Controller {self.id} ({self.agent.name}) handling action: {type(action).__name__} from stream {originating_stream.agent_name}")
 
         if isinstance(action, ChangeAgentStateAction):
             await self.set_agent_state_to(action.agent_state)
+
         elif isinstance(action, MessageAction):
             await self._handle_message_action(action, originating_stream)
+
         elif isinstance(action, AgentDelegateAction):  # Original sub-delegation
-            await self.start_delegate(
-                action
-            )  # This uses self.event_stream for the sub-delegate
+            await self.start_delegate(action)  # This uses self.event_stream for the sub-delegate
             # If the sub-delegate needs to send a task, it should be to self.event_stream (parent's stream)
-            if self.delegate_controller and 'task' in action.inputs:
+            if self.delegate_controller and "task" in action.inputs:
                 self.event_stream.add_event(
-                    MessageAction(content='TASK: ' + action.inputs['task']),
+                    MessageAction(content="TASK: " + action.inputs["task"]),
                     EventSource.USER,
                 )
                 await self.delegate_controller.set_agent_state_to(AgentState.RUNNING)
@@ -480,9 +483,9 @@ class AgentController:
         # NEW: Handle PlanAction
         elif isinstance(action, PlanAction):
             logger.info(
-                '🔍plan_debugging: Handling PlanAction. Setting state to AWAITING_USER_INPUT.'
+                "🔍plan_debugging: Handling PlanAction. Setting state to AWAITING_USER_INPUT."
             )
-            self.log('info', f'Plan action received with {len(action.phases)} phases')
+            self.log("info", f"Plan action received with {len(action.phases)} phases")
             self._pending_plan_action = action
             # Plan actions require user response, so set state to awaiting input
             await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)
@@ -491,128 +494,135 @@ class AgentController:
         # NEW: Handle PlanResponseAction
         elif isinstance(action, PlanResponseAction):
             logger.info(
-                f'🔍plan_debugging: Handling PlanResponseAction. Response: {action.response_type}'
+                f"🔍plan_debugging: Handling PlanResponseAction. Response: {action.response_type}"
             )
-            self.log('info', f'Plan response received: {action.response_type}')
+            self.log("info", f"Plan response received: {action.response_type}")
             # Clear the pending plan action
             self._pending_plan_action = None
 
-            if action.response_type == 'confirmed':
-                self.log('info', 'Plan confirmed by user, resuming execution')
+            if action.response_type == "confirmed":
+                self.log("info", "Plan confirmed by user, resuming execution")
                 logger.info(
-                    '🔍plan_debugging: Plan confirmed. Setting agent state to RUNNING.'
+                    "🔍plan_debugging: Plan confirmed. Setting agent state to RUNNING."
                 )
-            elif action.response_type == 'rejected':
+            elif action.response_type == "rejected":
                 self.log(
-                    'info', f"Plan rejected by user with feedback: {action.feedback}"
+                    "info", f"Plan rejected by user with feedback: {action.feedback}"
                 )
                 logger.info(
-                    f'🔍plan_debugging: Plan rejected. Feedback: {action.feedback}. Setting agent state to RUNNING.'
+                    f"🔍plan_debugging: Plan rejected. Feedback: {action.feedback}. Setting agent state to RUNNING."
                 )
 
             await self.set_agent_state_to(AgentState.RUNNING)
-            # DON'T convert to MessageAction - let ConversationMemory handle it
+            # DON'T convert to MessageAction – let ConversationMemory handle it
             return
 
         elif isinstance(action, AppIsRunning):
             await self._handle_app_is_running_action(action)
             return
 
+        # ──────────────────────────────────────────────
         # PHASE 2: Handle DelegateToExistingAgentAction
+        # ──────────────────────────────────────────────
         elif isinstance(action, DelegateToExistingAgentAction):
             target_agent_name = action.target_agent_name
-            task_input_for_target = (
-                action.task_input or {}
-            )  # Ensure it's a dict
-            
+            task_input_for_target = action.task_input or {}  # Ensure dict
+
             logger.info(
-                f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} initiating delegation to {target_agent_name}. '
-                f'Task input: {task_input_for_target}. Available streams: {list(self.other_agent_streams.keys())}'
+                f"🔍 DELEGATION_DEBUG: Agent {self.agent.name} initiating delegation to {target_agent_name}. "
+                f"Task input: {task_input_for_target}. Available streams: {list(self.other_agent_streams.keys())}"
             )
-            
+
             self.log(
-                'info',
-                f'Attempting to delegate task to existing agent: {target_agent_name} with input: {task_input_for_target}',
+                "info",
+                f"Attempting to delegate task to existing agent: {target_agent_name} with input: {task_input_for_target}",
             )
             self._waiting_on_delegate = True
-            
             logger.info(
-                f'🔍 DELEGATION_DEBUG: Set _waiting_on_delegate=True for agent {self.agent.name}'
+                f"🔍 DELEGATION_DEBUG: Set _waiting_on_delegate=True for agent {self.agent.name}"
             )
-            
+
+            # ───── lazy-init hook ─────
             target_stream = self.other_agent_streams.get(target_agent_name)
+            if target_stream is None and hasattr(self, "session"):
+                try:
+                    # Ensure the Executor (or other target) is spun up on demand
+                    self.session.ensure_executor()
+                    target_stream = self.other_agent_streams.get(target_agent_name)
+                except Exception as e:
+                    logger.error(f"Failed to lazy-init Executor: {e}")
+
             if target_stream:
                 logger.info(
-                    f'🔍 DELEGATION_DEBUG: Found target stream for {target_agent_name}: {target_stream.agent_name}'
-                )
-                
-                # Construct a message for the target agent
-                # Include original delegator name and a clear task description
-                # Using a structured approach like JSON within the content might be more robust
-                # For now, prefix and simple concatenation.
-                task_description = task_input_for_target.get(
-                    'task', str(task_input_for_target)
+                    f"🔍 DELEGATION_DEBUG: Found target stream for {target_agent_name}: {target_stream.agent_name}"
                 )
 
-                # Create the payload for the inter-agent task message
+                # Construct a message for the target agent
+                task_description = task_input_for_target.get(
+                    "task", str(task_input_for_target)
+                )
+
+                # Serialize payload for inter-agent message
                 inter_agent_task_payload = {
-                    'original_delegator_agent_name': self.agent.name,
-                    'task_details': task_input_for_target,  # Pass the whole dict
+                    "original_delegator_agent_name": self.agent.name,
+                    "task_details": task_input_for_target,
                 }
-                # Serialize the payload to a string (e.g., JSON) to embed in MessageAction content
                 try:
-                    content_for_target = f'{INTER_AGENT_TASK_PREFIX}{json.dumps(inter_agent_task_payload)}'
-                    
-                    logger.info(
-                        f'🔍 DELEGATION_DEBUG: Created delegation message content: {content_for_target[:200]}...'
+                    content_for_target = (
+                        f"{INTER_AGENT_TASK_PREFIX}{json.dumps(inter_agent_task_payload)}"
                     )
-                    
+                    logger.info(
+                        f"🔍 DELEGATION_DEBUG: Created delegation message content: {content_for_target[:200]}..."
+                    )
                 except TypeError as e:
                     logger.error(
-                        f'🔍 DELEGATION_DEBUG: Failed to serialize task_input for delegation: {e}. Input: {task_input_for_target}'
+                        f"🔍 DELEGATION_DEBUG: Failed to serialize task_input for delegation: {e}. "
+                        f"Input: {task_input_for_target}"
                     )
                     self.log(
-                        'error',
-                        f'Failed to serialize task_input for delegation: {e}. Input: {task_input_for_target}',
+                        "error",
+                        f"Failed to serialize task_input for delegation: {e}. Input: {task_input_for_target}",
                     )
                     self.event_stream.add_event(
                         ErrorObservation(
-                            content=f'Failed to serialize task for {target_agent_name}: {e}'
+                            content=f"Failed to serialize task for {target_agent_name}: {e}"
                         ),
                         EventSource.AGENT,
                     )
                     return
 
                 delegated_task_action = MessageAction(content=content_for_target)
-
                 target_stream.add_event(
                     delegated_task_action, EventSource.USER
-                )  # Source is AGENT as this controller initiates it
-                
+                )  # Source is USER to mimic a user prompt
+
                 logger.info(
-                    f'🔍 DELEGATION_DEBUG: Task message sent to {target_agent_name} stream ({target_stream.agent_name}). '
-                    f'Event added with source: {EventSource.USER}'
+                    f"🔍 DELEGATION_DEBUG: Task message sent to {target_agent_name} stream ({target_stream.agent_name}). "
+                    f"Event added with source: {EventSource.USER}"
                 )
-                
                 self.log(
-                    'info',
+                    "info",
                     f"Task message sent to {target_agent_name}'s stream ({target_stream.agent_name}).",
                 )
 
-                # Log a thought or observation in the current agent's (Planner's) stream
-                think_content = f"Delegated task to {target_agent_name}. Details: {task_description[:100]}{'...' if len(task_description)>100 else ''}"
-                self.log('info', f'Think_content')
+                # Log a thought/observation in the current agent's stream
+                think_content = (
+                    f"Delegated task to {target_agent_name}. Details: "
+                    f"{task_description[:100]}{'...' if len(task_description) > 100 else ''}"
+                )
                 think_obs = AgentThinkObservation(content=think_content)
                 think_obs._cause = action.id
                 self.event_stream.add_event(think_obs, EventSource.AGENT)
-                # Optionally, change state to AWAITING_DELEGATE_RESPONSE or similar
-                # await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT) # Or a new custom state
+
             else:
-                error_msg = f"Target agent '{target_agent_name}' not found or its event stream is not available for delegation."
-                logger.error(
-                    f'🔍 DELEGATION_DEBUG: {error_msg}. Available streams: {list(self.other_agent_streams.keys())}'
+                error_msg = (
+                    f"Target agent '{target_agent_name}' not found or its event stream is not available for delegation."
                 )
-                self.log('error', error_msg)
+                logger.error(
+                    f"🔍 DELEGATION_DEBUG: {error_msg}. "
+                    f"Available streams: {list(self.other_agent_streams.keys())}"
+                )
+                self.log("error", error_msg)
                 self.event_stream.add_event(
                     ErrorObservation(content=error_msg, cause=action.id),
                     EventSource.AGENT,
@@ -906,6 +916,9 @@ class AgentController:
 
         # Second, decide if a recall is needed based on the source
         if action.source == EventSource.USER:
+            if action.wait_for_response:
+                return  # we’re explicitly waiting for the user, no recall
+            
             log_level = 'info' if os.getenv('LOG_ALL_EVENTS') in ('true', '1') else 'debug'
             self.log(
                 log_level,
