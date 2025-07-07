@@ -55,13 +55,31 @@ draft_editor = LLMConfig(
     reasoning_effort='low',
 )
 
+bedrock_model = LLMConfig(
+    model="bedrock/us.anthropic.claude-sonnet-4-20250514-v1:0",
+    aws_access_key_id=SecretStr(os.environ.get("AWS_ACCESS_KEY_ID", "")),
+    aws_secret_access_key=SecretStr(os.environ.get("AWS_SECRET_ACCESS_KEY", "")),   
+    aws_region_name=os.getenv('AWS_REGION', 'us-east-1'),
+)
+
 anthropic_model = LLMConfig(
     model="claude-sonnet-4-20250514",
     api_key=SecretStr(os.environ.get("ANTHROPIC_API_KEY", "")),
+    temperature=1.0,
 )
 openai_model = LLMConfig(
     model="o3-2025-04-16",
     api_key=SecretStr(os.environ.get("OPENAI_API_KEY", "")),
+    temperature=1.0,
+)
+
+# Azure OpenAI o4-mini configuration
+azure_o4_mini = LLMConfig(
+    model="azure/o4-mini",  # Important: use azure/ prefix with your deployment name
+    api_key=SecretStr(os.environ.get("AZURE_OPENAI_API_KEY", "")),
+    base_url="https://kooder.openai.azure.com/",
+    api_version="2025-01-01-preview",
+    temperature=1.0,
 )
 
 # Add them to the config with unique names
@@ -70,10 +88,12 @@ config.llms["draft_editor"] = draft_editor
 config.llms["sm_llm"] = sm_llm
 config.llms["anthropic_model"] = anthropic_model
 config.llms["openai_model"] = openai_model
+config.llms["bedrock_model"] = bedrock_model
+config.llms["azure_o4_mini"] = azure_o4_mini  # Add this line
 
 # Configure agent configs to use specific LLMs
-agent2_config = AgentConfig(llm_config="anthropic_model")
-agent3_config = AgentConfig(llm_config="anthropic_model")
+agent2_config = AgentConfig(llm_config="llm2")
+agent3_config = AgentConfig(llm_config="openai_model")
 
 # Set these agent configs
 config.agents["KooderAgent"] = agent2_config

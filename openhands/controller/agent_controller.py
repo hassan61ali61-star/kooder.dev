@@ -147,6 +147,7 @@ class AgentController:
             other_agent_streams if other_agent_streams is not None else {}
         )  # For sending tasks to other agents
         self._waiting_on_delegate = False  # ← new flag
+        self.session = None  # Reference to AgentSession for lazy initialization
 
         # 🔍 DELEGATION_DEBUG: Log controller initialization with delegation context
         logger.info(
@@ -186,6 +187,12 @@ class AgentController:
 
         # replay-related
         self._replay_manager = ReplayManager(replay_events)
+        
+        logger.info(
+            f"🔍 DELEGATION_DEBUG: AgentController {self.id} initialized. "
+            f"Agent: {self.agent.name}, Session: {self.session}, "
+            f"Other streams: {list(self.other_agent_streams.keys())}"
+        )
 
     async def close(self, set_stop_state=True) -> None:
         if self._closed:
@@ -343,40 +350,58 @@ class AgentController:
     def should_step(
         self, event: Event, originating_stream: 'EventStreamType'
     ) -> bool:  # Added originating_stream
+        # Add at the very beginning:
+        logger.info(
+            f'🔍 DELEGATION_DEBUG: should_step called for {self.agent.name}. '
+            f'Event type: {type(event).__name__}, Event ID: {event.id}, '
+            f'Agent state: {self.get_agent_state()}, '
+            f'Waiting on delegate: {self._waiting_on_delegate}, '
+            f'Has pending action: {self._pending_action is not None}'
+        )
+        
         # This controller should only care about events from ITS OWN stream for stepping.
         if originating_stream != self.event_stream:
             # This event is from another agent's stream, this controller instance should ignore it for stepping decision.
             # It might still process it if it's a direct message (e.g., InterAgentDelegateObservation in Phase 2).
+            logger.info(f'🔍 DELEGATION_DEBUG: should_step returning False - reason: event from different stream')
             return False
 
         # it might be the delegate's day in the sun
         if self.delegate_controller is not None:  # Original sub-delegate active
+            logger.info(f'🔍 DELEGATION_DEBUG: should_step returning False - reason: delegate controller active')
             return False
 
         if isinstance(event, Action):
             if isinstance(event, MessageAction) and event.source == EventSource.USER:
+                logger.info(f'🔍 DELEGATION_DEBUG: should_step returning True - reason: user MessageAction')
                 return True
             if (
                 isinstance(event, MessageAction)
                 and self.get_agent_state() != AgentState.AWAITING_USER_INPUT
             ):
+                logger.info(f'🔍 DELEGATION_DEBUG: should_step returning True - reason: MessageAction and not awaiting user input')
                 return True
             if isinstance(event, AgentDelegateAction):
+                logger.info(f'🔍 DELEGATION_DEBUG: should_step returning True - reason: AgentDelegateAction')
                 return True  # Original delegate action
             # NEW: Handle plan response actions
             if isinstance(event, PlanResponseAction):
                 logger.info(
                     '🔍plan_debugging: should_step is True due to PlanResponseAction.'
                 )
+                logger.info(f'🔍 DELEGATION_DEBUG: should_step returning True - reason: PlanResponseAction')
                 return True
             # For Phase 2: If DelegateToExistingAgentAction is meant to trigger a step in *this* controller (e.g. to note it down)
             # if isinstance(event, DelegateToExistingAgentAction) and event.target_agent_name != self.agent.name: return True
+            logger.info(f'🔍 DELEGATION_DEBUG: should_step returning False - reason: Action but no matching conditions')
             return False
         if isinstance(event, Observation):
             if self.get_agent_state() == AgentState.AWAITING_USER_INPUT:
+                logger.info(f'🔍 DELEGATION_DEBUG: should_step returning False - reason: awaiting user input')
                 return False
 
             if isinstance(event, AgentDelegateObservation):
+                logger.info(f'🔍 DELEGATION_DEBUG: should_step returning True - reason: AgentDelegateObservation')
                 return True  # Result from original sub-delegate
             # For Phase 2: InterAgentDelegateObservation would trigger a step in the original delegator
             if (
@@ -393,14 +418,25 @@ class AgentController:
                 and event.cause is not None
                 and event.cause > 0
             ):
+                logger.info(f'🔍 DELEGATION_DEBUG: should_step returning True - reason: NullObservation with cause')
                 return True
             if isinstance(event, (AgentStateChangedObservation, NullObservation)):
+                logger.info(f'🔍 DELEGATION_DEBUG: should_step returning False - reason: AgentStateChangedObservation or NullObservation without cause')
                 return False
+            logger.info(f'🔍 DELEGATION_DEBUG: should_step returning True - reason: other Observation type')
             return True
+        logger.info(f'🔍 DELEGATION_DEBUG: should_step returning False - reason: unknown event type')
         return False
 
     # Modified signature
     def on_event(self, event: Event, originating_stream: 'EventStreamType') -> None:
+        # Add at the very beginning:
+        logger.info(
+            f'🔍 DELEGATION_DEBUG: Controller {self.id} on_event callback. '
+            f'Event type: {type(event).__name__}, Event ID: {event.id}, '
+            f'Has delegate controller: {self.delegate_controller is not None}'
+        )
+        
         # This is the callback for this controller's OWN event stream.
         # originating_stream will be self.event_stream here.
         # logger.debug(f"Controller {self.id} ({self.agent.name}) received event (id={event.id}, type={type(event).__name__}) from its stream {originating_stream.agent_name}")
@@ -432,6 +468,13 @@ class AgentController:
     async def _on_event(
         self, event: Event, originating_stream: 'EventStreamType'
     ) -> None:
+        # Add after the hidden check:
+        logger.info(
+            f'🔍 DELEGATION_DEBUG: _on_event for {self.agent.name}. '
+            f'Event type: {type(event).__name__}, Event ID: {event.id}, '
+            f'Source: {getattr(event, "source", "unknown")}'
+        )
+        logger.info(f"🔍plan_debugging: _on_event received {type(event).__name__}, hidden={getattr(event, 'hidden', False)}")
         # Here, originating_stream is expected to be self.event_stream because this controller
         # is only subscribed to its own stream.
         if hasattr(event, 'hidden') and event.hidden:
@@ -515,10 +558,11 @@ class AgentController:
 
             await self.set_agent_state_to(AgentState.RUNNING)
             # DON'T convert to MessageAction – let ConversationMemory handle it
-            return
+            return 
 
         elif isinstance(action, AppIsRunning):
             await self._handle_app_is_running_action(action)
+            await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)
             return
 
         # ──────────────────────────────────────────────
@@ -544,13 +588,30 @@ class AgentController:
 
             # ───── lazy-init hook ─────
             target_stream = self.other_agent_streams.get(target_agent_name)
-            if target_stream is None and hasattr(self, "session"):
-                try:
-                    # Ensure the Executor (or other target) is spun up on demand
-                    self.session.ensure_executor()
-                    target_stream = self.other_agent_streams.get(target_agent_name)
-                except Exception as e:
-                    logger.error(f"Failed to lazy-init Executor: {e}")
+            logger.info(
+                f"🔍 DELEGATION_DEBUG: Initial target stream lookup for {target_agent_name}: "
+                f"{'Found' if target_stream else 'Not found'}. Has session: {hasattr(self, 'session')}, "
+                f"Session is None: {getattr(self, 'session', None) is None}"
+            )
+
+            if target_stream is None:
+                if hasattr(self, "session") and self.session is not None:
+                    logger.info(f"🔍 DELEGATION_DEBUG: Attempting lazy initialization of {target_agent_name}")
+                    try:
+                        # Ensure the Executor (or other target) is spun up on demand
+                        self.session.ensure_executor()
+                        target_stream = self.other_agent_streams.get(target_agent_name)
+                        logger.info(
+                            f"🔍 DELEGATION_DEBUG: After lazy init, target stream for {target_agent_name}: "
+                            f"{'Found' if target_stream else 'Still not found'}"
+                        )
+                    except Exception as e:
+                        logger.error(f"🔍 DELEGATION_DEBUG: Failed to lazy-init Executor: {e}", exc_info=True)
+                else:
+                    logger.warning(
+                        f"🔍 DELEGATION_DEBUG: Cannot lazy-init {target_agent_name} - "
+                        f"session not available on controller"
+                    )
 
             if target_stream:
                 logger.info(
@@ -623,10 +684,9 @@ class AgentController:
                     f"Available streams: {list(self.other_agent_streams.keys())}"
                 )
                 self.log("error", error_msg)
-                self.event_stream.add_event(
-                    ErrorObservation(content=error_msg, cause=action.id),
-                    EventSource.AGENT,
-                )
+                err_obs = ErrorObservation(content=error_msg)
+                err_obs._cause = action.id
+                self.event_stream.add_event(err_obs, EventSource.AGENT)
             return
 
         elif isinstance(action, AgentFinishAction):
@@ -754,6 +814,14 @@ class AgentController:
     async def _handle_observation(
         self, observation: Observation, originating_stream: 'EventStreamType'
     ) -> None:
+        # Add at the beginning:
+        logger.info(
+            f'🔍 DELEGATION_DEBUG: _handle_observation for {self.agent.name}. '
+            f'Observation type: {type(observation).__name__}, '
+            f'Cause: {getattr(observation, "cause", None)}, '
+            f'Has pending action: {self._pending_action is not None}'
+        )
+        
         # originating_stream is this controller's own stream.
         obs_to_print = copy.deepcopy(observation)
         # Ensure agent and llm config are available before trying to access max_message_chars
@@ -775,9 +843,15 @@ class AgentController:
 
         # this happens for runnable actions and microagent actions
         if self._pending_action and self._pending_action.id == observation.cause:
+            logger.info(
+                f'🔍 DELEGATION_DEBUG: Observation matches pending action for {self.agent.name}. '
+                f'Pending action type: {type(self._pending_action).__name__}, '
+                f'Agent state: {self.state.agent_state}'
+            )
             if self.state.agent_state == AgentState.AWAITING_USER_CONFIRMATION:
                 return
             self._pending_action = None
+            logger.info(f'🔍 DELEGATION_DEBUG: Cleared pending action for {self.agent.name}')
             if self.state.agent_state == AgentState.USER_CONFIRMED:
                 await self.set_agent_state_to(AgentState.RUNNING)
             if self.state.agent_state == AgentState.USER_REJECTED:
@@ -885,6 +959,7 @@ class AgentController:
                             f'🔍 DELEGATION_DEBUG: Setting delegated agent {self.agent.name} to RUNNING state'
                         )
                         await self.set_agent_state_to(AgentState.RUNNING)
+                        
                     else:
                         logger.info(
                             f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} already in RUNNING state after receiving delegation'
@@ -917,7 +992,7 @@ class AgentController:
         # Second, decide if a recall is needed based on the source
         if action.source == EventSource.USER:
             if action.wait_for_response:
-                return  # we’re explicitly waiting for the user, no recall
+                return  # we're explicitly waiting for the user, no recall
             
             log_level = 'info' if os.getenv('LOG_ALL_EVENTS') in ('true', '1') else 'debug'
             self.log(
@@ -948,6 +1023,15 @@ class AgentController:
             # Trigger recall
             recall_action = RecallAction(query=recall_query, recall_type=recall_type)
             self._pending_action = recall_action
+            
+            # Add logging after RecallAction creation:
+            logger.info(
+                f'🔍 DELEGATION_DEBUG: Created RecallAction for {self.agent.name}. '
+                f'Query: {recall_query[:100]}..., '
+                f'Recall type: {recall_type}, '
+                f'Setting as pending: {self._pending_action is not None}'
+            )
+            
             self.event_stream.add_event(recall_action, EventSource.USER)
 
             if self.get_agent_state() != AgentState.RUNNING:
@@ -964,6 +1048,15 @@ class AgentController:
                     query=action.content, recall_type=RecallType.KNOWLEDGE
                 )
                 self._pending_action = recall_action
+                
+                # Add logging after RecallAction creation:
+                logger.info(
+                    f'🔍 DELEGATION_DEBUG: Created RecallAction for {self.agent.name}. '
+                    f'Query: {action.content[:100]}..., '
+                    f'Recall type: {RecallType.KNOWLEDGE}, '
+                    f'Setting as pending: {self._pending_action is not None}'
+                )
+                
                 self.event_stream.add_event(recall_action, EventSource.AGENT)
 
             # Handle wait_for_response for all agent messages
@@ -1112,6 +1205,7 @@ class AgentController:
         return self.state.agent_state
 
     # This is for the original AgentDelegateAction (sub-tasking within the same controller context conceptually)
+    
     async def start_delegate(self, action: AgentDelegateAction) -> None:
         logger.info(
             f'Controller {self.id} ({self.agent.name}) starting SUB-delegate for agent type: {action.agent}'
@@ -1129,10 +1223,12 @@ class AgentController:
             return
 
         try:
+            # Import config from shared.py to access azure_o4_mini
+            from openhands.server.shared import config as shared_config
+            
             agent_config = self.agent_configs.get(action.agent, self.agent.config)
-            llm_config = self.agent_to_llm_config.get(
-                action.agent, self.agent.llm.config
-            )
+            # Use azure_o4_mini for all delegate agents
+            llm_config = shared_config.get_llm_config("azure_o4_mini")
             llm = LLM(config=llm_config, retry_listener=self._notify_on_llm_retry)
 
             delegate_agent_instance_args = {'llm': llm, 'config': agent_config}
@@ -1380,16 +1476,18 @@ class AgentController:
 
             # Create and log metrics for frontend display
             self._prepare_metrics_for_frontend(action_from_agent)
-
+            
+            # Add detailed logging before adding to event stream
+            logger.info(f"🔍plan_debugging: About to add {type(action_from_agent).__name__} to event stream")
+            logger.info(f"🔍plan_debugging: Action details - id: {getattr(action_from_agent, 'id', 'None')}, source: {getattr(action_from_agent, '_source', 'None')}")
+            if isinstance(action_from_agent, PlanAction):
+                logger.info(f"🔍plan_debugging: PlanAction phases: {action_from_agent.phases}")
+            
             self.event_stream.add_event(
                 action_from_agent,
                 getattr(action_from_agent, '_source', EventSource.AGENT),
             )
-
-        await self.update_state_after_step()
-
-        log_level = 'info' if LOG_ALL_EVENTS else 'debug'
-        self.log(log_level, str(action_from_agent), extra={'msg_type': 'ACTION'})
+            logger.info(f"🔍plan_debugging: Successfully added {type(action_from_agent).__name__} to event stream")
 
     def _notify_on_llm_retry(self, retries: int, max_retries: int) -> None:
         if self.status_callback:

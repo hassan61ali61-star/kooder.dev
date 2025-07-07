@@ -9,6 +9,7 @@ from functools import partial
 from typing import Any, AsyncIterator, Callable, Iterable, TYPE_CHECKING
 
 from openhands.core.logger import openhands_logger as logger
+from openhands.events.action.plan import PlanAction
 from openhands.events.event import Event, EventSource
 from openhands.events.serialization.event import event_from_dict, event_to_dict
 from openhands.io import json
@@ -420,26 +421,33 @@ class EventStream:
             self._cur_id += 1
         
         event_type_name = type(event).__name__
-        logger.debug(f'Adding {event_type_name} id={event.id} from {source.name} to stream for agent {self.agent_name or "shared"}')
+        logger.info(f'🔍plan_debugging: Adding {event_type_name} id={event.id} from {source.name} to stream for agent {self.agent_name or "shared"}')
         
         event._timestamp = datetime.now().isoformat()
         event._source = source  # type: ignore [attr-defined]
         data = event_to_dict(event)
-        data = self._replace_secrets(data) # Sanitize secrets before writing
         
-        # event_from_dict(data) # This was here, maybe to re-validate, but seems redundant if we just wrote it
-                                # Keeping it commented out as it might be a source of an issue if data is mutated
-                                # and then used by _queue.put(event) if `event` object was intended.
-                                # The current code puts the original `event` object in the queue, which is fine.
+        # Add logging here to see the serialized data
+        if isinstance(event, PlanAction):
+            logger.info(f'🔍plan_debugging: PlanAction serialized data: {json.dumps(data, indent=2)}')
         
-        if event.id is not None: # Should always be true due to lock assignment
+        data = self._replace_secrets(data)
+        
+        if event.id is not None:
             filename_to_write = get_conversation_event_filename(self.sid, event.id, self.user_id, self.agent_name)
-            self.file_store.write(
-                filename_to_write, json.dumps(data)
-            )
-            logger.debug(f"Event id={event.id} for agent {self.agent_name or 'shared'} written to {filename_to_write}")
+            logger.info(f"🔍plan_debugging: Writing {event_type_name} with id={event.id} to {filename_to_write}")
+            try:
+                self.file_store.write(filename_to_write, json.dumps(data))
+                logger.info(f"🔍plan_debugging: Successfully wrote {event_type_name} to storage")
+                
+                # Immediately read it back to verify
+                if isinstance(event, PlanAction):
+                    read_back = self.file_store.read(filename_to_write)
+                    logger.info(f"🔍plan_debugging: Read back PlanAction from storage: {read_back}")
+            except Exception as e:
+                logger.error(f"🔍plan_debugging: Failed to write {event_type_name}: {e}", exc_info=True)
         
-        self._queue.put(event) # Put the original, in-memory event object
+        self._queue.put(event)
 
     def set_secrets(self, secrets: dict[str, str]) -> None:
         self.secrets = secrets.copy()

@@ -223,6 +223,7 @@ class ConversationMemory:
         elif isinstance(action, PlanResponseAction):
             message_text = action.message
             logger.info(f"🔍plan_debugging: Processing PlanResponseAction into user message: '{message_text}'")
+            logger.info(f"🔍plan_debugging: PlanResponseAction details - message_id: {action.message_id}, response_type: {action.response_type}")
             return [
                 Message(
                     role='user',

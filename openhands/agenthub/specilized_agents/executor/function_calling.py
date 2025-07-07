@@ -212,7 +212,7 @@ def get_tools(role: str) -> list[ChatCompletionToolParam]:
         FinishTool,
         LLMBasedFileEditTool,
     ]
-    if role == 'General_Executor':
+    if role != 'General_Executor':
         tools.append(For_ExecutorTool)
     return tools
 

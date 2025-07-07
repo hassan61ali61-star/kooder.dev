@@ -62,7 +62,7 @@ class AgentSession:
     event_stream: EventStream # Alias to planner_event_stream
     controller: Optional[AgentController] = None # Alias to planner_controller
 
-    # Template for lazy initialization
+    # Executor agent instance for lazy initialization
     _executor_agent_template: Optional[Agent] = None
     
     # Session configuration for lazy initialization
@@ -126,8 +126,33 @@ class AgentSession:
             self.sid, self.file_store, self.user_id, agent_name="ExecutorAgent"
         )
 
+        # 🔥 FIX: Subscribe Memory and Runtime to the new executor stream
+        agent_id_suffix = self.executor_event_stream.agent_name
+        
+        if self.memory:
+            # Add to memory's list
+            self.memory.event_streams.append(self.executor_event_stream)
+            # Subscribe using the same pattern as in Memory.__init__
+            callback_id = f"{EventStreamSubscriber.MEMORY.value}-{agent_id_suffix}"
+            self.executor_event_stream.subscribe(
+                EventStreamSubscriber.MEMORY,
+                self.memory.on_event,
+                callback_id,
+            )
+            
+        if self.runtime:
+            # Add to runtime's list  
+            self.runtime.event_streams.append(self.executor_event_stream)
+            # Subscribe using the same pattern as in Runtime.__init__
+            callback_id = f"{EventStreamSubscriber.RUNTIME.value}-{agent_id_suffix}"
+            self.executor_event_stream.subscribe(
+                EventStreamSubscriber.RUNTIME,
+                self.runtime.on_event,
+                callback_id,
+            )
+
         # 2️⃣ Clone the template agent so token counters start at 0
-        executor_agent = deepcopy(self._executor_agent_template)
+        executor_agent = self._executor_agent_template
 
         # 3️⃣ Instantiate the controller
         self.executor_controller = AgentController(
@@ -137,7 +162,7 @@ class AgentSession:
             max_iterations=self.max_iterations,
             agent_to_llm_config=self.agent_to_llm_config,
             agent_configs=self.agent_configs,
-            other_agent_streams={},          # patched just below
+            other_agent_streams={"KooderAgent": self.planner_event_stream},  # 🔥 FIX: Add planner stream reference
             headless_mode=self.headless_mode,
             status_callback=self._status_callback,
         )
@@ -150,8 +175,9 @@ class AgentSession:
 
         # 5️⃣ Cross-references so either controller can call ensure_executor()
         self.executor_controller.session = self
-        if self.planner_controller:
+        if self.planner_controller and not hasattr(self.planner_controller, 'session'):
             self.planner_controller.session = self
+            self.logger.info(f"🔍 DELEGATION_DEBUG: Updated session reference on planner controller during executor init")
 
         # 6️⃣ Make *server-side* Session listen to Executor events  🔥
         server_sess = getattr(self, "server_session", None)  # set in session.py
@@ -171,9 +197,9 @@ class AgentSession:
         #    mistakes the brand-new Executor for an idle one
         self.executor_event_stream.add_event(
             AgentStateChangedObservation(
-                agent_name="ExecutorAgent",
+                content="Executor initialising…",
                 agent_state=AgentState.RUNNING,
-                message="Executor initialising…",
+                reason="",
             ),
             EventSource.ENVIRONMENT,
         )
@@ -315,6 +341,11 @@ class AgentSession:
 
                 self.memory = created_memory
                 self.planner_controller = created_planner_controller
+                
+                # IMPORTANT FIX: Set session reference on planner controller for lazy executor initialization
+                if self.planner_controller:
+                    self.planner_controller.session = self
+                    self.logger.info(f"🔍 DELEGATION_DEBUG: Set session reference on planner controller")
                 
                 # Alias primary controller
                 self.controller = self.planner_controller 
@@ -507,6 +538,7 @@ class AgentSession:
             initial_state=initial_state, # Use provided initial state
             other_agent_streams=other_agent_streams or {} # Pass other streams here
         )
+        
         self.logger.info(f"Created controller ({controller_instance_id}) for agent: {agent.name} using its event stream (agent: {event_stream.agent_name})")
         return controller
 
