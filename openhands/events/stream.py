@@ -2,11 +2,13 @@ import asyncio
 import os
 import queue
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from enum import Enum
 from functools import partial
 from typing import Any, AsyncIterator, Callable, Iterable, TYPE_CHECKING
+import traceback
 
 from openhands.core.logger import openhands_logger as logger
 from openhands.events.action.plan import PlanAction
@@ -182,33 +184,58 @@ class EventStream:
         self._thread_loops[subscriber_id][callback_id] = loop
 
     def close(self) -> None:
+        """Close the event stream, ensuring all pending events are written first."""
+        # === VERIFICATION LOGS FOR STREAM.PY ===
+        # In EventStream.close method:
         if self._closed:
+            logger.info(f"🐬verify_fixes: EventStream already closed for {self.sid}/{self.agent_name}")
             return
+        
+        queue_size = self._queue.qsize()
+        logger.info(f"🐬verify_fixes: Closing EventStream for {self.sid}/{self.agent_name} with {queue_size} events in queue")
+        
+        # Set closed flag to prevent new events
         self._closed = True
-        logger.warning(
-            f"==> EventStream.close() called for sid={self.sid}, agent={self.agent_name}"
-        )
-        logger.debug(f"Closing EventStream for sid={self.sid}, agent={self.agent_name}")
+        
+        # Give queue thread time to process remaining events
+        max_wait = 5.0  # Maximum seconds to wait for queue to empty
+        start_time = time.time()
+        
+        while not self._queue.empty() and (time.time() - start_time) < max_wait:
+            current_size = self._queue.qsize()
+            logger.info(f"🐬verify_fixes: Waiting for queue to flush... {current_size} events remaining")
+            time.sleep(0.1)
+        
+        final_size = self._queue.qsize()
+        if final_size == 0:
+            logger.info(f"🐬verify_fixes: ✅ Successfully flushed all events before closing {self.sid}/{self.agent_name}")
+        else:
+            logger.warning(f"🐬verify_fixes: ⚠️ Closing with {final_size} events still in queue for {self.sid}/{self.agent_name}")
+        
+        # Now stop the processing thread
         self._stop_flag.set()
         if self._queue_thread.is_alive():
-            self._queue_thread.join(timeout=5.0)  # Add timeout to join
+            self._queue_thread.join(timeout=5.0)
             if self._queue_thread.is_alive():
                 logger.warning(
-                    f"EventStream queue thread for sid={self.sid}, agent={self.agent_name} did not terminate gracefully."
+                    f"EventStream queue thread for sid={self.sid}, agent={self.agent_name} "
+                    f"did not terminate gracefully."
                 )
-
+        
+        # Clean up subscribers
         subscriber_ids = list(self._subscribers.keys())
         for subscriber_id in subscriber_ids:
             callback_ids = list(self._subscribers[subscriber_id].keys())
             for callback_id in callback_ids:
                 self._clean_up_subscriber(subscriber_id, callback_id)
-
-        # Clear queue
+        
+        # Clear any remaining items in queue
         while not self._queue.empty():
             try:
                 self._queue.get_nowait()
             except queue.Empty:
                 break
+        
         logger.info(f"EventStream closed for sid={self.sid}, agent={self.agent_name}")
 
     def _clean_up_subscriber(self, subscriber_id: str, callback_id: str) -> None:
@@ -302,6 +329,9 @@ class EventStream:
             while current_event_id >= start_id and should_continue():
                 try:
                     event = self.get_event(current_event_id)
+                    # quick probe 2 – inside events/stream.py get_events(), just before `if filter_hidden …`
+                    if isinstance(event, PlanAction):
+                        logger.info("PLAN‑DEBUG on read : hidden attr present? %s", hasattr(event, 'hidden'))
                     if not should_filter(event):
                         yield event
                 except FileNotFoundError:
@@ -314,6 +344,9 @@ class EventStream:
                     break
                 try:
                     event = self.get_event(current_event_id)
+                    # quick probe 2 – inside events/stream.py get_events(), just before `if filter_hidden …`
+                    if isinstance(event, PlanAction):
+                        logger.info("PLAN‑DEBUG on read : hidden attr present? %s", hasattr(event, 'hidden'))
                     if not should_filter(event):
                         yield event
                 except FileNotFoundError:
@@ -327,7 +360,11 @@ class EventStream:
         try:
             content = self.file_store.read(filename_agent_specific)
             data = json.loads(content)
-            return event_from_dict(data)
+            evt = event_from_dict(data)
+            # LOG LOCATION 2: in EventStream.get_event, just after event_from_dict
+            logger.debug("STREAM‑LOAD: id=%s type=%s hidden=%s",
+                         id, type(evt).__name__, getattr(evt, 'hidden', None))
+            return evt
         except FileNotFoundError:
             logger.debug(f"Event id={id} not found at agent-specific path for agent '{self.agent_name}': {filename_agent_specific}")
 
@@ -337,8 +374,12 @@ class EventStream:
                 try:
                     content = self.file_store.read(filename_shared)
                     data = json.loads(content)
+                    evt = event_from_dict(data)
+                    # LOG LOCATION 2: in EventStream.get_event, just after event_from_dict (fallback path 1)
+                    logger.debug("STREAM‑LOAD: id=%s type=%s hidden=%s",
+                                 id, type(evt).__name__, getattr(evt, 'hidden', None))
                     logger.debug(f"Found event id={id} in shared path (fallback 1) for agent '{self.agent_name}': {filename_shared}")
-                    return event_from_dict(data)
+                    return evt
                 except FileNotFoundError:
                     logger.debug(f"Event id={id} not found at shared path for agent '{self.agent_name}': {filename_shared}")
             
@@ -350,8 +391,12 @@ class EventStream:
                 try:
                     content = self.file_store.read(filename_legacy_shared)
                     data = json.loads(content)
+                    evt = event_from_dict(data)
+                    # LOG LOCATION 2: in EventStream.get_event, just after event_from_dict (fallback path 2)
+                    logger.debug("STREAM‑LOAD: id=%s type=%s hidden=%s",
+                                 id, type(evt).__name__, getattr(evt, 'hidden', None))
                     logger.debug(f"Found event id={id} in legacy shared path (fallback 2) for agent '{self.agent_name}': {filename_legacy_shared}")
-                    return event_from_dict(data)
+                    return evt
                 except FileNotFoundError:
                     logger.debug(f"Event id={id} not found at legacy shared path for agent '{self.agent_name}': {filename_legacy_shared}")
 
@@ -416,9 +461,23 @@ class EventStream:
             raise ValueError(
                 f'Event already has an ID:{event.id}. It was probably added back to the EventStream for agent {self.agent_name} from inside a handler, triggering a loop.'
             )
+        
         with self._lock:
-            event._id = self._cur_id  # type: ignore [attr-defined]
-            self._cur_id += 1
+            while True:
+                candidate = self._cur_id
+                filename = get_conversation_event_filename(
+                    self.sid, candidate, self.user_id, self.agent_name
+                )
+                try:
+                    # Check if file already exists by trying to read it
+                    self.file_store.read(filename)
+                    # If we get here, file exists - advance to next ID
+                    self._cur_id += 1
+                except FileNotFoundError:
+                    # File doesn't exist, we can use this ID
+                    event._id = candidate
+                    self._cur_id = candidate + 1
+                    break
         
         event_type_name = type(event).__name__
         logger.info(f'🔍plan_debugging: Adding {event_type_name} id={event.id} from {source.name} to stream for agent {self.agent_name or "shared"}')
@@ -431,12 +490,21 @@ class EventStream:
         if isinstance(event, PlanAction):
             logger.info(f'🔍plan_debugging: PlanAction serialized data: {json.dumps(data, indent=2)}')
         
+        # quick probe 1 – inside events/stream.py add_event()
+        if isinstance(event, PlanAction):
+            logger.info("PLAN‑DEBUG on write: wait_for_response=%s  hidden=%s",
+                        getattr(event, 'wait_for_response', None),
+                        getattr(event, 'hidden', None))
+        
         data = self._replace_secrets(data)
         
         if event.id is not None:
             filename_to_write = get_conversation_event_filename(self.sid, event.id, self.user_id, self.agent_name)
             logger.info(f"🔍plan_debugging: Writing {event_type_name} with id={event.id} to {filename_to_write}")
             try:
+                # LOG LOCATION 1: in EventStream.add_event, just before write
+                logger.debug("STREAM‑ADD: id=%s type=%s hidden=%s",
+                             event.id, type(event).__name__, getattr(event, 'hidden', None))
                 self.file_store.write(filename_to_write, json.dumps(data))
                 logger.info(f"🔍plan_debugging: Successfully wrote {event_type_name} to storage")
                 
@@ -501,65 +569,72 @@ class EventStream:
 
 
     async def _process_queue(self) -> None:
+        """Process events from the queue, respecting the closed state."""
         while should_continue() and not self._stop_flag.is_set():
             event_to_process: Event | None = None
             try:
-                event_to_process = self._queue.get(timeout=0.1) # Non-blocking get with timeout
+                # Don't accept new events if we're closed
+                if self._closed and self._queue.empty():
+                    logger.debug(
+                        f"EventStream closed and queue empty for sid={self.sid}, "
+                        f"agent={self.agent_name}. Stopping queue processing."
+                    )
+                    break
+                    
+                event_to_process = self._queue.get(timeout=0.1)
             except queue.Empty:
-                await asyncio.sleep(0.01) # Brief sleep to prevent busy-waiting if queue is often empty
+                await asyncio.sleep(0.01)
                 continue
             
-            if event_to_process is None: # Should not happen with timeout, but as a safeguard
+            if event_to_process is None:
                 continue
-
-            # pass each event to each callback in order
-            # Make a copy of subscriber keys for safe iteration if _subscribers can change during iteration
+            # Process the event to all subscribers
             subscriber_keys = list(self._subscribers.keys())
-            for (
-                key_sub_id_val
-            ) in subscriber_keys:  # Iterate over sorted keys if order matters, e.g. sorted(subscriber_keys)
-                if key_sub_id_val not in self._subscribers:  # Check if subscriber was removed
+            for key_sub_id_val in subscriber_keys:
+                if key_sub_id_val not in self._subscribers:
                     continue
+                    
                 callbacks_for_sub = self._subscribers[key_sub_id_val]
-                callback_ids = list(callbacks_for_sub.keys())  # Copy for safe iteration
+                callback_ids = list(callbacks_for_sub.keys())
+                
                 for cb_id in callback_ids:
-                    if cb_id not in callbacks_for_sub:  # Check if callback was removed
+                    if cb_id not in callbacks_for_sub:
                         continue
-
                     actual_callback = callbacks_for_sub[cb_id]
-                    thread_pool = self._thread_pools.get(key_sub_id_val, {}).get(
-                        cb_id
-                    )  # Safely get pool
-
-                    if thread_pool and not getattr(
-                        thread_pool, '_shutdown', True
-                    ):  # Check if pool exists and is not shut down
+                    thread_pool = self._thread_pools.get(key_sub_id_val, {}).get(cb_id)
+                    if thread_pool and not getattr(thread_pool, '_shutdown', True):
                         try:
-                            # Pass self (the current EventStream instance) as the second argument
                             future = thread_pool.submit(
                                 actual_callback, event_to_process, self
                             )
-                            # Consider adding timeout to future.result() if callbacks can hang
                             future.add_done_callback(
                                 self._make_error_handler(cb_id, key_sub_id_val)
                             )
-                        except RuntimeError as e:  # Catch if pool is shutting down
+                        except RuntimeError as e:
                             logger.error(
-                                f"RuntimeError submitting task to pool for {key_sub_id_val}/{cb_id} (agent {self.agent_name}): {e}"
+                                f"RuntimeError submitting task to pool for "
+                                f"{key_sub_id_val}/{cb_id} (agent {self.agent_name}): {e}"
                             )
-                        except Exception as e:  # Catch other submission errors
+                        except Exception as e:
                             logger.error(
-                                f"Error submitting task to pool for {key_sub_id_val}/{cb_id} (agent {self.agent_name}): {e}",
-                                exc_info=True,
+                                f"Error submitting task to pool for "
+                                f"{key_sub_id_val}/{cb_id} (agent {self.agent_name}): {e}",
+                                exc_info=True
                             )
                     elif thread_pool and getattr(thread_pool, '_shutdown', False):
                         logger.warning(
-                            f"ThreadPoolExecutor for {key_sub_id_val}/{cb_id} (agent {self.agent_name}) is shutdown. Cannot submit event."
+                            f"ThreadPoolExecutor for {key_sub_id_val}/{cb_id} "
+                            f"(agent {self.agent_name}) is shutdown. Cannot submit event."
                         )
                     else:
                         logger.warning(
-                            f"ThreadPoolExecutor not found or already shutdown for {key_sub_id_val}/{cb_id} (agent {self.agent_name})."
+                            f"ThreadPoolExecutor not found or already shutdown for "
+                            f"{key_sub_id_val}/{cb_id} (agent {self.agent_name})."
                         )
+        
+        logger.debug(
+            f"Queue processing loop exited for sid={self.sid}, agent={self.agent_name}"
+        )
 
 
     def _make_error_handler(

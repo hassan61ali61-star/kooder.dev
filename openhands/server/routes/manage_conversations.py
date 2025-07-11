@@ -461,13 +461,6 @@ async def auto_generate_title(conversation_id: str, user_id: str) -> str:
         logger.error(f'FileNotFoundError while generating title for {conversation_id}: {e}')
     except Exception as e:
         logger.error(f'Unexpected error generating title for {conversation_id}: {e}', exc_info=True)
-    finally:
-        # CRITICAL: Always close the EventStream
-        if event_stream:
-            try:
-                event_stream.close()
-            except Exception as close_err:
-                logger.error(f'Error closing EventStream for {conversation_id}: {close_err}')
 
     logger.warning(f'Returning empty title for conversation {conversation_id}')
     return ''

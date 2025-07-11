@@ -1077,9 +1077,9 @@ class AgentController:
                 )
                 # Create error observation only for invalid actions
                 error_obs = ErrorObservation(
-                    content='Application start notification received but no port specified',
-                    cause=action.id,
+                    content='Application start notification received but no port specified'
                 )
+                error_obs._cause = action.id
                 self.event_stream.add_event(error_obs, EventSource.AGENT)
         else:
             # App is stopping
@@ -1712,6 +1712,10 @@ class AgentController:
         )
 
     def _handle_long_context_error(self) -> None:
+        # ADD THIS LOG HERE:
+        logger.info("🔍plan_debugging: _handle_long_context_error – history before=%d",
+                    len(self.state.history))
+        
         # When context window is exceeded, keep roughly half of agent interactions
         self.state.history = self._apply_conversation_window(self.state.history)
 
@@ -1794,10 +1798,6 @@ class AgentController:
                 else:
                     break  # AGENT action, good starting point
 
-        # Save where to continue from in next reload
-        if kept_events:
-            self.state.truncation_id = kept_events[0].id
-
         # Ensure first user message is included
         if first_user_msg and first_user_msg not in kept_events:
             kept_events = [first_user_msg] + kept_events
@@ -1805,6 +1805,12 @@ class AgentController:
         # start_id points to first user message
         if first_user_msg:
             self.state.start_id = first_user_msg.id
+
+        # ADD THIS LOG HERE (before the return statement):
+        logger.info("🔍plan_debugging: _apply_conversation_window – kept=%d, dropped=%d, "
+                    "first_kept_id=%s",
+                    len(kept_events), len(events)-len(kept_events),
+                    kept_events[0].id if kept_events else "N/A")
 
         return kept_events
 

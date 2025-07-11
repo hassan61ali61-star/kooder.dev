@@ -82,6 +82,9 @@ class ConversationMemory:
         tool_call_id_to_message: dict[str, Message] = {}
 
         for i, event in enumerate(events):
+            # ADD THIS LOG HERE (top of loop):
+            logger.debug("🔍plan_debugging: CM sees event %s (%s)", event.id, type(event).__name__)
+            
             # create a regular message from an event
             if isinstance(event, Action):
                 messages_to_add = self._process_action(
@@ -152,86 +155,63 @@ class ConversationMemory:
         pending_tool_call_action_messages: dict[str, Message],
         vision_is_active: bool = False,
     ) -> list[Message]:
-        """Converts an action into a message format that can be sent to the LLM.
-
-        This method handles different types of actions and formats them appropriately:
-        1. For tool-based actions (AgentDelegate, CmdRun, IPythonRunCell, FileEdit) and agent-sourced AgentFinish:
-            - In function calling mode: Stores the LLM's response in pending_tool_call_action_messages
-            - In non-function calling mode: Creates a message with the action string
-        2. For MessageActions: Creates a message with the text content and optional image content
-        3. For PlanActions: Creates a structured message for plan presentation
-        4. For PlanResponseActions: Creates a user message with plan response details
-
-        Args:
-            action: The action to convert. Can be one of:
-                - CmdRunAction: For executing bash commands
-                - IPythonRunCellAction: For running IPython code
-                - FileEditAction: For editing files
-                - FileReadAction: For reading files using openhands-aci commands
-                - BrowseInteractiveAction: For browsing the web
-                - AgentFinishAction: For ending the interaction
-                - MessageAction: For sending messages
-                - PlanAction: For presenting plans to users
-                - PlanResponseAction: For user responses to plans
-
-            pending_tool_call_action_messages: Dictionary mapping response IDs to their corresponding messages.
-                Used in function calling mode to track tool calls that are waiting for their results.
-
-            vision_is_active: Whether vision is active in the LLM. If True, image URLs will be included
-
-        Returns:
-            list[Message]: A list containing the formatted message(s) for the action.
-                May be empty if the action is handled as a tool call in function calling mode.
-
-        Note:
-            In function calling mode, tool-based actions are stored in pending_tool_call_action_messages
-            rather than being returned immediately. They will be processed later when all corresponding
-            tool call results are available.
         """
-        # Handle PlanAction - when agent presents a plan to user
+        Convert an Action into one or more Message objects that will be fed to the LLM.
+
+        Key change ────────────────
+        • PlanAction is now *always* converted to an immediate assistant message,
+        regardless of whether it was produced via function‑calling or directly.
+        This guarantees the plan remains in the conversation context when the
+        agent takes its next step.
+        """
+        # ──────────────────────────
+        # 1. PlanAction ― always surface the plan
+        # ──────────────────────────
         if isinstance(action, PlanAction):
             tool_metadata = action.tool_call_metadata
-            if tool_metadata is not None:
-                # This plan was created via function calling
-                llm_response: ModelResponse = tool_metadata.model_response
-                assistant_msg = getattr(llm_response.choices[0], 'message')
 
-                # Add the LLM message (assistant) that initiated the tool call
-                pending_tool_call_action_messages[llm_response.id] = Message(
-                    role=getattr(assistant_msg, 'role', 'assistant'),
-                    content=[TextContent(text=assistant_msg.content or '')]
-                    if assistant_msg.content is not None
-                    else [],
-                    tool_calls=assistant_msg.tool_calls,
+            # Build a readable markdown block for the plan
+            plan_md = "## 🗺️ Development Plan\n"
+            for idx, phase in enumerate(action.phases, 1):
+                plan_md += (
+                    f"\n### Phase {idx}: {phase['phase_title']}\n"
+                    f"{phase['phase_details']}\n"
                 )
-                return []
-            else:
-                # Direct plan action without function calling
-                plan_text = f"📋 **Development Plan**\n\n"
-                for i, phase in enumerate(action.phases, 1):
-                    plan_text += f"**Phase {i}: {phase['phase_title']}**\n"
-                    plan_text += f"{phase['phase_details']}\n\n"
-                
-                return [
-                    Message(
-                        role='assistant',
-                        content=[TextContent(text=plan_text)],
-                    )
-                ]
 
-        # Handle PlanResponseAction - when user responds to a plan
-        elif isinstance(action, PlanResponseAction):
-            message_text = action.message
-            logger.info(f"🔍plan_debugging: Processing PlanResponseAction into user message: '{message_text}'")
-            logger.info(f"🔍plan_debugging: PlanResponseAction details - message_id: {action.message_id}, response_type: {action.response_type}")
+            # We do NOT copy tool_calls: they were never executed and would leave the
+            # message "pending" (hidden) in the UI.
+
+            logger.info(
+                "🔍plan_debugging: Emitting PlanAction as assistant message "
+                "(tool=%s, phases=%d)",
+                getattr(tool_metadata, "function_name", "direct"),
+                len(action.phases),
+            )
+
             return [
                 Message(
-                    role='user',
-                    content=[TextContent(text=message_text)],
+                    role="assistant",
+                    content=[TextContent(text=plan_md)],
                 )
             ]
-        
-        # create a regular message from an event
+
+        # ──────────────────────────
+        # 2. PlanResponseAction ― unchanged (turns into user message)
+        # ──────────────────────────
+        elif isinstance(action, PlanResponseAction):
+            logger.info(
+                "🔍plan_debugging: Processing PlanResponseAction "
+                "(message_id=%s, response_type=%s)",
+                action.message_id,
+                action.response_type,
+            )
+            return [
+                Message(role="user", content=[TextContent(text=action.message)])
+            ]
+
+        # ──────────────────────────
+        # 3. Regular tool‑based actions
+        # ──────────────────────────
         elif isinstance(
             action,
             (
@@ -243,92 +223,72 @@ class ConversationMemory:
                 BrowseInteractiveAction,
                 BrowseURLAction,
             ),
-        ) or (isinstance(action, CmdRunAction) and action.source == 'agent'):
+        ) or (isinstance(action, CmdRunAction) and action.source == "agent"):
             tool_metadata = action.tool_call_metadata
-            assert tool_metadata is not None, (
-                'Tool call metadata should NOT be None when function calling is enabled. Action: '
-                + str(action)
-            )
+            assert tool_metadata is not None, "Tool call metadata missing."
 
             llm_response: ModelResponse = tool_metadata.model_response
-            assistant_msg = getattr(llm_response.choices[0], 'message')
+            assistant_msg = llm_response.choices[0].message
 
-            # Add the LLM message (assistant) that initiated the tool calls
-            # (overwrites any previous message with the same response_id)
-            logger.debug(
-                f'Tool calls type: {type(assistant_msg.tool_calls)}, value: {assistant_msg.tool_calls}'
-            )
             pending_tool_call_action_messages[llm_response.id] = Message(
-                role=getattr(assistant_msg, 'role', 'assistant'),
-                # tool call content SHOULD BE a string
-                content=[TextContent(text=assistant_msg.content or '')]
-                if assistant_msg.content is not None
-                else [],
+                role=assistant_msg.role or "assistant",
+                content=[TextContent(text=assistant_msg.content or "")],
                 tool_calls=assistant_msg.tool_calls,
             )
             return []
+
+        # ──────────────────────────
+        # 4. AgentFinishAction
+        # ──────────────────────────
         elif isinstance(action, AgentFinishAction):
-            role = 'user' if action.source == 'user' else 'assistant'
-            logger.info('inside conversation memory file and AgentFinishAction')
-            logger.info(f"AgentFinishAction details: thought='{action.thought}', outputs='{action.outputs}'")
-            # when agent finishes, it has tool_metadata
-            # which has already been executed, and it doesn't have a response
-            # when the user finishes (/exit), we don't have tool_metadata
+            role = "user" if action.source == "user" else "assistant"
             tool_metadata = action.tool_call_metadata
             if tool_metadata is not None:
-                # take the response message from the tool call
-                assistant_msg = getattr(
-                    tool_metadata.model_response.choices[0], 'message'
-                )
-                content = assistant_msg.content or ''
+                assistant_msg = tool_metadata.model_response.choices[0].message
+                if assistant_msg and assistant_msg.content:
+                    action.thought = (
+                        f"{action.thought}\n{assistant_msg.content}"
+                        if action.thought
+                        else assistant_msg.content
+                    )
+                action.tool_call_metadata = None  # we're done with it
+            logger.info("AgentFinishAction processed (role=%s)", role)
+            return [Message(role=role, content=[TextContent(text=action.thought or "")])]
 
-                # save content if any, to thought
-                if action.thought:
-                    if action.thought != content:
-                        action.thought += '\n' + content
-                else:
-                    action.thought = content
-
-                # remove the tool call metadata
-                action.tool_call_metadata = None
-            if role not in ('user', 'system', 'assistant', 'tool'):
-                raise ValueError(f'Invalid role: {role}')
-            return [
-                Message(
-                    role=role,  # type: ignore[arg-type]
-                    content=[TextContent(text=action.thought)],
-                )
-            ]
+        # ──────────────────────────
+        # 5. Plain MessageAction
+        # ──────────────────────────
         elif isinstance(action, MessageAction):
-            role = 'user' if action.source == 'user' else 'assistant'
-            content = [TextContent(text=action.content or '')]
+            role = "user" if action.source == "user" else "assistant"
+            content_blocks = [TextContent(text=action.content or "")]
             if vision_is_active and action.image_urls:
-                content.append(ImageContent(image_urls=action.image_urls))
-            if role not in ('user', 'system', 'assistant', 'tool'):
-                raise ValueError(f'Invalid role: {role}')
-            return [
-                Message(
-                    role=role,  # type: ignore[arg-type]
-                    content=content,
-                )
-            ]
+                content_blocks.append(ImageContent(image_urls=action.image_urls))
+            return [Message(role=role, content=content_blocks)]
+
+        # ──────────────────────────
+        # 6. DelegateToExistingAgentAction
+        # ──────────────────────────
         elif isinstance(action, DelegateToExistingAgentAction):
             return [
                 Message(
-                    role='assistant',
+                    role="assistant",
                     content=[TextContent(text=action.thought or action.message)],
                 )
             ]
-        elif isinstance(action, CmdRunAction) and action.source == 'user':
-            content = [
-                TextContent(text=f'User executed the command:\n{action.command}')
-            ]
-            return [
-                Message(
-                    role='user',  # Always user for CmdRunAction
-                    content=content,
-                )
-            ]
+
+        # ──────────────────────────
+        # 7. User‑initiated CmdRunAction
+        # ──────────────────────────
+        elif isinstance(action, CmdRunAction) and action.source == "user":
+            text = f"User executed the command:\n{action.command}"
+            return [Message(role="user", content=[TextContent(text=text)])]
+
+        # ──────────────────────────
+        # 8. Any other action type (should not happen)
+        # ──────────────────────────
+        logger.info(
+            "⚠️  _process_action encountered unhandled action type: %s", type(action)
+        )
         return []
 
     def _process_observation(

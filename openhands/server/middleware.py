@@ -338,54 +338,53 @@ class AttachConversationMiddleware(SessionMiddlewareInterface, BaseHTTPMiddlewar
         path = request.url.path
         method = request.method
         log_prefix = f"[{method} {path}]"
-        # logger.debug(f"{log_prefix} AttachConversationMiddleware: Processing request")
+        
+        # Add verification log
+        logger.info(f"🐬verify_fixes: AttachConversationMiddleware processing {method} {path}")
 
-        # ---------- decide if we should attach ----------
+        # Skip if we shouldn't attach
         if not self._should_attach(request):
-            # logger.debug(f"{log_prefix} AttachConversationMiddleware: Attachment not required. Skipping.")
             return await call_next(request)
 
         sid = getattr(request.state, "sid", "N/A")
         
-        # CRITICAL FIX: Changed flow to always continue to call_next, regardless of attachment success
-        # logger.debug(f"{log_prefix} AttachConversationMiddleware: Will attempt attachment for SID={sid}")
-
+        # CRITICAL FIX: NO DETACHING FOR HTTP REQUESTS
+        # Only WebSocket disconnect should detach conversations
         response: Response | None = None
         try:
             # Try to attach the conversation
             attachment_success = await self._attach_conversation(request)
             
-            if not attachment_success:
-                logger.warning(f"{log_prefix} AttachConversationMiddleware: Attach failed or conversation missing.")
-                # IMPORTANT: Do NOT return 404 here - allow downstream handlers to run
-                # This enables container creation/initialization to happen
+            if attachment_success:
+                logger.info(f"🐬verify_fixes: Successfully attached conversation {sid} for {method} request")
             else:
-                logger.debug(f"{log_prefix} AttachConversationMiddleware: Successfully attached conversation.")
+                logger.warning(f"🐬verify_fixes: Failed to attach conversation {sid} for {method} request")
+                # Allow downstream handlers to run (for container creation)
             
-            # ALWAYS call next handler - even if attachment failed
-            # This allows runtime handlers to potentially create missing containers
+            # Call next handler
             response = await call_next(request)
+            
+            # CRITICAL VERIFICATION LOG
+            logger.info(f"🐬verify_fixes: {method} request completed for {sid} - NOT DETACHING (fix applied)")
 
         except Exception as e:
             logger.error(f"{log_prefix} AttachConversationMiddleware: Downstream exception: {e}", exc_info=True)
             raise
         finally:
-            # detach if attached
-            if getattr(request.state, "conversation", None):
-                # logger.debug(f"{log_prefix} AttachConversationMiddleware: Detaching conversation post‑response.")
-                await self._detach_session(request)
+            # Verification that we're NOT detaching
+            if hasattr(request.state, "conversation"):
+                logger.info(f"🐬verify_fixes: Conversation {sid} remains attached after {method} request (correct behavior)")
+            # REMOVED: Do NOT detach after HTTP requests!
+            # Detaching should only happen on WebSocket disconnect
+            # The conversation reference in request.state will be garbage collected
+            pass
 
-        # logger.debug(
-        #     f"{log_prefix} AttachConversationMiddleware: Finished. Response status: "
-        #     f"{response.status_code if response else 'N/A'}"
-        # )
         return response
 
-    # --------------------------- helpers --------------------------- #
+    # Keep all other methods unchanged (_should_attach, _attach_conversation, etc.)
     def _should_attach(self, request: Request) -> bool:
         path = request.url.path
         method = request.method
-        log_prefix = f"[{method} {path}]"
 
         if method == "OPTIONS":
             return False
@@ -401,77 +400,53 @@ class AttachConversationMiddleware(SessionMiddlewareInterface, BaseHTTPMiddlewar
         if not conversation_id or "/" in conversation_id or conversation_id == "zip-directory":
             return False
 
-        # Try to get user_id from different sources, with fallbacks
+        # Try to get user_id from different sources
         user_id = None
         
         # 1. First try user_id from state (set by SupabaseAuthMiddleware)
         user_id_from_state = getattr(request.state, "user_id", None)
         if user_id_from_state:
             user_id = user_id_from_state
-            # logger.debug(f"{log_prefix} _should_attach: Got user_id={user_id} from request.state")
         
         # 2. Try to get from query params (for GET requests)
         elif method == "GET" and "user_id" in request.query_params:
             user_id = request.query_params.get("user_id")
-            # logger.debug(f"{log_prefix} _should_attach: Got user_id={user_id} from query parameters")
-        
-        # 3. For WebSocket connections or other special cases, log what we have
-        else:
-            logger.debug(f"{log_prefix} _should_attach: No user_id available from standard sources")
         
         # Store in request state for later use
         request.state.sid = conversation_id
         request.state.attach_user_id = user_id
         
-        # logger.debug(
-        #     f"{log_prefix} _should_attach: Will attach SID={conversation_id}, UserID={user_id}"
-        # )
         return True
 
     async def _attach_conversation(self, request: Request) -> bool:
-        """Attach conversation using sid + user_id (with better fallback handling)."""
+        """Attach conversation using sid + user_id."""
         sid = getattr(request.state, "sid", None)
         path = request.url.path
         method = request.method
         log_prefix = f"[{method} {path} SID={sid}]"
 
-        # Try to get user_id from multiple possible sources
-        # 1. Check attach_user_id first (set by _should_attach)
-        # 2. Fall back to user_id (set by SupabaseAuthMiddleware)
-        # 3. Try to extract from headers if available
+        # Get user_id from multiple sources
         user_id = getattr(request.state, "attach_user_id", None)
         
         if not user_id:
             user_id = getattr(request.state, "user_id", None)
             
-        # If we still don't have a user_id, check Authorization header
+        # If still no user_id, try Authorization header
         if not user_id and "authorization" in request.headers:
             try:
-                # Try to get user from Supabase directly
                 auth_header = request.headers.get("authorization")
                 if auth_header and auth_header.startswith("Bearer "):
                     token = auth_header.split(" ")[1]
                     
-                    # Try to get Supabase client
                     from openhands.server.shared import get_supabase
                     supabase = await get_supabase()
                     if supabase:
                         response = await supabase.auth.get_user(token)
                         if response and response.user:
                             user_id = str(response.user.id)
-                            # Store it for future use
                             request.state.user_id = user_id
-                            # logger.debug(
-                            #     f"{log_prefix} Extracted user_id={user_id} from Authorization header"
-                            # )
             except Exception as e:
-                logger.warning(
-                    f"{log_prefix} Failed to extract user_id from token: {e}"
-                )
-
-        # logger.debug(
-        #     f"{log_prefix} AttachConversationMiddleware._attach_conversation: Using UserID={user_id}"
-        # )
+                logger.warning(f"{log_prefix} Failed to extract user_id from token: {e}")
 
         if not sid:
             logger.error(f"{log_prefix} _attach_conversation called without SID.")
@@ -490,7 +465,6 @@ class AttachConversationMiddleware(SessionMiddlewareInterface, BaseHTTPMiddlewar
                 return False
 
             request.state.conversation = conversation
-            # logger.debug(f"{log_prefix} Successfully attached conversation to request state.")
             return True
 
         except Exception as e:

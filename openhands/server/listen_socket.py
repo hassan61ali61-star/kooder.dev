@@ -1,7 +1,7 @@
 # FILE STATUS: COMPLETE
 # Path: openhands/server/listen_socket.py
 # Action: REPLACE
-# Changes: [Enhanced WebSocket connection handler with robust user_id extraction and better error handling]
+# Changes: [Enhanced WebSocket connection handler with robust user_id extraction and better error handling + verification logs]
 
 from urllib.parse import parse_qs
 
@@ -112,13 +112,17 @@ async def connect(connection_id: str, environ):
         # Join conversation with proper parameters
         try:
             # Pass exactly the parameters expected by join_conversation
+            logger.info(f"🐬verify_fixes: WebSocket connection {connection_id} attempting to join conversation {conversation_id}")
             event_stream = await conversation_manager.join_conversation(
                 conversation_id, connection_id, settings, user_id
             )
             
             if not event_stream:
+                logger.error(f"🐬verify_fixes: ❌ WebSocket {connection_id} failed to join conversation {conversation_id}")
                 logger.error(f"Failed to get event stream for conversation {conversation_id}")
                 raise ConnectionRefusedError('Failed to join conversation')
+            else:
+                logger.info(f"🐬verify_fixes: ✅ WebSocket {connection_id} successfully joined conversation {conversation_id}")
                 
         except TypeError as e:
             # Detailed logging for method signature errors
@@ -187,5 +191,7 @@ async def oh_action(connection_id: str, data: dict):
 @sio.event
 async def disconnect(connection_id: str):
     """Handle WebSocket disconnection."""
+    logger.info(f"🐬verify_fixes: WebSocket disconnect event for connection {connection_id}")
     logger.debug(f'sio:disconnect:{connection_id}')
     await conversation_manager.disconnect_from_session(connection_id)
+    logger.info(f"🐬verify_fixes: ✅ Completed disconnect handling for {connection_id}")

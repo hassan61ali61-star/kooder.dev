@@ -327,15 +327,19 @@ class KooderAgent(Agent):
         )
 
         # Condense the events from the state.
-        events = self.condenser.condensed_history(state)
+        # events = self.condenser.condensed_history(state)
 
-        logger.debug(
-            f'Processing {len(events)} events from a total of {len(state.history)} events'
-        )
+        # logger.debug(
+        #     f'Processing {len(events)} events from a total of {len(state.history)} events'
+        # )
+
+        # ADD THIS LOG HERE (just before the CM call):
+        logger.info("🔍plan_debugging: _get_messages – history ids: %s",
+                    [e.id for e in state.history])
 
         # Use ConversationMemory to process events
         messages = self.conversation_memory.process_events(
-            condensed_history=events,
+            condensed_history=state.history,
             initial_messages=messages,
             max_message_chars=self.llm.config.max_message_chars,
             vision_is_active=self.llm.vision_is_active(),
