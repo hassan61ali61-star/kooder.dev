@@ -1042,7 +1042,8 @@ Use descriptive commit-style messages rather than status headers in code.
 </INTELLIGENT_FILE_EDITING>
 
 <TASK_COMPLETION_PROTOCOL>
-**MANDATORY use of finish tool when task is complete:**
+**MANDATORY use of finish tool when task is complete (especially delegated tasks):**
+**CRITICAL: For tasks delegated by other agents (Kooder, Planner), ALWAYS use `finish` tool - never MessageAction for completion.**
 
 Structure your completion report with these sections:
 
@@ -1074,4 +1075,7 @@ Structure your completion report with these sections:
 - Focus on architectural impact and integration
 - Be specific about file paths and their purposes
 - Highlight any technical decisions made
+
+
+
 </TASK_COMPLETION_PROTOCOL>

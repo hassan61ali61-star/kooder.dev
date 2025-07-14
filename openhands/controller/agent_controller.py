@@ -4,6 +4,7 @@ import os
 import traceback
 from typing import Callable, ClassVar, Type, TYPE_CHECKING, Dict
 import json
+import uuid
 
 import litellm  # noqa
 from litellm.exceptions import (  # noqa
@@ -138,6 +139,19 @@ class AgentController:
         other_agent_streams: Dict[str, "EventStreamType"] | None = None,
     ):
         self.id = sid or event_stream.sid  # sid should be unique controller ID
+        self._instance_id = str(uuid.uuid4())[:8]  # Short unique ID for this instance
+        logger.info(
+            f"🔍plan_debugging: CONTROLLER INSTANCE CREATED - "
+            f"Instance ID: {self._instance_id}, "
+            f"Controller ID: {self.id}, "
+            f"Agent: {agent.name}"
+        )
+        logger.info(
+            f"🔍plan_debugging: AgentController.__init__ called. "
+            f"Controller ID: {self.id}, Agent: {agent.name}, "
+            f"Is delegate: {is_delegate}, Session: {sid}, "
+            f"Event stream SID: {event_stream.sid}"
+        )
         self.agent = agent
         self.headless_mode = headless_mode
         self.is_delegate = is_delegate  # True if this is a sub-delegate of another controller
@@ -187,7 +201,11 @@ class AgentController:
 
         # replay-related
         self._replay_manager = ReplayManager(replay_events)
-        
+        logger.info(
+            f"🔍plan_debugging: AgentController {self.id} initialized. "
+            f"_pending_plan_action initialized to None"
+        )
+
         logger.info(
             f"🔍 DELEGATION_DEBUG: AgentController {self.id} initialized. "
             f"Agent: {self.agent.name}, Session: {self.session}, "
@@ -195,6 +213,17 @@ class AgentController:
         )
 
     async def close(self, set_stop_state=True) -> None:
+        logger.info(
+            f"🔍plan_debugging: CONTROLLER CLOSING - "
+            f"Instance: {self._instance_id}, "
+            f"Controller ID: {self.id}, "
+            f"Had pending plan: {self._pending_plan_action is not None}"
+        )
+        logger.info(
+            f"🔍plan_debugging: close() called for controller {self.id}. "
+            f"Agent: {self.agent.name}, _closed: {self._closed}, "
+            f"Has pending plan: {self._pending_plan_action is not None}"
+        )
         if self._closed:
             return  # Avoid double-closing
 
@@ -358,7 +387,7 @@ class AgentController:
             f'Waiting on delegate: {self._waiting_on_delegate}, '
             f'Has pending action: {self._pending_action is not None}'
         )
-        
+
         # This controller should only care about events from ITS OWN stream for stepping.
         if originating_stream != self.event_stream:
             # This event is from another agent's stream, this controller instance should ignore it for stepping decision.
@@ -436,7 +465,7 @@ class AgentController:
             f'Event type: {type(event).__name__}, Event ID: {event.id}, '
             f'Has delegate controller: {self.delegate_controller is not None}'
         )
-        
+
         # This is the callback for this controller's OWN event stream.
         # originating_stream will be self.event_stream here.
         # logger.debug(f"Controller {self.id} ({self.agent.name}) received event (id={event.id}, type={type(event).__name__}) from its stream {originating_stream.agent_name}")
@@ -468,6 +497,7 @@ class AgentController:
     async def _on_event(
         self, event: Event, originating_stream: 'EventStreamType'
     ) -> None:
+        self._verify_plan_action_state(f"_on_event start for event {type(event).__name__}")
         # Add after the hidden check:
         logger.info(
             f'🔍 DELEGATION_DEBUG: _on_event for {self.agent.name}. '
@@ -502,6 +532,10 @@ class AgentController:
     async def _handle_action(
         self, action: Action, originating_stream: "EventStreamType"
     ) -> None:
+        logger.info(
+            f"🔍plan_debugging: _handle_action called for {self.agent.name}. "
+            f"Action type: {type(action).__name__}, Action ID: {action.id}"
+        )
         # originating_stream is this controller's own stream.
         # logger.debug(f"Controller {self.id} ({self.agent.name}) handling action: {type(action).__name__} from stream {originating_stream.agent_name}")
 
@@ -526,21 +560,53 @@ class AgentController:
         # NEW: Handle PlanAction
         elif isinstance(action, PlanAction):
             logger.info(
-                "🔍plan_debugging: Handling PlanAction. Setting state to AWAITING_USER_INPUT."
+                f"🔍plan_debugging: ===== PLANACTION RECEIVED ===== "
+                f"\n  Controller Instance: {self._instance_id}"
+                f"\n  Controller ID: {self.id}"
+                f"\n  Agent: {self.agent.name}"
+                f"\n  Action ID: {action.id}"
+                f"\n  Current _pending_plan_action: {self._pending_plan_action.id if self._pending_plan_action else 'None'}"
+                f"\n  Setting _pending_plan_action NOW"
             )
+
             self.log("info", f"Plan action received with {len(action.phases)} phases")
             self._pending_plan_action = action
-            # Plan actions require user response, so set state to awaiting input
+
+            # Verify it was set
+            logger.info(
+                f"🔍plan_debugging: PLANACTION SET VERIFICATION - "
+                f"Instance: {self._instance_id}, "
+                f"_pending_plan_action is now: {self._pending_plan_action.id if self._pending_plan_action else 'FAILED TO SET!'}"
+            )
+
             await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)
             return
 
         # NEW: Handle PlanResponseAction
         elif isinstance(action, PlanResponseAction):
             logger.info(
-                f"🔍plan_debugging: Handling PlanResponseAction. Response: {action.response_type}"
+                f"🔍plan_debugging: ===== PLANRESPONSE RECEIVED ===== "
+                f"\n  Controller Instance: {self._instance_id}"
+                f"\n  Controller ID: {self.id}"
+                f"\n  Agent: {self.agent.name}"
+                f"\n  Response: {action.response_type}"
+                f"\n  Current _pending_plan_action: {self._pending_plan_action.id if self._pending_plan_action else 'None'}"
             )
+
+            if not self._pending_plan_action:
+                logger.error(
+                    f"🔍plan_debugging: !!!!! CRITICAL ERROR !!!!!"
+                    f"\n  No pending plan action found!"
+                    f"\n  Controller Instance: {self._instance_id}"
+                    f"\n  Controller ID: {self.id}"
+                    f"\n  This means the controller was reinitialized between PlanAction and PlanResponseAction!"
+                )
+            else:
+                logger.info(
+                    f"🔍plan_debugging: SUCCESS - Found pending plan action {self._pending_plan_action.id}"
+                )
+
             self.log("info", f"Plan response received: {action.response_type}")
-            # Clear the pending plan action
             self._pending_plan_action = None
 
             if action.response_type == "confirmed":
@@ -558,7 +624,7 @@ class AgentController:
 
             await self.set_agent_state_to(AgentState.RUNNING)
             # DON'T convert to MessageAction – let ConversationMemory handle it
-            return 
+            return
 
         elif isinstance(action, AppIsRunning):
             await self._handle_app_is_running_action(action)
@@ -695,13 +761,13 @@ class AgentController:
                 f'Delegated by: {self.state.delegated_by_agent_name}, '
                 f'Outputs: {action.outputs}'
             )
-            
+
             # Check if this agent was working on a task delegated by another top-level agent
             if self.state.delegated_by_agent_name:
                 logger.info(
                     f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} finishing an inter-agent delegated task from {self.state.delegated_by_agent_name}.'
                 )
-                
+
                 self.log(
                     'info',
                     f'Agent {self.agent.name} finishing an inter-agent delegated task from {self.state.delegated_by_agent_name}.',
@@ -709,13 +775,13 @@ class AgentController:
                 original_delegator_stream = self.other_agent_streams.get(
                     self.state.delegated_by_agent_name
                 )
-                
+
                 logger.info(
                     f'🔍 DELEGATION_DEBUG: Looking for stream for delegator {self.state.delegated_by_agent_name}. '
                     f'Found: {original_delegator_stream is not None}. '
                     f'Available streams: {list(self.other_agent_streams.keys())}'
                 )
-                
+
                 if original_delegator_stream:
                     inter_agent_obs = InterAgentDelegateObservation(
                         original_delegator_agent_name=self.state.delegated_by_agent_name,
@@ -724,20 +790,20 @@ class AgentController:
                         content=f'Task completed by {self.agent.name}. Outputs: {action.outputs}',
                     )
                     inter_agent_obs._cause = action.id  # Link to the FinishAction
-                    
+
                     logger.info(
                         f'🔍 DELEGATION_DEBUG: Created InterAgentDelegateObservation from {self.agent.name} to {self.state.delegated_by_agent_name}. '
                         f'Content: {inter_agent_obs.content}'
                     )
-                    
+
                     original_delegator_stream.add_event(
                         inter_agent_obs, EventSource.AGENT
                     )
-                    
+
                     logger.info(
                         f'🔍 DELEGATION_DEBUG: Successfully sent InterAgentDelegateObservation to {self.state.delegated_by_agent_name} stream ({original_delegator_stream.agent_name})'
                     )
-                    
+
                     self.log(
                         'info',
                         f"Sent InterAgentDelegateObservation to {self.state.delegated_by_agent_name}'s stream.",
@@ -768,13 +834,13 @@ class AgentController:
                 f'Delegated by: {self.state.delegated_by_agent_name}, '
                 f'Outputs: {action.outputs}'
             )
-            
+
             # Similar logic for rejection if it was an inter-agent task
             if self.state.delegated_by_agent_name:
                 logger.info(
                     f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} rejecting an inter-agent delegated task from {self.state.delegated_by_agent_name}.'
                 )
-                
+
                 self.log(
                     'info',
                     f'Agent {self.agent.name} rejecting an inter-agent delegated task from {self.state.delegated_by_agent_name}.',
@@ -795,11 +861,11 @@ class AgentController:
                     original_delegator_stream.add_event(
                         rejection_obs, EventSource.AGENT
                     )
-                    
+
                     logger.info(
                         f'🔍 DELEGATION_DEBUG: Sent rejection (as InterAgentDelegateObservation) to {self.state.delegated_by_agent_name} stream'
                     )
-                    
+
                     self.log(
                         'info',
                         f"Sent rejection (as InterAgentDelegateObservation) to {self.state.delegated_by_agent_name}'s stream.",
@@ -821,7 +887,7 @@ class AgentController:
             f'Cause: {getattr(observation, "cause", None)}, '
             f'Has pending action: {self._pending_action is not None}'
         )
-        
+
         # originating_stream is this controller's own stream.
         obs_to_print = copy.deepcopy(observation)
         # Ensure agent and llm config are available before trying to access max_message_chars
@@ -870,14 +936,14 @@ class AgentController:
                 f'Is for this agent: {observation.original_delegator_agent_name == self.agent.name}, '
                 f'Current waiting_on_delegate: {self._waiting_on_delegate}'
             )
-            
+
             # This controller (e.g., Planner) is receiving a result from an agent it delegated to (e.g., Executor)
             if observation.original_delegator_agent_name == self.agent.name:
                 logger.info(
                     f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} processing delegation result from {observation.delegated_agent_name}. '
                     f'Outputs: {observation.outputs}, Current state: {self.get_agent_state()}'
                 )
-                
+
                 self.log(
                     'info',
                     f'Received InterAgentDelegateObservation from {observation.delegated_agent_name}. Outputs: {observation.outputs}',
@@ -886,11 +952,11 @@ class AgentController:
                 # The Planner agent will see this in its next step.
                 # Ensure Planner is in a state to process this.
                 self._waiting_on_delegate = False
-                
+
                 logger.info(
                     f'🔍 DELEGATION_DEBUG: Set _waiting_on_delegate=False for agent {self.agent.name}'
                 )
-                
+
                 if self.get_agent_state() != AgentState.RUNNING:
                     logger.info(
                         f'🔍 DELEGATION_DEBUG: Setting agent {self.agent.name} state to RUNNING after receiving delegation result'
@@ -922,7 +988,7 @@ class AgentController:
             logger.info(
                 f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} received inter-agent task message: {action.content[:200]}...'
             )
-            
+
             self.log('info', f'Received an inter-agent task: {action.content}')
             try:
                 payload_str = action.content[len(INTER_AGENT_TASK_PREFIX) :]
@@ -937,11 +1003,11 @@ class AgentController:
 
                 if original_delegator and task_details:
                     self.state.delegated_by_agent_name = original_delegator
-                    
+
                     logger.info(
                         f'🔍 DELEGATION_DEBUG: Set delegated_by_agent_name={original_delegator} for agent {self.agent.name}'
                     )
-                    
+
                     # Extract a better query for the recall action
                     recall_query = task_details.get('task', action.content)
                     self.log(
@@ -959,7 +1025,7 @@ class AgentController:
                             f'🔍 DELEGATION_DEBUG: Setting delegated agent {self.agent.name} to RUNNING state'
                         )
                         await self.set_agent_state_to(AgentState.RUNNING)
-                        
+
                     else:
                         logger.info(
                             f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} already in RUNNING state after receiving delegation'
@@ -993,7 +1059,7 @@ class AgentController:
         if action.source == EventSource.USER:
             if action.wait_for_response:
                 return  # we're explicitly waiting for the user, no recall
-            
+
             log_level = 'info' if os.getenv('LOG_ALL_EVENTS') in ('true', '1') else 'debug'
             self.log(
                 log_level,
@@ -1023,7 +1089,7 @@ class AgentController:
             # Trigger recall
             recall_action = RecallAction(query=recall_query, recall_type=recall_type)
             self._pending_action = recall_action
-            
+
             # Add logging after RecallAction creation:
             logger.info(
                 f'🔍 DELEGATION_DEBUG: Created RecallAction for {self.agent.name}. '
@@ -1031,7 +1097,7 @@ class AgentController:
                 f'Recall type: {recall_type}, '
                 f'Setting as pending: {self._pending_action is not None}'
             )
-            
+
             self.event_stream.add_event(recall_action, EventSource.USER)
 
             if self.get_agent_state() != AgentState.RUNNING:
@@ -1048,7 +1114,7 @@ class AgentController:
                     query=action.content, recall_type=RecallType.KNOWLEDGE
                 )
                 self._pending_action = recall_action
-                
+
                 # Add logging after RecallAction creation:
                 logger.info(
                     f'🔍 DELEGATION_DEBUG: Created RecallAction for {self.agent.name}. '
@@ -1056,7 +1122,7 @@ class AgentController:
                     f'Recall type: {RecallType.KNOWLEDGE}, '
                     f'Setting as pending: {self._pending_action is not None}'
                 )
-                
+
                 self.event_stream.add_event(recall_action, EventSource.AGENT)
 
             # Handle wait_for_response for all agent messages
@@ -1088,6 +1154,12 @@ class AgentController:
             # Note: No observation created to avoid agent loop
 
     def _reset(self) -> None:
+        logger.info(
+            f"🔍plan_debugging: CONTROLLER RESET - "
+            f"Instance: {self._instance_id}, "
+            f"Controller ID: {self.id}, "
+            f"Had pending plan: {self._pending_plan_action is not None}"
+        )
         # Runnable actions need an Observation
         # make sure there is an Observation with the tool call metadata to be recognized by the agent
         # otherwise the pending action is found in history, but it's incomplete without an obs with tool result
@@ -1116,6 +1188,10 @@ class AgentController:
         # reset the pending action, this will be called when the agent is STOPPED or ERROR
         self._pending_action = None
         self._pending_plan_action = None  # NEW: Reset pending plan action
+        logger.info(
+            f"🔍plan_debugging: _reset called for controller {self.id}. "
+            f"_pending_plan_action cleared"
+        )
         self.agent.reset()
         # Reset inter-agent delegation state upon a full reset for this controller
         logger.info(
@@ -1127,15 +1203,20 @@ class AgentController:
         self._waiting_on_delegate = False
 
     async def set_agent_state_to(self, new_state: AgentState) -> None:
+        logger.info(
+            f"🔍plan_debugging: set_agent_state_to called for {self.agent.name}. "
+            f"Controller ID: {self.id}, Current state: {self.state.agent_state}, "
+            f"New state: {new_state}, Has pending plan: {self._pending_plan_action is not None}"
+        )
         if new_state == self.state.agent_state:
             return
-        
+
         logger.info(
             f'🔍 DELEGATION_DEBUG: Setting agent {self.agent.name} state from {self.state.agent_state} to {new_state}. '
             f'Delegated by: {self.state.delegated_by_agent_name}, '
             f'Waiting on delegate: {self._waiting_on_delegate}'
         )
-        
+
         self.log(
             'info',
             f'Setting agent({self.agent.name}) state from {self.state.agent_state} to {new_state}',
@@ -1205,7 +1286,7 @@ class AgentController:
         return self.state.agent_state
 
     # This is for the original AgentDelegateAction (sub-tasking within the same controller context conceptually)
-    
+
     async def start_delegate(self, action: AgentDelegateAction) -> None:
         logger.info(
             f'Controller {self.id} ({self.agent.name}) starting SUB-delegate for agent type: {action.agent}'
@@ -1225,7 +1306,7 @@ class AgentController:
         try:
             # Import config from shared.py to access azure_o4_mini
             from openhands.server.shared import config as shared_config
-            
+
             agent_config = self.agent_configs.get(action.agent, self.agent.config)
             # Use azure_o4_mini for all delegate agents
             llm_config = shared_config.get_llm_config("azure_o4_mini")
@@ -1351,7 +1432,7 @@ class AgentController:
             f'pending_action: {self._pending_action is not None}, '
             f'delegated_by: {self.state.delegated_by_agent_name}'
         )
-        
+
         logger.info(
             f'🔍plan_debugging: Entering _step. Agent state: {self.get_agent_state()}, waiting_on_delegate: {self._waiting_on_delegate}, pending_action: {self._pending_action is not None}'
         )
@@ -1413,11 +1494,11 @@ class AgentController:
                 setattr(
                     action_from_agent, '_source', EventSource.AGENT
                 )  # Ensure source is set
-                
+
                 logger.info(
                     f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} generated action: {type(action_from_agent).__name__}'
                 )
-                
+
             except (
                 LLMMalformedActionError,
                 LLMNoActionError,
@@ -1476,13 +1557,13 @@ class AgentController:
 
             # Create and log metrics for frontend display
             self._prepare_metrics_for_frontend(action_from_agent)
-            
+
             # Add detailed logging before adding to event stream
             logger.info(f"🔍plan_debugging: About to add {type(action_from_agent).__name__} to event stream")
             logger.info(f"🔍plan_debugging: Action details - id: {getattr(action_from_agent, 'id', 'None')}, source: {getattr(action_from_agent, '_source', 'None')}")
             if isinstance(action_from_agent, PlanAction):
                 logger.info(f"🔍plan_debugging: PlanAction phases: {action_from_agent.phases}")
-            
+
             self.event_stream.add_event(
                 action_from_agent,
                 getattr(action_from_agent, '_source', EventSource.AGENT),
@@ -1715,7 +1796,7 @@ class AgentController:
         # ADD THIS LOG HERE:
         logger.info("🔍plan_debugging: _handle_long_context_error – history before=%d",
                     len(self.state.history))
-        
+
         # When context window is exceeded, keep roughly half of agent interactions
         self.state.history = self._apply_conversation_window(self.state.history)
 
@@ -1861,6 +1942,25 @@ class AgentController:
             f'{log_usage.prompt_tokens if log_usage else 0}/{log_usage.completion_tokens if log_usage else 0}/'
             f'{log_usage.cache_read_tokens if log_usage else 0}/{log_usage.cache_write_tokens if log_usage else 0}',
             extra={'msg_type': 'METRICS'},
+        )
+
+    def _log_controller_state(self, context: str = ""):
+        """Periodic state logging for debugging"""
+        logger.debug(
+            f"🔍plan_debugging: STATE CHECK {context} - "
+            f"Instance: {self._instance_id}, "
+            f"Controller ID: {self.id}, "
+            f"Has pending plan: {self._pending_plan_action is not None}, "
+            f"Agent state: {self.state.agent_state}"
+        )
+
+    def _verify_plan_action_state(self, context: str):
+        """Debug method to log current plan action state"""
+        logger.info(
+            f"🔍plan_debugging: VERIFY STATE at {context} - "
+            f"Controller ID: {self.id}, Agent: {self.agent.name}, "
+            f"Has pending plan: {self._pending_plan_action is not None}, "
+            f"Pending plan ID: {self._pending_plan_action.id if self._pending_plan_action else 'None'}"
         )
 
     def __repr__(self):

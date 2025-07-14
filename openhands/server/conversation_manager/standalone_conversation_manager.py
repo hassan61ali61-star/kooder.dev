@@ -8,6 +8,7 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import traceback
+import uuid
 from typing import Callable, Iterable, Type
 
 import socketio
@@ -53,6 +54,7 @@ class StandaloneConversationManager(ConversationManager):
     _conversations_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     _cleanup_task: asyncio.Task | None = None
     _conversation_store_class: Type | None = None
+    _active_requests: dict[str, float] = field(default_factory=dict)
 
     async def __aenter__(self):
         logger.debug("StandaloneConversationManager: Entering context, starting cleanup task.")
@@ -81,7 +83,7 @@ class StandaloneConversationManager(ConversationManager):
         logger.debug("StandaloneConversationManager: Cleanup task stopped.")
 
     async def attach_to_conversation(
-        self, sid: str, user_id: str 
+        self, sid: str, user_id: str
     ) -> Conversation | None:
         start_time = time.time()
         logger.debug(
@@ -170,6 +172,11 @@ class StandaloneConversationManager(ConversationManager):
 
         NOTE: Method signature has been updated to match the parameters passed from listen_socket.py
         """
+        logger.info(
+            f"🔍plan_debugging: join_conversation called. "
+            f"SID: {sid}, Connection ID: {connection_id}, "
+            f"User ID: {user_id}"
+        )
         logger.debug(
             f"join_conversation: Starting join for SID={sid}, ConnID={connection_id}, UserID={user_id}",
             extra={'session_id': sid, 'user_id': user_id, 'connection_id': connection_id},
@@ -210,6 +217,10 @@ class StandaloneConversationManager(ConversationManager):
         logger.debug(
             f"join_conversation: Starting or getting agent loop for SID={sid}, UserID={user_id}",
             extra={'session_id': sid, 'user_id': user_id}
+        )
+        logger.info(
+            f"🔍plan_debugging: About to call maybe_start_agent_loop. "
+            f"SID: {sid}, Existing session: {sid in self._local_agent_loops_by_sid}"
         )
         event_stream = await self.maybe_start_agent_loop(sid, settings, user_id)
         if not event_stream:
@@ -409,7 +420,7 @@ class StandaloneConversationManager(ConversationManager):
                 await asyncio.sleep(_CLEANUP_INTERVAL)
 
     async def _get_conversation_store(
-        self, user_id: str 
+        self, user_id: str
     ) -> ConversationStore:
         logger.debug(f"_get_conversation_store: Getting store instance for UserID={user_id}")
         conversation_store_class = self._conversation_store_class
@@ -482,6 +493,14 @@ class StandaloneConversationManager(ConversationManager):
         logger.debug(f"get_connections: Returning {len(connections)} connections.")
         return connections
 
+    async def is_agent_loop_running(self, user_id: str, sid: str) -> bool:
+        result = sid in self._local_agent_loops_by_sid
+        logger.info(
+            f"🔍plan_debugging: is_agent_loop_running check. "
+            f"SID: {sid}, User ID: {user_id}, Result: {result}"
+        )
+        return result
+
     async def maybe_start_agent_loop(
         self,
         sid: str,
@@ -489,116 +508,152 @@ class StandaloneConversationManager(ConversationManager):
         user_id: str,  # Verified Supabase user ID
         initial_user_msg: MessageAction | None = None,
     ) -> EventStream:
-        logger.debug(
-            f'maybe_start_agent_loop: Checking agent loop for SID={sid}, UserID={user_id}',
-            extra={'session_id': sid, 'user_id': user_id,}
-        )
-        session: Session | None = None
-        if not await self.is_agent_loop_running(user_id, sid):
-            logger.debug(
-                f'maybe_start_agent_loop: Agent loop not running for SID={sid}. Starting new loop.',
-                extra={'session_id': sid}
+        request_id = str(uuid.uuid4())[:8]
+        current_time = time.time()
+
+        # Check for concurrent requests
+        if sid in self._active_requests:
+            time_since_last = current_time - self._active_requests[sid]
+            logger.warning(
+                f"🔍plan_debugging: CONCURRENT REQUEST DETECTED! "
+                f"SID: {sid}, Request ID: {request_id}, "
+                f"Time since last request: {time_since_last:.3f}s"
             )
 
-            logger.debug(
-                f"maybe_start_agent_loop: Checking concurrent session limit ({self.config.max_concurrent_conversations}) for UserID={user_id}",
-                extra={'session_id': sid, 'user_id': user_id}
+        self._active_requests[sid] = current_time
+        try:
+            logger.info(
+                f"🔍plan_debugging: maybe_start_agent_loop called. "
+                f"SID: {sid}, User ID: {user_id}, "
+                f"Agent loop running: {await self.is_agent_loop_running(user_id, sid)}, "
+                f"Has initial message: {initial_user_msg is not None}"
             )
-            response_ids = await self.get_running_agent_loops(user_id)
-            if len(response_ids) >= self.config.max_concurrent_conversations:
-                logger.debug(
-                    f'maybe_start_agent_loop: Max concurrent sessions ({self.config.max_concurrent_conversations}) reached for UserID={user_id}. Attempting to close oldest session.',
-                    extra={'session_id': sid, 'user_id': user_id},
+            logger.debug(
+                f'maybe_start_agent_loop: Checking agent loop for SID={sid}, UserID={user_id}',
+                extra={'session_id': sid, 'user_id': user_id,}
+            )
+            session: Session | None = None
+            if not await self.is_agent_loop_running(user_id, sid):
+                logger.info(
+                    f"🔍plan_debugging: Agent loop NOT running for SID {sid}. Creating new session."
                 )
-                try:
-                    conversation_store = await self._get_conversation_store(user_id)
-                    conversations = await conversation_store.get_all_metadata(response_ids)
-                    conversations.sort(key=_last_updated_at_key, reverse=True)  # Newest first
+                logger.debug(
+                    f'maybe_start_agent_loop: Agent loop not running for SID={sid}. Starting new loop.',
+                    extra={'session_id': sid}
+                )
 
-                    if len(conversations) >= self.config.max_concurrent_conversations:
-                        oldest_conversation = conversations[-1]  # Get the oldest one
-                        oldest_conversation_id = oldest_conversation.conversation_id
-                        logger.debug(
-                            f"maybe_start_agent_loop: Closing oldest session SID={oldest_conversation_id} "
-                            f"(LastUpdated: {oldest_conversation.last_updated_at}) to make room.",
-                            extra={'session_id': sid, 'user_id': user_id, 'closed_sid': oldest_conversation_id}
-                        )
-                        await self.close_session(oldest_conversation_id)
-                    else:
-                        logger.warning(
-                            f"maybe_start_agent_loop: Concurrent session count discrepancy. Found {len(response_ids)} running loops "
-                            f"but only {len(conversations)} metadata records.",
+                logger.debug(
+                    f"maybe_start_agent_loop: Checking concurrent session limit ({self.config.max_concurrent_conversations}) for UserID={user_id}",
+                    extra={'session_id': sid, 'user_id': user_id}
+                )
+                response_ids = await self.get_running_agent_loops(user_id)
+                if len(response_ids) >= self.config.max_concurrent_conversations:
+                    logger.debug(
+                        f'maybe_start_agent_loop: Max concurrent sessions ({self.config.max_concurrent_conversations}) reached for UserID={user_id}. Attempting to close oldest session.',
+                        extra={'session_id': sid, 'user_id': user_id},
+                    )
+                    try:
+                        conversation_store = await self._get_conversation_store(user_id)
+                        conversations = await conversation_store.get_all_metadata(response_ids)
+                        conversations.sort(key=_last_updated_at_key, reverse=True)  # Newest first
+
+                        if len(conversations) >= self.config.max_concurrent_conversations:
+                            oldest_conversation = conversations[-1]  # Get the oldest one
+                            oldest_conversation_id = oldest_conversation.conversation_id
+                            logger.debug(
+                                f"maybe_start_agent_loop: Closing oldest session SID={oldest_conversation_id} "
+                                f"(LastUpdated: {oldest_conversation.last_updated_at}) to make room.",
+                                extra={'session_id': sid, 'user_id': user_id, 'closed_sid': oldest_conversation_id}
+                            )
+                            await self.close_session(oldest_conversation_id)
+                        else:
+                            logger.warning(
+                                f"maybe_start_agent_loop: Concurrent session count discrepancy. Found {len(response_ids)} running loops "
+                                f"but only {len(conversations)} metadata records.",
+                                extra={'session_id': sid, 'user_id': user_id}
+                            )
+                    except Exception as close_err:
+                        logger.error(
+                            f"maybe_start_agent_loop: Error closing oldest session for UserID={user_id}: {close_err}",
+                            exc_info=True,
                             extra={'session_id': sid, 'user_id': user_id}
                         )
-                except Exception as close_err:
-                    logger.error(
-                        f"maybe_start_agent_loop: Error closing oldest session for UserID={user_id}: {close_err}",
-                        exc_info=True,
-                        extra={'session_id': sid, 'user_id': user_id}
+
+                logger.debug(
+                    f"maybe_start_agent_loop: Creating new Session instance for SID={sid}, UserID={user_id}",
+                    extra={'session_id': sid, 'user_id': user_id}
+                )
+                session = Session(
+                    sid=sid,
+                    file_store=self.file_store,
+                    config=self.config,
+                    sio=self.sio,
+                    user_id=user_id,  # Pass verified user_id
+                )
+                self._local_agent_loops_by_sid[sid] = session
+                logger.info(
+                    f"🔍plan_debugging: Created new Session and stored in _local_agent_loops_by_sid. "
+                    f"SID: {sid}, Total sessions: {len(self._local_agent_loops_by_sid)}"
+                )
+                logger.debug(
+                    f"maybe_start_agent_loop: Initializing agent asynchronously for SID={sid}. InitialMsg provided: {initial_user_msg is not None}",
+                    extra={'session_id': sid}
+                )
+                logger.info(
+                    f"🔍plan_debugging: About to call session.initialize_agent. "
+                    f"SID: {sid}, Session object ID: {id(session)}"
+                )
+                asyncio.create_task(session.initialize_agent(settings, initial_user_msg))
+                try:
+                    logger.debug(
+                        f"maybe_start_agent_loop: Subscribing server to event stream for timestamp updates (CallbackID: {UPDATED_AT_CALLBACK_ID}) for SID={sid}",
+                        extra={'session_id': sid}
                     )
+                    callback = self._create_conversation_update_callback(user_id, sid)
+                    session.agent_session.event_stream.subscribe(
+                        EventStreamSubscriber.SERVER,
+                        callback,
+                        UPDATED_AT_CALLBACK_ID,
+                    )
+                    logger.debug(
+                        f"maybe_start_agent_loop: Successfully subscribed to event stream for SID={sid}",
+                        extra={'session_id': sid}
+                    )
+                except ValueError:
+                    logger.debug(
+                        f"maybe_start_agent_loop: Server already subscribed to event stream (CallbackID: {UPDATED_AT_CALLBACK_ID}) for SID={sid}.",
+                        extra={'session_id': sid}
+                    )
+                except Exception as e:
+                    logger.error(
+                        f"maybe_start_agent_loop: Error subscribing server to event stream for timestamp update for SID={sid}: {e}",
+                        exc_info=True,
+                        extra={'session_id': sid}
+                    )
+            else:
+                logger.info(
+                    f"🔍plan_debugging: Agent loop ALREADY running for SID {sid}. Reusing existing session."
+                )
+                logger.debug(
+                    f"maybe_start_agent_loop: Agent loop already running for SID={sid}. Reusing existing session.",
+                    extra={'session_id': sid}
+                )
 
-            logger.debug(
-                f"maybe_start_agent_loop: Creating new Session instance for SID={sid}, UserID={user_id}",
-                extra={'session_id': sid, 'user_id': user_id}
-            )
-            session = Session(
-                sid=sid,
-                file_store=self.file_store,
-                config=self.config,
-                sio=self.sio,
-                user_id=user_id,  # Pass verified user_id
-            )
-            self._local_agent_loops_by_sid[sid] = session
-            logger.debug(
-                f"maybe_start_agent_loop: Initializing agent asynchronously for SID={sid}. InitialMsg provided: {initial_user_msg is not None}",
-                extra={'session_id': sid}
-            )
-            asyncio.create_task(session.initialize_agent(settings, initial_user_msg))
-            try:
-                logger.debug(
-                    f"maybe_start_agent_loop: Subscribing server to event stream for timestamp updates (CallbackID: {UPDATED_AT_CALLBACK_ID}) for SID={sid}",
-                    extra={'session_id': sid}
-                )
-                callback = self._create_conversation_update_callback(user_id, sid)
-                session.agent_session.event_stream.subscribe(
-                    EventStreamSubscriber.SERVER,
-                    callback,
-                    UPDATED_AT_CALLBACK_ID,
-                )
-                logger.debug(
-                    f"maybe_start_agent_loop: Successfully subscribed to event stream for SID={sid}",
-                    extra={'session_id': sid}
-                )
-            except ValueError:
-                logger.debug(
-                    f"maybe_start_agent_loop: Server already subscribed to event stream (CallbackID: {UPDATED_AT_CALLBACK_ID}) for SID={sid}.",
-                    extra={'session_id': sid}
-                )
-            except Exception as e:
+            event_stream = await self._get_event_stream(sid, user_id)
+            if not event_stream:
                 logger.error(
-                    f"maybe_start_agent_loop: Error subscribing server to event stream for timestamp update for SID={sid}: {e}",
-                    exc_info=True,
-                    extra={'session_id': sid}
+                    f'maybe_start_agent_loop: Failed to obtain event stream even after starting/checking agent loop for SID={sid}',
+                    extra={'session_id': sid},
                 )
-        else:
+                raise RuntimeError(f'no_event_stream:{sid}')
+
             logger.debug(
-                f"maybe_start_agent_loop: Agent loop already running for SID={sid}. Reusing existing session.",
+                f"maybe_start_agent_loop: Returning event stream for SID={sid}",
                 extra={'session_id': sid}
             )
-
-        event_stream = await self._get_event_stream(sid, user_id)
-        if not event_stream:
-            logger.error(
-                f'maybe_start_agent_loop: Failed to obtain event stream even after starting/checking agent loop for SID={sid}',
-                extra={'session_id': sid},
-            )
-            raise RuntimeError(f'no_event_stream:{sid}')
-
-        logger.debug(
-            f"maybe_start_agent_loop: Returning event stream for SID={sid}",
-            extra={'session_id': sid}
-        )
-        return event_stream
+            return event_stream
+        finally:
+            self._active_requests.pop(sid, None)
 
     async def _get_event_stream(
         self, sid: str, user_id: str
@@ -705,6 +760,9 @@ class StandaloneConversationManager(ConversationManager):
 
 
     async def close_session(self, sid: str):
+        logger.info(
+            f"🔍plan_debugging: close_session called for SID {sid}"
+        )
         logger.debug(
             f"close_session: Request received to close session SID={sid}",
             extra={'session_id': sid}
@@ -723,6 +781,10 @@ class StandaloneConversationManager(ConversationManager):
             )
 
     async def _close_session(self, sid: str):
+        logger.info(
+            f"🔍plan_debugging: _close_session called. "
+            f"SID: {sid}, Session exists: {sid in self._local_agent_loops_by_sid}"
+        )
         logger.debug(
             f'_close_session: Starting closure process for SID={sid}',
             extra={'session_id': sid}
@@ -769,6 +831,31 @@ class StandaloneConversationManager(ConversationManager):
                 exc_info=True,
                 extra={'session_id': sid}
             )
+
+    def _verify_session_tracking(self, context: str):
+        """Debug method to verify session tracking state"""
+        logger.info(
+            f"🔍plan_debugging: VERIFY SESSION TRACKING at {context} - "
+            f"Total agent loops: {len(self._local_agent_loops_by_sid)}, "
+            f"Total connections: {len(self._local_connection_id_to_session_id)}, "
+            f"Active conversations: {len(self._active_conversations)}, "
+            f"Detached conversations: {len(self._detached_conversations)}"
+        )
+    
+        # Log all active sessions
+        for sid in self._local_agent_loops_by_sid:
+            logger.info(
+                f"🔍plan_debugging: Active session: {sid}"
+            )
+
+    def log_timing_analysis(self):
+        """Call this to analyze timing patterns"""
+        logger.info(
+            f"🔍plan_debugging: TIMING ANALYSIS - "
+            f"Active API requests: {len(_active_api_requests)}, "
+            f"Active WS connections: {len(_ws_connection_times)}, "
+            f"Active manager requests: {len(self._active_requests)}"
+        )
 
     @classmethod
     def get_instance(

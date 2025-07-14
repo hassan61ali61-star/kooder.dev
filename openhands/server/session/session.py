@@ -1,4 +1,3 @@
-
 import asyncio
 import time
 from copy import deepcopy
@@ -54,6 +53,10 @@ class Session:
         sio: socketio.AsyncServer | None,
         user_id: str | None,
     ):
+        logger.info(
+            f"🔍plan_debugging: Session.__init__ called. "
+            f"SID: {sid}, User ID: {user_id}"
+        )
         self.sid = sid
         self.sio = sio
         self.last_active_ts = int(time.time())
@@ -64,6 +67,9 @@ class Session:
             user_id,
             file_store,
             status_callback=self.queue_status_message,
+        )
+        logger.info(
+            f"🔍plan_debugging: Created AgentSession for SID {sid}"
         )
         self.agent_session.server_session = self      #  ← NEW line
         # Session subscribes to the primary agent's (Planner) event stream for UI updates
@@ -77,7 +83,7 @@ class Session:
             self.agent_session.executor_event_stream.subscribe(
                 EventStreamSubscriber.SERVER,
                 self.on_event,
-                f"{EventStreamSubscriber.SERVER.value}-ExecutorAgent", 
+                f"{EventStreamSubscriber.SERVER.value}-ExecutorAgent",
             )
 
         # Copying this means that when we update variables they are not applied to the shared global configuration!
@@ -86,6 +92,10 @@ class Session:
         self.user_id = user_id
 
     async def close(self):
+        logger.info(
+            f"🔍plan_debugging: Session.close() called. "
+            f"SID: {self.sid}, is_alive: {self.is_alive}"
+        )
         self.logger.warning(f"==> Session.close() called for sid={self.sid}")
         self.logger.info(f"Closing server session {self.sid}")
         if self.sio:
@@ -110,6 +120,21 @@ class Session:
     async def initialize_agent(
         self, settings: Settings, initial_message: MessageAction | None
     ):
+        logger.info(
+            f"🔍plan_debugging: Session.initialize_agent called. "
+            f"SID: {self.sid}, Has initial message: {initial_message is not None}"
+        )
+
+        # Add tracking for multiple initializations
+        if not hasattr(self, '_initialize_count'):
+            self._initialize_count = 0
+        self._initialize_count += 1
+
+        if self._initialize_count > 1:
+            logger.error(
+                f"🔍plan_debugging: WARNING! initialize_agent called {self._initialize_count} times "
+                f"for session {self.sid}. This could cause issues!"
+            )
         # Add event to the primary (Planner) agent's stream
         self.agent_session.planner_event_stream.add_event(
             AgentStateChangedObservation('', AgentState.LOADING, ''),
@@ -143,8 +168,8 @@ class Session:
         else:
             # Create a new LLMConfig if default is not found, though get_llm_config usually provides one
             default_llm_config = LLMConfig(
-                model=settings.llm_model or "", 
-                api_key=settings.llm_api_key, 
+                model=settings.llm_model or "",
+                api_key=settings.llm_api_key,
                 base_url=settings.llm_base_url
             )
             self.logger.warning("Default LLM config not found, created a new one based on settings.")
@@ -155,7 +180,7 @@ class Session:
             config=self.config.get_llm_config("llm2"),
             retry_listener=self._notify_on_llm_retry,
         )
-        
+
         executor_llm = LLM(
             config=self.config.get_llm_config("openai_model"),
             retry_listener=self._notify_on_llm_retry,
@@ -186,7 +211,7 @@ class Session:
             self.logger.error(f"Failed to instantiate agents: {e}", exc_info=True)
             await self.send_error(f"Failed to create agents: {e.__class__.__name__}")
             return
-        
+
         git_provider_tokens = None
         selected_repository = None
         selected_branch = None
@@ -195,6 +220,9 @@ class Session:
             selected_repository = settings.selected_repository
             selected_branch = settings.selected_branch
 
+        logger.info(
+            f"🔍plan_debugging: About to call agent_session.start for SID {self.sid}"
+        )
         try:
             await self.agent_session.start(
                 runtime_name=self.config.runtime,
@@ -210,7 +238,14 @@ class Session:
                 selected_branch=selected_branch,
                 initial_message=initial_message,
             )
+            logger.info(
+                f"🔍plan_debugging: agent_session.start completed successfully for SID {self.sid}"
+            )
         except Exception as e:
+            logger.error(
+                f"🔍plan_debugging: agent_session.start failed for SID {self.sid}. "
+                f"Error: {e.__class__.__name__}: {str(e)}"
+            )
             self.logger.exception(f'Error creating agent_session: {e}')
             err_class = e.__class__.__name__
             await self.send_error(f'Failed to create agent session: {err_class}')
@@ -224,9 +259,14 @@ class Session:
 
     # This on_event is tied to the stream it's subscribed to (Planner's by default)
     def on_event(self, event: Event, originating_stream: EventStream):
+        logger.debug(
+            f"🔍plan_debugging: Session.on_event called. "
+            f"SID: {self.sid}, Event type: {type(event).__name__}, "
+            f"Event ID: {event.id}"
+        )
         # Log which stream this event came from if needed for debugging server-side logic
         # logger.debug(f"Server received event from agent: {originating_stream.agent_name}, event_id: {event.id}, type: {type(event).__name__}")
-        
+
         # Ensure _on_event is called within the correct loop if Session has its own
         # or if the callback is from a different thread's loop.
         # Using create_task on self.loop which should be the main asyncio loop for the Session.
@@ -236,7 +276,7 @@ class Session:
             logger.error("Session event loop is not available or closed. Cannot process event.")
 
     # Modified to accept originating_stream for context, though primarily forwards to client
-    async def _on_event(self, event: Event, originating_stream: EventStream): 
+    async def _on_event(self, event: Event, originating_stream: EventStream):
         if isinstance(event, NullAction) or isinstance(event, NullObservation):
             return
 
@@ -251,7 +291,7 @@ class Session:
         # ErrorObservations are also presented as if from AGENT to UI
         elif isinstance(event, ErrorObservation):
             event_dict_to_send['source'] = EventSource.AGENT.value
-        
+
         # If source isn't already a string value, convert it
         if 'source' in event_dict_to_send and isinstance(event_dict_to_send['source'], EventSource):
              event_dict_to_send['source'] = event_dict_to_send['source'].value
@@ -267,8 +307,21 @@ class Session:
                 extra={'signal': 'agent_status_error'}
             )
 
+    def _verify_session_internals(self, context: str):
+        """Debug method to verify session internal state"""
+        logger.info(
+            f"🔍plan_debugging: VERIFY SESSION INTERNALS at {context} - "
+            f"SID: {self.sid}, is_alive: {self.is_alive}, "
+            f"Initialize count: {getattr(self, '_initialize_count', 0)}, "
+            f"Agent session exists: {self.agent_session is not None}"
+        )
+
     async def dispatch(self, data: dict):
-        
+        logger.info(
+            f"🔍plan_debugging: Session.dispatch called. "
+            f"SID: {self.sid}, Data type: {data.get('type', 'unknown')}"
+        )
+
          # ADD: Handle plan responses BEFORE trying event_from_dict
         if data.get("type") == "plan_response":
             plan_resp = PlanResponseAction(
@@ -283,13 +336,13 @@ class Session:
             )
 
             return
-        
+
         event = event_from_dict(data.copy())
-        
-        
+
+
         # User messages from dispatch go to the primary (Planner) agent's stream
         # And primary (Planner) controller for image validation.
-        primary_controller = self.agent_session.planner_controller 
+        primary_controller = self.agent_session.planner_controller
 
         if isinstance(event, MessageAction) and event.image_urls:
             if primary_controller:
@@ -306,7 +359,7 @@ class Session:
             else:
                  await self.send_error('Agent controller not ready for image validation.')
                  return
-        
+
         # Add user-dispatched events to the Planner's stream
         self.agent_session.planner_event_stream.add_event(event, EventSource.USER)
 
@@ -335,10 +388,10 @@ class Session:
 
     async def _send_status_message(self, msg_type: str, id_str: str, message: str):
         if msg_type == 'error':
-            # This status message might relate to a specific agent. 
+            # This status message might relate to a specific agent.
             # For now, it sets the primary (Planner) controller to ERROR state.
             # This might need refinement if Executor errors should be handled differently at session level.
-            primary_controller = self.agent_session.planner_controller 
+            primary_controller = self.agent_session.planner_controller
             if primary_controller is not None and not self.agent_session.is_closed():
                 # Check if controller itself is closed if it has such a method, or rely on agent_session.is_closed()
                 await primary_controller.set_agent_state_to(AgentState.ERROR)

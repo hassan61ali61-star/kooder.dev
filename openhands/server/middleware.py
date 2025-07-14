@@ -327,24 +327,30 @@ class SupabaseAuthMiddleware(BaseHTTPMiddleware):
             return True
         return path in protected_paths and method in protected_paths[path]
 
-
 # ---------------------------------------------------------------------------
 #  Conversation‑attachment middleware
 # ---------------------------------------------------------------------------
+import uuid
+
 class AttachConversationMiddleware(SessionMiddlewareInterface, BaseHTTPMiddleware):
     """Attaches the conversation object to the request state if applicable."""
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        request_id = str(uuid.uuid4())[:8]
         path = request.url.path
         method = request.method
         log_prefix = f"[{method} {path}]"
         
+        logger.info(f"🔍 REQUEST_TRACKING: [{request_id}] {method} {path} started")
+        
         # Add verification log
-        logger.info(f"🐬verify_fixes: AttachConversationMiddleware processing {method} {path}")
+        logger.debug(f"🐬verify_fixes: AttachConversationMiddleware processing {method} {path}")
 
         # Skip if we shouldn't attach
         if not self._should_attach(request):
-            return await call_next(request)
+            response = await call_next(request)
+            logger.info(f"🔍 REQUEST_TRACKING: [{request_id}] {method} {path} completed")
+            return response
 
         sid = getattr(request.state, "sid", "N/A")
         
@@ -356,16 +362,17 @@ class AttachConversationMiddleware(SessionMiddlewareInterface, BaseHTTPMiddlewar
             attachment_success = await self._attach_conversation(request)
             
             if attachment_success:
-                logger.info(f"🐬verify_fixes: Successfully attached conversation {sid} for {method} request")
+                logger.debug(f"🐬verify_fixes: Successfully attached conversation {sid} for {method} request")
             else:
                 logger.warning(f"🐬verify_fixes: Failed to attach conversation {sid} for {method} request")
                 # Allow downstream handlers to run (for container creation)
             
             # Call next handler
             response = await call_next(request)
+            logger.info(f"🔍 REQUEST_TRACKING: [{request_id}] {method} {path} completed")
             
             # CRITICAL VERIFICATION LOG
-            logger.info(f"🐬verify_fixes: {method} request completed for {sid} - NOT DETACHING (fix applied)")
+            logger.debug(f"🐬verify_fixes: {method} request completed for {sid} - NOT DETACHING (fix applied)")
 
         except Exception as e:
             logger.error(f"{log_prefix} AttachConversationMiddleware: Downstream exception: {e}", exc_info=True)
@@ -373,7 +380,7 @@ class AttachConversationMiddleware(SessionMiddlewareInterface, BaseHTTPMiddlewar
         finally:
             # Verification that we're NOT detaching
             if hasattr(request.state, "conversation"):
-                logger.info(f"🐬verify_fixes: Conversation {sid} remains attached after {method} request (correct behavior)")
+                logger.debug(f"🐬verify_fixes: Conversation {sid} remains attached after {method} request (correct behavior)")
             # REMOVED: Do NOT detach after HTTP requests!
             # Detaching should only happen on WebSocket disconnect
             # The conversation reference in request.state will be garbage collected

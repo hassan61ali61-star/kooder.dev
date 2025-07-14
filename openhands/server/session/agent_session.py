@@ -93,6 +93,11 @@ class AgentSession:
         self.logger = OpenHandsLoggerAdapter(
             extra={'session_id': sid, 'user_id': user_id or 'global'}
         )
+        self.logger.info(
+            f'🔍plan_debugging: AgentSession.__init__ called. '
+            f'SID: {sid}, User ID: {user_id}'
+        )
+        self._start_count = 0
 
         self.planner_event_stream = EventStream(sid, file_store, user_id, agent_name="KooderAgent")
         
@@ -117,6 +122,10 @@ class AgentSession:
 
         Calling this a second time is a no-op.
         """
+        self.logger.info(
+            f'🔍plan_debugging: ensure_executor called. '
+            f'Executor controller exists: {self.executor_controller is not None}'
+        )
         # 0️⃣ Executor already running? – bail out
         if self.executor_controller is not None:
             return
@@ -219,7 +228,25 @@ class AgentSession:
         selected_branch: Optional[str] = None,
         initial_message: Optional[MessageAction] = None,
     ):
+        self.logger.info(
+            f"🔍plan_debugging: AgentSession.start() called. "
+            f"SID: {self.sid}, User ID: {self.user_id}, "
+            f"Controllers exist - Planner: {self.planner_controller is not None}, "
+            f"Executor: {self.executor_controller is not None}, "
+            f"Runtime: {self.runtime is not None}"
+        )
+        self._start_count += 1
+        if self._start_count > 1:
+            self.logger.error(
+                f"🔍plan_debugging: CRITICAL! AgentSession.start() called {self._start_count} times "
+                f"for SID {self.sid}. This will cause controller reinitialization!"
+            )
         if self.planner_controller or self.executor_controller or self.runtime:
+            self.logger.error(
+                f"🔍plan_debugging: ERROR! AgentSession.start() called but session already started! "
+                f"This could cause controller reinitialization. "
+                f"Planner controller ID: {self.planner_controller.id if self.planner_controller else 'None'}"
+            )
             raise RuntimeError(
                 'Session already started. You need to close this session and start a new one.'
             )
@@ -341,6 +368,10 @@ class AgentSession:
 
                 self.memory = created_memory
                 self.planner_controller = created_planner_controller
+                self.logger.info(
+                    f"🔍plan_debugging: Planner controller assigned. "
+                    f"Controller ID: {self.planner_controller.id if self.planner_controller else 'None'}"
+                )
                 
                 # IMPORTANT FIX: Set session reference on planner controller for lazy executor initialization
                 if self.planner_controller:
@@ -396,6 +427,11 @@ class AgentSession:
             )
 
     async def close(self):
+        self.logger.info(
+            f'🔍plan_debugging: AgentSession.close() called. '
+            f'SID: {self.sid}, _closed: {self._closed}, '
+            f'_starting: {self._starting}'
+        )
         self.logger.warning(f"==> AgentSession.close() called for sid={self.sid}")
         if self._closed:
             return
@@ -516,6 +552,12 @@ class AgentSession:
         controller_id_suffix: str = "", # To make controller SID unique if needed for logging/tracking
         other_agent_streams: Optional[Dict[str, EventStream]] = None # New parameter
     ) -> AgentController:
+        self.logger.info(
+            f"🔍plan_debugging: _create_controller called. "
+            f"Agent: {agent.name}, Controller ID suffix: {controller_id_suffix}, "
+            f"Event stream agent: {event_stream.agent_name}, "
+            f"Initial state exists: {initial_state is not None}"
+        )
         if not self.runtime: # Ensure runtime is up
             raise RuntimeError('Runtime must be initialized before agent controllers')
 
@@ -539,6 +581,10 @@ class AgentSession:
             other_agent_streams=other_agent_streams or {} # Pass other streams here
         )
         
+        self.logger.info(
+            f"🔍plan_debugging: Created controller {controller.id} for agent {agent.name}. "
+            f"Event stream: {event_stream.agent_name}"
+        )
         self.logger.info(f"Created controller ({controller_instance_id}) for agent: {agent.name} using its event stream (agent: {event_stream.agent_name})")
         return controller
 
@@ -588,6 +634,15 @@ class AgentSession:
             else:
                 self.logger.debug(f'No prior events in Planner\'s stream, no global state to restore for session {self.sid}.')
         return restored_state
+
+    def _verify_session_state(self, context: str):
+        """Debug method to log current session state"""
+        self.logger.info(
+            f"🔍plan_debugging: VERIFY SESSION STATE at {context} - "
+            f"SID: {self.sid}, Start count: {getattr(self, '_start_count', 0)}, "
+            f"Planner controller: {self.planner_controller.id if self.planner_controller else 'None'}, "
+            f"Executor controller: {self.executor_controller.id if self.executor_controller else 'None'}"
+        )
 
     def get_state(self) -> Optional[AgentState]:
         # Aggregate Planner + Executor so the session is RUNNING if

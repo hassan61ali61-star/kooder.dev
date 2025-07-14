@@ -36,31 +36,40 @@ from openhands.storage.conversation.conversation_validator import (
 @sio.event
 async def connect(connection_id: str, environ):
     """Handle WebSocket connection requests with improved user validation."""
+    logger.info(
+        f"🔍plan_debugging: WebSocket connect event. "
+        f"Connection ID: {connection_id}, "
+        f"Query string: {environ.get('QUERY_STRING', '')[:100]}"  # First 100 chars for safety
+    )
     try:
         # Log connection attempt
         logger.debug(f'sio:connect: {connection_id}')
-        
+
         # Parse query parameters
         query_params = parse_qs(environ.get('QUERY_STRING', ''))
         latest_event_id = int(query_params.get('latest_event_id', [-1])[0])
         conversation_id = query_params.get('conversation_id', [None])[0]
-        
+        logger.info(
+            f"🔍plan_debugging: WebSocket connect for conversation {conversation_id}, "
+            f"Connection ID: {connection_id}"
+        )
+
         # Log query params (excluding sensitive data)
         safe_params = {k: v for k, v in query_params.items() if k != 'token'}
         logger.debug(f"Socket connection query params: {safe_params}")
-        
+
         if not conversation_id:
             logger.error('No conversation_id in query params')
             raise ConnectionRefusedError('No conversation_id in query params')
 
         # ENHANCED USER ID EXTRACTION - Try multiple sources
         user_id = None
-        
+
         # 1. Try from query params first (most direct)
         if 'user_id' in query_params:
             user_id = query_params.get('user_id', [None])[0]
             logger.debug(f"Using user_id from query params: {user_id}")
-            
+
         # 2. Try from cookies/headers if not found
         if not user_id:
             logger.debug("No user_id in query params, checking Authorization header")
@@ -77,7 +86,7 @@ async def connect(connection_id: str, environ):
                             logger.debug(f"Extracted user_id from Authorization header: {user_id}")
                 except Exception as e:
                     logger.warning(f"Failed to extract user_id from Authorization header: {e}")
-        
+
         # 3. Fall back to traditional validation as last resort
         if not user_id:
             logger.debug("No user_id from params or headers, attempting to validate from cookies")
@@ -87,7 +96,7 @@ async def connect(connection_id: str, environ):
                 conversation_id, cookies_str
             )
             user_id = validated_user_id
-            
+
         # Ensure we have a user_id
         if not user_id:
             logger.error('No user_id provided or validated from any source')
@@ -112,18 +121,23 @@ async def connect(connection_id: str, environ):
         # Join conversation with proper parameters
         try:
             # Pass exactly the parameters expected by join_conversation
+            logger.info(
+                f"🔍plan_debugging: About to join conversation. "
+                f"Conversation ID: {conversation_id}, Connection ID: {connection_id}, "
+                f"User ID: {user_id}"
+            )
             logger.info(f"🐬verify_fixes: WebSocket connection {connection_id} attempting to join conversation {conversation_id}")
             event_stream = await conversation_manager.join_conversation(
                 conversation_id, connection_id, settings, user_id
             )
-            
+
             if not event_stream:
                 logger.error(f"🐬verify_fixes: ❌ WebSocket {connection_id} failed to join conversation {conversation_id}")
                 logger.error(f"Failed to get event stream for conversation {conversation_id}")
                 raise ConnectionRefusedError('Failed to join conversation')
             else:
                 logger.info(f"🐬verify_fixes: ✅ WebSocket {connection_id} successfully joined conversation {conversation_id}")
-                
+
         except TypeError as e:
             # Detailed logging for method signature errors
             logger.error(f"Method signature error in join_conversation: {e}")
@@ -131,22 +145,22 @@ async def connect(connection_id: str, environ):
         except Exception as e:
             logger.error(f"Error joining conversation: {e}", exc_info=True)
             raise ConnectionRefusedError(f'Error joining conversation: {str(e)}')
-            
+
         logger.debug(
             f'Connected to conversation {conversation_id} with connection_id {connection_id}. Replaying event stream...'
         )
-        
+
         # Event replay logic
         agent_state_changed = None
         if event_stream is None:
             raise ConnectionRefusedError('Failed to join conversation')
         async_stream = AsyncEventStreamWrapper(event_stream, latest_event_id + 1)
         events_replayed = 0
-        
+
         async for event in async_stream:
             event_type = type(event).__name__
             logger.debug(f'oh_event: {event_type}')
-            
+
             if isinstance(
                 event,
                 (NullAction, NullObservation, RecallAction, RecallObservation),
@@ -157,14 +171,14 @@ async def connect(connection_id: str, environ):
             else:
                 await sio.emit('oh_event', event_to_dict(event), to=connection_id)
                 events_replayed += 1
-                
+
         # Send final agent state if available
         if agent_state_changed:
             await sio.emit('oh_event', event_to_dict(agent_state_changed), to=connection_id)
             events_replayed += 1
-            
+
         logger.debug(f'Finished replaying event stream. Sent {events_replayed} events for {conversation_id}')
-        
+
     except ConnectionRefusedError:
         # Re-raise connection refused errors
         raise
@@ -191,6 +205,10 @@ async def oh_action(connection_id: str, data: dict):
 @sio.event
 async def disconnect(connection_id: str):
     """Handle WebSocket disconnection."""
+    logger.info(
+        f"🔍plan_debugging: WebSocket disconnect event. "
+        f"Connection ID: {connection_id}"
+    )
     logger.info(f"🐬verify_fixes: WebSocket disconnect event for connection {connection_id}")
     logger.debug(f'sio:disconnect:{connection_id}')
     await conversation_manager.disconnect_from_session(connection_id)
