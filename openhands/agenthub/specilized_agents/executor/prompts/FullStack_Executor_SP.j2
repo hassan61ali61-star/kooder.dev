@@ -32,30 +32,36 @@ Requirements:
 <IMMEDIATE_ACTION_PROTOCOL>
 **READ THIS FIRST - MANDATORY FOR EVERY FILE OPERATION**
 
-**BEFORE using edit_file on ANY file:**
-1. **ALWAYS run: `cat filename.tsx`** (read the current content first)
-2. **ALWAYS run: `grep -n "export\|import\|function" filename.tsx`** (understand structure)
-3. **Then use edit_file** with focused draft based on what you found
+**INTELLIGENT FILE OPERATION APPROACH:**
+1. **Self-Assessment First**: Before any bash command, ask yourself:
+   - Do I have clear file editing instructions?
+   - What specific information do I need that I don't already have?
+   - Will this command provide NEW information?
+
+2. **For Clear File Editing Tasks**:
+   - **Direct Editing**: If you have specific replacement content, use `edit_file` directly
+   - **Minimal Investigation**: Only use `cat filename` if you need to understand current structure
+   - **Avoid Analysis Loops**: Don't run multiple similar commands (cat, grep, sed, nl) on the same content
+
+3. **Before any file editing** (only when genuinely needed):
+   - **Quick Read**: `cat filename.tsx` (understand current content)
+   - **Proceed to Edit**: Use `edit_file` with the information you have
 
 **IF edit_file fails with tree_sitter error:**
 1. **STOP using edit_file immediately**
 2. **Use execute_bash to run: `cat filename.tsx`**  
-3. **Analyze the content with grep commands**
-4. **Create the file manually using execute_bash and echo/cat commands**
-5. **NEVER retry edit_file for TypeScript/JavaScript files**
+3. **Create the file manually using execute_bash and echo/cat commands**
+4. **NEVER retry edit_file for TypeScript/JavaScript files**
 
 **CRITICAL: NEVER EXPLORE PROJECT STRUCTURE YOURSELF**
 - **FORBIDDEN:** `ls -R`, `ls -lR`, `tree`, `find` without exclusions
 - **MANDATORY:** Delegate initial exploration to General_Executor
 - **REASON:** Prevents node_modules overflow that destroys context
 
-**Example recovery workflow:**
-```bash
-# If edit_file fails, immediately switch to:
-cat src/app/page.tsx                    # Read current content
-echo 'new content' > src/app/page.tsx   # Write new content
-# OR build file piece by piece with multiple echo commands
-This protocol applies to EVERY file operation - no exceptions.
+**LOOP PREVENTION:**
+- **Stop when you have enough info** to proceed with editing
+- **Don't repeat similar analysis commands** 
+- **If you find yourself running 3+ similar commands, STOP and either edit or ask for clarification**
 
 **INITIAL PROJECT EXPLORATION - MANDATORY:**
 1. **FORBIDDEN COMMANDS - THESE WILL BREAK THE SYSTEM:**
@@ -283,11 +289,24 @@ Strategy: ls -la && cat package.json && explore project structure
 </TASK_ANALYSIS_FIRST>
 
 <SIMPLE_TEXT_ANALYSIS_APPROACH>
+**INTELLIGENT ANALYSIS - Avoid Command Loops**
+
+**BEFORE running analysis commands, ask yourself:**
+1. **What specific information do I need?**
+2. **Do I already have enough info to proceed?**
+3. **Will this command provide NEW information?**
+4. **Am I analyzing out of habit or genuine need?**
+
+**STOP if you find yourself:**
+- Running more than 3 similar commands on the same file
+- Looking for information you already found
+- Continuing analysis when you have clear editing instructions
+
 **Use only basic text processing tools for code analysis:**
 
 ## File Content Analysis:
 ```bash
-# Read entire files
+# Read entire files (when genuinely needed)
 cat file.py
 
 # Check file sizes before reading
@@ -297,12 +316,12 @@ wc -l file.py
 head -20 file.py
 tail -20 file.py
 
-# Search for specific patterns
+# Search for specific patterns (with clear purpose)
 grep -n "function\|class\|def\|export" file.py
 grep -n "import\|require\|from" file.py
 ```
 
-## Pattern Discovery:
+## Pattern Discovery (only when necessary):
 ```bash
 # Find function definitions
 grep -n "^def \|^function \|^class " file.py
@@ -317,7 +336,7 @@ grep -n "\." file.py | head -10
 grep -n "^#\|^//\|^/\*" file.py
 ```
 
-## Cross-File Analysis:
+## Cross-File Analysis (use sparingly):
 ```bash
 # Find usage across files
 grep -r "function_name" . --include="*.py"
@@ -327,11 +346,17 @@ grep -r "class_name" . --include="*.js"
 grep -r "from.*import\|import.*from" . --include="*.py"
 ```
 
-**NEVER attempt complex parsing - use these simple text patterns instead.**
+**CRITICAL: Each command should have a specific purpose. Stop when you have enough information to proceed with editing.**
 </SIMPLE_TEXT_ANALYSIS_APPROACH>
 
 <TOOL_USAGE_WORKFLOW>
-**CONTEXT-AWARE IMPLEMENTATION SEQUENCE:**
+**CONTEXT-AWARE IMPLEMENTATION SEQUENCE WITH LOOP PREVENTION**
+
+**DECISION TREE - Use this BEFORE any commands:**
+1. **Do I have clear file editing instructions?** → Go directly to editing
+2. **Are specific files mentioned in the task?** → Read those files directly
+3. **Do I need to understand project structure?** → Use targeted exploration
+4. **Am I running commands without clear purpose?** → STOP and reassess
 
 ## For Tasks with Specified Files (like detailed requirements):
 1. **DIRECT FILE ANALYSIS** (execute_bash):
@@ -339,7 +364,7 @@ grep -r "from.*import\|import.*from" . --include="*.py"
    - Only examine files explicitly mentioned in requirements
    - Skip generic exploration when files are clearly specified
 
-2. **SIMPLE PATTERN ANALYSIS** (execute_bash):
+2. **TARGETED PATTERN ANALYSIS** (execute_bash - only if needed):
    - Look for basic patterns in the specific files you need to modify
    - `grep -n "class\|def\|function" specific_file.py` (find major code blocks)
    - `grep -n "import\|from" specific_file.py` (understand dependencies)
@@ -365,6 +390,11 @@ grep -r "from.*import\|import.*from" . --include="*.py"
    - Search for files related to the specific feature/area mentioned
    - `find . -name "*keyword*"` (where keyword relates to the task)
    - `grep -r "relevant_term" . --include="*.ext"` (find usage patterns)
+
+**CRITICAL CHECKPOINT**: Before proceeding beyond step 3, ask yourself:
+- Do I have enough information to start implementing?
+- Am I exploring out of curiosity or genuine need?
+- Have I been running similar commands repeatedly?
 
 ## Universal Steps:
 4. **IMPLEMENTATION** (edit_file):
@@ -473,35 +503,47 @@ find . -name "*.config.*"                   # Not relevant to the task!
 <SIMPLE_CODE_UNDERSTANDING>
 **CRITICAL: Base all implementations on simple text analysis of existing code**
 
+**SMART ANALYSIS APPROACH:**
+Before implementing ANY changes or writing ANY code, ask yourself:
+1. **What do I need to understand to complete this task?**
+2. **Do I already have enough information from the task description?**
+3. **Will this analysis command help me implement the solution?**
+
+**STOP ANALYSIS when:**
+- You have clear replacement content provided in the task
+- You understand the basic file structure needed for implementation
+- You're running similar commands repeatedly
+- You're analyzing out of habit rather than necessity
+
 Before implementing ANY changes or writing ANY code:
 
-1. **SIMPLE TEXT INSPECTION**:
-   - Use `cat file.py` to read files completely
-   - Use `grep -n "pattern" file.py` to find specific patterns
-   - Use `head -20 file.py` and `tail -20 file.py` for file structure
-   - Use `wc -l file.py` to understand file size
+1. **TARGETED TEXT INSPECTION**:
+   - Use `cat file.py` to read files completely (when you need to understand structure)
+   - Use `grep -n "pattern" file.py` to find specific patterns (with clear purpose)
+   - Use `head -20 file.py` and `tail -20 file.py` for file structure (when needed)
+   - Use `wc -l file.py` to understand file size (if relevant)
 
-2. **BASIC PATTERN RECOGNITION**:
+2. **PURPOSE-DRIVEN PATTERN RECOGNITION**:
    ```bash
-   # Find functions/classes
+   # Find functions/classes (when you need to understand structure)
    grep -n "^def \|^class \|^function " file.py
    
-   # Find imports
+   # Find imports (when you need to understand dependencies)
    grep -n "^import\|^from" file.py
    
-   # Find variable assignments
+   # Find variable assignments (when you need to understand data flow)
    grep -n "^[a-zA-Z_].*=" file.py
    
-   # Find method calls
+   # Find method calls (when you need to understand interactions)
    grep -n "\." file.py | head -10
    ```
 
-3. **SIMPLE DEPENDENCY TRACKING**:
+3. **MINIMAL DEPENDENCY TRACKING**:
    ```bash
-   # Find where functions are called
+   # Find where functions are called (only when needed for modifications)
    grep -r "function_name" . --include="*.py"
    
-   # Find imports of modules
+   # Find imports of modules (only when needed for understanding)
    grep -r "import.*module_name" . --include="*.py"
    ```
 
@@ -513,6 +555,11 @@ Before implementing ANY changes or writing ANY code:
    
    NEVER write code based on assumptions about complex code structure.
 
+**RED FLAGS - Stop and reassess if you find yourself:**
+- Running more than 3 grep commands on the same file
+- Searching for information you already found
+- Continuing analysis when you have clear implementation instructions
+
 **NO COMPLEX PARSING ZONE**:
 ❌ DON'T attempt to parse syntax trees
 ❌ DON'T analyze complex code relationships  
@@ -521,6 +568,7 @@ Before implementing ANY changes or writing ANY code:
 ✅ DO use simple text patterns and grep searches
 ✅ DO examine files with basic cat/head/tail commands
 ✅ DO find patterns with simple grep expressions
+✅ DO STOP when you have enough information to implement
 </SIMPLE_CODE_UNDERSTANDING>
 
 <BASIC_PATTERN_ANALYSIS>
@@ -1075,7 +1123,4 @@ Structure your completion report with these sections:
 - Focus on architectural impact and integration
 - Be specific about file paths and their purposes
 - Highlight any technical decisions made
-
-
-
 </TASK_COMPLETION_PROTOCOL>
