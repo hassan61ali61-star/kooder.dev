@@ -1,23 +1,28 @@
 from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChunk # type: ignore
 
-# Design Assistant Tool
-_DESIGN_ASSISTANT_DESCRIPTION = """
-Consults the Design Assistant to get detailed UI/UX specifications for an application.
-Use this BEFORE creating implementation tasks to ensure executors have specific design guidance.
-"""
-
 ForDesignAssistantTool = ChatCompletionToolParam(
     type="function",
     function=ChatCompletionToolParamFunctionChunk(
         name="DesignAssistant",
-        description=_DESIGN_ASSISTANT_DESCRIPTION,
+        description="""
+        Delegates to SuperDesigner for complete UI/UX design workflow.
+        SuperDesigner handles wireframe creation, user approval, theme design, and returns implementation specifications.
+        """,
         parameters={
             "type": "object",
             "required": ["task"],
             "properties": {
                 "task": {
                     "type": "string",
-                    "description": "Complete description including app type, requirements, features, and any style preferences for design specifications",
+                    "description": """
+                    Complete design request in structured format:
+                    
+                    User Request: [Original user request/task]
+                    Project Context: [Project type, existing constraints, technical requirements]
+                    Design Scope: [Full app, component, dashboard, etc.]
+                    Preferences: [Any style/brand preferences mentioned]
+                    Target Users: [Who will use this interface]
+                    """,
                 }
             },
         },

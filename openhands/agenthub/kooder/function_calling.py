@@ -210,10 +210,10 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                     raise FunctionCallValidationError(
                         f'Missing required argument "task" in tool call {tool_call.function.name}'
                     )
-                action = AgentOneTask(
-                    agent=OT_Agent.DESIGNER_AGENT,
-                    inputs=arguments,
-                )
+                action = AgentDelegateAction(
+                        agent='Operator',
+                        inputs=arguments,
+                    )
                 # logger.info(f"Creating AgentOneTask for DESIGNER_AGENT with inputs: {arguments}")
             
             # ================================================

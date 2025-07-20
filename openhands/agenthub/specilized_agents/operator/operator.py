@@ -1,12 +1,12 @@
 import os
 from collections import deque
 
-import openhands.agenthub.codeact_agent.function_calling as codeact_function_calling
+import openhands.agenthub.specilized_agents.operator.function_calling as Operator_function_calling
 from openhands.controller.agent import Agent
 from openhands.controller.state.state import State
 from openhands.core.config import AgentConfig
 from openhands.core.logger import openhands_logger as logger
-from openhands.core.message import Message, TextContent
+from openhands.core.message import Message
 from openhands.events.action import (
     Action,
     AgentFinishAction,
@@ -14,49 +14,22 @@ from openhands.events.action import (
 from openhands.llm.llm import LLM
 from openhands.memory.condenser import Condenser
 from openhands.memory.conversation_memory import ConversationMemory
-from openhands.runtime.plugins import (
-    AgentSkillsRequirement,
-    JupyterRequirement,
-    PluginRequirement,
-)
 from openhands.utils.prompt import PromptManager
 
 
-class CodeActAgent(Agent):
-    VERSION = '2.2'
+class Operator(Agent):
+    VERSION = '1.0'
     """
-    The Code Act Agent is a minimalist agent.
-    The agent works by passing the model a list of action-observation pairs and prompting the model to take the next step.
-
-    ### Overview
-
-    This agent implements the CodeAct idea ([paper](https://arxiv.org/abs/2402.01030), [tweet](https://twitter.com/xingyaow_/status/1754556835703751087)) that consolidates LLM agents' **act**ions into a unified **code** action space for both *simplicity* and *performance* (see paper for more details).
-
-    The conceptual idea is illustrated below. At each turn, the agent can:
-
-    1. **Converse**: Communicate with humans in natural language to ask for clarification, confirmation, etc.
-    2. **CodeAct**: Choose to perform the task by executing code
-    - Execute any valid Linux `bash` command
-    - Execute any valid `Python` code with [an interactive Python interpreter](https://ipython.org/). This is simulated through `bash` command, see plugin system below for more details.
-
-    ![image](https://github.com/All-Hands-AI/OpenHands/assets/38853559/92b622e3-72ad-4a61-8f41-8c040b6d5fb3)
-
+    The Operator is a minimalist agent.
     """
-
-    sandbox_plugins: list[PluginRequirement] = [
-        # NOTE: AgentSkillsRequirement need to go before JupyterRequirement, since
-        # AgentSkillsRequirement provides a lot of Python functions,
-        # and it needs to be initialized before Jupyter for Jupyter to use those functions.
-        AgentSkillsRequirement(),
-        JupyterRequirement(),
-    ]
 
     def __init__(
         self,
         llm: LLM,
         config: AgentConfig,
+        role: str = 'designer'
     ) -> None:
-        """Initializes a new instance of the CodeActAgent class.
+        """Initializes a new instance of the Operator class.
 
         Parameters:
         - llm (LLM): The llm to be used by this agent
@@ -66,17 +39,15 @@ class CodeActAgent(Agent):
         self.reset()
 
         # Retrieve the enabled tools
-        self.tools = codeact_function_calling.get_tools(
-            codeact_enable_browsing=self.config.codeact_enable_browsing,
-            codeact_enable_jupyter=self.config.codeact_enable_jupyter,
-            codeact_enable_llm_editor=self.config.codeact_enable_llm_editor,
-            llm=self.llm,
-        )
-        logger.debug(
-            f"TOOLS loaded for CodeActAgent: {', '.join([tool.get('function').get('name') for tool in self.tools])}"
-        )
+        self.tools = Operator_function_calling.get_tools(role=role)
+        # logger.info(
+        #     f"TOOLS loaded for Operator: {', '.join([tool.get('function').get('name') for tool in self.tools])}"
+        # )
         self.prompt_manager = PromptManager(
             prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts'),
+            agent_name=role,
+            use_additional_info=False,
+            use_microagent_info=False,
         )
 
         # Create a ConversationMemory instance
@@ -86,12 +57,12 @@ class CodeActAgent(Agent):
         logger.debug(f'Using condenser: {type(self.condenser)}')
 
     def reset(self) -> None:
-        """Resets the CodeAct Agent."""
+        """Resets the Operator."""
         super().reset()
         self.pending_actions.clear()
 
     def step(self, state: State) -> Action:
-        """Performs one step using the CodeAct Agent.
+        """Performs one step using the Operator.
         This includes gathering info on previous steps and prompting the model to make a command to execute.
 
         Parameters:
@@ -106,8 +77,10 @@ class CodeActAgent(Agent):
         """
         # Continue with pending actions if any
         if self.pending_actions:
+            # logger.info('Operatort: Returning a pending action.')
             return self.pending_actions.popleft()
-
+        
+        # logger.info('Operator: Starting new step.')
         # if we're done, go back
         latest_user_message = state.get_last_user_message()
         if latest_user_message and latest_user_message.content.strip() == '/exit':
@@ -115,14 +88,23 @@ class CodeActAgent(Agent):
 
         # prepare what we want to send to the LLM
         messages = self._get_messages(state)
+
         params: dict = {
             'messages': self.llm.format_messages_for_llm(messages),
         }
         params['tools'] = self.tools
         # log to litellm proxy if possible
         params['extra_body'] = {'metadata': state.to_llm_metadata(agent_name=self.name)}
+        
         response = self.llm.completion(**params)
-        actions = codeact_function_calling.response_to_actions(response)
+
+        actions = Operator_function_calling.response_to_actions(response)
+        # logger.info(f"Operator: PARSED ACTIONS from LLM response: {[type(a).__name__ for a in actions]}")
+
+        if not actions:
+            logger.error("Operator: No actions were parsed from the LLM response. Returning AgentFinishAction.")
+            return AgentFinishAction()
+
         for action in actions:
             self.pending_actions.append(action)
         return self.pending_actions.popleft()
@@ -166,61 +148,24 @@ class CodeActAgent(Agent):
         messages = self.conversation_memory.process_initial_messages(
             with_caching=self.llm.is_caching_prompt_active()
         )
-
+        
         # Condense the events from the state.
         events = self.condenser.condensed_history(state)
 
-        logger.debug(
-            f'Processing {len(events)} events from a total of {len(state.history)} events'
-        )
+        # logger.info(
+        #     f'Processing {len(events)} events from a total of {len(state.history)} events'
+        # )
 
         # Use ConversationMemory to process events
         messages = self.conversation_memory.process_events(
+            # condensed_history=state.history,
             condensed_history=events,
             initial_messages=messages,
-            max_message_chars=self.llm.config.max_message_chars,
+            max_message_chars=300000,
             vision_is_active=self.llm.vision_is_active(),
         )
-
-        messages = self._enhance_messages(messages)
 
         if self.llm.is_caching_prompt_active():
             self.conversation_memory.apply_prompt_caching(messages)
 
         return messages
-
-    def _enhance_messages(self, messages: list[Message]) -> list[Message]:
-        """Enhances the user message with additional context based on keywords matched.
-
-        Args:
-            messages (list[Message]): The list of messages to enhance
-
-        Returns:
-            list[Message]: The enhanced list of messages
-        """
-        assert self.prompt_manager, 'Prompt Manager not instantiated.'
-
-        results: list[Message] = []
-        is_first_message_handled = False
-        prev_role = None
-
-        for msg in messages:
-            if msg.role == 'user' and not is_first_message_handled:
-                is_first_message_handled = True
-                # compose the first user message with examples
-                self.prompt_manager.add_examples_to_initial_message(msg)
-
-            elif msg.role == 'user':
-                # Add double newline between consecutive user messages
-                if prev_role == 'user' and len(msg.content) > 0:
-                    # Find the first TextContent in the message to add newlines
-                    for content_item in msg.content:
-                        if isinstance(content_item, TextContent):
-                            # If the previous message was also from a user, prepend two newlines to ensure separation
-                            content_item.text = '\n\n' + content_item.text
-                            break
-
-            results.append(msg)
-            prev_role = msg.role
-
-        return results
