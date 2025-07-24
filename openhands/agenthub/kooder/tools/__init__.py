@@ -8,6 +8,7 @@ from .llm_based_edit import LLMBasedFileEditTool
 from .str_replace_editor import Create_str_replace_editor_tool
 from .running_apps import APP_Is_Running
 from .design import ForDesignAssistantTool
+from .design_review import ForDesignReviewer
 
 
 
@@ -21,5 +22,6 @@ __all__ = [
     'Create_str_replace_editor_tool',
     'LLMBasedFileEditTool',
     'APP_Is_Running',
-    'ForDesignAssistantTool'
+    'ForDesignAssistantTool',
+    'ForDesignReviewer',
 ]

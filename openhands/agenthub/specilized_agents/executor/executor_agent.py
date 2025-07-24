@@ -154,13 +154,12 @@ class ExecutorAgent(Agent):
         # Condense the events from the state.
         events = self.condenser.condensed_history(state)
 
-        # logger.info(
-        #     f'Processing {len(events)} events from a total of {len(state.history)} events'
-        # )
+        logger.info(
+            f'Processing {len(events)} events from a total of {len(state.history)} events'
+        )
 
         # Use ConversationMemory to process events
         messages = self.conversation_memory.process_events(
-            # condensed_history=state.history,
             condensed_history=events,
             initial_messages=messages,
             max_message_chars=300000,

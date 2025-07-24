@@ -19,6 +19,7 @@ from openhands.agenthub.specilized_agents.executor.tools import (
     ThinkTool,
     CmdRunTool,
     create_str_replace_editor_tool,
+    ReportToDelegator
 )
 from openhands.core.exceptions import (
     FunctionCallNotExistsError,
@@ -39,6 +40,50 @@ from openhands.events.event import FileEditSource, FileReadSource
 from openhands.events.tool import ToolCallMetadata
 
 
+task_context="""
+## Verification Requirements
+
+### Auto-Fix Rules
+**FIX AUTOMATICALLY:**
+- Missing packages (`npm install <package>`)
+- Basic syntax errors (semicolons, imports)
+- Simple TypeScript type errors
+- Missing CSS files with basic content
+
+**DO NOT FIX:**
+- Logic errors, business logic bugs
+- Complex TypeScript/architecture issues
+- Database/API integration problems
+
+### Verification Steps
+1. **Start app** - auto-fix startup issues
+2. **Test each specified route** - verify loads without errors
+3. **Test navigation flows** - ensure routing works
+4. **Collect console errors** - document unfixable issues
+5. **KEEP APP RUNNING** - never shutdown, especially with Turbopack/Vite
+
+### End Goal
+- User can access fully functional running app
+- Live updates enabled for instant changes
+- All routes verified and working
+- Simple issues auto-resolved
+
+### Success Criteria
+```
+## Verification Complete ✅
+- **ROUTES TESTED**: ✅ [List all tested routes]
+- **AUTO-FIXES**: [List any fixes applied]
+- **UNRESOLVED ERRORS**: [Complex errors needing attention]
+- **APP STATUS**: 🟢 RUNNING on port 3000
+- **USER ACCESS**: ✅ Ready for interaction
+```
+
+### Critical Rules
+- **NEVER shutdown the app** after verification
+- **AUTO-FIX simple errors** before reporting
+- **REPORT complex errors** with details for developer
+- **ENSURE user can see and interact** with the running app
+"""
 def combine_thought(action: Action, thought: str) -> Action:
     if not hasattr(action, 'thought'):
         return action
@@ -77,7 +122,6 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
             # ================================================
             # CmdRunTool (Bash)
             # ================================================
-
             if tool_call.function.name == CmdRunTool['function']['name']:
                 if 'command' not in arguments:
                     raise FunctionCallValidationError(
@@ -88,20 +132,26 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                 action = CmdRunAction(command=arguments['command'], is_input=is_input)
 
             # ================================================
-            # For_ExecutorTool 
+            # For_ExecutorTool
             # ================================================
             elif tool_call.function.name == For_ExecutorTool['function']['name']:
+                # Check if task_type is 'run_app' and concatenate verification requirements
+                if arguments.get('task_type') == 'run_app' and 'task' in arguments:
+                    # Concatenate the task with verification requirements
+                    arguments['task'] = arguments['task'] + '\n\n' + task_context
+                
                 action = AgentDelegateAction(
                         agent='ExecutorAgent',
                         inputs=arguments,
                         role='General_Executor'
                     )
             
-            # elif tool_call.function.name == 'delegate_to_browsing_agent':
-            #     action = AgentDelegateAction(
-            #         agent='BrowsingAgent',
-            #         inputs=arguments,
-            #     )
+            # ================================================
+            # AgentFinishAction
+            # ================================================
+            elif tool_call.function.name == ReportToDelegator['function']['name']:
+                # logger.info(f'End of the agent task, task status:- {arguments.get('outcome')}')
+                action = AgentFinishAction(outputs={'content': arguments.get('outcome')}, for_agent=True)
 
             # ================================================
             # AgentFinishAction
@@ -209,11 +259,13 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
 def get_tools(role: str) -> list[ChatCompletionToolParam]:
     tools = [
         CmdRunTool,
-        FinishTool,
         LLMBasedFileEditTool,
     ]
     if role != 'General_Executor':
         tools.append(For_ExecutorTool)
+        tools.append(FinishTool)
+    else:
+        tools.append(ReportToDelegator)
     return tools
 
 

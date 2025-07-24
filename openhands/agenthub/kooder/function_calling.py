@@ -22,6 +22,7 @@ from openhands.agenthub.kooder.tools import (
     Create_str_replace_editor_tool,
     APP_Is_Running,
     ForDesignAssistantTool,
+    ForDesignReviewer,
 )
 from openhands.core.exceptions import (
     FunctionCallNotExistsError,
@@ -213,6 +214,22 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                 action = AgentDelegateAction(
                         agent='Operator',
                         inputs=arguments,
+                        role='designer',
+                    )
+                # logger.info(f"Creating AgentOneTask for DESIGNER_AGENT with inputs: {arguments}")
+            
+            # ================================================
+            # DesignAssistant OneTask Agent
+            # ================================================
+            elif tool_call.function.name == ForDesignReviewer['function']['name']:
+                if 'task' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "task" in tool call {tool_call.function.name}'
+                    )
+                action = AgentDelegateAction(
+                        agent='Operator',
+                        inputs=arguments,
+                        role='design_reviewer',
                     )
                 # logger.info(f"Creating AgentOneTask for DESIGNER_AGENT with inputs: {arguments}")
             
@@ -268,6 +285,7 @@ def get_tools() -> list[ChatCompletionToolParam]:
         For_UserTool,
         FinishTool,
         APP_Is_Running,
+        ForDesignReviewer,
         # Uncomment these as needed:
         # ForCodeRetrivalTool,
         # CmdRunTool,

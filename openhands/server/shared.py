@@ -21,12 +21,16 @@ from openhands.storage import get_file_store
 from openhands.storage.conversation.conversation_store import ConversationStore
 from openhands.storage.settings.settings_store import SettingsStore
 from openhands.utils.import_utils import get_impl
+from openhands.core.config.condenser_config import LLMAttentionCondenserConfig
 
 load_dotenv()
 
 # --- Configuration Loading ---
 config: AppConfig = load_app_config()
 server_config: ServerConfig = load_server_config()
+
+
+
 
 # Configure multiple LLMs for different agents
 # Create three different LLM configurations
@@ -73,6 +77,35 @@ openai_model = LLMConfig(
     temperature=1.0,
 )
 
+
+# Add these condenser configurations after your LLM configurations
+# and before the agent configurations
+
+# Create LLMAttentionCondenser configurations
+# Option 1: Use a smaller/faster model for attention (recommended)
+attention_condenser_fast = LLMAttentionCondenserConfig(
+    type='llm_attention',
+    llm_config=sm_llm,  # Uses the fast gemini-2.0-flash-lite model
+    max_size=100,
+    keep_first=1
+)
+
+# Option 2: Use a more capable model for attention (more accurate but slower)
+attention_condenser_smart = LLMAttentionCondenserConfig(
+    type='llm_attention',
+    llm_config=sm_smart_ll,  # Uses gemini-2.5-flash-lite with reasoning
+    max_size=150,
+    keep_first=2
+)
+
+# Option 3: Use the main model for attention (most accurate but slowest)
+attention_condenser_premium = LLMAttentionCondenserConfig(
+    type='llm_attention',
+    llm_config=llm2,  # Uses your main gemini-2.5-pro model
+    max_size=200,
+    keep_first=2
+)
+
 # Azure OpenAI o4-mini configuration
 azure_o4_mini = LLMConfig(
     model="azure/o4-mini",  # Important: use azure/ prefix with your deployment name
@@ -92,7 +125,10 @@ config.llms["bedrock_model"] = bedrock_model
 config.llms["azure_o4_mini"] = azure_o4_mini  # Add this line
 
 # Configure agent configs to use specific LLMs
-agent2_config = AgentConfig(llm_config="llm2")
+agent2_config = AgentConfig(
+                llm_config="llm2",
+                condenser=attention_condenser_premium,
+                )
 agent3_config = AgentConfig(llm_config="openai_model")
 
 # Set these agent configs
