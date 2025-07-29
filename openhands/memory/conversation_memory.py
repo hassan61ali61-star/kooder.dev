@@ -20,6 +20,7 @@ from openhands.events.action import (
 )
 # Add plan action imports
 from openhands.events.action.plan import PlanAction, PlanResponseAction
+from openhands.events.action.api_values import APIValuesRequestAction, APIValuesResponseAction
 from openhands.events.event import Event, RecallType
 from openhands.events.observation import (
     AgentCondensationObservation,
@@ -210,7 +211,65 @@ class ConversationMemory:
             ]
 
         # ──────────────────────────
-        # 3. Regular tool‑based actions
+        # 3. APIValuesRequestAction ― always surface the API values request
+        # ──────────────────────────
+        elif isinstance(action, APIValuesRequestAction):
+            tool_metadata = action.tool_call_metadata
+
+            # Build a readable markdown block for the API values request
+            api_request_md = "## 🔑 API Configuration Required\n\n"
+            api_request_md += f"{action.instructions}\n\n"
+            api_request_md += "**Required values:**\n"
+            for idx, value_name in enumerate(action.required_values, 1):
+                api_request_md += f"{idx}. {value_name}\n"
+
+            logger.info(
+                "🔍api_values_debugging: Emitting APIValuesRequestAction as assistant message "
+                "(tool=%s, values=%d)",
+                getattr(tool_metadata, "function_name", "direct"),
+                len(action.required_values),
+            )
+
+            return [
+                Message(
+                    role="assistant",
+                    content=[TextContent(text=api_request_md)],
+                )
+            ]
+
+        # ──────────────────────────
+        # 4. APIValuesResponseAction ― convert to user message
+        # ──────────────────────────
+        elif isinstance(action, APIValuesResponseAction):
+            logger.info(
+                "🔍api_values_debugging: Processing APIValuesResponseAction "
+                "(message_id=%s, values_count=%d)",
+                action.message_id,
+                len(action.values),
+            )
+            
+            # Create a response that includes the actual values for the agent to use
+            response_lines = ["## ✅ API Configuration Values Provided"]
+            response_lines.append("")
+            response_lines.append("The following API values are now available for use:")
+            response_lines.append("")
+            
+            for key, value in action.values.items():
+                # Show actual values since agent needs them for implementation
+                response_lines.append(f"- **{key}**: `{value}`")
+            
+            response_lines.append("")
+            response_lines.append("These values can now be used to configure your project's environment.")
+            
+            response_text = "\n".join(response_lines)
+            
+            return [
+                Message(role="user", content=[TextContent(text=response_text)])
+            ]
+
+        
+        # ──────────────────────────
+        # 5. Regular tool‑based actions
         # ──────────────────────────
         elif isinstance(
             action,
@@ -238,7 +297,7 @@ class ConversationMemory:
             return []
 
         # ──────────────────────────
-        # 4. AgentFinishAction
+        # 6. AgentFinishAction
         # ──────────────────────────
         elif isinstance(action, AgentFinishAction):
             role = "user" if action.source == "user" else "assistant"
@@ -256,7 +315,7 @@ class ConversationMemory:
             return [Message(role=role, content=[TextContent(text=action.thought or "")])]
 
         # ──────────────────────────
-        # 5. Plain MessageAction
+        # 7. Plain MessageAction
         # ──────────────────────────
         elif isinstance(action, MessageAction):
             role = "user" if action.source == "user" else "assistant"
@@ -266,7 +325,7 @@ class ConversationMemory:
             return [Message(role=role, content=content_blocks)]
 
         # ──────────────────────────
-        # 6. DelegateToExistingAgentAction
+        # 8. DelegateToExistingAgentAction
         # ──────────────────────────
         elif isinstance(action, DelegateToExistingAgentAction):
             return [
@@ -277,14 +336,14 @@ class ConversationMemory:
             ]
 
         # ──────────────────────────
-        # 7. User‑initiated CmdRunAction
+        # 9. User‑initiated CmdRunAction
         # ──────────────────────────
         elif isinstance(action, CmdRunAction) and action.source == "user":
             text = f"User executed the command:\n{action.command}"
             return [Message(role="user", content=[TextContent(text=text)])]
 
         # ──────────────────────────
-        # 8. Any other action type (should not happen)
+        # 10. Any other action type (should not happen)
         # ──────────────────────────
         logger.info(
             "⚠️  _process_action encountered unhandled action type: %s", type(action)

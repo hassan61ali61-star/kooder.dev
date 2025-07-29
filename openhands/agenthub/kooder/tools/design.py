@@ -28,4 +28,3 @@ ForDesignAssistantTool = ChatCompletionToolParam(
         },
     ),
 )
-

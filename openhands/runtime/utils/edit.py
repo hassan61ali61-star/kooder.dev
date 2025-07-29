@@ -53,6 +53,12 @@ OUTPUT REQUIREMENTS:
 - Replace ALL placeholder comments with actual code content
 - Maintain original formatting and indentation style
 - You should output the new version of the file by wrapping the new version of the file content in a ``` block
+
+CRITICAL OUTPUT RULES:
+- NEVER include ANY editing markers (# ANCHOR:, # KEEP:, # MODIFY:, # ADD:, # REMOVE:) in the final output
+- These markers are ONLY for your internal processing
+- The output should contain ONLY valid code in the target language
+- If you see these markers in your output, you MUST remove them before finalizing
 """
 
 USER_MSG = """

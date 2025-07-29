@@ -105,17 +105,6 @@ export function Sidebar() {
             </button>
           )}
         </div>
-
-        {/* New Project Button */}
-        {isExpanded && (
-          <button 
-            onClick={handleNewProject}
-            className="flex items-center gap-2.5 px-3 py-2 bg-background-subtle border border-border hover:bg-muted rounded-lg text-sm font-medium text-foreground shadow-sm transition-colors"
-          >
-            <FaPlus className="w-3 h-3" />
-            <span>New Project</span>
-          </button>
-        )}
       </div>
 
       {/* Main Content Area - Middle */}
@@ -123,46 +112,31 @@ export function Sidebar() {
         {/* Navigation Section */}
         <div className="p-2">
           <nav className="space-y-1">
-            {/* New Project Icon - when collapsed */}
-            {!isExpanded && (
+            {/* New Project - renamed from Exit Project */}
+            {isExpanded ? (
+              <button 
+                onClick={handleEndSession}
+                className="flex items-center gap-2.5 px-3 py-2.5 bg-background hover:bg-muted border border-border hover:border-neutral-500 rounded-lg text-sm font-medium text-neutral-200 hover:text-foreground shadow-sm transition-all duration-200 w-full"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M12 5V19M5 12H19" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+                <span>New Project</span>
+              </button>
+            ) : (
               <div className="flex justify-center py-2">
                 <TooltipButton
                   tooltip="New Project"
                   ariaLabel="New Project"
-                  onClick={handleNewProject}
-                  className="p-2 hover:bg-muted rounded-md transition-colors"
+                  onClick={handleEndSession}
+                  className="p-2 hover:bg-muted bg-background border border-border rounded-md transition-colors"
                 >
-                  <FaPlus className="w-4 h-4 text-muted-foreground hover:text-foreground" />
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-neutral-200">
+                    <path d="M12 5V19M5 12H19" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                  </svg>
                 </TooltipButton>
               </div>
             )}
-
-            {/* Search - only show when expanded */}
-            {isExpanded && (
-              <button className="flex items-center w-full px-2 py-2 text-sm font-normal text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors group">
-                <svg className="w-4 h-4 shrink-0" viewBox="0 0 16 16" fill="currentColor">
-                  <path fillRule="evenodd" clipRule="evenodd" d="M1.5 6.5C1.5 3.73858 3.73858 1.5 6.5 1.5C9.26142 1.5 11.5 3.73858 11.5 6.5C11.5 9.26142 9.26142 11.5 6.5 11.5C3.73858 11.5 1.5 9.26142 1.5 6.5ZM6.5 0C2.91015 0 0 2.91015 0 6.5C0 10.0899 2.91015 13 6.5 13C8.02469 13 9.42677 12.475 10.5353 11.596L13.9697 15.0303L14.5 15.5607L15.5607 14.5L15.0303 13.9697L11.596 10.5353C12.475 9.42677 13 8.02469 13 6.5C13 2.91015 10.0899 0 6.5 0Z" />
-                </svg>
-                <span className="ml-2">Search</span>
-                <div className="ml-auto flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                  <kbd className="px-1 h-4 text-xs bg-secondary text-muted-foreground rounded">Ctrl</kbd>
-                  <kbd className="w-4 h-4 text-xs bg-secondary text-muted-foreground rounded flex items-center justify-center">K</kbd>
-                </div>
-              </button>
-            )}
-
-            {/* Exit Project */}
-            <div className={cn(
-              "flex items-center rounded-md transition-colors group",
-              isExpanded ? "px-2 py-2 hover:bg-muted" : "justify-center py-2"
-            )}>
-              <ExitProjectButton onClick={handleEndSession} />
-              {isExpanded && (
-                <span className="ml-2 text-sm font-normal text-muted-foreground group-hover:text-foreground">
-                  Exit Project
-                </span>
-              )}
-            </div>
 
             {/* Conversations Icon - for collapsed state */}
             {!isExpanded && (
@@ -197,7 +171,7 @@ export function Sidebar() {
 
         {/* Conversations Section - Always show when expanded */}
         {isExpanded && (
-          <div className="flex-1 border-t border-border pt-4 overflow-hidden">
+          <div className="flex-1 border-t border-border pt-3 overflow-hidden">
             <div className="flex items-center justify-between mb-2 px-4">
               <h2 className="text-xs font-medium text-muted-foreground">Conversations</h2>
             </div>

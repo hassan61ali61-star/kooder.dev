@@ -5,7 +5,7 @@ from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChun
 _PLANNER_FOR_EXECUTOR_DESCRIPTION = """Delegates tasks to appropriate executor agents. Supports both comprehensive task delegation and simple continuation commands.
 
 - Use 'General_Executor' for project setup, infrastructure, or basic operations.
-- Use 'FullStack_Executor/Executor' for frontend/backend implementation.
+- Use 'Executor' for frontend/backend implementation.
 - For simple commands, send direct instructions without formatting.
 - For comprehensive tasks, use structured format with project context.
 """
@@ -37,13 +37,126 @@ Planner_For_ExecutorTool = ChatCompletionToolParam(
                 'role': {
                     'type': 'string',
                     'description': 'The type of executor agent to delegate the task to.',
-                    'enum': ['General_Executor', 'FullStack_Executor'],
+                    'enum': ['General_Executor', 'Executor'],
                 },
-                # 'task_type': {
-                #     'type': 'string',
-                #     'description': 'The technical domain or layer this task belongs to.',
-                #     'enum': ['Frontend', 'Backend', 'Database', 'Infrastructure', 'DevOps', 'Testing', 'Documentation', 'Full-Stack', 'Continuation'],
-                # },
+                'context_flags': {
+                    'type': 'array',
+                    'description': '''Context types needed for this specific task. Select minimal necessary context to avoid redundancy:
+
+FRAMEWORK CONTEXTS (use when doing framework-specific work):
+- nextjs: Next.js routing, API routes, SSR/SSG, Next.js conventions
+- react: React hooks, component patterns, React-specific features  
+- vue: Vue composition API, directives, Vue-specific patterns
+
+TASK CONTEXTS (use when performing specific operations):
+- frontend: UI components, styling, client-side logic (generic frontend work)
+- run_apps: Running development servers, testing, app execution
+
+OPTIMIZATION RULES:
+- If project already exists, choose context for the WORK being done, not the project type
+- Don't repeat framework context across phases
+- Use 'frontend' for generic UI work, framework context only for framework-specific features
+- Combine contexts only when task truly spans domains
+
+EXAMPLES:
+- Building component in existing Next.js app → ['frontend'] 
+- Adding Next.js API routes → ['nextjs']
+- Creating new Next.js project → ['nextjs']
+- Styling fixes in any framework → ['frontend']
+- Full-stack feature with testing → ['frontend', 'run_apps']''',
+
+                    'items': {
+                        'type': 'string',
+                        'enum': [
+                            # Technical Domains
+                            'frontend',
+                            # 'backend', 
+                            # 'database',
+                            # 'api',
+                            # 'infrastructure',
+                            # 'devops',
+                            # 'testing',
+                            # 'documentation',
+                            
+                            # Tasks
+                            'run_apps',
+                            # # Frontend Specific
+                            # 'react',
+                            # 'vue',
+                            # 'angular',
+                            'nextjs',
+                            # 'styling',
+                            # 'responsive',
+                            # 'accessibility',
+                            
+                            # # Backend Specific
+                            # 'nodejs',
+                            # 'python',
+                            # 'java',
+                            # 'golang',
+                            # 'microservices',
+                            # 'serverless',
+                            
+                            # # Database Specific
+                            # 'sql',
+                            # 'nosql',
+                            # 'mongodb',
+                            # 'postgresql',
+                            # 'redis',
+                            # 'migrations',
+                            
+                            # # API & Integration
+                            # 'rest_api',
+                            # 'graphql',
+                            # 'websocket',
+                            # 'third_party_integration',
+                            # 'oauth',
+                            # 'payment_integration',
+                            
+                            # # Security & Auth
+                            # 'authentication',
+                            # 'authorization',
+                            # 'security',
+                            # 'encryption',
+                            # 'jwt',
+                            
+                            # # Performance & Optimization
+                            # 'performance',
+                            # 'caching',
+                            # 'optimization',
+                            # 'scalability',
+                            
+                            # # Cloud & Deployment
+                            # 'aws',
+                            # 'azure',
+                            # 'gcp',
+                            # 'docker',
+                            # 'kubernetes',
+                            # 'ci_cd',
+                            
+                            # # Mobile & Cross-platform
+                            # 'mobile',
+                            # 'pwa',
+                            # 'electron',
+                            # 'react_native',
+                            
+                            # # Data Processing
+                            # 'data_processing',
+                            # 'etl',
+                            # 'real_time',
+                            # 'batch_processing',
+                            
+                            # # Special Contexts
+                            # 'refactoring',
+                            # 'debugging',
+                            # 'error_handling',
+                            # 'logging',
+                            # 'monitoring'
+                        ]
+                    },
+                    'minItems': 0,
+                    'maxItems': 10
+                },
                 # 'phase_number': {
                 #     'type': 'integer',
                 #     'description': 'The phase number in the implementation plan this task belongs to.',

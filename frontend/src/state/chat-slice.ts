@@ -39,12 +39,15 @@ function getRiskText(risk: ActionSecurityRisk) {
   }
 }
 
-// Ensure Message type can hold planStatus and planFeedback
-// This is often defined in a .d.ts file, but for the slice, we ensure properties exist.
+// Ensure Message type can hold planStatus, planFeedback, and API values properties
 interface ChatMessage extends Message {
   planStatus?: 'pending' | 'confirmed' | 'rejected' | 'feedback';
   planFeedback?: string;
   planData?: { phases: Array<{ phase_title: string; phase_details: string }> };
+  // NEW: Add API values properties
+  apiValuesStatus?: 'pending' | 'submitted';
+  apiValues?: Record<string, string>;
+  apiValuesData?: { instructions: string; requiredValues: string[] };
 }
 
 const initialState: SliceState = {
@@ -271,6 +274,58 @@ export const chatSlice = createSlice({
         }
       }
     },
+
+    // NEW: Add API values message
+    addAPIValuesMessage: (state, action: PayloadAction<{
+      instructions: string;
+      requiredValues: string[];
+      timestamp: string;
+      eventID?: number | string;
+      apiValuesStatus?: 'pending' | 'submitted';
+      apiValues?: Record<string, string>;
+    }>) => {
+      const { instructions, requiredValues, timestamp, eventID, apiValuesStatus, apiValues } = action.payload;
+      
+      // Convert eventID to number if it's a string
+      let numericEventID: number | undefined;
+      if (typeof eventID === 'string') {
+        const parsed = parseInt(eventID, 10);
+        numericEventID = isNaN(parsed) ? undefined : parsed;
+      } else {
+        numericEventID = eventID;
+      }
+      
+      const message: ChatMessage = {
+        sender: "assistant",
+        content: `API configuration required: ${requiredValues.length} values needed`,
+        timestamp,
+        type: "thought", // Use valid message type
+        apiValuesData: { instructions, requiredValues },
+        apiValuesStatus: apiValuesStatus || "pending",
+        apiValues: apiValues || {},
+        eventID: numericEventID,
+      };
+      state.messages.push(message);
+    },
+
+    // NEW: Update API values status
+    updateAPIValuesStatus: (state, action: PayloadAction<{
+      messageId: string;
+      status: 'pending' | 'submitted';
+      values?: Record<string, string>;
+    }>) => {
+      const { messageId, status, values } = action.payload;
+      const messageIndex = state.messages.findIndex(
+        (msg: ChatMessage) => msg.eventID?.toString() === messageId
+      );
+      
+      if (messageIndex !== -1) {
+        (state.messages[messageIndex] as ChatMessage).apiValuesStatus = status;
+        if (values !== undefined) {
+          (state.messages[messageIndex] as ChatMessage).apiValues = values;
+        }
+      }
+    },
   },
 });
 
@@ -282,6 +337,8 @@ export const {
   addErrorMessage,
   clearMessages,
   addPlanMessage,
-  updatePlanStatus
+  updatePlanStatus,
+  addAPIValuesMessage,      // NEW: Export API values actions
+  updateAPIValuesStatus,    // NEW: Export API values actions
 } = chatSlice.actions;
 export default chatSlice.reducer;

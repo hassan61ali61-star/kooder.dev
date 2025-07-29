@@ -6,6 +6,7 @@ from .str_replace_editor import create_str_replace_editor_tool
 from .think import ThinkTool
 from .executor import For_ExecutorTool
 from .report_to_delegator import ReportToDelegator
+from .request_api_values import Request_API_ValuesTool
 __all__ = [
     'CmdRunTool',
     'FinishTool',
@@ -15,4 +16,5 @@ __all__ = [
     'ThinkTool',
     'For_ExecutorTool',
     'ReportToDelegator',
+    'Request_API_ValuesTool',
 ]

@@ -20,7 +20,7 @@ from openhands.events.action.files import (
 from openhands.events.action.message import MessageAction
 from openhands.events.action.inter_agent import DelegateToExistingAgentAction
 from openhands.events.action.plan import PlanAction, PlanResponseAction
-
+from openhands.events.action.api_values import APIValuesRequestAction, APIValuesResponseAction
 __all__ = [
     'Action',
     'NullAction',
@@ -44,4 +44,6 @@ __all__ = [
     'PlanAction',
     'PlanResponseAction',
     'AppIsRunning',
+    'APIValuesRequestAction',
+    'APIValuesResponseAction',
 ]

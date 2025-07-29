@@ -57,6 +57,7 @@ from openhands.events.action import (
 )
 from openhands.events.action.agent import RecallAction, AgentThinkAction
 from openhands.events.action.agent import AppIsRunning
+from openhands.events.action.api_values import APIValuesRequestAction, APIValuesResponseAction
 # New import for inter-agent delegation
 from openhands.events.action.inter_agent import DelegateToExistingAgentAction
 # NEW: Import plan actions
@@ -111,6 +112,7 @@ class AgentController:
 
     _pending_action: Action | None = None
     _pending_plan_action: PlanAction | None = None  # NEW: Track pending plan actions
+    _pending_api_values_action: APIValuesRequestAction | None = None  # NEW
     _closed: bool = False
     filter_out: ClassVar[tuple[type[Event], ...]] = (
         NullAction,
@@ -217,7 +219,8 @@ class AgentController:
             f"🔍plan_debugging: CONTROLLER CLOSING - "
             f"Instance: {self._instance_id}, "
             f"Controller ID: {self.id}, "
-            f"Had pending plan: {self._pending_plan_action is not None}"
+            f"Had pending plan: {self._pending_plan_action is not None}, "
+            f"Had pending API values: {self._pending_api_values_action is not None}"  # NEW
         )
         logger.info(
             f"🔍plan_debugging: close() called for controller {self.id}. "
@@ -420,6 +423,14 @@ class AgentController:
                 )
                 logger.info(f'🔍 DELEGATION_DEBUG: should_step returning True - reason: PlanResponseAction')
                 return True
+            # NEW: Handle API values response actions
+            if isinstance(event, APIValuesResponseAction):
+                logger.info(
+                    '🔍api_values_debugging: should_step is True due to APIValuesResponseAction.'
+                )
+                logger.info(f'🔍 DELEGATION_DEBUG: should_step returning True - reason: APIValuesResponseAction')
+                return True
+            
             # For Phase 2: If DelegateToExistingAgentAction is meant to trigger a step in *this* controller (e.g. to note it down)
             # if isinstance(event, DelegateToExistingAgentAction) and event.target_agent_name != self.agent.name: return True
             logger.info(f'🔍 DELEGATION_DEBUG: should_step returning False - reason: Action but no matching conditions')
@@ -631,6 +642,67 @@ class AgentController:
             await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)
             return
 
+        # NEW: Handle APIValuesRequestAction  
+        elif isinstance(action, APIValuesRequestAction):
+            logger.info(
+                f"🔍api_values_debugging: ===== API VALUES REQUEST RECEIVED ===== "
+                f"\n  Controller Instance: {self._instance_id}"
+                f"\n  Controller ID: {self.id}"
+                f"\n  Agent: {self.agent.name}"
+                f"\n  Action ID: {action.id}"
+                f"\n  Required values: {action.required_values}"
+                f"\n  Setting _pending_api_values_action NOW"
+            )
+
+            self.log("info", f"API values request received for {len(action.required_values)} values")
+            self._pending_api_values_action = action
+
+            # Verify it was set
+            logger.info(
+                f"🔍api_values_debugging: API VALUES REQUEST SET VERIFICATION - "
+                f"Instance: {self._instance_id}, "
+                f"_pending_api_values_action is now: {self._pending_api_values_action.id if self._pending_api_values_action else 'FAILED TO SET!'}"
+            )
+
+            await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)
+            return
+
+        # NEW: Handle APIValuesResponseAction
+        elif isinstance(action, APIValuesResponseAction):
+            logger.info(
+                f"🔍api_values_debugging: ===== API VALUES RESPONSE RECEIVED ===== "
+                f"\n  Controller Instance: {self._instance_id}"
+                f"\n  Controller ID: {self.id}"
+                f"\n  Agent: {self.agent.name}"
+                f"\n  Values provided: {list(action.values.keys())}"
+                f"\n  Current _pending_api_values_action: {self._pending_api_values_action.id if self._pending_api_values_action else 'None'}"
+            )
+
+            if not self._pending_api_values_action:
+                logger.error(
+                    f"🔍api_values_debugging: !!!!! CRITICAL ERROR !!!!!"
+                    f"\n  No pending API values action found!"
+                    f"\n  Controller Instance: {self._instance_id}"
+                    f"\n  Controller ID: {self.id}"
+                    f"\n  This means the controller was reinitialized between APIValuesRequestAction and APIValuesResponseAction!"
+                )
+            else:
+                logger.info(
+                    f"🔍api_values_debugging: SUCCESS - Found pending API values action {self._pending_api_values_action.id}"
+                )
+
+            self.log("info", f"API values response received with {len(action.values)} values")
+            self._pending_api_values_action = None
+
+            self.log("info", "API values provided by user, resuming execution")
+            logger.info(
+                "🔍api_values_debugging: API values received. Setting agent state to RUNNING."
+            )
+
+            await self.set_agent_state_to(AgentState.RUNNING)
+            # DON'T convert to MessageAction – let ConversationMemory handle it
+            return
+        
         # ──────────────────────────────────────────────
         # PHASE 2: Handle DelegateToExistingAgentAction
         # ──────────────────────────────────────────────
@@ -787,7 +859,7 @@ class AgentController:
                         original_delegator_agent_name=self.state.delegated_by_agent_name,
                         delegated_agent_name=self.agent.name,
                         outputs=action.outputs or {},
-                        content=f'Task completed by {self.agent.name}. Outputs: {action.outputs}',
+                        content=f'Task completed by {self.agent.name}. {action.outputs.get("content", "")}',
                     )
                     inter_agent_obs._cause = action.id  # Link to the FinishAction
 
@@ -1188,6 +1260,8 @@ class AgentController:
         # reset the pending action, this will be called when the agent is STOPPED or ERROR
         self._pending_action = None
         self._pending_plan_action = None  # NEW: Reset pending plan action
+        self._pending_api_values_action = None  # NEW: Reset pending API values action
+
         logger.info(
             f"🔍plan_debugging: _reset called for controller {self.id}. "
             f"_pending_plan_action cleared"
@@ -1309,7 +1383,7 @@ class AgentController:
 
             agent_config = self.agent_configs.get(action.agent, self.agent.config)
             # Use azure_o4_mini for all delegate agents
-            llm_config = shared_config.get_llm_config("azure_o4_mini")
+            llm_config = shared_config.get_llm_config("anthropic_model")
             llm = LLM(config=llm_config, retry_listener=self._notify_on_llm_retry)
 
             delegate_agent_instance_args = {'llm': llm, 'config': agent_config}

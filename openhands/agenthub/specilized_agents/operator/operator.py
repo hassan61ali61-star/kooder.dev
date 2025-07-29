@@ -18,7 +18,7 @@ from openhands.utils.prompt import PromptManager
 
 
 class Operator(Agent):
-    VERSION = '1.0'
+    VERSION = '1.1'
     """
     The Operator is a minimalist agent.
     """

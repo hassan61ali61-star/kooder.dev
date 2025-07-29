@@ -1,3 +1,5 @@
+// frontend/src/components/features/chat/chat-interface.tsx - Final updates:
+
 import { useDispatch, useSelector } from "react-redux";
 import React from "react";
 import posthog from "posthog-js";
@@ -6,7 +8,7 @@ import { convertImageToBase64 } from "#/utils/convert-image-to-base-64";
 import { TrajectoryActions } from "../trajectory/trajectory-actions";
 import { createChatMessage } from "#/services/chat-service";
 import { InteractiveChatBox } from "./interactive-chat-box";
-import { addUserMessage, updatePlanStatus } from "#/state/chat-slice";
+import { addUserMessage, updatePlanStatus, updateAPIValuesStatus } from "#/state/chat-slice"; // NEW: Add updateAPIValuesStatus
 import { RootState } from "#/store";
 import { AgentState } from "#/types/agent-state";
 import { generateAgentStateChangeEvent } from "#/services/agent-state-service";
@@ -96,14 +98,24 @@ export function ChatInterface() {
     });
   };
 
-  // Check if input should be disabled due to pending plan
+  // NEW: Add API values handling function
+  const handleAPIValuesSubmit = (messageId: string, values: Record<string, string>) => {
+    dispatch(updateAPIValuesStatus({ messageId, status: 'submitted', values }));
+    send({
+      type: "api_values_response",
+      messageId,
+      values
+    });
+  };
+
+  // Check if input should be disabled due to pending plan ONLY
   const hasPendingPlan = shouldDisableChatInput(messages);
 
-  // Original disabled conditions + plan pending check
+  // Original disabled conditions + plan pending check (API values no longer block)
   const isInputDisabled =
     curAgentState === AgentState.LOADING ||
     curAgentState === AgentState.AWAITING_USER_CONFIRMATION ||
-    hasPendingPlan; // NEW: Disable when plan is pending
+    hasPendingPlan; // Only plans block input now
 
   const handleSendMessage = async (content: string, files: File[]) => {
     if (messages.length === 0) {
@@ -188,6 +200,7 @@ export function ChatInterface() {
             }
             onPlanConfirm={handlePlanConfirm}
             onPlanReject={handlePlanReject}
+            onAPIValuesSubmit={handleAPIValuesSubmit} // NEW: Add API values handler
           />
         )}
 
@@ -226,7 +239,7 @@ export function ChatInterface() {
             mode={curAgentState === AgentState.RUNNING ? "stop" : "submit"}
             value={messageToSend ?? undefined}
             onChange={setMessageToSend}
-            placeholder={hasPendingPlan ? "Please approve or reject the plan above to continue..." : undefined}
+            placeholder={hasPendingPlan ? "Please approve or reject the plan above to continue..." : undefined} // Only mentions plans now
           />
         </div>
         <p className="text-center text-xs text-muted-foreground py-1">

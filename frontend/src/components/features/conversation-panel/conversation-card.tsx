@@ -24,7 +24,7 @@ interface ConversationCardProps {
   lastUpdatedAt: string; // ISO 8601
   createdAt?: string; // ISO 8601
   status?: ProjectStatus;
-  variant?: "compact" | "default";
+  variant?: "compact" | "default" | "sidebar";
   conversationId?: string; // Optional conversation ID for VS Code URL
 }
 
@@ -140,6 +140,121 @@ export function ConversationCard({
     createdAt &&
     timeBetweenUpdateAndCreation > MAX_TIME_BETWEEN_CREATION_AND_UPDATE;
 
+  // Sidebar variant - very compact design
+  if (variant === "sidebar") {
+    return (
+      <>
+        <div
+          data-testid="conversation-card"
+          onClick={onClick}
+          className="w-full py-2 cursor-pointer"
+        >
+          <div className="flex items-center justify-between w-full">
+            <div className="flex items-center gap-2 flex-1 min-w-0 overflow-hidden mr-2">
+              {isActive && (
+                <span className="w-1.5 h-1.5 bg-blue-500 rounded-full flex-shrink-0" />
+              )}
+              {titleMode === "edit" && (
+                <input
+                  ref={inputRef}
+                  data-testid="conversation-card-title"
+                  onClick={handleInputClick}
+                  onBlur={handleBlur}
+                  onKeyUp={handleKeyUp}
+                  type="text"
+                  defaultValue={title}
+                  className="text-xs leading-4 font-medium bg-transparent w-full"
+                />
+              )}
+              {titleMode === "view" && (
+                <p
+                  data-testid="conversation-card-title"
+                  className="text-xs leading-4 font-medium bg-transparent truncate overflow-hidden"
+                  title={title}
+                >
+                  {title}
+                </p>
+              )}
+            </div>
+
+            <div className="flex items-center">
+              <ConversationStateIndicator status={status} />
+              {hasContextMenu && (
+                <div className="pl-1">
+                  <EllipsisButton
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      setContextMenuVisible((prev) => !prev);
+                    }}
+                  />
+                </div>
+              )}
+              <div className="relative">
+                {contextMenuVisible && (
+                  <ConversationCardContextMenu
+                    onClose={() => setContextMenuVisible(false)}
+                    onDelete={onDelete && handleDelete}
+                    onEdit={onChangeTitle && handleEdit}
+                    onDownloadViaVSCode={
+                      conversationId && showOptions
+                        ? handleDownloadViaVSCode
+                        : undefined
+                    }
+                    onDisplayCost={showOptions ? handleDisplayCost : undefined}
+                    position="top"
+                  />
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-1">
+            <p className="text-[10px] text-neutral-400">
+              <span>Created </span>
+              <time>
+                {formatTimeDelta(new Date(createdAt || lastUpdatedAt))} ago
+              </time>
+              {showUpdateTime && (
+                <>
+                  <span>, updated </span>
+                  <time>{formatTimeDelta(new Date(lastUpdatedAt))} ago</time>
+                </>
+              )}
+            </p>
+          </div>
+        </div>
+
+        <BaseModal
+          isOpen={metricsModalVisible}
+          onOpenChange={setMetricsModalVisible}
+          title="Metrics Information"
+          testID="metrics-modal"
+        >
+          <div className="space-y-2">
+            {metrics?.cost !== null && (
+              <p>Total Cost: ${metrics.cost.toFixed(4)}</p>
+            )}
+            {metrics?.usage !== null && (
+              <>
+                <p>Tokens Used:</p>
+                <ul className="list-inside space-y-1 ml-2">
+                  <li>- Input: {metrics.usage.prompt_tokens}</li>
+                  <li>- Output: {metrics.usage.completion_tokens}</li>
+                  <li>- Total: {metrics.usage.total_tokens}</li>
+                </ul>
+              </>
+            )}
+            {!metrics?.cost && !metrics?.usage && (
+              <p className="text-neutral-400">No metrics data available</p>
+            )}
+          </div>
+        </BaseModal>
+      </>
+    );
+  }
+
+  // Original variants (default and compact)
   return (
     <>
       <div

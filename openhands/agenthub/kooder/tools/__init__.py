@@ -3,7 +3,7 @@ from .for_code_retrival import ForCodeRetrivalTool
 from .bash import CmdRunTool
 from .finish import FinishTool
 from .executor import Planner_For_ExecutorTool
-from .for_user import For_UserTool
+from .for_user import For_UserTool, Request_API_ValuesTool
 from .llm_based_edit import LLMBasedFileEditTool
 from .str_replace_editor import Create_str_replace_editor_tool
 from .running_apps import APP_Is_Running
@@ -24,4 +24,5 @@ __all__ = [
     'APP_Is_Running',
     'ForDesignAssistantTool',
     'ForDesignReviewer',
+    'Request_API_ValuesTool',
 ]

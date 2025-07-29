@@ -92,7 +92,7 @@ export function ConversationPanel({ onClose, embedded = false }: ConversationPan
             >
               {({ isActive }) => (
                 <div className={cn(
-                  "mx-2 mb-1 rounded-md transition-colors hover:bg-muted",
+                  "px-2 py-1 transition-colors hover:bg-muted rounded-md mx-1 mb-0.5",
                   isActive && "bg-muted"
                 )}>
                   <ConversationCard
@@ -107,7 +107,7 @@ export function ConversationPanel({ onClose, embedded = false }: ConversationPan
                     createdAt={project.created_at}
                     status={project.status}
                     conversationId={project.conversation_id}
-                    variant="compact"
+                    variant="sidebar"
                     showOptions={true}
                   />
                 </div>

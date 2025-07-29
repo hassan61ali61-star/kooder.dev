@@ -6,6 +6,8 @@ import {
   addErrorMessage,
   addPlanMessage,
   updatePlanStatus,
+  addAPIValuesMessage,      // NEW: Add this import
+  updateAPIValuesStatus,    // NEW: Add this import
 } from "#/state/chat-slice";
 import { trackError } from "#/utils/error-handler";
 import { appendSecurityAnalyzerInput } from "#/state/security-analyzer-slice";
@@ -13,7 +15,7 @@ import { setCode, setActiveFilepath } from "#/state/code-slice";
 import { appendJupyterInput } from "#/state/jupyter-slice";
 import { setCurStatusMessage } from "#/state/status-slice";
 import { setMetrics } from "#/state/metrics-slice";
-import { appStarted, appStopped } from "#/state/preview-slice"; // Add this import
+import { appStarted, appStopped } from "#/state/preview-slice";
 import store from "#/store";
 import ActionType from "#/types/action-type";
 import {
@@ -26,6 +28,9 @@ import { appendInput } from "#/state/command-slice";
 
 // Define a type for Plan Status, consistent with chat-slice and PlanMessage component
 type PlanStatusType = 'pending' | 'confirmed' | 'rejected' | 'feedback';
+
+// NEW: Define type for API Values Status
+type APIValuesStatusType = 'pending' | 'submitted';
 
 const messageActions = {
   [ActionType.BROWSE]: (message: ActionMessage) => {
@@ -120,24 +125,19 @@ const messageActions = {
       }));
     }
   },
-  // ADDED: Handler for PlanResponseAction
+  // Handler for PlanResponseAction
   [ActionType.PLAN_RESPONSE]: (message: ActionMessage) => {
     const { message_id, response_type, feedback } = message.args;
 
     // Validate and cast response_type to PlanStatusType
-    // The PlanResponseAction from backend uses 'confirmed' or 'rejected'.
-    // The updatePlanStatus action in frontend's chat-slice maps these (and 'feedback' state) correctly.
     let status: PlanStatusType;
     if (response_type === 'confirmed') {
       status = 'confirmed';
     } else if (response_type === 'rejected') {
       status = 'rejected';
-      // Note: 'feedback' status is a UI state handled by PlanMessage component locally,
-      // or set by updatePlanStatus if the backend sends it directly (which it does via the plan_response WebSocket message type, not this action type).
-      // For a replayed PlanResponseAction, the status will become 'rejected' if feedback was submitted.
     } else {
       console.warn(`Received PlanResponseAction with unexpected response_type: ${response_type}`);
-      return; // Or handle as an error
+      return;
     }
 
     if (typeof message_id === 'string') {
@@ -150,7 +150,48 @@ const messageActions = {
       console.warn('PlanResponseAction received without a valid message_id in args.');
     }
   },
-  // NEW: Handler for AppIsRunning action with auto-navigation
+  // NEW: Handler for API Values Request
+  [ActionType.API_VALUES_REQUEST]: (message: ActionMessage) => {
+    if (message.args?.instructions && message.args?.required_values && Array.isArray(message.args.required_values)) {
+      store.dispatch(addAPIValuesMessage({
+        instructions: message.args.instructions,
+        requiredValues: message.args.required_values,
+        timestamp: message.timestamp,
+        eventID: message.id,
+        apiValuesStatus: message.args.apiValuesStatus as APIValuesStatusType | undefined,
+        apiValues: (message.args.apiValues && typeof message.args.apiValues === 'object') 
+          ? message.args.apiValues as Record<string, string> 
+          : undefined,
+      }));
+    } else {
+      console.warn('API Values Request data not in expected format:', message);
+      // Create fallback
+      store.dispatch(addAPIValuesMessage({
+        instructions: typeof message.args?.instructions === 'string' ? message.args.instructions : "API configuration required",
+        requiredValues: Array.isArray(message.args?.required_values) ? message.args.required_values : [],
+        timestamp: message.timestamp,
+        eventID: message.id,
+        apiValuesStatus: message.args?.apiValuesStatus as APIValuesStatusType | undefined,
+        apiValues: undefined,
+      }));
+    }
+  },
+
+  // NEW: Handler for API Values Response
+  [ActionType.API_VALUES_RESPONSE]: (message: ActionMessage) => {
+    const { message_id, values } = message.args;
+
+    if (typeof message_id === 'string' && values && typeof values === 'object' && !Array.isArray(values)) {
+      store.dispatch(updateAPIValuesStatus({
+        messageId: message_id,
+        status: 'submitted',
+        values: values as Record<string, string>,
+      }));
+    } else {
+      console.warn('APIValuesResponseAction received without valid data:', message.args);
+    }
+  },
+  // Handler for AppIsRunning action with auto-navigation
   [ActionType.APP_IS_RUNNING]: (message: ActionMessage) => {
     const { app_is_running, port } = message.args;
     
@@ -262,6 +303,17 @@ export function handleAssistantMessage(message: Record<string, unknown>) {
       status: planResponse.status as PlanStatusType, // Cast status
       feedback: planResponse.feedback,
     }));
+  } else if ('api_values_response' in message && message.api_values_response) { // NEW: Handle direct backend updates on API values status
+    const apiValuesResponse = message as any;
+    if (apiValuesResponse.messageId && apiValuesResponse.status) {
+      store.dispatch(updateAPIValuesStatus({
+        messageId: apiValuesResponse.messageId,
+        status: apiValuesResponse.status as APIValuesStatusType,
+        values: (apiValuesResponse.values && typeof apiValuesResponse.values === 'object' && !Array.isArray(apiValuesResponse.values))
+          ? apiValuesResponse.values as Record<string, string>
+          : undefined,
+      }));
+    }
   } else {
     const errorMsg = "Unknown message type received";
     trackError({

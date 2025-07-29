@@ -12,6 +12,9 @@ from litellm import ( # type: ignore
 
 from openhands.core.logger import openhands_logger as logger
 
+# Import the function-based context manager
+from openhands.memory.context_manager import load_context_for_triggers
+
 from openhands.agenthub.specilized_agents.executor.tools import (
     FinishTool,
     For_ExecutorTool,
@@ -19,7 +22,8 @@ from openhands.agenthub.specilized_agents.executor.tools import (
     ThinkTool,
     CmdRunTool,
     create_str_replace_editor_tool,
-    ReportToDelegator
+    ReportToDelegator,
+    Request_API_ValuesTool,
 )
 from openhands.core.exceptions import (
     FunctionCallNotExistsError,
@@ -33,57 +37,13 @@ from openhands.events.action import (
     CmdRunAction,
     FileEditAction,
     FileReadAction,
-    IPythonRunCellAction,
+    APIValuesRequestAction,
     MessageAction,
 )
 from openhands.events.event import FileEditSource, FileReadSource
 from openhands.events.tool import ToolCallMetadata
 
 
-task_context="""
-## Verification Requirements
-
-### Auto-Fix Rules
-**FIX AUTOMATICALLY:**
-- Missing packages (`npm install <package>`)
-- Basic syntax errors (semicolons, imports)
-- Simple TypeScript type errors
-- Missing CSS files with basic content
-
-**DO NOT FIX:**
-- Logic errors, business logic bugs
-- Complex TypeScript/architecture issues
-- Database/API integration problems
-
-### Verification Steps
-1. **Start app** - auto-fix startup issues
-2. **Test each specified route** - verify loads without errors
-3. **Test navigation flows** - ensure routing works
-4. **Collect console errors** - document unfixable issues
-5. **KEEP APP RUNNING** - never shutdown, especially with Turbopack/Vite
-
-### End Goal
-- User can access fully functional running app
-- Live updates enabled for instant changes
-- All routes verified and working
-- Simple issues auto-resolved
-
-### Success Criteria
-```
-## Verification Complete ✅
-- **ROUTES TESTED**: ✅ [List all tested routes]
-- **AUTO-FIXES**: [List any fixes applied]
-- **UNRESOLVED ERRORS**: [Complex errors needing attention]
-- **APP STATUS**: 🟢 RUNNING on port 3000
-- **USER ACCESS**: ✅ Ready for interaction
-```
-
-### Critical Rules
-- **NEVER shutdown the app** after verification
-- **AUTO-FIX simple errors** before reporting
-- **REPORT complex errors** with details for developer
-- **ENSURE user can see and interact** with the running app
-"""
 def combine_thought(action: Action, thought: str) -> Action:
     if not hasattr(action, 'thought'):
         return action
@@ -135,11 +95,19 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
             # For_ExecutorTool
             # ================================================
             elif tool_call.function.name == For_ExecutorTool['function']['name']:
-                # Check if task_type is 'run_app' and concatenate verification requirements
-                if arguments.get('task_type') == 'run_app' and 'task' in arguments:
-                    # Concatenate the task with verification requirements
-                    arguments['task'] = arguments['task'] + '\n\n' + task_context
-                
+                # Extract context flags from arguments
+                context_flags = arguments.get('context_flags', [])
+
+                # Load context based on flags if provided
+                if context_flags:
+                    context_content = load_context_for_triggers(context_flags)
+
+                    # Append context to the task if found
+                    if context_content:
+                        original_task = arguments.get('task', '')
+                        arguments['task'] = f"{original_task}\n\n{context_content}"
+                        logger.info(f"Added context for flags: {context_flags}")
+
                 action = AgentDelegateAction(
                         agent='ExecutorAgent',
                         inputs=arguments,
@@ -215,6 +183,16 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                     )
                     
             # ================================================
+            # Request_API_ValuesTool (User Communication)
+            # ================================================
+            elif tool_call.function.name == Request_API_ValuesTool['function']['name']:
+                action = APIValuesRequestAction(
+                    instructions=arguments['instructions'],
+                    required_values=arguments['required_values'],
+                    wait_for_response=True,
+                )
+                        
+            # ================================================
             # AgentThinkAction
             # ================================================
             elif tool_call.function.name == ThinkTool['function']['name']:
@@ -260,12 +238,12 @@ def get_tools(role: str) -> list[ChatCompletionToolParam]:
     tools = [
         CmdRunTool,
         LLMBasedFileEditTool,
+        Request_API_ValuesTool,
     ]
     if role != 'General_Executor':
         tools.append(For_ExecutorTool)
-        tools.append(FinishTool)
-    else:
         tools.append(ReportToDelegator)
+    else:
+        tools.append(FinishTool)
+        # tools.append(Request_API_ValuesTool)
     return tools
-
-

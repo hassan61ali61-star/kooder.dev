@@ -44,8 +44,14 @@ enum ActionType {
 
   // NEW: Plan response  
   PLAN_RESPONSE = "plan_response",
- 
-  APP_IS_RUNNING = "app_is_running"
+
+  // NEW: API Values request
+  API_VALUES_REQUEST = "api_values_request",
+
+  // NEW: API Values response
+  API_VALUES_RESPONSE = "api_values_response",
+
+  APP_IS_RUNNING = "app_is_running",
 
 }
 

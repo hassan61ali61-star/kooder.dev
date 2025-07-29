@@ -127,6 +127,14 @@ export function WsClientProvider({
       EventLogger.error("WebSocket is not connected.");
       return;
     }
+
+    // Log the event being sent for debugging
+    if (event.type === "api_values_response") {
+      console.info("WS: Sending API values response:", event);
+    } else if (event.type === "plan_response") {
+      console.info("WS: Sending plan response:", event);
+    }
+
     sioRef.current.emit("oh_user_action", event);
   }
 

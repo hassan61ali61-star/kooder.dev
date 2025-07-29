@@ -3,7 +3,6 @@ import time
 from copy import deepcopy
 from logging import LoggerAdapter
 
-from openhands.events.action.plan import PlanResponseAction
 import socketio
 
 from openhands.controller.agent import Agent
@@ -29,6 +28,8 @@ from openhands.server.session.conversation_init_data import ConversationInitData
 from openhands.server.settings import Settings
 from openhands.storage.files import FileStore
 from openhands.core.logger import openhands_logger as logger
+from openhands.events.action.api_values import APIValuesResponseAction
+from openhands.events.action.plan import PlanResponseAction
 
 ROOM_KEY = 'room:{sid}'
 
@@ -182,7 +183,7 @@ class Session:
         )
 
         executor_llm = LLM(
-            config=self.config.get_llm_config("openai_model"),
+            config=self.config.get_llm_config("anthropic_model"),
             retry_listener=self._notify_on_llm_retry,
         )
 
@@ -322,7 +323,20 @@ class Session:
             f"SID: {self.sid}, Data type: {data.get('type', 'unknown')}"
         )
 
-         # ADD: Handle plan responses BEFORE trying event_from_dict
+        # Handle API values responses
+        if data.get("type") == "api_values_response":
+            api_values_resp = APIValuesResponseAction(
+                message_id=str(data.get("messageId")),
+                values=data.get("values", {})  # Dictionary of value_name: user_provided_value
+            )
+
+            # Forward to the planner stream
+            self.agent_session.planner_event_stream.add_event(
+                api_values_resp, EventSource.USER
+            )
+            return
+        
+        # ADD: Handle plan responses BEFORE trying event_from_dict
         if data.get("type") == "plan_response":
             plan_resp = PlanResponseAction(
                 message_id   = str(data.get("messageId")),

@@ -90,4 +90,9 @@ class ActionType(str, Enum):
     PLAN_RESPONSE = 'plan_response'
     """User's response to a plan (confirmed/rejected with feedback)."""
     
+    API_VALUES_REQUEST = 'api_values_request'
+    """Requests specific values from the user for API calls or other purposes."""
+    
+    API_VALUES_RESPONSE = 'api_values_response'
+    
     APP_IS_RUNNING = 'app_is_running'
