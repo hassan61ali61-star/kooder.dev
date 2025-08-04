@@ -1,6 +1,11 @@
 ARG OPENHANDS_BUILD_VERSION=dev
 FROM node:21.7.2-bookworm-slim AS frontend-builder
 
+# Add build arguments for your env variables
+ARG VITE_SUPABASE_URL
+ARG VITE_SUPABASE_ANON_KEY
+ARG VITE_BACKEND_BASE_URL
+
 WORKDIR /app
 
 COPY ./frontend/package.json frontend/package-lock.json ./
@@ -8,6 +13,12 @@ RUN npm install -g npm@10.5.1
 RUN npm ci
 
 COPY ./frontend ./
+
+# Create .env file from build arguments
+RUN echo "VITE_SUPABASE_URL=${VITE_SUPABASE_URL}" > .env && \
+    echo "VITE_SUPABASE_ANON_KEY=${VITE_SUPABASE_ANON_KEY}" >> .env && \
+    echo "VITE_BACKEND_BASE_URL=${VITE_BACKEND_BASE_URL}" >> .env
+    
 RUN npm run build
 
 FROM python:3.12.3-slim AS backend-builder
