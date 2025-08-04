@@ -557,23 +557,23 @@ class ConversationMemory:
 
                 # Build the workspace context information
                 if has_repo_info or has_runtime_info or has_repo_instructions:
-                    formatted_workspace_text = (
-                        self.prompt_manager.build_workspace_context(
-                            repository_info=repo_info,
-                            runtime_info=runtime_info,
-                            repo_instructions=repo_instructions,
-                        )
+                    formatted_workspace_text = self.prompt_manager.build_workspace_context(
+                        repository_info=repo_info,
+                        runtime_info=runtime_info,
+                        repo_instructions=repo_instructions,
                     )
-                    message_content.append(TextContent(text=formatted_workspace_text))
-
+                    # Only add if we got non-empty content
+                    if formatted_workspace_text:
+                        message_content.append(TextContent(text=formatted_workspace_text))
+                
                 # Add microagent knowledge if present
                 if has_microagent_knowledge:
-                    formatted_microagent_text = (
-                        self.prompt_manager.build_microagent_info(
-                            triggered_agents=filtered_agents,
-                        )
+                    formatted_microagent_text = self.prompt_manager.build_microagent_info(
+                        triggered_agents=filtered_agents,
                     )
-                    message_content.append(TextContent(text=formatted_microagent_text))
+                    # Only add if we got non-empty content
+                    if formatted_microagent_text:
+                        message_content.append(TextContent(text=formatted_microagent_text))
 
                 # Return the combined message if we have any content
                 if message_content:

@@ -59,7 +59,7 @@ class AppConfig(BaseModel):
     file_store: str = Field(default='local')
     file_store_path: str = Field(default='/tmp/openhands_file_store')
     save_trajectory_path: str | None = Field(default=None)
-    save_screenshots_in_trajectory: bool = Field(default=True)    
+    save_screenshots_in_trajectory: bool = Field(default=False)    
     replay_trajectory_path: str | None = Field(default=None)
     workspace_base: str | None = Field(default=None)
     workspace_mount_path: str | None = Field(default=None)

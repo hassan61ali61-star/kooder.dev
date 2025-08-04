@@ -37,26 +37,29 @@ server_config: ServerConfig = load_server_config()
 llm1 = LLMConfig(
     model="gemini/gemini-2.5-flash-preview-05-20",
     api_key=SecretStr(os.environ.get("GOOGLE_API_KEY", "")),
+    reasoning_effort='high',
+    temperature=1.0,
 )
     
 llm2 = LLMConfig(
-    model="gemini/gemini-2.5-pro-preview-06-05",
+    model="gemini/gemini-2.5-pro",
     api_key=SecretStr(os.environ.get("GOOGLE_API_KEY", "")),
+    reasoning_effort='high',
+    temperature=1.0,
 )
+
 sm_llm = LLMConfig(
-    model="gemini/gemini-2.0-flash-lite",
+    model="gemini/gemini-2.5-flash-lite",
     api_key=SecretStr(os.environ.get("GOOGLE_API_KEY", "")),
-    
+    reasoning_effort='high',
+    temperature=1.0,
 )
-sm_smart_ll = LLMConfig(
-    model="gemini/gemini-2.5-flash-lite-preview-06-17",
-    api_key=SecretStr(os.environ.get("GOOGLE_API_KEY", "")),
-    reasoning_effort='low',
-)
+
 draft_editor = LLMConfig(
     model="gemini/gemini-2.5-flash-lite-preview-06-17",
     api_key=SecretStr(os.environ.get("GOOGLE_API_KEY", "")),
-    reasoning_effort='low',
+    reasoning_effort='high',
+    temperature=1.0,
 )
 
 bedrock_model = LLMConfig(
@@ -70,13 +73,39 @@ anthropic_model = LLMConfig(
     model="claude-sonnet-4-20250514",
     api_key=SecretStr(os.environ.get("ANTHROPIC_API_KEY", "")),
     temperature=1.0,
+    # reasoning_effort='low',
 )
 openai_model = LLMConfig(
     model="o3-2025-04-16",
     api_key=SecretStr(os.environ.get("OPENAI_API_KEY", "")),
     temperature=1.0,
+    reasoning_effort='high',
 )
 
+# Azure OpenAI o4-mini configuration
+azure_o4_mini = LLMConfig(
+    model="azure/o4-mini",
+    api_key=SecretStr(os.environ.get("AZURE_OPENAI_API_KEY", "")),
+    base_url="https://kooder.openai.azure.com/",
+    api_version="2025-01-01-preview",
+    temperature=1.0,
+    reasoning_effort='high',
+)
+
+kimi_k2_model = LLMConfig(
+    model="kimi-k2-0711-preview",
+    api_key=SecretStr(os.environ.get("KIMI_API_KEY", "")),
+    base_url="https://api.moonshot.ai/",
+    temperature=1.0,
+    reasoning_effort='high',
+)
+
+qwen_model = LLMConfig(
+    model="dashscope/qwen3-coder-plus-2025-07-22",
+    api_key=SecretStr(os.environ.get("QWEN_API_KEY", "")),
+    temperature=1.0,
+    base_url="https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+)
 
 # Add these condenser configurations after your LLM configurations
 # and before the agent configurations
@@ -93,7 +122,7 @@ attention_condenser_fast = LLMAttentionCondenserConfig(
 # Option 2: Use a more capable model for attention (more accurate but slower)
 attention_condenser_smart = LLMAttentionCondenserConfig(
     type='llm_attention',
-    llm_config=sm_smart_ll,  # Uses gemini-2.5-flash-lite with reasoning
+    llm_config=sm_llm,  # Uses gemini-2.5-flash-lite with reasoning
     max_size=150,
     keep_first=2
 )
@@ -106,23 +135,19 @@ attention_condenser_premium = LLMAttentionCondenserConfig(
     keep_first=2
 )
 
-# Azure OpenAI o4-mini configuration
-azure_o4_mini = LLMConfig(
-    model="azure/o4-mini",  # Important: use azure/ prefix with your deployment name
-    api_key=SecretStr(os.environ.get("AZURE_OPENAI_API_KEY", "")),
-    base_url="https://kooder.openai.azure.com/",
-    api_version="2025-01-01-preview",
-    temperature=1.0,
-)
+
 
 # Add them to the config with unique names
+config.llms["llm1"] = llm1
 config.llms["llm2"] = llm2
 config.llms["draft_editor"] = draft_editor
 config.llms["sm_llm"] = sm_llm
 config.llms["anthropic_model"] = anthropic_model
 config.llms["openai_model"] = openai_model
 config.llms["bedrock_model"] = bedrock_model
-config.llms["azure_o4_mini"] = azure_o4_mini  # Add this line
+config.llms["azure_o4_mini"] = azure_o4_mini  
+config.llms["kimi_k2_model"] = kimi_k2_model  
+config.llms["qwen_model"] = qwen_model  
 
 # Configure agent configs to use specific LLMs
 agent2_config = AgentConfig(

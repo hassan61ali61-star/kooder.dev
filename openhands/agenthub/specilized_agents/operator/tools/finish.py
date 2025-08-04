@@ -11,7 +11,7 @@ FinishTool = ChatCompletionToolParam(
             'properties': {
                 'outcome': {
                     'type': 'string',
-                    'description': 'Design result in format: "FILE_PATH: /workspace/design.md\n\nCONTENT:\n[design specifications]"'
+                    'description': 'Design completion summary in format: "DESIGN_SAVED: [actual_file_path]\nSUMMARY: [brief 2-3 sentence summary of design approach]\nCOMPONENTS: [comma-separated list of main components]\nREADY_FOR: [implementation phase description]"'
                 }
             },
         },

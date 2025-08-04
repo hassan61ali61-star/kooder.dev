@@ -1363,7 +1363,7 @@ class AgentController:
 
     async def start_delegate(self, action: AgentDelegateAction) -> None:
         logger.info(
-            f'Controller {self.id} ({self.agent.name}) starting SUB-delegate for agent type: {action.agent}'
+            f'Controller {self.id} ({self.agent.name}) starting SUB-delegate for agent type: {action.agent} with model: {action.model}'
         )
         try:
             agent_cls: Type[Agent] = Agent.get_cls(action.agent)
@@ -1378,12 +1378,12 @@ class AgentController:
             return
 
         try:
-            # Import config from shared.py to access azure_o4_mini
+            # Import config from shared.py to access model configurations
             from openhands.server.shared import config as shared_config
 
             agent_config = self.agent_configs.get(action.agent, self.agent.config)
-            # Use azure_o4_mini for all delegate agents
-            llm_config = shared_config.get_llm_config("anthropic_model")
+            # Use the model specified in the action (defaults to 'openai_model')
+            llm_config = shared_config.get_llm_config(action.model)
             llm = LLM(config=llm_config, retry_listener=self._notify_on_llm_retry)
 
             delegate_agent_instance_args = {'llm': llm, 'config': agent_config}
@@ -1432,22 +1432,22 @@ class AgentController:
             )
             self.delegate_controller.parent_controller = self  # Link back to parent
             logger.info(
-                f'Controller {self.id} successfully created sub-delegate controller: {self.delegate_controller.id} for agent {delegate_agent_instance.name}'
+                f'Controller {self.id} successfully created sub-delegate controller: {self.delegate_controller.id} for agent {delegate_agent_instance.name} using model {action.model}'
             )
 
         except Exception as e:
             logger.error(
-                f'Failed to create sub-delegate agent controller for {action.agent}: {e}',
+                f'Failed to create sub-delegate agent controller for {action.agent} with model {action.model}: {e}',
                 exc_info=True,
             )
             self.event_stream.add_event(
                 ErrorObservation(
-                    content=f'Failed to create sub-delegate for {action.agent}: {e}'
+                    content=f'Failed to create sub-delegate for {action.agent} with model {action.model}: {e}'
                 ),
                 EventSource.AGENT,
             )
             self.delegate_controller = None  # Ensure it's None on failure
-
+            
     # For original AgentDelegateAction (sub-tasking)
     async def end_delegate(self) -> None:
         if self.delegate_controller is None:

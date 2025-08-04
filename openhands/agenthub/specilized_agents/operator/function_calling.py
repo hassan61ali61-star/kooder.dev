@@ -16,6 +16,7 @@ from openhands.agenthub.specilized_agents.operator.tools import (
     FinishTool,
     LLMBasedFileEditTool,
     CmdRunTool,
+    Create_str_replace_editor_tool,
 )
 from openhands.core.exceptions import (
     FunctionCallNotExistsError,
@@ -109,6 +110,40 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                     impl_source=FileEditSource.LLM_BASED_EDIT
                 )
 
+            # ================================================
+            # Create_str_replace_editor_tool (Advanced File Operations)
+            # ================================================
+            elif tool_call.function.name == Create_str_replace_editor_tool['function']['name']:
+                if 'command' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "command" in tool call {tool_call.function.name}'
+                    )
+                if 'path' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "path" in tool call {tool_call.function.name}'
+                    )
+                path = arguments['path']
+                command = arguments['command']
+                other_kwargs = {
+                    k: v for k, v in arguments.items() if k not in ['command', 'path']
+                }
+
+                if command == 'view':
+                    action = FileReadAction(
+                        path=path,
+                        impl_source=FileReadSource.OH_ACI,
+                        view_range=other_kwargs.get('view_range', None),
+                    )
+                else:
+                    if 'view_range' in other_kwargs:
+                        other_kwargs.pop('view_range')
+                    action = FileEditAction(
+                        path=path,
+                        command=command,
+                        impl_source=FileEditSource.OH_ACI,
+                        **other_kwargs,
+                    )
+
             else:
                 raise FunctionCallNotExistsError(
                     f'Tool {tool_call.function.name} is not registered. (arguments: {arguments}). Please check the tool name and retry with an existing tool.'
@@ -148,7 +183,8 @@ def get_tools(role: str) -> list[ChatCompletionToolParam]:
     tools = [
         CmdRunTool,
         FinishTool,
-        LLMBasedFileEditTool,
+        # LLMBasedFileEditTool,
+        Create_str_replace_editor_tool,
     ]
     return tools
 

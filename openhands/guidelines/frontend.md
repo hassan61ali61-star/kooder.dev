@@ -1,6 +1,87 @@
+# Frontend Development Context
+
+## 🚨 CRITICAL: Tailwind CSS Version Check
+
+**BEFORE writing ANY CSS, verify version:**
+```bash
+npm list tailwindcss
+```
+
+### Quick Reference:
+
+| Version | globals.css | postcss.config | Status |
+|---------|-------------|----------------|---------|
+| **v3.x** | `@tailwind base;`<br>`@tailwind components;`<br>`@tailwind utilities;` | `tailwindcss: {}` | ✅ USE THIS |
+| **v4.x** | No @tailwind directives | `["@tailwindcss/postcss"]` | ❌ EXPERIMENTAL |
+
+### If you have v4 (fix immediately):
+```bash
+npm uninstall tailwindcss @tailwindcss/postcss
+npm install -D tailwindcss@^3 postcss autoprefixer
+```
+
+Then ensure globals.css starts with:
+```css
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+```
+
+### Common Pitfalls:
+- `@apply max-w-4/5` → Use `@apply max-w-[80%]` instead
+- Empty globals.css → Always include @tailwind directives (v3)
+- Missing tailwind.config.ts → Create it manually
+
+---
+
 ## 🎨 Frontend Implementation Guidelines
 
-### **🚨 CRITICAL FORM VISIBILITY SECTION - HIGHEST PRIORITY**
+### **🚨 MANDATORY DESIGN IMPLEMENTATION - HIGHEST PRIORITY**
+
+**CRITICAL: design.md is your BIBLE for visual implementation**
+
+**THE GOLDEN RULE: Functional HTML without proper styling = INCOMPLETE TASK ❌**
+
+### **📐 Design Implementation Hierarchy:**
+
+1. **FIRST: Read design.md COMPLETELY** (Never skip or skim)
+   - Design tokens are MANDATORY, not optional
+   - Every color, spacing, animation MUST match design.md exactly
+   - If design.md specifies it, you MUST implement it
+
+2. **SECOND: Create the Design System CSS**
+   ```css
+   /* This MUST be your first file - copy ALL tokens from design.md */
+   :root {
+     /* Brand Colors - Use EXACT values from design.md */
+     --color-primary-50: oklch(0.98 0.02 250);
+     --color-primary-500: oklch(0.60 0.15 250);
+     /* ... ALL tokens from design.md, not just examples */
+   }
+   ```
+
+3. **THIRD: Style EVERY Component**
+   - ❌ `<button>Click me</button>` = FAIL
+   - ✅ Styled button with shadows, hover effects, transitions from design.md = PASS
+
+### **🎯 Verification Checklist Before Completion:**
+- [ ] ALL design tokens from design.md implemented in CSS
+- [ ] Components match visual mockups in design.md
+- [ ] Animations and transitions working as specified
+- [ ] Modern, polished appearance (not 1995 HTML)
+- [ ] Shadows, gradients, and effects implemented
+- [ ] Responsive breakpoints match design.md specs
+
+### **⚡ Quick Reference from design.md:**
+- **Animations**: `--duration-fast: 150ms`, `--ease-spring: cubic-bezier(0.68, -0.55, 0.265, 1.55)`
+- **Shadows**: `--shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.1)`
+- **Modern Effects**: Glassmorphism, micro-animations, 3D transforms where specified
+
+**REMEMBER: An unstyled component is an unfinished component. The design.md file contains hundreds of lines of specifications - USE THEM ALL!**
+
+---
+
+### **🚨 CRITICAL FORM VISIBILITY SECTION - SECOND PRIORITY**
 
 **MANDATORY: These exact styles prevent invisible form fields:**
 
@@ -502,8 +583,23 @@ function testContrast(foreground, background) {
 
 **CRITICAL SUCCESS FACTORS:**
 
-1. **NEVER use opacity for primary styling** - Use solid colors with proper contrast
-2. **ALWAYS test borders** - Ensure 2.3:1 minimum contrast against backgrounds
-3. **FORMS are critical** - Input visibility failures destroy user experience
-4. **Navigation must be obvious** - Users should never struggle to see menu items
-5. **Status indicators need high contrast** - Error/success states must be immediately visible
+1. **design.md is MANDATORY** - Every visual element must match the specifications
+2. **Create COMPLETE CSS files** - Not just snippets, full implementation of design system
+3. **Style EVERY component** - No raw HTML elements should remain
+4. **Test visual fidelity** - Does it look modern and match the mockups in design.md?
+5. **NEVER use opacity for primary styling** - Use solid colors with proper contrast
+6. **ALWAYS test borders** - Ensure 2.3:1 minimum contrast against backgrounds
+7. **FORMS are critical** - Input visibility failures destroy user experience
+8. **Navigation must be obvious** - Users should never struggle to see menu items
+9. **Status indicators need high contrast** - Error/success states must be immediately visible
+10. **Animations bring life** - Implement ALL animations from design.md, not just some
+
+### **🎯 FINAL CHECKLIST:**
+Before marking any frontend task complete:
+- [ ] design.md has been read completely
+- [ ] All design tokens are implemented in CSS
+- [ ] Every component is properly styled
+- [ ] Animations and transitions are working
+- [ ] The interface looks modern and polished
+- [ ] No unstyled HTML elements remain
+- [ ] Visual output matches design specifications

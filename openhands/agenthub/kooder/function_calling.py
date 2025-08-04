@@ -128,7 +128,7 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                     action = AgentDelegateAction(
                         agent='ExecutorAgent',
                         inputs=arguments,
-                        role='General_Executor'
+                        role='General_Executor',
                     )
                     logger.info(f"Delegating to ExecutorAgent as General_Executor with context flags: {context_flags}")
                 else:
@@ -248,6 +248,7 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                         agent='Operator',
                         inputs=arguments,
                         role='designer',
+                        model='anthropic_model'
                     )
 
             # ================================================
@@ -262,6 +263,7 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                         agent='Operator',
                         inputs=arguments,
                         role='design_reviewer',
+                        model='anthropic_model'
                     )
 
             # ================================================

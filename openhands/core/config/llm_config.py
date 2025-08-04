@@ -42,11 +42,11 @@ class LLMConfig(BaseModel):
         log_completions_folder: The folder to log LLM completions to. Required if log_completions is True.
         custom_tokenizer: A custom tokenizer to use for token counting.
         native_tool_calling: Whether to use native tool calling if supported by the model. Can be True, False, or not set.
-        reasoning_effort: The effort to put into reasoning. This is a string that can be one of 'low', 'medium', 'high', or 'none'. Exclusive for o1 models.
+        reasoning_effort: The effort to put into reasoning. This is a string that can be one of 'low', 'medium', 'high', or 'none'. Can apply to all reasoning models.
         seed: The seed to use for the LLM.
     """
 
-    model: str = Field(default='claude-3-7-sonnet-20250219')
+    model: str = Field(default='gemini/gemini-2.5-pro')
     api_key: SecretStr | None = Field(default=None)
     base_url: str | None = Field(default=None)
     api_version: str | None = Field(default=None)
@@ -82,7 +82,7 @@ class LLMConfig(BaseModel):
     log_completions_folder: str = Field(default=os.path.join(LOG_DIR, 'completions'))
     custom_tokenizer: str | None = Field(default=None)
     native_tool_calling: bool | None = Field(default=None)
-    reasoning_effort: str | None = Field(default='high')
+    reasoning_effort: str | None = Field(default='None')
     seed: int | None = Field(default=None)
     
     model_config = {'extra': 'forbid'}
@@ -164,6 +164,15 @@ class LLMConfig(BaseModel):
         if self.openrouter_app_name:
             os.environ['OR_APP_NAME'] = self.openrouter_app_name
 
+        
+         # Set reasoning_effort to 'high' by default for non-Gemini models
+        # Gemini models use optimized thinking budget when reasoning_effort is None
+        logger.debug(
+            f'Setting reasoning_effort for model {self.model} with reasoning_effort {self.reasoning_effort}'
+        )
+        if self.reasoning_effort is None and 'gemini/gemini-2.5-pro' not in self.model:
+            self.reasoning_effort = 'high'
+        
         # Assign an API version for Azure models
         # While it doesn't seem required, the format supported by the API without version seems old and will likely break.
         # Azure issue: https://github.com/All-Hands-AI/OpenHands/issues/6777

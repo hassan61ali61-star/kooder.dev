@@ -48,7 +48,7 @@ class ExecutorAgent(Agent):
             prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts'),
             agent_name=role,
             use_additional_info=True,
-            use_microagent_info=False,
+            use_microagent_info=True,
         )
 
         # Create a ConversationMemory instance

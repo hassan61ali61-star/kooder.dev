@@ -6,9 +6,42 @@ _PLANNER_FOR_EXECUTOR_DESCRIPTION = """Delegates tasks to appropriate executor a
 
 - Use 'General_Executor' for project setup, infrastructure, or basic operations.
 - Use 'Executor' for frontend/backend implementation.
-- For simple commands, send direct instructions without formatting.
-- For comprehensive tasks, use structured format with project context.
-"""
+- Set is_continuation=True for resuming previous work, False for new tasks.
+- Use minimal context for continuations, comprehensive context for new tasks.
+
+USAGE EXAMPLES:
+
+For continuation after error:
+{
+  "task": "The design.md file issue has been resolved. Continue with building the UI components as originally planned.",
+  "role": "Executor",
+  "is_continuation": true,
+  "context_flags": []
+}
+
+For simple continuation:
+{
+  "task": "Continue with current task",
+  "role": "Executor", 
+  "is_continuation": true,
+  "context_flags": []
+}
+
+For new comprehensive task:
+{
+  "task": "## Task Description\\nImplement the foundational UI components...\\n\\n## Project Context\\n- **Project Path:** /workspace/project-management-app...",
+  "role": "Executor",
+  "is_continuation": false,
+  "context_flags": ["frontend"]
+}
+
+For error resolution and continuation:
+{
+  "task": "Fix the missing design.md file access issue and continue with UI implementation",
+  "role": "Executor",
+  "is_continuation": true,
+  "context_flags": []
+}"""
 
 Planner_For_ExecutorTool = ChatCompletionToolParam(
     type='function',
@@ -22,10 +55,10 @@ Planner_For_ExecutorTool = ChatCompletionToolParam(
                     'type': 'string',
                     'description': (
                         'Task description - format automatically based on complexity:\n\n'
-                        'FOR SIMPLE COMMANDS (continuation, review, update, etc.):\n'
-                        '[Direct instruction without additional formatting]\n'
-                        'Examples: "Continue with current task", "Review authentication code", "Update navbar styling"\n\n'
-                        'FOR COMPREHENSIVE TASKS:\n'
+                        'FOR CONTINUATION COMMANDS:\n'
+                        '[Direct instruction referencing previous context]\n'
+                        'Examples: "Continue with UI implementation", "Resume building components", "Fix the design.md file access issue and continue"\n\n'
+                        'FOR NEW COMPREHENSIVE TASKS:\n'
                         '## Task Description\n'
                         '[Detailed task instructions]\n\n'
                         '## Project Context\n'
@@ -38,6 +71,11 @@ Planner_For_ExecutorTool = ChatCompletionToolParam(
                     'type': 'string',
                     'description': 'The type of executor agent to delegate the task to.',
                     'enum': ['General_Executor', 'Executor'],
+                },
+                'is_continuation': {
+                    'type': 'boolean',
+                    'description': 'True if this is continuing/resuming a previous task, False for new tasks. Continuation tasks use minimal context and reference previous work.',
+                    'default': False
                 },
                 'context_flags': {
                     'type': 'array',

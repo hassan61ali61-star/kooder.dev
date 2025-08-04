@@ -53,11 +53,15 @@ CACHE_PROMPT_SUPPORTED_MODELS = [
 # function calling supporting models 
 FUNCTION_CALLING_SUPPORTED_MODELS = [
     'claude-3-7-sonnet-20250219',
+    'claude-sonnet-3-7-latest',
     'claude-3-5-sonnet',
     'claude-3-5-sonnet-20240620',
     'claude-3-5-sonnet-20241022',
     'claude-3.5-haiku',
     'claude-3-5-haiku-20241022',
+    'claude-sonnet-4-20250514',
+    'claude-sonnet-4',
+    'claude-opus-4-20250514',
     'gpt-4o-mini',
     'gpt-4o',
     'o1-2024-12-17',
@@ -67,9 +71,13 @@ FUNCTION_CALLING_SUPPORTED_MODELS = [
     'o3-2025-04-16',
     'o4-mini',
     'o4-mini-2025-04-16',
-    'gemini-2.5-pro',
+    'gemini/gemini-2.5-pro',
     'gpt-4.1',
-    'gemini/gemini-2.5-pro-preview-06-05',
+    'moonshot/kimi-k2-0711-preview',
+    'kimi-k2-instruct',
+    'moonshot/kimi-k2-turbo-preview'
+    'Qwen3-Coder-480B-A35B-Instruct',
+    'gpt-4.1',
     'gemini/gemini-2.5-flash-preview-05-20',
     'gemini/gemini-2.5-flash-preview-04-17',
     'gemini-2.5-flash-preview-04-17',
@@ -78,17 +86,20 @@ FUNCTION_CALLING_SUPPORTED_MODELS = [
     'gemini-2.0-flash',
     'gemini/gemini-2.0-flash',
     'gemini-2.0-flash-lite',
-    'gemini/gemini-2.0-flash-lite',
-    'claude-sonnet-4-20250514',
-    'claude-opus-4-20250514',
+    'gemini/gemini-2.5-flash-lite',
 ]
 
 REASONING_EFFORT_SUPPORTED_MODELS = [
     'o1-2024-12-17',
     'o1',
+    'o3',
+    'o3-2025-04-16',
     'o3-mini-2025-01-31',
     'o3-mini',
-    'gemini/gemini-2.5-pro-preview-06-05',
+    'o4-mini',
+    'o4-mini-2025-04-16',
+    'gemini-2.5-flash',
+    'gemini/gemini-2.5-pro',
 ]
 
 MODELS_WITHOUT_STOP_WORDS = [
@@ -162,7 +173,24 @@ class LLM(RetryMixin, DebugMixin):
             self.config.model.lower() in REASONING_EFFORT_SUPPORTED_MODELS
             or self.config.model.split('/')[-1] in REASONING_EFFORT_SUPPORTED_MODELS
         ):
-            kwargs['reasoning_effort'] = self.config.reasoning_effort
+            # For Gemini models, only map 'low' to optimized thinking budget
+            # Let other reasoning_effort values pass through to API as-is
+            if 'gemini/gemini-2.5-pro' in self.config.model:
+                logger.debug(
+                    f'Gemini model {self.config.model} with reasoning_effort {self.config.reasoning_effort}'
+                )
+                if self.config.reasoning_effort in {None, 'low', 'none'}:
+                    kwargs['thinking'] = {'budget_tokens': 128}
+                    kwargs['allowed_openai_params'] = ['thinking']
+                    kwargs.pop('reasoning_effort', None)
+                else:
+                    kwargs['reasoning_effort'] = self.config.reasoning_effort
+                logger.debug(
+                    f'Gemini model {self.config.model} with reasoning_effort {self.config.reasoning_effort} mapped to thinking {kwargs.get("thinking")}'
+                )
+
+            else:
+                kwargs['reasoning_effort'] = self.config.reasoning_effort
             kwargs.pop(
                 'temperature'
             )  # temperature is not supported for reasoning models

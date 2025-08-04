@@ -88,12 +88,13 @@ class AgentDelegateAction(Action):
     agent: str
     inputs: dict
     role: str | None = None  # Optional role name when an agent exposes multiple roles
+    model: str = 'llm1'  # Model to use for the delegate agent, defaults to 
     thought: str = ''
     action: str = ActionType.DELEGATE
 
     @property
     def message(self) -> str:
-        return f"I'm asking {self.agent} for help with this task."
+        return f"I'm asking {self.agent} for help with this task using {self.model} model."
 
 
 

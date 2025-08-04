@@ -366,16 +366,14 @@ if [ -f "/workspace/project_context.md" ]; then
     cat /workspace/project_context.md
     CONTEXT_EXISTS=true
 else
-    echo "No project context - exploration needed"
+    find /workspace -name "project_context.md" -type f | head -1 | xargs cat
     CONTEXT_EXISTS=false
 fi
 # CRITICAL: Read entire design file without truncation
 if [ -f "/workspace/design.md" ]; then
-    echo "🎨 Reading complete design specifications..."
     cat /workspace/design.md
-    echo "✅ Full design loaded ($(wc -l < /workspace/design.md) lines)"
 else
-    echo "No design context"
+    find /workspace -name "design.md" -type f | head -1 | xargs cat
 fi
 
 # STOP HERE if context exists and is sufficient for the task

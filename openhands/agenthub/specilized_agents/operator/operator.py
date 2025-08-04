@@ -1,5 +1,6 @@
 import os
 from collections import deque
+from pathlib import Path
 
 import openhands.agenthub.specilized_agents.operator.function_calling as Operator_function_calling
 from openhands.controller.agent import Agent
@@ -36,6 +37,7 @@ class Operator(Agent):
         """
         super().__init__(llm, config)
         self.pending_actions: deque[Action] = deque()
+        self.role = role  # Store the role
         self.reset()
 
         # Retrieve the enabled tools
@@ -85,6 +87,35 @@ class Operator(Agent):
         latest_user_message = state.get_last_user_message()
         if latest_user_message and latest_user_message.content.strip() == '/exit':
             return AgentFinishAction()
+
+        # Check if we need to append the design example
+        if self.role == 'designer' and hasattr(state, 'inputs') and state.inputs:
+            include_reference = state.inputs.get('include_reference_example', False)
+            if include_reference and 'task' in state.inputs:
+                # Load the design example file
+                design_example_path = Path(__file__).parent / 'prompts' / 'design_example.md'
+                
+                # Try .md first, then .j2 if .md doesn't exist
+                if not design_example_path.exists():
+                    design_example_path = Path(__file__).parent / 'prompts' / 'design_example.j2'
+                
+                if design_example_path.exists():
+                    try:
+                        with open(design_example_path, 'r', encoding='utf-8') as f:
+                            design_example_content = f.read()
+                        
+                        # Append the design example to the task
+                        original_task = state.inputs['task']
+                        state.inputs['task'] = f"{original_task}\n\n## Design Reference Example\n\n{design_example_content}"
+                        
+                        logger.info(f"Appended design example to task for designer role")
+                        
+                        # Remove the flag to avoid re-appending in future steps
+                        state.inputs['include_reference_example'] = False
+                    except Exception as e:
+                        logger.error(f"Failed to load design example file: {e}")
+                else:
+                    logger.warning(f"Design example file not found at {design_example_path}")
 
         # prepare what we want to send to the LLM
         messages = self._get_messages(state)

@@ -10,99 +10,114 @@ _FILE_EDIT_DESCRIPTION = """Edit a file in plain-text format.
 * If the file doesn't exist, a new file will be created with the provided content.
 
 **WHEN TO USE COMPLETE FILE CONTENT:**
-- Creating entirely new files from scratch
-- Complete architectural rewrites (changing fundamental structure)
-- Converting between completely different patterns/frameworks
-- Replacing entire file with different implementation
+- Creating entirely new design specifications from scratch
+- Complete design system rewrites (changing fundamental structure)
+- Converting between completely different design patterns/frameworks
+- Replacing entire specification with different approach
 
 **WHEN TO USE FOCUSED DRAFT (most cases):**
-- Adding new functions/methods/classes
-- Modifying existing functions (even multiple ones)  
-- Adding/removing imports
-- Configuration updates
-- Bug fixes and enhancements
-- Refactoring within existing structure
-- ANY modification that keeps existing file structure
+- Adding new component specifications
+- Modifying existing component requirements (even multiple ones)  
+- Adding/removing design sections
+- Animation specification updates
+- Design iteration and enhancements
+- Refactoring within existing design structure
+- ANY modification that keeps existing design file structure
 
 **FOCUSED DRAFT APPROACH:**
 Use structural markers for precise changes:
 - `# ANCHOR: [description]` - Locate where changes belong
-- `# KEEP: [description]` - Preserve existing code  
-- `# MODIFY: [description]` - Change specific lines
-- `# ADD: [description]` - Insert new code
-- `# REMOVE: [description]` - Delete code
+- `# KEEP: [description]` - Preserve existing design content  
+- `# MODIFY: [description]` - Change specific requirements
+- `# ADD: [description]` - Insert new design specifications
+- `# REMOVE: [description]` - Delete design content
 
-**Example 1: Small edit - changing one line in a method**
-Given an existing file with a method that needs one line changed:
+**Example 1: Small edit - updating animation timing in component spec**
+Given an existing design.md with a button component that needs animation timing changed:
 
 CORRECT approach:
-path="/path/to/file.py" start=45 end=55
+path="design.md" start=145 end=155
 content=```
-# ANCHOR: UserAuth.validate_token() method around line 48
-def validate_token(self, token):
-    # KEEP: Existing validation unchanged
-    if not token:
-        return False
-    
-    # MODIFY: Update verification method
-    return self.verify_jwt_token(token)  # Was: verify_basic_token(token)
+# ANCHOR: Button Component animation specifications around line 148
+### Button Component
+**Animation Specifications**:
+- **Hover**: Slight lift (translateY(-1px)) + shadow increase (150ms ease-out)
+- # KEEP: Existing idle and active states unchanged
+- **Loading**: Spinner animation + disabled state
+
+# MODIFY: Update focus animation timing
+- **Focus**: Ring outline (200ms ease-out)  # Was: (300ms ease-out)
 ```
 
 WRONG approach (don't do this for modifications):
-path="/path/to/file.py" start=1 end=-1
+path="design.md" start=1 end=-1
 content=```
-import os
-import jwt
-from datetime import datetime
+# Project Management App - Full Design Specification
 
-class UserAuth:
-    def __init__(self):
-        self.secret = "key"
-    
-    def validate_token(self, token):
-        if not token:
-            return False
-        return self.verify_jwt_token(token)
-    
-    # ... rest of entire file
+## Project Overview
+- **Project Type**: Full-stack project management application
+- **Framework**: Next.js with TypeScript
+
+## Component Specifications
+
+### Button Component
+**Animation Specifications**:
+- **Hover**: Slight lift (translateY(-1px)) + shadow increase (150ms ease-out)
+- **Focus**: Ring outline (200ms ease-out)
+- **Loading**: Spinner animation + disabled state
+
+# ... rest of entire design file
 ```
 
-**Example 2: Adding multiple new methods - still use focused draft**
+**Example 2: Adding multiple new component specifications - still use focused draft**
 CORRECT focused approach:
-path="/path/to/file.py" start=50 end=55
+path="design.md" start=250 end=260
 content=```
-# ANCHOR: After existing methods in UserService class
-class UserService:
-    # KEEP: All existing methods unchanged
-    
-    # ADD: New methods
-    def new_method_1(self):
-        return "method1"
-    
-    def new_method_2(self):
-        return "method2"
-    
-    def new_method_3(self):
-        return "method3"
+# ANCHOR: After existing component specifications
+## Component Specifications
+
+# KEEP: All existing component specs unchanged
+
+# ADD: New component specifications
+### Modal Component
+**Purpose**: Overlay dialogs for user interactions
+**Animation Specifications**:
+- **Entrance**: Backdrop fade + scale up from 0.95 (300ms ease-out)
+- **Exit**: Backdrop fade + scale down to 0.95 (200ms ease-in)
+
+### Tooltip Component  
+**Purpose**: Contextual information display
+**Animation Specifications**:
+- **Show**: Fade in + slight scale (150ms ease-out)
+- **Hide**: Fade out (100ms ease-in)
+
+### LoadingSpinner Component
+**Purpose**: Loading state indication
+**Animation Specifications**:
+- **Rotation**: Continuous spin (1s linear infinite)
+- **Appearance**: Fade in (200ms ease-out)
 ```
 
 **Example 3: Complete rewrite - when full content is acceptable**
-For complete architectural changes or new files:
-path="/path/to/file.py" start=1 end=-1
+For complete design approach changes or new design files:
+path="design.md" start=1 end=-1
 content=```
-# Complete new file structure when doing major refactoring
-from new_framework import BaseClass
+# Mobile-First Design System - Complete New Approach
 
-class RefactoredClass(BaseClass):
-    # Completely new implementation
-    def __init__(self):
-        super().__init__()
-    
-    def new_approach(self):
-        return "completely different"
+## Design Philosophy
+Focus on mobile experience with progressive enhancement
+
+## Component Architecture
+ComponentApp (Mobile Root)
+├── MobileHeader (Touch Navigation)
+├── SwipeableDrawer (Mobile Menu)
+└── TouchOptimizedContent (Gesture Support)
+
+### Mobile Component Specifications
+All components designed for touch-first interaction...
 ```
 
-**CRITICAL: Default to focused draft format. Use complete file content only for total rewrites or new file creation.**
+**CRITICAL: Default to focused draft format. Use complete file content only for total design rewrites or new file creation.**
 """
 
 LLMBasedFileEditTool = ChatCompletionToolParam(

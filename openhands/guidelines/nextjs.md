@@ -1,5 +1,38 @@
 # Essential Next.js Initialization Context
 
+## 🚨 CRITICAL: Tailwind Version Warning
+
+**Next.js may install Tailwind v4 (experimental). Always use v3 for production.**
+
+### Post-Creation Verification (MANDATORY):
+```bash
+# 1. Check version immediately after create-next-app
+npm list tailwindcss
+
+# 2. If shows 4.x.x, fix it:
+npm uninstall tailwindcss @tailwindcss/postcss
+npm install -D tailwindcss@^3 postcss autoprefixer
+
+# 3. Fix postcss.config.mjs:
+echo 'export default {
+  plugins: {
+    tailwindcss: {},
+    autoprefixer: {},
+  },
+};' > postcss.config.mjs
+
+# 4. Ensure globals.css starts with:
+# @tailwind base;
+# @tailwind components;
+# @tailwind utilities;
+```
+
+**Red flags in package.json:**
+- `"@tailwindcss/postcss"` → You have v4, fix immediately
+- `"tailwindcss": "^4"` → Wrong version
+
+---
+
 ## 🔴 CRITICAL: Package Version Compatibility 
 
 **Root Problem:** Mixing incompatible package versions causes cascading build failures.
@@ -19,7 +52,11 @@
    - Framework directives (like `@tailwind`) come after imports
 
 **Quick Diagnostic:**
+```bash
+npm ls | grep -E "(alpha|beta|rc)" # Check for unstable packages
 ```
+
+This approach works for any CSS framework, not just Tailwind.
 
 ## 📝 NOTE: Command Decision Tree
 
@@ -36,11 +73,7 @@ yes | npx create-next-app@latest PROJECT_NAME --typescript --eslint --app --src-
 yes | npx create-next-app@latest PROJECT_NAME --typescript --tailwind --eslint --app --src-dir --import-alias @/*
 ```
 
-Replace `PROJECT_NAME` with actual project name from task.bash
-npm ls | grep -E "(alpha|beta|rc)" # Check for unstable packages
-```
-
-This approach works for any CSS framework, not just Tailwind.
+Replace `PROJECT_NAME` with actual project name from task.
 
 ## 🔴 CRITICAL: Always Enable Turbo Mode
 
@@ -61,3 +94,11 @@ npm pkg set scripts.dev="next dev --turbo"
 
 **MANDATORY ACTION after any `--tailwind` project:**
 Create tailwind.config.ts with standard Next.js configuration appropriate for the project structure
+
+## 📋 Setup Checklist
+After creating project with --tailwind:
+- [ ] Verify Tailwind is v3.x (`npm list tailwindcss`)
+- [ ] Create tailwind.config.ts (won't exist by default)
+- [ ] Check globals.css has @tailwind directives
+- [ ] Test with `className="bg-blue-500"`
+- [ ] Enable turbo in dev script
