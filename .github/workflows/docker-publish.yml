@@ -25,4 +25,8 @@ jobs:
           context: .
           file: containers/app/Dockerfile
           push: true
-          tags: ahmedatefabdelaziz62054/atef_hands:1.2
+          tags: ahmedatefabdelaziz62054/atef_hands:latest
+          build-args: |
+            VITE_SUPABASE_URL=${{ secrets.VITE_SUPABASE_URL }}
+            VITE_SUPABASE_ANON_KEY=${{ secrets.VITE_SUPABASE_ANON_KEY }}
+            VITE_BACKEND_BASE_URL=${{ secrets.VITE_BACKEND_BASE_URL }}

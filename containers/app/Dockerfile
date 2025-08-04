@@ -1,11 +1,6 @@
 ARG OPENHANDS_BUILD_VERSION=dev
 FROM node:21.7.2-bookworm-slim AS frontend-builder
 
-# Add build arguments for your env variables
-ARG VITE_SUPABASE_URL
-ARG VITE_SUPABASE_ANON_KEY
-ARG VITE_BACKEND_BASE_URL
-
 WORKDIR /app
 
 COPY ./frontend/package.json frontend/package-lock.json ./
@@ -14,11 +9,17 @@ RUN npm ci
 
 COPY ./frontend ./
 
-# Create .env file from build arguments
-RUN echo "VITE_SUPABASE_URL=${VITE_SUPABASE_URL}" > .env && \
-    echo "VITE_SUPABASE_ANON_KEY=${VITE_SUPABASE_ANON_KEY}" >> .env && \
-    echo "VITE_BACKEND_BASE_URL=${VITE_BACKEND_BASE_URL}" >> .env
-    
+# IMPORTANT: Accept build args and set them as ENV variables
+# This ensures they're available during npm run build
+ARG VITE_SUPABASE_URL
+ARG VITE_SUPABASE_ANON_KEY
+ARG VITE_BACKEND_BASE_URL
+
+ENV VITE_SUPABASE_URL=$VITE_SUPABASE_URL
+ENV VITE_SUPABASE_ANON_KEY=$VITE_SUPABASE_ANON_KEY
+ENV VITE_BACKEND_BASE_URL=$VITE_BACKEND_BASE_URL
+
+# Build the frontend - Vite will now have access to the ENV variables
 RUN npm run build
 
 FROM python:3.12.3-slim AS backend-builder
