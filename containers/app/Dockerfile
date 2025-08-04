@@ -9,17 +9,29 @@ RUN npm ci
 
 COPY ./frontend ./
 
-# IMPORTANT: Accept build args and set them as ENV variables
-# This ensures they're available during npm run build
+# Accept build arguments
 ARG VITE_SUPABASE_URL
 ARG VITE_SUPABASE_ANON_KEY
 ARG VITE_BACKEND_BASE_URL
 
-ENV VITE_SUPABASE_URL=$VITE_SUPABASE_URL
-ENV VITE_SUPABASE_ANON_KEY=$VITE_SUPABASE_ANON_KEY
-ENV VITE_BACKEND_BASE_URL=$VITE_BACKEND_BASE_URL
+# Debug: Print to verify args are received
+RUN echo "Debug - VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}" && \
+    echo "Debug - VITE_BACKEND_BASE_URL: ${VITE_BACKEND_BASE_URL}" && \
+    echo "Debug - VITE_SUPABASE_ANON_KEY exists: $([[ -n ${VITE_SUPABASE_ANON_KEY} ]] && echo 'YES' || echo 'NO')"
 
-# Build the frontend - Vite will now have access to the ENV variables
+# Create .env file AND set ENV variables (belt and suspenders approach)
+RUN printf "VITE_SUPABASE_URL=%s\nVITE_SUPABASE_ANON_KEY=%s\nVITE_BACKEND_BASE_URL=%s\n" \
+    "${VITE_SUPABASE_URL}" "${VITE_SUPABASE_ANON_KEY}" "${VITE_BACKEND_BASE_URL}" > .env
+
+# Also set as ENV variables
+ENV VITE_SUPABASE_URL=${VITE_SUPABASE_URL}
+ENV VITE_SUPABASE_ANON_KEY=${VITE_SUPABASE_ANON_KEY}
+ENV VITE_BACKEND_BASE_URL=${VITE_BACKEND_BASE_URL}
+
+# Debug: Verify .env file was created correctly
+RUN echo "=== .env file contents ===" && cat .env && echo "=== End .env ==="
+
+# Build the frontend
 RUN npm run build
 
 FROM python:3.12.3-slim AS backend-builder
