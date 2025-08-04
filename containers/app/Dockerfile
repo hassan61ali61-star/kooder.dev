@@ -9,29 +9,22 @@ RUN npm ci
 
 COPY ./frontend ./
 
-# Accept build arguments
+# CRITICAL: Accept args and immediately create .env file
 ARG VITE_SUPABASE_URL
-ARG VITE_SUPABASE_ANON_KEY
+ARG VITE_SUPABASE_ANON_KEY  
 ARG VITE_BACKEND_BASE_URL
 
-# Debug: Print to verify args are received
-RUN echo "Debug - VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}" && \
-    echo "Debug - VITE_BACKEND_BASE_URL: ${VITE_BACKEND_BASE_URL}" && \
-    echo "Debug - VITE_SUPABASE_ANON_KEY exists: $([[ -n ${VITE_SUPABASE_ANON_KEY} ]] && echo 'YES' || echo 'NO')"
+# Create .env file before build
+RUN echo "VITE_SUPABASE_URL=${VITE_SUPABASE_URL}" > .env && \
+    echo "VITE_SUPABASE_ANON_KEY=${VITE_SUPABASE_ANON_KEY}" >> .env && \
+    echo "VITE_BACKEND_BASE_URL=${VITE_BACKEND_BASE_URL}" >> .env
 
-# Create .env file AND set ENV variables (belt and suspenders approach)
-RUN printf "VITE_SUPABASE_URL=%s\nVITE_SUPABASE_ANON_KEY=%s\nVITE_BACKEND_BASE_URL=%s\n" \
-    "${VITE_SUPABASE_URL}" "${VITE_SUPABASE_ANON_KEY}" "${VITE_BACKEND_BASE_URL}" > .env
+# Debug: Show what we're building with
+RUN echo "=== Building with these env vars ===" && \
+    cat .env && \
+    echo "=== End env vars ==="
 
-# Also set as ENV variables
-ENV VITE_SUPABASE_URL=${VITE_SUPABASE_URL}
-ENV VITE_SUPABASE_ANON_KEY=${VITE_SUPABASE_ANON_KEY}
-ENV VITE_BACKEND_BASE_URL=${VITE_BACKEND_BASE_URL}
-
-# Debug: Verify .env file was created correctly
-RUN echo "=== .env file contents ===" && cat .env && echo "=== End .env ==="
-
-# Build the frontend
+# Build - Vite will read from .env file
 RUN npm run build
 
 FROM python:3.12.3-slim AS backend-builder
