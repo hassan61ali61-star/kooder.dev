@@ -4,7 +4,7 @@ from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChun
 
 _PLANNER_FOR_EXECUTOR_DESCRIPTION = """Delegates tasks to appropriate executor agents. Supports both comprehensive task delegation and simple continuation commands.
 
-- Use 'General_Executor' for project setup, infrastructure, or basic operations.
+- Use 'general_executor' for project setup, infrastructure, or basic operations.
 - Use 'Executor' for frontend/backend implementation.
 - Set is_continuation=True for resuming previous work, False for new tasks.
 - Use minimal context for continuations, comprehensive context for new tasks.
@@ -70,7 +70,7 @@ Planner_For_ExecutorTool = ChatCompletionToolParam(
                 'role': {
                     'type': 'string',
                     'description': 'The type of executor agent to delegate the task to.',
-                    'enum': ['General_Executor', 'Executor'],
+                    'enum': ['general_executor', 'Executor'],
                 },
                 'is_continuation': {
                     'type': 'boolean',
