@@ -93,7 +93,7 @@ azure_o4_mini = LLMConfig(
 )
 
 kimi_k2_model = LLMConfig(
-    model="kimi-k2-0711-preview",
+    model="moonshot/kimi-k2-0711-preview",
     api_key=SecretStr(os.environ.get("KIMI_API_KEY", "")),
     base_url="https://api.moonshot.ai/v1",
     temperature=1.0,
