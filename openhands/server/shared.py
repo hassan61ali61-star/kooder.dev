@@ -151,7 +151,7 @@ config.llms["qwen_model"] = qwen_model
 
 # Configure agent configs to use specific LLMs
 agent2_config = AgentConfig(
-                llm_config="llm2",
+                llm_config="openai_model",
                 condenser=attention_condenser_premium,
                 )
 agent3_config = AgentConfig(llm_config="openai_model")
