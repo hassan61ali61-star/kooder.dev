@@ -1,30 +1,29 @@
 ARG OPENHANDS_BUILD_VERSION=dev
 FROM node:21.7.2-bookworm-slim AS frontend-builder
 
+# CRITICAL: Declare ARGs AFTER the FROM statement for this stage
+ARG VITE_SUPABASE_URL
+ARG VITE_SUPABASE_ANON_KEY
+ARG VITE_BACKEND_BASE_URL
+
+# Convert ARG to ENV - this is crucial for Node.js to access them
+ENV VITE_SUPABASE_URL=$VITE_SUPABASE_URL
+ENV VITE_SUPABASE_ANON_KEY=$VITE_SUPABASE_ANON_KEY
+ENV VITE_BACKEND_BASE_URL=$VITE_BACKEND_BASE_URL
+
 WORKDIR /app
+
+# Debug: Verify variables are set
+RUN echo "Debug - Build Args:" && \
+    echo "VITE_SUPABASE_URL: $VITE_SUPABASE_URL" && \
+    echo "VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:0:20}..." && \
+    echo "VITE_BACKEND_BASE_URL: $VITE_BACKEND_BASE_URL"
 
 COPY ./frontend/package.json frontend/package-lock.json ./
 RUN npm install -g npm@10.5.1
 RUN npm ci
 
 COPY ./frontend ./
-
-# CRITICAL: Accept args and immediately create .env file
-ARG VITE_SUPABASE_URL
-ARG VITE_SUPABASE_ANON_KEY  
-ARG VITE_BACKEND_BASE_URL
-
-# Create .env file before build
-RUN echo "VITE_SUPABASE_URL=${VITE_SUPABASE_URL}" > .env && \
-    echo "VITE_SUPABASE_ANON_KEY=${VITE_SUPABASE_ANON_KEY}" >> .env && \
-    echo "VITE_BACKEND_BASE_URL=${VITE_BACKEND_BASE_URL}" >> .env
-
-# Debug: Show what we're building with
-RUN echo "=== Building with these env vars ===" && \
-    cat .env && \
-    echo "=== End env vars ==="
-
-# Build - Vite will read from .env file
 RUN npm run build
 
 FROM python:3.12.3-slim AS backend-builder
