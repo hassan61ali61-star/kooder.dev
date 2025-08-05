@@ -188,7 +188,7 @@ class Session:
         )
 
         # Agent configurations
-        planner_agent_config = self.config.get_agent_config("Operator")
+        planner_agent_config = self.config.get_agent_config("KooderAgent")
         executor_agent_config = self.config.get_agent_config("ExecutorAgent")
 
         # Create condensers if needed
@@ -206,7 +206,7 @@ class Session:
         # We will assume "KooderAgent" is the primary planner role.
         # And "ExecutorAgent" is the new executor role.
         try:
-            planner_agent_instance = Agent.get_cls("Operator")(planner_llm, planner_agent_config)
+            planner_agent_instance = Agent.get_cls("KooderAgent")(planner_llm, planner_agent_config)
             executor_agent_instance = Agent.get_cls("ExecutorAgent")(executor_llm, executor_agent_config)
         except Exception as e:
             self.logger.error(f"Failed to instantiate agents: {e}", exc_info=True)

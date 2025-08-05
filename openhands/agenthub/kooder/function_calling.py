@@ -248,7 +248,7 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                         agent='Operator',
                         inputs=arguments,
                         role='designer',
-                        model='anthropic_model'
+                        model='qwen_model'
                     )
 
             # ================================================
