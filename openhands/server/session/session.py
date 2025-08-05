@@ -175,7 +175,6 @@ class Session:
             )
             self.logger.warning("Default LLM config not found, created a new one based on settings.")
 
-
         # Both Planner and Executor use the same LLM (llm2)
         planner_llm = LLM(
             config=self.config.get_llm_config("kimi_k2_model"),

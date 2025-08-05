@@ -75,7 +75,6 @@ FUNCTION_CALLING_SUPPORTED_MODELS = [
     'gpt-4.1',
     'moonshot/kimi-k2-0711-preview',
     'kimi-k2-instruct',
-    'moonshot/kimi-k2-turbo-preview'
     'Qwen3-Coder-480B-A35B-Instruct',
     'gpt-4.1',
     'gemini/gemini-2.5-flash-preview-05-20',
