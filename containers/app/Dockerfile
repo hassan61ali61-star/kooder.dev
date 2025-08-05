@@ -13,12 +13,6 @@ ENV VITE_BACKEND_BASE_URL=$VITE_BACKEND_BASE_URL
 
 WORKDIR /app
 
-# Debug: Verify variables are set
-RUN echo "Debug - Build Args:" && \
-    echo "VITE_SUPABASE_URL: $VITE_SUPABASE_URL" && \
-    echo "VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:0:20}..." && \
-    echo "VITE_BACKEND_BASE_URL: $VITE_BACKEND_BASE_URL"
-
 COPY ./frontend/package.json frontend/package-lock.json ./
 RUN npm install -g npm@10.5.1
 RUN npm ci
