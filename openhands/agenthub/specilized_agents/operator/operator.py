@@ -106,7 +106,7 @@ class Operator(Agent):
                         
                         # Append the design example to the task
                         original_task = state.inputs['task']
-                        state.inputs['task'] = f"{original_task}\n\n## Design Reference Example\n\n{design_example_content}"
+                        state.inputs['task'] = f"{original_task}\n\n{design_example_content}"
                         
                         logger.info(f"Appended design example to task for designer role")
                         
