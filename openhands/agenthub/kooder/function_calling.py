@@ -316,7 +316,7 @@ def get_tools() -> list[ChatCompletionToolParam]:
         For_UserTool,
         FinishTool,
         APP_Is_Running,
-        ForDesignReviewer,
+        # ForDesignReviewer,
         # Request_API_ValuesTool,
         # Uncomment these as needed:
         # ForCodeRetrivalTool,
