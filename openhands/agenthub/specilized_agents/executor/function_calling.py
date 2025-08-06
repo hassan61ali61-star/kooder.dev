@@ -149,7 +149,7 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                 )
             elif (
                 tool_call.function.name
-                == Create_str_replace_editor_tool()['function']['name']
+                == Create_str_replace_editor_tool['function']['name']
             ):
                 if 'command' not in arguments:
                     raise FunctionCallValidationError(
