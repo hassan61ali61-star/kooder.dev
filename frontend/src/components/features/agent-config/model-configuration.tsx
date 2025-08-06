@@ -1,5 +1,5 @@
 // Path: frontend/src/components/features/agent-config/model-configuration.tsx
-// Model Configuration Component
+// Updated with API key visibility toggle and removed cost
 
 import React, { useState, useEffect } from 'react';
 import { 
@@ -12,6 +12,21 @@ import {
 } from '#/types/agent-config';
 import { BrandButton } from '#/components/features/settings/brand-button';
 import { ModalBackdrop } from '#/components/shared/modals/modal-backdrop';
+
+// Eye icons components
+const EyeIcon = ({ className }: { className?: string }) => (
+  <svg className={className} width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+    <path d="M10 12a2 2 0 100-4 2 2 0 000 4z" />
+    <path fillRule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clipRule="evenodd" />
+  </svg>
+);
+
+const EyeOffIcon = ({ className }: { className?: string }) => (
+  <svg className={className} width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+    <path fillRule="evenodd" d="M3.707 2.293a1 1 0 00-1.414 1.414l14 14a1 1 0 001.414-1.414l-1.473-1.473A10.014 10.014 0 0019.542 10C18.268 5.943 14.478 3 10 3a9.958 9.958 0 00-4.512 1.074l-1.78-1.781zm4.261 4.26l1.514 1.515a2.003 2.003 0 012.45 2.45l1.514 1.514a4 4 0 00-5.478-5.478z" clipRule="evenodd" />
+    <path d="M12.454 16.697L9.75 13.992a4 4 0 01-3.742-3.741L2.335 6.578A9.98 9.98 0 00.458 10c1.274 4.057 5.065 7 9.542 7 .847 0 1.669-.105 2.454-.303z" />
+  </svg>
+);
 
 interface ModelConfigurationProps {
   config?: MultiAgentConfig;
@@ -32,17 +47,28 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
     initialConfig?.unifiedProvider || 'anthropic'
   );
   const [selectedModel, setSelectedModel] = useState(
-    initialConfig?.unifiedModel || 'claude-3-5-sonnet-20241022'
+    initialConfig?.unifiedModel || 'claude-sonnet-4-20250514'
   );
   const [apiKeys, setApiKeys] = useState(
     initialConfig?.providerApiKeys || {
       anthropic: '',
       openai: '',
-      google: ''
+      google: '',
+      moonshot: '',
+      qwen: ''
     }
   );
+  const [showApiKeys, setShowApiKeys] = useState<Record<string, boolean>>({
+    unified: false,
+    anthropic: false,
+    openai: false,
+    google: false,
+    moonshot: false,
+    qwen: false
+  });
   const [agentConfigs, setAgentConfigs] = useState<Record<string, any>>({});
   const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [unifiedApiKey, setUnifiedApiKey] = useState(initialConfig?.unifiedApiKey || '');
 
   // Initialize agent configs from props
   useEffect(() => {
@@ -60,14 +86,22 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
       });
       setAgentConfigs(defaultConfigs);
     }
+    
+    // Initialize API keys from config
+    if (initialConfig?.providerApiKeys) {
+      setApiKeys(initialConfig.providerApiKeys);
+    }
+    if (initialConfig?.unifiedApiKey) {
+      setUnifiedApiKey(initialConfig.unifiedApiKey);
+    }
   }, [initialConfig]);
 
-  // Calculate statistics
+  // Calculate statistics (without cost)
   const stats = calculateModelStats({
     configurationMode: configMode,
     unifiedProvider: selectedProvider,
     unifiedModel: selectedModel,
-    unifiedApiKey: null,
+    unifiedApiKey: unifiedApiKey,
     unifiedBaseUrl: null,
     agentConfigs,
     providerApiKeys: apiKeys
@@ -98,7 +132,7 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
       configurationMode: configMode,
       unifiedProvider: selectedProvider,
       unifiedModel: selectedModel,
-      unifiedApiKey: apiKeys[selectedProvider] || null,
+      unifiedApiKey: unifiedApiKey || null,
       agentConfigs,
       providerApiKeys: apiKeys
     };
@@ -108,8 +142,9 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
   const handleReset = () => {
     setConfigMode('unified');
     setSelectedProvider('anthropic');
-    setSelectedModel('claude-3-5-sonnet-20241022');
-    setApiKeys({ anthropic: '', openai: '', google: '' });
+    setSelectedModel('claude-sonnet-4-20250514');
+    setApiKeys({ anthropic: '', openai: '', google: '', moonshot: '', qwen: '' });
+    setUnifiedApiKey('');
     
     // Reset agent configs
     const resetConfigs: Record<string, any> = {};
@@ -122,6 +157,10 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
     });
     setAgentConfigs(resetConfigs);
     setResetModalOpen(false);
+  };
+
+  const toggleApiKeyVisibility = (key: string) => {
+    setShowApiKeys(prev => ({ ...prev, [key]: !prev[key] }));
   };
 
   return (
@@ -158,7 +197,7 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
         </div>
 
         {/* Statistics */}
-        <div className="grid grid-cols-4 gap-4 p-4 bg-neutral-900 rounded-lg mb-6">
+        <div className="grid grid-cols-3 gap-4 p-4 bg-neutral-900 rounded-lg mb-6">
           <div className="text-center">
             <div className="text-2xl font-bold text-primary">4</div>
             <div className="text-xs text-gray-400">Total Agents</div>
@@ -166,10 +205,6 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
           <div className="text-center">
             <div className="text-2xl font-bold text-primary">{stats.modelsUsed}</div>
             <div className="text-xs text-gray-400">Models Used</div>
-          </div>
-          <div className="text-center">
-            <div className="text-2xl font-bold text-primary">{stats.estimatedCost}</div>
-            <div className="text-xs text-gray-400">Est. Cost/1K tokens</div>
           </div>
           <div className="text-center">
             <div className="text-2xl font-bold text-primary">{stats.apiKeysRequired}</div>
@@ -203,6 +238,8 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
                     <option value="anthropic">Anthropic</option>
                     <option value="openai">OpenAI</option>
                     <option value="google">Google</option>
+                    <option value="moonshot">Moonshot</option>
+                    <option value="qwen">Qwen</option>
                   </select>
                 </div>
                 
@@ -216,9 +253,9 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
                     <span>▼</span>
                   </button>
                   
-                                        {showModelDropdown && (
-                    <div className="absolute top-full mt-1 w-full bg-base-primary border border-tertiary rounded-lg shadow-lg z-10 p-2">
-                      {MODELS_BY_PROVIDER[selectedProvider as keyof typeof MODELS_BY_PROVIDER].map(model => (
+                  {showModelDropdown && (
+                    <div className="absolute top-full mt-1 w-full bg-base-primary border border-tertiary rounded-lg shadow-lg z-10 p-2 max-h-64 overflow-y-auto">
+                      {(MODELS_BY_PROVIDER[selectedProvider as keyof typeof MODELS_BY_PROVIDER] || []).map(model => (
                         <div key={model.id}>
                           <button
                             onClick={() => {
@@ -230,7 +267,7 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
                             }`}
                           >
                             <span>{model.name}</span>
-                            {model.recommended === true && (
+                            {model.recommended && (
                               <span className="text-xs px-2 py-0.5 bg-success/20 text-success rounded">
                                 Recommended
                               </span>
@@ -250,14 +287,23 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
                 <label className="block text-sm text-gray-300 mb-2">
                   API Key for {selectedProvider.charAt(0).toUpperCase() + selectedProvider.slice(1)}
                 </label>
-                <input
-                  type="password"
-                  value={apiKeys[selectedProvider] || ''}
-                  onChange={(e) => setApiKeys(prev => ({ ...prev, [selectedProvider]: e.target.value }))}
-                  placeholder="Enter your API key"
-                  className="w-full px-3 py-2 bg-base-primary border border-tertiary rounded-lg focus:border-primary focus:outline-none text-white"
-                />
-                {apiKeys[selectedProvider] && (
+                <div className="relative">
+                  <input
+                    type={showApiKeys.unified ? "text" : "password"}
+                    value={unifiedApiKey}
+                    onChange={(e) => setUnifiedApiKey(e.target.value)}
+                    placeholder="Enter your API key"
+                    className="w-full px-3 py-2 pr-10 bg-base-primary border border-tertiary rounded-lg focus:border-primary focus:outline-none text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => toggleApiKeyVisibility('unified')}
+                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-300"
+                  >
+                    {showApiKeys.unified ? <EyeOffIcon className="w-5 h-5" /> : <EyeIcon className="w-5 h-5" />}
+                  </button>
+                </div>
+                {unifiedApiKey && (
                   <p className="text-xs text-success mt-2">✓ API key is configured</p>
                 )}
               </div>
@@ -306,7 +352,7 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
             <div className="flex gap-3 p-3 bg-primary/10 border border-primary/20 rounded-lg mb-6">
               <span className="text-primary">ℹ️</span>
               <p className="text-sm text-primary-light">
-                Configure a specific model for each agent based on their specialized role. Optimize performance and costs by matching models to agent capabilities.
+                Configure a specific model for each agent based on their specialized role. Optimize performance by matching models to agent capabilities.
               </p>
             </div>
 
@@ -314,7 +360,7 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
             <div className="bg-neutral-900 p-6 rounded-lg mb-6">
               <h3 className="text-lg font-semibold mb-4 text-white">🔑 API Keys Management</h3>
               <div className="grid grid-cols-3 gap-4">
-                                      {Object.entries(apiKeys).map(([provider, key]) => (
+                {Object.entries(apiKeys).map(([provider, key]) => (
                   <div key={provider}>
                     <div className="flex justify-between items-center mb-2">
                       <label className="text-sm text-gray-300">
@@ -326,13 +372,22 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
                         {key ? 'Configured' : 'Not Set'}
                       </span>
                     </div>
-                    <input
-                      type="password"
-                      value={key || ''}
-                      onChange={(e) => setApiKeys(prev => ({ ...prev, [provider]: e.target.value }))}
-                      placeholder={`Enter ${provider} API key`}
-                      className="w-full px-3 py-2 bg-base-primary border border-tertiary rounded-lg focus:border-primary focus:outline-none text-sm text-white"
-                    />
+                    <div className="relative">
+                      <input
+                        type={showApiKeys[provider] ? "text" : "password"}
+                        value={key || ''}
+                        onChange={(e) => setApiKeys(prev => ({ ...prev, [provider]: e.target.value }))}
+                        placeholder={`Enter ${provider} API key`}
+                        className="w-full px-3 py-2 pr-10 bg-base-primary border border-tertiary rounded-lg focus:border-primary focus:outline-none text-sm text-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => toggleApiKeyVisibility(provider)}
+                        className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-300"
+                      >
+                        {showApiKeys[provider] ? <EyeOffIcon className="w-4 h-4" /> : <EyeIcon className="w-4 h-4" />}
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -392,6 +447,8 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
                             <option value="anthropic">Anthropic</option>
                             <option value="openai">OpenAI</option>
                             <option value="google">Google</option>
+                            <option value="moonshot">Moonshot</option>
+                            <option value="qwen">Qwen</option>
                           </select>
                         </div>
                         
@@ -403,7 +460,7 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
                             disabled={agentConfig.useDefault}
                             className="w-full px-2 py-1.5 bg-base-primary border border-tertiary rounded text-sm focus:border-primary focus:outline-none text-white"
                           >
-                            {MODELS_BY_PROVIDER[agentProvider as keyof typeof MODELS_BY_PROVIDER].map(model => (
+                            {(MODELS_BY_PROVIDER[agentProvider as keyof typeof MODELS_BY_PROVIDER] || []).map(model => (
                               <option key={model.id} value={model.id}>{model.name}</option>
                             ))}
                           </select>

@@ -1,5 +1,5 @@
 # Path: openhands/server/routes/agent_config.py
-# New file for agent configuration routes
+# Updated to return actual API key values (not masked)
 
 from fastapi import APIRouter, Request, status, Depends, HTTPException
 from fastapi.responses import JSONResponse
@@ -40,32 +40,32 @@ async def get_agent_config(
         
         multi_agent_config = settings.multi_agent_config
         
-        # Convert to GET model (with masked API keys)
+        # Convert to GET model - return actual API key values
         response_data = {
             "configuration_mode": multi_agent_config.configuration_mode,
             "unified_provider": multi_agent_config.unified_provider,
             "unified_model": multi_agent_config.unified_model,
-            "unified_api_key": "**********" if multi_agent_config.unified_api_key else None,
+            "unified_api_key": multi_agent_config.unified_api_key.get_secret_value() if multi_agent_config.unified_api_key else None,
             "unified_base_url": multi_agent_config.unified_base_url,
             "agent_configs": {},
             "provider_api_keys": {}
         }
         
-        # Process agent configs
+        # Process agent configs with actual API keys
         for agent in AVAILABLE_AGENTS:
             agent_config = multi_agent_config.get_agent_config(agent)
             response_data["agent_configs"][agent] = {
                 "agent_name": agent,
                 "provider": agent_config.provider,
                 "model": agent_config.model,
-                "api_key": "**********" if agent_config.api_key else None,
+                "api_key": agent_config.api_key.get_secret_value() if agent_config.api_key else None,
                 "base_url": agent_config.base_url,
                 "use_default": agent_config.use_default
             }
         
-        # Process provider API keys
+        # Process provider API keys - return actual values
         for provider, key in multi_agent_config.provider_api_keys.items():
-            response_data["provider_api_keys"][provider] = "**********" if key else None
+            response_data["provider_api_keys"][provider] = key.get_secret_value() if key else None
         
         return GETMultiAgentConfig(**response_data)
         
@@ -121,7 +121,7 @@ async def update_agent_config(
                     agent_config = AgentModelConfig(
                         agent_name=agent_name,
                         provider=agent_data.get("provider", "anthropic"),
-                        model=agent_data.get("model", "claude-3-5-sonnet-20241022"),
+                        model=agent_data.get("model", "claude-sonnet-4-20250514"),
                         api_key=SecretStr(agent_data["api_key"]) if agent_data.get("api_key") else None,
                         base_url=agent_data.get("base_url"),
                         use_default=agent_data.get("use_default", True)

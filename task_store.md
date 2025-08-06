@@ -1,3 +1,6 @@
+I gave the task to another model and it adjused my code and I want you only to review the files to see if they are right and correct. you will see the origanl and the adjusted/created files.
+
+# Task that I gave it to the model
 First, Now, as you can see from these first and second pictures for one agent and user has abililty to choose model and set model for this agent. Now if I have agentic-system(means many agents Like Kooder my main agent, Executor that responsible to execute task, Designer and General_Executor) if I want to give the user ability to set one model to all these agents or one agent for every task. I'll give you pictures for the new design that i want and html for this design to help you and my codebase file. 
 
 Html for the design:-
@@ -1049,9 +1052,8 @@ Html for the design:-
 </html>
 '''
 
-Second, I want you to start create a plan for what you need to make this design, You have to identify what missing files needed to be adjusted, think in how the settings will be and what needed from my codebase, I'll give you some files and you have to see if you need any other files. After you create the intial plan start to implement the plan or adjust the files.
 
-
+=====================================================================Original_files=====================================================================
 # Backend:-
 ## openhands\server\routes\settings.py:-
 '''
@@ -2920,4 +2922,2364 @@ export const DEFAULT_SETTINGS: Settings = {
  * Get the default settings
  */
 export const getDefaultSettings = (): Settings => DEFAULT_SETTINGS;
+'''
+
+
+
+===========================================================================create/adjustedfiles========================================================
+# Backend:-
+## openhands\server\agent_config.py:-
+'''
+# Path: openhands/server/agent_config.py
+# New file for agent configuration models
+
+from typing import Dict, List, Optional, Literal
+from pydantic import BaseModel, Field, SecretStr
+
+# Define available agents in the system
+AVAILABLE_AGENTS = ["Kooder", "Executor", "Designer", "General_Executor"]
+
+# Agent roles and descriptions
+AGENT_METADATA = {
+    "Kooder": {
+        "role": "Main Orchestrator",
+        "icon_letter": "K",
+        "is_main": True,
+        "recommended_model": "claude-3-opus-20240229",
+        "color_gradient": "from-blue-600 to-blue-800"
+    },
+    "Executor": {
+        "role": "Task Execution", 
+        "icon_letter": "E",
+        "is_main": False,
+        "recommended_model": "gpt-4o",
+        "color_gradient": "from-green-600 to-green-800"
+    },
+    "Designer": {
+        "role": "UI/UX Design",
+        "icon_letter": "D", 
+        "is_main": False,
+        "recommended_model": "claude-3-opus-20240229",
+        "color_gradient": "from-orange-600 to-orange-800"
+    },
+    "General_Executor": {
+        "role": "General Tasks",
+        "icon_letter": "G",
+        "is_main": False,
+        "recommended_model": "claude-3-haiku-20240307",
+        "color_gradient": "from-pink-600 to-pink-800"
+    }
+}
+
+class AgentModelConfig(BaseModel):
+    """Configuration for a single agent's model settings"""
+    agent_name: str = Field(..., description="Name of the agent")
+    provider: str = Field(default="anthropic", description="LLM provider")
+    model: str = Field(..., description="Model identifier")
+    api_key: Optional[SecretStr] = Field(default=None, description="API key for this specific agent")
+    base_url: Optional[str] = Field(default=None, description="Custom base URL if needed")
+    use_default: bool = Field(default=True, description="Whether to use the default/unified model")
+    
+    class Config:
+        json_encoders = {
+            SecretStr: lambda v: v.get_secret_value() if v else None
+        }
+
+class MultiAgentConfig(BaseModel):
+    """Configuration for multi-agent system"""
+    configuration_mode: Literal["unified", "individual"] = Field(
+        default="unified",
+        description="Configuration mode: unified (all agents use same model) or individual"
+    )
+    
+    # Global/unified settings (used when configuration_mode is "unified")
+    unified_provider: str = Field(default="anthropic", description="Default provider for all agents")
+    unified_model: str = Field(default="claude-3-5-sonnet-20241022", description="Default model for all agents")
+    unified_api_key: Optional[SecretStr] = Field(default=None, description="Default API key")
+    unified_base_url: Optional[str] = Field(default=None, description="Default base URL")
+    
+    # Individual agent configurations (used when configuration_mode is "individual")
+    agent_configs: Dict[str, AgentModelConfig] = Field(
+        default_factory=dict,
+        description="Individual configuration for each agent"
+    )
+    
+    # API keys for different providers (shared across agents)
+    provider_api_keys: Dict[str, Optional[SecretStr]] = Field(
+        default_factory=lambda: {
+            "anthropic": None,
+            "openai": None,
+            "google": None,
+            "custom": None
+        },
+        description="API keys for different providers"
+    )
+    
+    def get_agent_config(self, agent_name: str) -> AgentModelConfig:
+        """Get configuration for a specific agent"""
+        if self.configuration_mode == "unified" or agent_name not in self.agent_configs:
+            # Return unified configuration
+            return AgentModelConfig(
+                agent_name=agent_name,
+                provider=self.unified_provider,
+                model=self.unified_model,
+                api_key=self.unified_api_key,
+                base_url=self.unified_base_url,
+                use_default=True
+            )
+        return self.agent_configs[agent_name]
+    
+    def set_agent_config(self, agent_name: str, config: AgentModelConfig) -> None:
+        """Set configuration for a specific agent"""
+        self.agent_configs[agent_name] = config
+    
+    def get_active_models_count(self) -> int:
+        """Get count of unique models being used"""
+        if self.configuration_mode == "unified":
+            return 1
+        
+        unique_models = set()
+        for agent_name in AVAILABLE_AGENTS:
+            config = self.get_agent_config(agent_name)
+            if not config.use_default:
+                unique_models.add(f"{config.provider}/{config.model}")
+            else:
+                unique_models.add(f"{self.unified_provider}/{self.unified_model}")
+        return len(unique_models)
+    
+    def get_required_api_keys(self) -> List[str]:
+        """Get list of providers that need API keys"""
+        if self.configuration_mode == "unified":
+            return [self.unified_provider]
+        
+        providers = set()
+        for agent_name in AVAILABLE_AGENTS:
+            config = self.get_agent_config(agent_name)
+            if config.use_default:
+                providers.add(self.unified_provider)
+            else:
+                providers.add(config.provider)
+        return list(providers)
+    
+    def estimate_cost_per_1k_tokens(self) -> str:
+        """Estimate cost per 1K tokens based on selected models"""
+        # Simplified cost estimation - you can make this more sophisticated
+        cost_map = {
+            "claude-3-opus-20240229": 0.015,
+            "claude-3-5-sonnet-20241022": 0.003,
+            "claude-3-haiku-20240307": 0.00025,
+            "gpt-4o": 0.005,
+            "gpt-4-turbo": 0.01,
+            "gpt-3.5-turbo": 0.0005,
+            "gemini-pro-1.5": 0.00125,
+            "gemini-pro": 0.0005,
+            "gemini-flash": 0.00015
+        }
+        
+        total_cost = 0
+        model_count = 0
+        
+        for agent_name in AVAILABLE_AGENTS:
+            config = self.get_agent_config(agent_name)
+            model_name = config.model.split('/')[-1] if '/' in config.model else config.model
+            cost = cost_map.get(model_name, 0.002)  # Default cost if model not in map
+            total_cost += cost
+            model_count += 1
+        
+        avg_cost = total_cost / model_count if model_count > 0 else 0
+        return f"~${avg_cost:.2f}"
+
+# GET and POST models for API
+class GETMultiAgentConfig(BaseModel):
+    """Response model for GET /api/agent-config"""
+    configuration_mode: str
+    unified_provider: str
+    unified_model: str
+    unified_api_key: Optional[str]  # Masked
+    unified_base_url: Optional[str]
+    agent_configs: Dict[str, dict]
+    provider_api_keys: Dict[str, Optional[str]]  # Masked
+    
+class POSTMultiAgentConfig(BaseModel):
+    """Request model for POST /api/agent-config"""
+    configuration_mode: Optional[str] = None
+    unified_provider: Optional[str] = None
+    unified_model: Optional[str] = None
+    unified_api_key: Optional[str] = None
+    unified_base_url: Optional[str] = None
+    agent_configs: Optional[Dict[str, dict]] = None
+    provider_api_keys: Optional[Dict[str, str]] = None
+'''
+## openhands\server\settings.py:-
+'''
+# Path: openhands/server/settings.py
+# Updated file with multi-agent configuration support
+
+from __future__ import annotations
+
+from openhands.core.logger import openhands_logger as logger
+from pydantic import (
+    BaseModel,
+    Field,
+    SecretStr,
+    SerializationInfo,
+    field_serializer,
+)
+from pydantic.json import pydantic_encoder
+from typing import Dict, Optional
+
+from openhands.core.config.llm_config import LLMConfig
+from openhands.core.config.utils import load_app_config
+from openhands.server.agent_config import MultiAgentConfig, AgentModelConfig
+
+class Settings(BaseModel):
+    """
+    Persisted settings for OpenHands sessions with multi-agent support
+    """
+    language: str | None = Field(default='en')
+    agent: str | None = Field(default='CodeActAgent')
+    max_iterations: int | None = Field(default=100)
+    security_analyzer: str | None = Field(default=None)
+    confirmation_mode: bool | None = Field(default=False)
+    
+    # Legacy single model configuration (kept for backward compatibility)
+    llm_model: str | None = Field(default=None)
+    llm_api_key: SecretStr | None = Field(default=None)
+    llm_base_url: str | None = Field(default=None)
+    
+    # Multi-agent configuration
+    multi_agent_config: MultiAgentConfig = Field(default_factory=MultiAgentConfig)
+    
+    remote_runtime_resource_factor: int | None = Field(default=1)
+    enable_default_condenser: bool = Field(default=False)
+    enable_sound_notifications: bool = Field(default=False)
+    user_consents_to_analytics: bool | None = Field(default=None)
+    sandbox_base_container_image: str | None = Field(default=None)
+    sandbox_runtime_container_image: str | None = Field(default=None)
+    IS_NEW_USER: bool | None = Field(default=None)
+
+    model_config = {
+        'validate_assignment': True,
+    }
+
+    @field_serializer('llm_api_key')
+    def llm_api_key_serializer(self, llm_api_key: SecretStr | None, info: SerializationInfo):
+        """Custom serializer for the LLM API key."""
+        context = info.context
+        if context and context.get('expose_secrets', False) and llm_api_key:
+            return llm_api_key.get_secret_value()
+        # Return masked value or null
+        return "**********" if llm_api_key and llm_api_key.get_secret_value() else None
+    
+    @field_serializer('multi_agent_config')
+    def multi_agent_config_serializer(self, config: MultiAgentConfig, info: SerializationInfo):
+        """Custom serializer for multi-agent configuration."""
+        context = info.context
+        expose_secrets = context and context.get('expose_secrets', False)
+        
+        data = config.model_dump()
+        
+        # Mask API keys if not exposing secrets
+        if not expose_secrets:
+            # Mask unified API key
+            if data.get('unified_api_key'):
+                data['unified_api_key'] = "**********"
+            
+            # Mask provider API keys
+            if data.get('provider_api_keys'):
+                for provider in data['provider_api_keys']:
+                    if data['provider_api_keys'][provider]:
+                        data['provider_api_keys'][provider] = "**********"
+            
+            # Mask individual agent API keys
+            if data.get('agent_configs'):
+                for agent_name, agent_config in data['agent_configs'].items():
+                    if agent_config.get('api_key'):
+                        agent_config['api_key'] = "**********"
+        
+        return data
+
+    def migrate_from_legacy(self):
+        """Migrate from legacy single model configuration to multi-agent config"""
+        if self.llm_model and not self.multi_agent_config.unified_model:
+            self.multi_agent_config.unified_model = self.llm_model
+            self.multi_agent_config.unified_api_key = self.llm_api_key
+            self.multi_agent_config.unified_base_url = self.llm_base_url
+            
+            # Determine provider from model string
+            if '/' in self.llm_model:
+                provider = self.llm_model.split('/')[0].lower()
+                self.multi_agent_config.unified_provider = provider
+                # Set provider API key
+                if self.llm_api_key:
+                    self.multi_agent_config.provider_api_keys[provider] = self.llm_api_key
+
+    @staticmethod
+    def from_config() -> Settings | None:
+        """Create default settings instance from app config."""
+        try:
+            app_config = load_app_config()
+            llm_config: LLMConfig = app_config.get_llm_config()
+            security = app_config.security
+            
+            # Create multi-agent config with defaults
+            multi_agent_config = MultiAgentConfig()
+            if llm_config.model:
+                multi_agent_config.unified_model = llm_config.model
+                if '/' in llm_config.model:
+                    multi_agent_config.unified_provider = llm_config.model.split('/')[0].lower()
+            if llm_config.api_key:
+                multi_agent_config.unified_api_key = llm_config.api_key
+                multi_agent_config.provider_api_keys[multi_agent_config.unified_provider] = llm_config.api_key
+            if llm_config.base_url:
+                multi_agent_config.unified_base_url = llm_config.base_url
+            
+            settings = Settings(
+                language='en',
+                agent=app_config.default_agent,
+                max_iterations=app_config.max_iterations,
+                security_analyzer=security.security_analyzer,
+                confirmation_mode=security.confirmation_mode,
+                llm_model=llm_config.model,
+                llm_api_key=llm_config.api_key,
+                llm_base_url=llm_config.base_url,
+                multi_agent_config=multi_agent_config,
+                remote_runtime_resource_factor=app_config.sandbox.remote_runtime_resource_factor,
+            )
+            return settings
+        except Exception as e:
+            logger.error(f"Error creating default Settings from config: {e}")
+            return Settings()
+
+
+# Updated POST model to include multi-agent configuration
+class POSTSettingsModel(BaseModel):
+    """
+    Settings fields updatable via POST requests with multi-agent support.
+    """
+    language: str | None = None
+    agent: str | None = None
+    security_analyzer: str | None = None
+    confirmation_mode: bool | None = None
+    
+    # Legacy single model fields (for backward compatibility)
+    llm_model: str | None = None
+    llm_api_key: str | None = None
+    llm_base_url: str | None = None
+    
+    # Multi-agent configuration
+    multi_agent_config: Optional[Dict] = None
+    
+    remote_runtime_resource_factor: int | None = None
+    enable_default_condenser: bool | None = None
+    enable_sound_notifications: bool | None = None
+    user_consents_to_analytics: bool | None = None
+
+    model_config = {
+        'extra': 'ignore'
+    }
+
+
+# Updated GET model to include multi-agent configuration
+class GETSettingsModel(BaseModel):
+    """
+    Settings fields returned via GET requests with multi-agent support.
+    """
+    language: str | None = None
+    agent: str | None = None
+    max_iterations: int | None = None
+    security_analyzer: str | None = None
+    confirmation_mode: bool | None = None
+    
+    # Legacy single model fields (for backward compatibility)
+    llm_model: str | None = None
+    llm_api_key: str | None = None  # Will be masked
+    llm_base_url: str | None = None
+    
+    # Multi-agent configuration
+    multi_agent_config: Optional[Dict] = None
+    
+    remote_runtime_resource_factor: int | None = None
+    enable_default_condenser: bool | None = None
+    enable_sound_notifications: bool | None = None
+    user_consents_to_analytics: bool | None = None
+    sandbox_base_container_image: str | None = None
+    sandbox_runtime_container_image: str | None = None
+    IS_NEW_USER: bool | None = None
+
+    model_config = {
+        'arbitrary_types_allowed': True,
+    }
+
+    @field_serializer('llm_api_key')
+    def llm_api_key_serializer(self, llm_api_key: str | None, info: SerializationInfo):
+        """Custom serializer for the LLM API key."""
+        return "**********" if llm_api_key else None
+'''
+## openhands\server\routes\agent_config.py:-
+'''
+# Path: openhands/server/routes/agent_config.py
+# New file for agent configuration routes
+
+from fastapi import APIRouter, Request, status, Depends, HTTPException
+from fastapi.responses import JSONResponse
+from pydantic import SecretStr
+
+from openhands.core.logger import openhands_logger as logger
+from openhands.server.auth import require_user
+from openhands.server.agent_config import (
+    MultiAgentConfig, 
+    AgentModelConfig,
+    GETMultiAgentConfig,
+    POSTMultiAgentConfig,
+    AVAILABLE_AGENTS,
+    AGENT_METADATA
+)
+from openhands.server.settings import Settings
+from openhands.server.shared import SettingsStoreImpl, config
+
+app = APIRouter(prefix='/api')
+
+
+@app.get('/agent-config')
+async def get_agent_config(
+    user_id: str = Depends(require_user)
+) -> GETMultiAgentConfig:
+    """Get multi-agent configuration for the current user."""
+    if not user_id:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not authenticated")
+    
+    try:
+        settings_store = await SettingsStoreImpl.get_instance(config, user_id)
+        settings: Settings | None = await settings_store.load()
+        
+        if settings is None:
+            settings = Settings.from_config() or Settings()
+            # Migrate from legacy if needed
+            settings.migrate_from_legacy()
+        
+        multi_agent_config = settings.multi_agent_config
+        
+        # Convert to GET model (with masked API keys)
+        response_data = {
+            "configuration_mode": multi_agent_config.configuration_mode,
+            "unified_provider": multi_agent_config.unified_provider,
+            "unified_model": multi_agent_config.unified_model,
+            "unified_api_key": "**********" if multi_agent_config.unified_api_key else None,
+            "unified_base_url": multi_agent_config.unified_base_url,
+            "agent_configs": {},
+            "provider_api_keys": {}
+        }
+        
+        # Process agent configs
+        for agent in AVAILABLE_AGENTS:
+            agent_config = multi_agent_config.get_agent_config(agent)
+            response_data["agent_configs"][agent] = {
+                "agent_name": agent,
+                "provider": agent_config.provider,
+                "model": agent_config.model,
+                "api_key": "**********" if agent_config.api_key else None,
+                "base_url": agent_config.base_url,
+                "use_default": agent_config.use_default
+            }
+        
+        # Process provider API keys
+        for provider, key in multi_agent_config.provider_api_keys.items():
+            response_data["provider_api_keys"][provider] = "**********" if key else None
+        
+        return GETMultiAgentConfig(**response_data)
+        
+    except Exception as e:
+        logger.error(f"Error loading agent configuration: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail='Error loading agent configuration',
+        )
+
+
+@app.post('/agent-config', status_code=status.HTTP_200_OK)
+async def update_agent_config(
+    config_update: POSTMultiAgentConfig,
+    user_id: str = Depends(require_user)
+) -> dict[str, str]:
+    """Update multi-agent configuration for the current user."""
+    if not user_id:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not authenticated")
+    
+    try:
+        settings_store = await SettingsStoreImpl.get_instance(config, user_id)
+        settings: Settings | None = await settings_store.load()
+        
+        if settings is None:
+            settings = Settings.from_config() or Settings()
+            settings.migrate_from_legacy()
+        
+        # Update multi-agent configuration
+        multi_agent_config = settings.multi_agent_config
+        
+        # Update configuration mode
+        if config_update.configuration_mode is not None:
+            multi_agent_config.configuration_mode = config_update.configuration_mode
+        
+        # Update unified settings
+        if config_update.unified_provider is not None:
+            multi_agent_config.unified_provider = config_update.unified_provider
+        if config_update.unified_model is not None:
+            multi_agent_config.unified_model = config_update.unified_model
+        if config_update.unified_api_key is not None:
+            if config_update.unified_api_key == "":
+                multi_agent_config.unified_api_key = None
+            else:
+                multi_agent_config.unified_api_key = SecretStr(config_update.unified_api_key)
+        if config_update.unified_base_url is not None:
+            multi_agent_config.unified_base_url = config_update.unified_base_url
+        
+        # Update agent configs
+        if config_update.agent_configs:
+            for agent_name, agent_data in config_update.agent_configs.items():
+                if agent_name in AVAILABLE_AGENTS:
+                    agent_config = AgentModelConfig(
+                        agent_name=agent_name,
+                        provider=agent_data.get("provider", "anthropic"),
+                        model=agent_data.get("model", "claude-3-5-sonnet-20241022"),
+                        api_key=SecretStr(agent_data["api_key"]) if agent_data.get("api_key") else None,
+                        base_url=agent_data.get("base_url"),
+                        use_default=agent_data.get("use_default", True)
+                    )
+                    multi_agent_config.set_agent_config(agent_name, agent_config)
+        
+        # Update provider API keys
+        if config_update.provider_api_keys:
+            for provider, key in config_update.provider_api_keys.items():
+                if key == "":
+                    multi_agent_config.provider_api_keys[provider] = None
+                elif key:
+                    multi_agent_config.provider_api_keys[provider] = SecretStr(key)
+        
+        # Also update legacy fields for backward compatibility
+        if multi_agent_config.configuration_mode == "unified":
+            settings.llm_model = multi_agent_config.unified_model
+            settings.llm_api_key = multi_agent_config.unified_api_key
+            settings.llm_base_url = multi_agent_config.unified_base_url
+        
+        # Save updated settings
+        await settings_store.store(settings)
+        
+        return {'message': 'Agent configuration updated successfully'}
+        
+    except Exception as e:
+        logger.error(f"Error updating agent configuration: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f'Error updating agent configuration: {e}',
+        )
+
+
+@app.get('/agent-metadata')
+async def get_agent_metadata(
+    user_id: str = Depends(require_user)
+) -> dict:
+    """Get metadata about available agents."""
+    if not user_id:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not authenticated")
+    
+    return {
+        "agents": AVAILABLE_AGENTS,
+        "metadata": AGENT_METADATA
+    }
+'''
+
+
+
+# Backend:-
+## frontend\src\types\agent-config.ts:-
+'''
+/* eslint-disable prettier/prettier */
+// Path: frontend/src/types/agent-config.ts
+// Agent configuration type definitions - NO IMPORTS, NO SERVICE CODE
+
+export type ConfigurationMode = "unified" | "individual";
+
+export interface AgentMetadata {
+  role: string;
+  iconLetter: string;
+  isMain: boolean;
+  recommendedModel: string;
+  colorGradient: string;
+}
+
+export interface AgentModelConfig {
+  agentName: string;
+  provider: string;
+  model: string;
+  apiKey: string | null;
+  baseUrl: string | null;
+  useDefault: boolean;
+}
+
+export interface MultiAgentConfig {
+  configurationMode: ConfigurationMode;
+  unifiedProvider: string;
+  unifiedModel: string;
+  unifiedApiKey: string | null;
+  unifiedBaseUrl: string | null;
+  agentConfigs: Record<string, AgentModelConfig>;
+  providerApiKeys: Record<string, string | null>;
+}
+
+// API request/response types
+export interface GetMultiAgentConfigResponse {
+  configuration_mode: string;
+  unified_provider: string;
+  unified_model: string;
+  unified_api_key: string | null;
+  unified_base_url: string | null;
+  agent_configs: Record<string, any>;
+  provider_api_keys: Record<string, string | null>;
+}
+
+export interface PostMultiAgentConfig {
+  configuration_mode?: string;
+  unified_provider?: string;
+  unified_model?: string;
+  unified_api_key?: string | null;
+  unified_base_url?: string | null;
+  agent_configs?: Record<string, any>;
+  provider_api_keys?: Record<string, string | null>;
+}
+
+// Model option interface
+export interface ModelOption {
+  id: string;
+  name: string;
+  info: string;
+  recommended?: boolean;
+}
+
+// Available agents in the system
+export const AVAILABLE_AGENTS = [
+  "Kooder",
+  "Executor",
+  "Designer",
+  "General_Executor",
+] as const;
+export type AgentName = (typeof AVAILABLE_AGENTS)[number];
+
+// Agent metadata
+export const AGENT_METADATA: Record<AgentName, AgentMetadata> = {
+  Kooder: {
+    role: "Main Orchestrator",
+    iconLetter: "K",
+    isMain: true,
+    recommendedModel: "o3-2025-04-16",
+    colorGradient: "from-blue-600 to-blue-800",
+  },
+  Executor: {
+    role: "Task Execution",
+    iconLetter: "E",
+    isMain: false,
+    recommendedModel: "claude-sonnet-4-20250514",
+    colorGradient: "from-green-600 to-green-800",
+  },
+  Designer: {
+    role: "UI/UX Design",
+    iconLetter: "D",
+    isMain: false,
+    recommendedModel: "claude-sonnet-4-20250514",
+    colorGradient: "from-orange-600 to-orange-800",
+  },
+  General_Executor: {
+    role: "General Tasks",
+    iconLetter: "G",
+    isMain: false,
+    recommendedModel: "claude-sonnet-4-20250514",
+    colorGradient: "from-pink-600 to-pink-800",
+  },
+};
+
+// Available models by provider - with proper typing
+export const MODELS_BY_PROVIDER: Record<string, ModelOption[]> = {
+  anthropic: [
+    {
+      id: "claude-opus-4-1-20250805",
+      name: "claude-opus-4-1-20250805",
+      info: "Higher cost, best for complex tasks",
+    },
+    {
+      id: "claude-sonnet-4-20250514",
+      name: "claude-sonnet-4-20250514",
+      info: "Best balance of speed, cost, and capability",
+      recommended: true,
+    },
+  ],
+  openai: [
+    {
+    id: "o3-2025-04-16",
+    name: "o3-2025-04-16",
+    info: "Best model for following instructions",
+    recommended: true,
+    },
+    {
+      id: "o4-mini",
+      name: "o4-mini",
+      info: "Good for Medium tasks",
+    },
+  ],
+  google: [
+    {
+      id: "gemini-2.5-pro",
+      name: "gemini-2.5-pro",
+      info: "Latest Gemini model",
+    },
+    // {
+    //   id: "gemini-pro",
+    //   name: "gemini-pro",
+    //   info: "Standard Gemini model",
+    // },
+    // {
+    //   id: "gemini-flash",
+    //   name: "gemini-flash",
+    //   info: "Fast, lightweight model",
+    // },
+  ],
+  moonshot: [
+    {
+      id: "moonshot/kimi-k2-0711-preview",
+      name: "kimi-k2-0711-preview",
+      info: "Most cost-effective for Medium tasks",
+    },
+    // {
+    //   id: "gemini-pro",
+    //   name: "gemini-pro",
+    //   info: "Standard Gemini model",
+    // },
+    // {
+    //   id: "gemini-flash",
+    //   name: "gemini-flash",
+    //   info: "Fast, lightweight model",
+    // },
+  ],
+  Qwen: [
+    {
+      id: "dashscope/qwen3-coder-plus-2025-07-22",
+      name: "qwen3-coder-plus-2025-07-22",
+      info: "Most cost-effective for Medium tasks",
+    },
+    // {
+    //   id: "gemini-pro",
+    //   name: "gemini-pro",
+    //   info: "Standard Gemini model",
+    // },
+    // {
+    //   id: "gemini-flash",
+    //   name: "gemini-flash",
+    //   info: "Fast, lightweight model",
+    // },
+  ],
+};
+
+// Helper function
+export const calculateModelStats = (config: MultiAgentConfig) => {
+  if (config.configurationMode === "unified") {
+    return {
+      modelsUsed: 1,
+      estimatedCost: "~$0.02",
+      apiKeysRequired: 1,
+    };
+  }
+
+  const uniqueProviders = new Set<string>();
+  const customAgents = Object.values(config.agentConfigs).filter(
+    (c) => !c.useDefault,
+  );
+
+  Object.values(config.agentConfigs).forEach((agentConfig) => {
+    uniqueProviders.add(
+      agentConfig.useDefault ? config.unifiedProvider : agentConfig.provider,
+    );
+  });
+
+  return {
+    modelsUsed: Math.max(1, customAgents.length),
+    estimatedCost: customAgents.length > 2 ? "~$0.04" : "~$0.03",
+    apiKeysRequired: uniqueProviders.size,
+  };
+};
+
+'''
+## frontend\src\services\agent-config.ts:-
+'''
+// Path: frontend/src/services/agent-config.ts
+// Service for agent configuration API calls
+
+import OpenHands from '#/api/open-hands';
+import { 
+  MultiAgentConfig, 
+  GetMultiAgentConfigResponse, 
+  PostMultiAgentConfig 
+} from '#/types/agent-config';
+
+class AgentConfigService {
+  /**
+   * Get the current multi-agent configuration
+   */
+  async getAgentConfig(): Promise<MultiAgentConfig> {
+    try {
+      const response = await OpenHands.getAgentConfig();
+      // Map snake_case API response to camelCase frontend types
+      return this.mapApiResponseToFrontend(response);
+    } catch (error) {
+      console.error('Error fetching agent configuration:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Update the multi-agent configuration
+   */
+  async updateAgentConfig(config: Partial<MultiAgentConfig>): Promise<void> {
+    try {
+      const apiPayload = this.mapFrontendToApiPayload(config);
+      await OpenHands.updateAgentConfig(apiPayload);
+    } catch (error) {
+      console.error('Error updating agent configuration:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get agent metadata
+   */
+  async getAgentMetadata(): Promise<any> {
+    try {
+      const response = await OpenHands.getAgentMetadata();
+      return response;
+    } catch (error) {
+      console.error('Error fetching agent metadata:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Map API response to frontend types
+   */
+  private mapApiResponseToFrontend(response: GetMultiAgentConfigResponse): MultiAgentConfig {
+    return {
+      configurationMode: response.configuration_mode as 'unified' | 'individual',
+      unifiedProvider: response.unified_provider,
+      unifiedModel: response.unified_model,
+      unifiedApiKey: response.unified_api_key,
+      unifiedBaseUrl: response.unified_base_url,
+      agentConfigs: Object.entries(response.agent_configs).reduce((acc, [agent, config]) => {
+        acc[agent] = {
+          agentName: config.agent_name,
+          provider: config.provider,
+          model: config.model,
+          apiKey: config.api_key,
+          baseUrl: config.base_url,
+          useDefault: config.use_default
+        };
+        return acc;
+      }, {} as Record<string, any>),
+      providerApiKeys: response.provider_api_keys
+    };
+  }
+
+  /**
+   * Map frontend types to API payload
+   */
+  private mapFrontendToApiPayload(config: Partial<MultiAgentConfig>): PostMultiAgentConfig {
+    const payload: PostMultiAgentConfig = {};
+    
+    if (config.configurationMode !== undefined) {
+      payload.configuration_mode = config.configurationMode;
+    }
+    
+    if (config.unifiedProvider !== undefined) {
+      payload.unified_provider = config.unifiedProvider;
+    }
+    
+    if (config.unifiedModel !== undefined) {
+      payload.unified_model = config.unifiedModel;
+    }
+    
+    if (config.unifiedApiKey !== undefined) {
+      payload.unified_api_key = config.unifiedApiKey;
+    }
+    
+    if (config.unifiedBaseUrl !== undefined) {
+      payload.unified_base_url = config.unifiedBaseUrl;
+    }
+    
+    if (config.agentConfigs) {
+      payload.agent_configs = Object.entries(config.agentConfigs).reduce((acc, [agent, agentConfig]) => {
+        acc[agent] = {
+          agent_name: agentConfig.agentName,
+          provider: agentConfig.provider,
+          model: agentConfig.model,
+          api_key: agentConfig.apiKey,
+          base_url: agentConfig.baseUrl,
+          use_default: agentConfig.useDefault
+        };
+        return acc;
+      }, {} as Record<string, any>);
+    }
+    
+    if (config.providerApiKeys) {
+      payload.provider_api_keys = config.providerApiKeys;
+    }
+    
+    return payload;
+  }
+}
+
+export const agentConfigService = new AgentConfigService();
+'''
+## frontend\src\routes\model-config.tsx:-
+'''
+// Path: frontend/src/routes/model-config.tsx
+// New route file for model configuration page
+
+import React from 'react';
+import { useAgentConfig, useUpdateAgentConfig } from '#/hooks/query/use-agent-config';
+import { LoadingSpinner } from '#/components/shared/loading-spinner';
+import { ModelConfiguration } from '#/components/features/agent-config/model-configuration';
+import { useAuth } from '#/context/auth-context';
+
+function ModelConfigRoute() {
+  const { user } = useAuth();
+  const { data: config, isLoading, error } = useAgentConfig();
+  const { mutate: updateConfig, isPending } = useUpdateAgentConfig();
+
+  // Check authentication
+  if (!user) {
+    return (
+      <div className="flex justify-center items-center py-12">
+        <p className="text-gray-400">Please log in to configure agent models</p>
+      </div>
+    );
+  }
+
+  if (isLoading) {
+    return (
+      <div className="flex justify-center items-center py-12">
+        <LoadingSpinner size="large" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="text-center py-12">
+        <p className="text-red-500">Error loading agent configuration</p>
+        <p className="text-gray-400 text-sm mt-2">{error.message}</p>
+        <button 
+          onClick={() => window.location.reload()} 
+          className="mt-4 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <ModelConfiguration 
+      config={config}
+      onSave={updateConfig}
+      isSaving={isPending}
+    />
+  );
+}
+
+export default ModelConfigRoute;
+'''
+## frontend\src\routes\account-settings.tsx:-
+'''
+/* eslint-disable object-shorthand */
+/* eslint-disable react/jsx-curly-brace-presence */
+/* eslint-disable @typescript-eslint/no-unused-vars */
+/* eslint-disable no-nested-ternary */
+/* eslint-disable prettier/prettier */
+/* FILE STATUS: UPDATED
+ * Path: frontend/src/routes/account-settings.tsx
+ * Action: REPLACE
+ * Changes: [Replaced LLM Configuration with Multi-Agent Configuration Link]
+ */
+import React from "react";
+import { Link } from "react-router-dom";
+import posthog from "posthog-js";
+import axios, { AxiosError } from 'axios';
+import { BrandButton } from "#/components/features/settings/brand-button";
+import { SettingsDropdownInput } from "#/components/features/settings/settings-dropdown-input";
+import { SettingsSwitch } from "#/components/features/settings/settings-switch";
+import { LoadingSpinner } from "#/components/shared/loading-spinner";
+import { ModalBackdrop } from "#/components/shared/modals/modal-backdrop";
+import { useSaveSettings } from "#/hooks/mutation/use-save-settings";
+import { useConfig } from "#/hooks/query/use-config";
+import { useSettings } from "#/hooks/query/use-settings";
+import { useAuth } from "#/context/auth-context";
+import { AvailableLanguages } from "#/i18n";
+import { DEFAULT_SETTINGS, Settings } from "#/services/settings";
+import { handleCaptureConsent } from "#/utils/handle-capture-consent";
+import { retrieveAxiosErrorMessage } from "#/utils/retrieve-axios-error-message";
+import {
+  displayErrorToast,
+  displaySuccessToast,
+} from "#/utils/custom-toast-handlers";
+import { PostSettings } from "#/types/settings";
+
+// Helper to check if an error is an AxiosError
+function isAxiosError(error: unknown): error is AxiosError {
+    return axios.isAxiosError(error);
+}
+
+// Settings Card Component
+const SettingsCard = ({ icon: Icon, title, description, children, className = "" }: {
+  icon?: React.ComponentType<any>;
+  title: string;
+  description?: string;
+  children: React.ReactNode;
+  className?: string;
+}) => (
+  <div className={`bg-base-secondary border border-tertiary rounded-xl p-6 hover:border-tertiary-light transition-all duration-200 ${className}`}>
+    <div className="flex items-start gap-4">
+      {Icon && (
+        <div className="p-2 bg-primary/10 rounded-lg border border-primary/20">
+          <Icon className="w-5 h-5 text-primary" />
+        </div>
+      )}
+      <div className="flex-1 space-y-4">
+        <div>
+          <h3 className="text-lg font-semibold text-white">{title}</h3>
+          {description && <p className="text-sm text-tertiary-alt mt-1">{description}</p>}
+        </div>
+        {children}
+      </div>
+    </div>
+  </div>
+);
+
+// Status Badge Component
+const StatusBadge = ({ status, text }: { status: 'connected' | 'active' | 'set' | 'info'; text: string }) => {
+  const colors = {
+    connected: 'bg-success/20 text-success border-success/30',
+    active: 'bg-primary/20 text-primary border-primary/30',
+    set: 'bg-success/20 text-success border-success/30',
+    info: 'bg-blue-500/20 text-blue-400 border-blue-500/30'
+  };
+  
+  return (
+    <span className={`px-3 py-1 text-xs font-medium rounded-full border ${colors[status]}`}>
+      {text}
+    </span>
+  );
+};
+
+// Arrow Icon Component (simple SVG)
+const ArrowRightIcon = ({ className }: { className?: string }) => (
+  <svg className={className} width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+    <path fillRule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clipRule="evenodd" />
+  </svg>
+);
+
+function AccountSettings() {
+  const {
+    data: settings,
+    isFetching: isFetchingSettings,
+    isFetched,
+    isSuccess: isSuccessfulSettings,
+    isLoading: isLoadingSettings,
+    isDefault: isUsingDefaultSettings,
+  } = useSettings();
+  const { data: config } = useConfig();
+  const { mutate: saveSettings, isPending: isSavingSettings } = useSaveSettings();
+  const { user, signOut } = useAuth();
+
+  const isFetching = isLoadingSettings || isFetchingSettings;
+  const isSaas = config?.APP_MODE === "saas";
+  const shouldHandleSpecialSaasCase = config?.FEATURE_FLAGS.HIDE_LLM_SETTINGS && isSaas;
+  const currentSettings: Settings = settings;
+
+  const isAnalyticsEnabled = currentSettings.USER_CONSENTS_TO_ANALYTICS;
+
+  const [resetSettingsModalIsOpen, setResetSettingsModalIsOpen] = React.useState(false);
+  const formRef = React.useRef<HTMLFormElement>(null);
+
+  const onSubmit = (formData: FormData) => {
+      const languageLabel = formData.get("language-input")?.toString();
+      const languageValue = AvailableLanguages.find(({ label }) => label === languageLabel)?.value;
+      const userConsentsToAnalytics = formData.get("enable-analytics-switch")?.toString() === "on";
+      const enableSoundNotifications = formData.get("enable-sound-notifications-switch")?.toString() === "on";
+
+      const settingsToUpdate: Partial<PostSettings> = {
+          LANGUAGE: languageValue,
+          USER_CONSENTS_TO_ANALYTICS: userConsentsToAnalytics,
+          ENABLE_SOUND_NOTIFICATIONS: enableSoundNotifications,
+      };
+
+      saveSettings(settingsToUpdate, {
+          onSuccess: () => {
+              handleCaptureConsent(userConsentsToAnalytics);
+              displaySuccessToast("Settings saved");
+          },
+          onError: (error) => {
+              const message = isAxiosError(error)
+                  ? retrieveAxiosErrorMessage(error)
+                  : (error instanceof Error ? error.message : "An unknown error occurred");
+              displayErrorToast(message || "Failed to save settings");
+          },
+      });
+  };
+
+  const handleReset = () => {
+      const resetPayload: Partial<PostSettings> = {
+          LANGUAGE: DEFAULT_SETTINGS.LANGUAGE,
+          ENABLE_SOUND_NOTIFICATIONS: DEFAULT_SETTINGS.ENABLE_SOUND_NOTIFICATIONS,
+          // Note: LLM settings are now handled in the multi-agent configuration page
+      };
+
+      saveSettings(resetPayload, {
+          onSuccess: () => {
+              displaySuccessToast("Settings reset to defaults");
+              setResetSettingsModalIsOpen(false);
+              if (formRef.current) formRef.current.reset();
+          },
+          onError: (error) => {
+              const message = isAxiosError(error)
+                  ? retrieveAxiosErrorMessage(error)
+                  : (error instanceof Error ? error.message : "An unknown error occurred");
+              displayErrorToast(message || "Failed to reset settings");
+          },
+      });
+  };
+
+  const handleLogout = async () => {
+      try { 
+          await signOut(); 
+          posthog.reset(); 
+      }
+      catch (error) {
+         console.error("Logout failed:", error); 
+         displayErrorToast("Logout failed. Please try again.");
+      }
+  };
+
+  if (isFetching) {
+      return (
+        <div className="flex justify-center items-center py-12">
+          <LoadingSpinner size="large" />
+        </div>
+      );
+  }
+
+  return (
+      <>
+          <form
+              key={JSON.stringify(currentSettings)}
+              data-testid="account-settings-form"
+              ref={formRef}
+              onSubmit={(e) => { e.preventDefault(); onSubmit(new FormData(e.currentTarget)); }}
+              className="space-y-6"
+          >
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  
+                  {/* === Multi-Agent Model Configuration Link Card === */}
+                  {!shouldHandleSpecialSaasCase && (
+                      <SettingsCard
+                          title="AI Model Configuration"
+                          description="Configure AI models for your agents"
+                          className="lg:col-span-2"
+                      >
+                          <Link to="/settings/model-config">
+                              <div className="p-4 bg-tertiary/30 rounded-lg border border-tertiary hover:border-primary transition-all duration-200 group cursor-pointer">
+                                  <div className="flex items-center justify-between">
+                                      <div className="space-y-3">
+                                          <div className="flex items-center gap-3">
+                                              <StatusBadge status="info" text="4 Agents" />
+                                              <StatusBadge status="active" text="Unified Mode" />
+                                              {currentSettings.LLM_API_KEY === "**********" && (
+                                                  <StatusBadge status="set" text="API Key Configured" />
+                                              )}
+                                          </div>
+                                          <div>
+                                              <p className="text-sm text-white font-medium mb-1">
+                                                  Multi-Agent Model Configuration
+                                              </p>
+                                              <p className="text-sm text-gray-400">
+                                                  Configure individual models for each agent or use a unified configuration for all agents. 
+                                                  Optimize performance and costs by matching models to agent capabilities.
+                                              </p>
+                                          </div>
+                                      </div>
+                                      <ArrowRightIcon className="w-5 h-5 text-gray-400 group-hover:text-primary transition-colors flex-shrink-0" />
+                                  </div>
+                              </div>
+                          </Link>
+                          
+                          <div className="mt-4 p-3 bg-blue-500/10 border border-blue-500/20 rounded-lg">
+                              <p className="text-xs text-blue-400 flex items-start gap-2">
+                                  <span className="flex-shrink-0">💡</span>
+                                  <span>
+                                      Choose between unified configuration (one model for all agents) or individual configuration 
+                                      (specific model per agent). Manage API keys and optimize costs based on your needs.
+                                  </span>
+                              </p>
+                          </div>
+                      </SettingsCard>
+                  )}
+
+                  {/* === Account & Connections Card === */}
+                  <SettingsCard
+                      title="Account & Connections"
+                      description="Manage your account and connected services"
+                  >
+                      <div className="space-y-4">
+                          {isSaas && config?.APP_SLUG && (
+                              <div className="p-4 bg-tertiary/30 rounded-lg border border-tertiary">
+                                  <div className="flex items-center justify-between mb-3">
+                                      <span className="text-sm font-medium text-gray-200">GitHub Integration</span>
+                                      <StatusBadge status="connected" text="Available" />
+                                  </div>
+                                  <Link to={`https://github.com/apps/${config.APP_SLUG}/installations/new`} target="_blank" rel="noreferrer noopener">
+                                      <BrandButton type="button" variant="secondary" className="w-full">
+                                          Configure GitHub App Repositories
+                                      </BrandButton>
+                                  </Link>
+                              </div>
+                          )}
+
+                          {user?.identities && user.identities.length > 0 && (
+                              <div className="p-4 bg-tertiary/30 rounded-lg border border-tertiary">
+                                  <div className="flex items-center justify-between mb-3">
+                                      <span className="text-sm font-medium text-gray-200">Connected Accounts</span>
+                                      <StatusBadge status="active" text="Active" />
+                                  </div>
+                                  <div className="space-y-1">
+                                      {user.identities.map((id) => (
+                                          <div key={id.provider} className="text-sm text-gray-300 capitalize">
+                                              {id.provider} (as {id.identity_data?.user_name || id.identity_data?.email || '...'})
+                                          </div>
+                                      ))}
+                                  </div>
+                              </div>
+                          )}
+
+                          <BrandButton 
+                              type="button" 
+                              variant="secondary" 
+                              onClick={handleLogout} 
+                              className="w-full hover:bg-red-600/20 hover:border-red-600 hover:text-red-500 border-neutral-600"
+                          >
+                              Logout
+                          </BrandButton>
+                      </div>
+                  </SettingsCard>
+
+                  {/* === Preferences Card === */}
+                  <SettingsCard
+                      title="Preferences"
+                      description="Customize your workspace experience"
+                  >
+                      <div className="space-y-4">
+                          <div className="w-full max-w-md">
+                              <SettingsDropdownInput
+                                  testId="language-input"
+                                  key={`language-${currentSettings.LANGUAGE}`}
+                                  name="language-input" 
+                                  label="Language"
+                                  items={AvailableLanguages.map(l => ({ key: l.value, label: l.label }))}
+                                  defaultSelectedKey={currentSettings.LANGUAGE}
+                                  isClearable={false}
+                              />
+                          </div>
+
+                          <div className="space-y-3">
+                              <SettingsSwitch
+                                  testId="enable-analytics-switch"
+                                  key={`analytics-${isAnalyticsEnabled}`}
+                                  name="enable-analytics-switch"
+                                  defaultIsToggled={isAnalyticsEnabled ?? false}
+                              > 
+                                  Enable analytics 
+                              </SettingsSwitch>
+                              <SettingsSwitch
+                                  testId="enable-sound-notifications-switch"
+                                  key={`sound-${currentSettings.ENABLE_SOUND_NOTIFICATIONS}`}
+                                  name="enable-sound-notifications-switch"
+                                  defaultIsToggled={!!currentSettings.ENABLE_SOUND_NOTIFICATIONS}
+                              > 
+                                  Enable sound notifications 
+                              </SettingsSwitch>
+                          </div>
+                      </div>
+                  </SettingsCard>
+              </div>
+
+              {/* === Action Bar === */}
+              <div className="bg-base-secondary/50 backdrop-blur-sm border border-tertiary rounded-xl p-4">
+                  <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-4">
+                          <div className="w-2 h-2 bg-success rounded-full animate-pulse"></div>
+                          <span className="text-sm text-tertiary-alt">Changes will be saved when you click Save</span>
+                      </div>
+                      <div className="flex items-center gap-3">
+                          <BrandButton 
+                              type="button" 
+                              variant="secondary" 
+                              onClick={() => setResetSettingsModalIsOpen(true)}
+                              className="border-neutral-600 hover:border-red-600 hover:text-red-500"
+                          >
+                              Reset to defaults
+                          </BrandButton>
+                          <BrandButton 
+                              type="submit" 
+                              variant="primary" 
+                              isDisabled={isSavingSettings}
+                          >
+                              {isSavingSettings ? "Saving..." : "Save Changes"}
+                          </BrandButton>
+                      </div>
+                  </div>
+              </div>
+          </form>
+
+          {/* === Reset Confirmation Modal === */}
+          {resetSettingsModalIsOpen && (
+              <ModalBackdrop onClose={() => setResetSettingsModalIsOpen(false)}>
+                  <div data-testid="reset-modal" onClick={(e) => e.stopPropagation()} className="bg-base-secondary p-6 rounded-xl flex flex-col gap-4 border border-tertiary max-w-sm text-white"> 
+                      <p className="text-lg font-semibold">Reset Settings?</p> 
+                      <p className="text-sm text-tertiary-alt">Are you sure you want to reset all settings to their default values?</p> 
+                      <div className="w-full flex gap-3 mt-4"> 
+                          <BrandButton type="button" variant="secondary" className="grow" onClick={() => setResetSettingsModalIsOpen(false)}>Cancel</BrandButton> 
+                          <BrandButton type="button" variant="primary" className="grow" onClick={handleReset}>Reset</BrandButton> 
+                      </div> 
+                  </div>
+              </ModalBackdrop>
+          )}
+      </>
+  );
+}
+
+export default AccountSettings;
+'''
+## frontend\src\components\features\agent-config\model-configuration.tsx:-
+'''
+// Path: frontend/src/components/features/agent-config/model-configuration.tsx
+// Model Configuration Component
+
+import React, { useState, useEffect } from 'react';
+import { 
+  MultiAgentConfig, 
+  AGENT_METADATA, 
+  MODELS_BY_PROVIDER,
+  calculateModelStats,
+  AgentName,
+  AVAILABLE_AGENTS
+} from '#/types/agent-config';
+import { BrandButton } from '#/components/features/settings/brand-button';
+import { ModalBackdrop } from '#/components/shared/modals/modal-backdrop';
+
+interface ModelConfigurationProps {
+  config?: MultiAgentConfig;
+  onSave: (config: Partial<MultiAgentConfig>) => void;
+  isSaving: boolean;
+}
+
+export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({ 
+  config: initialConfig, 
+  onSave, 
+  isSaving 
+}) => {
+  const [configMode, setConfigMode] = useState<'unified' | 'individual'>(
+    initialConfig?.configurationMode || 'unified'
+  );
+  const [showModelDropdown, setShowModelDropdown] = useState(false);
+  const [selectedProvider, setSelectedProvider] = useState(
+    initialConfig?.unifiedProvider || 'anthropic'
+  );
+  const [selectedModel, setSelectedModel] = useState(
+    initialConfig?.unifiedModel || 'claude-3-5-sonnet-20241022'
+  );
+  const [apiKeys, setApiKeys] = useState(
+    initialConfig?.providerApiKeys || {
+      anthropic: '',
+      openai: '',
+      google: ''
+    }
+  );
+  const [agentConfigs, setAgentConfigs] = useState<Record<string, any>>({});
+  const [resetModalOpen, setResetModalOpen] = useState(false);
+
+  // Initialize agent configs from props
+  useEffect(() => {
+    if (initialConfig?.agentConfigs) {
+      setAgentConfigs(initialConfig.agentConfigs);
+    } else {
+      // Initialize with defaults
+      const defaultConfigs: Record<string, any> = {};
+      AVAILABLE_AGENTS.forEach(agent => {
+        defaultConfigs[agent] = {
+          useDefault: true,
+          provider: 'anthropic',
+          model: AGENT_METADATA[agent as AgentName].recommendedModel
+        };
+      });
+      setAgentConfigs(defaultConfigs);
+    }
+  }, [initialConfig]);
+
+  // Calculate statistics
+  const stats = calculateModelStats({
+    configurationMode: configMode,
+    unifiedProvider: selectedProvider,
+    unifiedModel: selectedModel,
+    unifiedApiKey: null,
+    unifiedBaseUrl: null,
+    agentConfigs,
+    providerApiKeys: apiKeys
+  });
+
+  const handleToggleAgentDefault = (agent: string) => {
+    setAgentConfigs(prev => ({
+      ...prev,
+      [agent]: {
+        ...prev[agent],
+        useDefault: !prev[agent]?.useDefault
+      }
+    }));
+  };
+
+  const handleAgentConfigChange = (agent: string, field: string, value: any) => {
+    setAgentConfigs(prev => ({
+      ...prev,
+      [agent]: {
+        ...prev[agent],
+        [field]: value
+      }
+    }));
+  };
+
+  const handleSave = () => {
+    const configToSave: Partial<MultiAgentConfig> = {
+      configurationMode: configMode,
+      unifiedProvider: selectedProvider,
+      unifiedModel: selectedModel,
+      unifiedApiKey: apiKeys[selectedProvider] || null,
+      agentConfigs,
+      providerApiKeys: apiKeys
+    };
+    onSave(configToSave);
+  };
+
+  const handleReset = () => {
+    setConfigMode('unified');
+    setSelectedProvider('anthropic');
+    setSelectedModel('claude-3-5-sonnet-20241022');
+    setApiKeys({ anthropic: '', openai: '', google: '' });
+    
+    // Reset agent configs
+    const resetConfigs: Record<string, any> = {};
+    AVAILABLE_AGENTS.forEach(agent => {
+      resetConfigs[agent] = {
+        useDefault: true,
+        provider: 'anthropic',
+        model: AGENT_METADATA[agent as AgentName].recommendedModel
+      };
+    });
+    setAgentConfigs(resetConfigs);
+    setResetModalOpen(false);
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Main Card */}
+      <div className="bg-base-secondary border border-tertiary rounded-xl p-6">
+        <div className="mb-6">
+          <h2 className="text-xl font-semibold mb-2">Model Configuration</h2>
+          <p className="text-gray-400 text-sm">Choose how to configure AI models for your agents</p>
+        </div>
+
+        {/* Mode Selector */}
+        <div className="flex gap-2 p-1 bg-neutral-800 rounded-lg mb-6">
+          <button
+            onClick={() => setConfigMode('unified')}
+            className={`flex-1 px-4 py-2 rounded-md font-medium transition-all ${
+              configMode === 'unified'
+                ? 'bg-primary text-white'
+                : 'text-gray-400 hover:text-white'
+            }`}
+          >
+            🎯 Unified Configuration
+          </button>
+          <button
+            onClick={() => setConfigMode('individual')}
+            className={`flex-1 px-4 py-2 rounded-md font-medium transition-all ${
+              configMode === 'individual'
+                ? 'bg-primary text-white'
+                : 'text-gray-400 hover:text-white'
+            }`}
+          >
+            🔧 Individual Configuration
+          </button>
+        </div>
+
+        {/* Statistics */}
+        <div className="grid grid-cols-4 gap-4 p-4 bg-neutral-900 rounded-lg mb-6">
+          <div className="text-center">
+            <div className="text-2xl font-bold text-primary">4</div>
+            <div className="text-xs text-gray-400">Total Agents</div>
+          </div>
+          <div className="text-center">
+            <div className="text-2xl font-bold text-primary">{stats.modelsUsed}</div>
+            <div className="text-xs text-gray-400">Models Used</div>
+          </div>
+          <div className="text-center">
+            <div className="text-2xl font-bold text-primary">{stats.estimatedCost}</div>
+            <div className="text-xs text-gray-400">Est. Cost/1K tokens</div>
+          </div>
+          <div className="text-center">
+            <div className="text-2xl font-bold text-primary">{stats.apiKeysRequired}</div>
+            <div className="text-xs text-gray-400">API Keys Required</div>
+          </div>
+        </div>
+
+        {/* Configuration Content */}
+        {configMode === 'unified' ? (
+          <div>
+            {/* Info Box */}
+            <div className="flex gap-3 p-3 bg-primary/10 border border-primary/20 rounded-lg mb-6">
+              <span className="text-primary">ℹ️</span>
+              <p className="text-sm text-primary-light">
+                All agents will use the same model. Simple setup, perfect for getting started or when all agents need similar capabilities.
+              </p>
+            </div>
+
+            {/* Global Settings */}
+            <div className="bg-neutral-900 p-6 rounded-lg mb-6">
+              <h3 className="text-lg font-semibold mb-6">Global Model Settings</h3>
+              
+              <div className="grid grid-cols-2 gap-4 mb-4">
+                <div>
+                  <label className="block text-sm text-gray-300 mb-2">LLM Provider</label>
+                  <select
+                    value={selectedProvider}
+                    onChange={(e) => setSelectedProvider(e.target.value)}
+                    className="w-full px-3 py-2 bg-base-primary border border-tertiary rounded-lg focus:border-primary focus:outline-none text-white"
+                  >
+                    <option value="anthropic">Anthropic</option>
+                    <option value="openai">OpenAI</option>
+                    <option value="google">Google</option>
+                  </select>
+                </div>
+                
+                <div className="relative">
+                  <label className="block text-sm text-gray-300 mb-2">Model</label>
+                  <button
+                    onClick={() => setShowModelDropdown(!showModelDropdown)}
+                    className="w-full px-3 py-2 bg-base-primary border border-tertiary rounded-lg focus:border-primary focus:outline-none text-left flex justify-between items-center text-white"
+                  >
+                    <span>{selectedModel}</span>
+                    <span>▼</span>
+                  </button>
+                  
+                                        {showModelDropdown && (
+                    <div className="absolute top-full mt-1 w-full bg-base-primary border border-tertiary rounded-lg shadow-lg z-10 p-2">
+                      {MODELS_BY_PROVIDER[selectedProvider as keyof typeof MODELS_BY_PROVIDER].map(model => (
+                        <div key={model.id}>
+                          <button
+                            onClick={() => {
+                              setSelectedModel(model.id);
+                              setShowModelDropdown(false);
+                            }}
+                            className={`w-full px-3 py-2 text-left rounded hover:bg-neutral-700 flex justify-between items-center text-white ${
+                              selectedModel === model.id ? 'bg-primary/20' : ''
+                            }`}
+                          >
+                            <span>{model.name}</span>
+                            {model.recommended === true && (
+                              <span className="text-xs px-2 py-0.5 bg-success/20 text-success rounded">
+                                Recommended
+                              </span>
+                            )}
+                          </button>
+                          {model.info && (
+                            <p className="text-xs text-gray-500 px-3 pb-2">{model.info}</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+              
+              <div>
+                <label className="block text-sm text-gray-300 mb-2">
+                  API Key for {selectedProvider.charAt(0).toUpperCase() + selectedProvider.slice(1)}
+                </label>
+                <input
+                  type="password"
+                  value={apiKeys[selectedProvider] || ''}
+                  onChange={(e) => setApiKeys(prev => ({ ...prev, [selectedProvider]: e.target.value }))}
+                  placeholder="Enter your API key"
+                  className="w-full px-3 py-2 bg-base-primary border border-tertiary rounded-lg focus:border-primary focus:outline-none text-white"
+                />
+                {apiKeys[selectedProvider] && (
+                  <p className="text-xs text-success mt-2">✓ API key is configured</p>
+                )}
+              </div>
+            </div>
+
+            {/* Agent Overview */}
+            <h3 className="text-lg font-semibold mb-4">Agent Overview</h3>
+            <div className="grid grid-cols-2 gap-4">
+              {AVAILABLE_AGENTS.map((agent) => {
+                const meta = AGENT_METADATA[agent as AgentName];
+                return (
+                  <div key={agent} className="bg-neutral-900 border border-tertiary rounded-lg p-4 hover:border-primary transition-colors">
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="flex items-center gap-3">
+                        <div className={`w-9 h-9 bg-gradient-to-br ${meta.colorGradient} rounded-lg flex items-center justify-center font-bold text-white`}>
+                          {meta.iconLetter}
+                        </div>
+                        <div>
+                          <div className="font-semibold flex items-center gap-2 text-white">
+                            {agent}
+                            {meta.isMain && (
+                              <span className="text-xs px-2 py-0.5 bg-yellow-600/20 text-yellow-400 rounded">MAIN</span>
+                            )}
+                          </div>
+                          <div className="text-xs text-gray-400">{meta.role}</div>
+                        </div>
+                      </div>
+                      <span className="text-xs px-2 py-1 bg-success/20 text-success rounded border border-success/30">
+                        Active
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 opacity-50">
+                      <div className="w-10 h-5 bg-neutral-700 rounded-full relative">
+                        <div className="w-4 h-4 bg-gray-500 rounded-full absolute top-0.5 left-0.5" />
+                      </div>
+                      <span className="text-xs text-gray-500">Override Settings</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <div>
+            {/* Info Box */}
+            <div className="flex gap-3 p-3 bg-primary/10 border border-primary/20 rounded-lg mb-6">
+              <span className="text-primary">ℹ️</span>
+              <p className="text-sm text-primary-light">
+                Configure a specific model for each agent based on their specialized role. Optimize performance and costs by matching models to agent capabilities.
+              </p>
+            </div>
+
+            {/* API Keys Management */}
+            <div className="bg-neutral-900 p-6 rounded-lg mb-6">
+              <h3 className="text-lg font-semibold mb-4 text-white">🔑 API Keys Management</h3>
+              <div className="grid grid-cols-3 gap-4">
+                                      {Object.entries(apiKeys).map(([provider, key]) => (
+                  <div key={provider}>
+                    <div className="flex justify-between items-center mb-2">
+                      <label className="text-sm text-gray-300">
+                        {provider.charAt(0).toUpperCase() + provider.slice(1)} API Key
+                      </label>
+                      <span className={`text-xs px-2 py-0.5 rounded ${
+                        key ? 'bg-success/20 text-success' : 'bg-danger/20 text-danger'
+                      }`}>
+                        {key ? 'Configured' : 'Not Set'}
+                      </span>
+                    </div>
+                    <input
+                      type="password"
+                      value={key || ''}
+                      onChange={(e) => setApiKeys(prev => ({ ...prev, [provider]: e.target.value }))}
+                      placeholder={`Enter ${provider} API key`}
+                      className="w-full px-3 py-2 bg-base-primary border border-tertiary rounded-lg focus:border-primary focus:outline-none text-sm text-white"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Individual Agent Configuration */}
+            <h3 className="text-lg font-semibold mb-4 text-white">Individual Agent Configuration</h3>
+            <div className="grid grid-cols-2 gap-4">
+              {AVAILABLE_AGENTS.map((agent) => {
+                const meta = AGENT_METADATA[agent as AgentName];
+                const agentConfig = agentConfigs[agent] || {};
+                const agentProvider = agentConfig.provider || 'anthropic';
+                const agentModel = agentConfig.model || meta.recommendedModel;
+                return (
+                  <div key={agent} className="bg-neutral-900 border border-tertiary rounded-lg p-4">
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="flex items-center gap-3">
+                        <div className={`w-9 h-9 bg-gradient-to-br ${meta.colorGradient} rounded-lg flex items-center justify-center font-bold text-white`}>
+                          {meta.iconLetter}
+                        </div>
+                        <div>
+                          <div className="font-semibold flex items-center gap-2 text-white">
+                            {agent}
+                            {meta.isMain && (
+                              <span className="text-xs px-2 py-0.5 bg-yellow-600/20 text-yellow-400 rounded">MAIN</span>
+                            )}
+                          </div>
+                          <div className="text-xs text-gray-400">{meta.role}</div>
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <button
+                      onClick={() => handleToggleAgentDefault(agent)}
+                      className="flex items-center gap-2 mb-4"
+                    >
+                      <div className={`w-10 h-5 rounded-full relative transition-colors ${
+                        agentConfig.useDefault ? 'bg-primary' : 'bg-neutral-700'
+                      }`}>
+                        <div className={`w-4 h-4 bg-white rounded-full absolute top-0.5 transition-transform ${
+                          agentConfig.useDefault ? 'translate-x-5' : 'translate-x-0.5'
+                        }`} />
+                      </div>
+                      <span className="text-sm text-gray-300">Use default model</span>
+                    </button>
+                    
+                    <div className={agentConfig.useDefault ? 'opacity-50 pointer-events-none' : ''}>
+                      <div className="space-y-3">
+                        <div>
+                          <label className="block text-xs text-gray-400 mb-1">Provider</label>
+                          <select
+                            value={agentProvider}
+                            onChange={(e) => handleAgentConfigChange(agent, 'provider', e.target.value)}
+                            disabled={agentConfig.useDefault}
+                            className="w-full px-2 py-1.5 bg-base-primary border border-tertiary rounded text-sm focus:border-primary focus:outline-none text-white"
+                          >
+                            <option value="anthropic">Anthropic</option>
+                            <option value="openai">OpenAI</option>
+                            <option value="google">Google</option>
+                            
+                          </select>
+                        </div>
+                        
+                        <div>
+                          <label className="block text-xs text-gray-400 mb-1">Model</label>
+                          <select
+                            value={agentModel}
+                            onChange={(e) => handleAgentConfigChange(agent, 'model', e.target.value)}
+                            disabled={agentConfig.useDefault}
+                            className="w-full px-2 py-1.5 bg-base-primary border border-tertiary rounded text-sm focus:border-primary focus:outline-none text-white"
+                          >
+                            {MODELS_BY_PROVIDER[agentProvider as keyof typeof MODELS_BY_PROVIDER].map(model => (
+                              <option key={model.id} value={model.id}>{model.name}</option>
+                            ))}
+                          </select>
+                          <p className="text-xs text-success mt-1">
+                            Recommended: {meta.recommendedModel.split('-').slice(0, 3).join('-')}
+                          </p>
+                        </div>
+                        
+                        <p className="text-xs text-success">
+                          ✓ Using {agentProvider.charAt(0).toUpperCase() + agentProvider.slice(1)} API key
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Action Bar */}
+      <div className="bg-base-secondary/50 backdrop-blur-sm border border-tertiary rounded-xl p-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-2 h-2 bg-success rounded-full animate-pulse" />
+            <span className="text-sm text-tertiary-alt">Changes will be saved when you click Save</span>
+          </div>
+          <div className="flex gap-3">
+            <BrandButton
+              type="button"
+              variant="secondary"
+              onClick={() => setResetModalOpen(true)}
+              className="border-neutral-600 hover:border-red-600 hover:text-red-500"
+            >
+              Reset to Defaults
+            </BrandButton>
+            <BrandButton
+              type="button"
+              variant="primary"
+              onClick={handleSave}
+              isDisabled={isSaving}
+            >
+              {isSaving ? 'Saving...' : 'Save Configuration'}
+            </BrandButton>
+          </div>
+        </div>
+      </div>
+
+      {/* Reset Modal */}
+      {resetModalOpen && (
+        <ModalBackdrop onClose={() => setResetModalOpen(false)}>
+          <div 
+            onClick={(e) => e.stopPropagation()} 
+            className="bg-base-secondary p-6 rounded-xl flex flex-col gap-4 border border-tertiary max-w-sm text-white"
+          >
+            <p className="text-lg font-semibold">Reset Configuration?</p>
+            <p className="text-sm text-tertiary-alt">
+              Are you sure you want to reset all agent configurations to their default values?
+            </p>
+            <div className="w-full flex gap-3 mt-4">
+              <BrandButton 
+                type="button" 
+                variant="secondary" 
+                className="grow" 
+                onClick={() => setResetModalOpen(false)}
+              >
+                Cancel
+              </BrandButton>
+              <BrandButton 
+                type="button" 
+                variant="primary" 
+                className="grow" 
+                onClick={handleReset}
+              >
+                Reset
+              </BrandButton>
+            </div>
+          </div>
+        </ModalBackdrop>
+      )}
+    </div>
+  );
+};
+'''
+## frontend\src\routes\settings.tsx:-
+'''
+// Path: frontend/src/routes/settings.tsx
+// Updated settings page with model configuration tab
+
+import { NavLink, Outlet } from "react-router";
+import SettingsIcon from "#/icons/settings.svg?react";
+import { cn } from "#/utils/utils";
+import { useConfig } from "#/hooks/query/use-config";
+
+function SettingsScreen() {
+  const { data: config } = useConfig();
+  const isSaas = config?.APP_MODE === "saas";
+  const billingIsEnabled = config?.FEATURE_FLAGS.ENABLE_BILLING;
+
+  // Define navigation tabs
+  const navTabs = [
+    { to: "/settings", text: "Account Settings", end: true },
+    { to: "/settings/model-config", text: "Model Configuration", end: false },
+  ];
+
+  // Add billing tab if enabled
+  if (isSaas && billingIsEnabled) {
+    navTabs.push({ to: "/settings/billing", text: "Credits & Billing", end: false });
+  }
+
+  return (
+    <main
+      data-testid="settings-screen"
+      className="bg-background min-h-screen"
+    >
+      {/* Header */}
+      <div className="max-w-6xl mx-auto px-6 py-8">
+        <div className="mb-8">
+          <div className="flex items-center gap-3 mb-2">
+            <div className="p-2 bg-primary/10 rounded-lg border border-primary/20">
+              <SettingsIcon className="w-6 h-6 text-primary" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold text-white">Settings</h1>
+              <p className="text-gray-400">Customize your workspace and preferences</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Navigation Tabs */}
+        <nav
+          data-testid="settings-navbar"
+          className="flex items-center gap-1 mb-8 bg-neutral-800 rounded-xl p-1 max-w-fit"
+        >
+          {navTabs.map(({ to, text, end }) => (
+            <NavLink
+              end={end}
+              key={to}
+              to={to}
+              className={({ isActive }) =>
+                cn(
+                  "px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200",
+                  isActive 
+                    ? "bg-white text-black shadow-sm" 
+                    : "text-gray-400 hover:text-white hover:bg-neutral-700/50"
+                )
+              }
+            >
+              {text}
+            </NavLink>
+          ))}
+        </nav>
+
+        {/* Content */}
+        <div className="w-full">
+          <Outlet />
+        </div>
+      </div>
+    </main>
+  );
+}
+
+export default SettingsScreen;
+'''
+## frontend\src\hooks\query\use-agent-config.ts:-
+'''
+// Path: frontend/src/hooks/query/use-agent-config.ts
+// React Query hooks for agent configuration
+
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { agentConfigService } from '#/services/agent-config';
+import { MultiAgentConfig } from '#/types/agent-config';
+import { displaySuccessToast, displayErrorToast } from '#/utils/custom-toast-handlers';
+
+/**
+ * Hook to fetch agent configuration
+ */
+export const useAgentConfig = () => {
+  return useQuery<MultiAgentConfig, Error>({
+    queryKey: ['agent-config'],
+    queryFn: () => agentConfigService.getAgentConfig(),
+    staleTime: 1000 * 60 * 5, // 5 minutes
+    gcTime: 1000 * 60 * 15, // 15 minutes
+    retry: 2,
+  });
+};
+
+/**
+ * Hook to update agent configuration
+ */
+export const useUpdateAgentConfig = () => {
+  const queryClient = useQueryClient();
+  
+  return useMutation<void, Error, Partial<MultiAgentConfig>>({
+    mutationFn: (config) => agentConfigService.updateAgentConfig(config),
+    onSuccess: () => {
+      // Invalidate and refetch agent config
+      queryClient.invalidateQueries({ queryKey: ['agent-config'] });
+      // Also invalidate settings query as they're related
+      queryClient.invalidateQueries({ queryKey: ['settings'] });
+      displaySuccessToast('Agent configuration saved successfully');
+    },
+    onError: (error) => {
+      console.error('Error updating agent configuration:', error);
+      displayErrorToast('Failed to save agent configuration');
+    },
+  });
+};
+
+/**
+ * Hook to fetch agent metadata
+ */
+export const useAgentMetadata = () => {
+  return useQuery({
+    queryKey: ['agent-metadata'],
+    queryFn: () => agentConfigService.getAgentMetadata(),
+    staleTime: 1000 * 60 * 60, // 1 hour (metadata doesn't change often)
+    gcTime: 1000 * 60 * 60 * 24, // 24 hours
+  });
+};
+
+'''
+## openhands\server\app.py:-
+'''
+# /* FILE STATUS: COMPLETE
+#  * Path: openhands/server/app.py
+#  * Action: REPLACE
+#  * Changes: [Added billing router import and include, Added prompt enhancement router]
+#  */
+
+import warnings
+from contextlib import asynccontextmanager
+
+from openhands.server import shared
+
+with warnings.catch_warnings():
+    warnings.simplefilter('ignore')
+
+from fastapi import FastAPI
+
+import openhands.agenthub  # noqa F401 (registers agents)
+from openhands import __version__
+
+# Import individual routers
+from openhands.server.routes.conversation import app as conversation_api_router
+from openhands.server.routes.feedback import app as feedback_api_router
+from openhands.server.routes.files import app as files_api_router
+from openhands.server.routes.github import app as github_api_router
+from openhands.server.routes.manage_conversations import app as manage_conversation_api_router
+from openhands.server.routes.public import app as public_api_router
+from openhands.server.routes.security import app as security_api_router
+from openhands.server.routes.settings import app as settings_router
+from openhands.server.routes.trajectory import app as trajectory_router
+from openhands.server.routes.billing import app as billing_api_router
+from openhands.server.routes.enhance_prompt import app as enhance_prompt_api_router
+from openhands.server.routes import agent_config as agent_config_routes
+
+
+from openhands.server.shared import conversation_manager # Assuming conversation_manager needs lifespan
+
+# Lifespan manager (no changes needed here assuming conversation_manager is correct)
+@asynccontextmanager
+async def _lifespan(app: FastAPI):
+    # Use getattr to safely access __aenter__ if conversation_manager exists
+    cm = getattr(shared, 'conversation_manager', None)
+    if cm and hasattr(cm, '__aenter__'):
+         async with cm: # Use async with if available
+             yield
+    else:
+        yield # Proceed without manager context if not applicable
+
+# Create FastAPI app instance
+app = FastAPI(
+    title='OpenHands',
+    description='OpenHands: Code Less, Make More',
+    version=__version__,
+    lifespan=_lifespan,
+)
+
+# Health check endpoint
+@app.get('/health')
+async def health():
+    return {'status': 'OK'} # Return JSON for health checks usually
+
+# Include all the necessary routers
+app.include_router(public_api_router)
+app.include_router(files_api_router)
+app.include_router(security_api_router)
+app.include_router(feedback_api_router)
+app.include_router(conversation_api_router)
+app.include_router(manage_conversation_api_router)
+app.include_router(settings_router)
+app.include_router(github_api_router)
+app.include_router(trajectory_router)
+app.include_router(billing_api_router)
+app.include_router(enhance_prompt_api_router)
+app.include_router(agent_config_routes.app)
+
+'''
+
+## frontend\src\api\open-hands.ts:-
+'''
+/* FILE STATUS: UPDATED
+ * Path: frontend/src/api/open-hands.ts
+ * Action: ADD AGENT CONFIGURATION METHODS
+ * Changes: [Added agent configuration API methods]
+ */
+import {
+  SaveFileSuccessResponse,
+  FileUploadSuccessResponse,
+  Feedback,
+  FeedbackResponse,
+  ErrorResponse,
+  GetConfigResponse,
+  GetVSCodeUrlResponse,
+  Conversation,
+  ResultSet,
+  GetTrajectoryResponse,
+  GitHubRepository,
+  SuggestedTask,
+} from "./open-hands.types";
+import { openHands } from "./open-hands-axios";
+import { ApiSettings, PostApiSettings } from "#/types/settings";
+import { 
+  GetMultiAgentConfigResponse, 
+  PostMultiAgentConfig 
+} from "#/types/agent-config";
+
+class OpenHands {
+  // === Options ===
+  static async getModels(): Promise<string[]> {
+    const { data } = await openHands.get<string[]>("/api/options/models");
+    return data;
+  }
+
+  static async getAgents(): Promise<string[]> {
+    const { data } = await openHands.get<string[]>("/api/options/agents");
+    return data;
+  }
+
+  static async getSecurityAnalyzers(): Promise<string[]> {
+    const { data } = await openHands.get<string[]>(
+      "/api/options/security-analyzers",
+    );
+    return data;
+  }
+
+  static async getConfig(): Promise<GetConfigResponse> {
+    const { data } = await openHands.get<GetConfigResponse>(
+      "/api/options/config",
+    );
+    return data;
+  }
+
+  // === Conversation Files ===
+  static async getFiles(
+    conversationId: string,
+    path?: string,
+  ): Promise<string[]> {
+    const url = `/api/conversations/${conversationId}/list-files`;
+    const { data } = await openHands.get<string[]>(url, { params: { path } });
+    return data;
+  }
+
+  static async getFile(conversationId: string, path: string): Promise<string> {
+    const url = `/api/conversations/${conversationId}/select-file`;
+    const { data } = await openHands.get<{ code: string }>(url, {
+      params: { file: path },
+    });
+    return data.code;
+  }
+
+  static async saveFile(
+    conversationId: string,
+    path: string,
+    content: string,
+  ): Promise<SaveFileSuccessResponse> {
+    const url = `/api/conversations/${conversationId}/save-file`;
+    const { data } = await openHands.post<
+      SaveFileSuccessResponse | ErrorResponse
+    >(url, { filePath: path, content });
+    if ("error" in data) throw new Error(data.error);
+    return data;
+  }
+
+  static async uploadFiles(
+    conversationId: string,
+    files: File[],
+  ): Promise<FileUploadSuccessResponse> {
+    const url = `/api/conversations/${conversationId}/upload-files`;
+    const formData = new FormData();
+    files.forEach((file) => formData.append("files", file));
+    const { data } = await openHands.post<
+      FileUploadSuccessResponse | ErrorResponse
+    >(url, formData);
+    if ("error" in data) throw new Error(data.error);
+    return data;
+  }
+
+  // === Feedback ===
+  static async submitFeedback(
+    conversationId: string,
+    feedback: Feedback,
+  ): Promise<FeedbackResponse> {
+    const url = `/api/conversations/${conversationId}/submit-feedback`;
+    const { data } = await openHands.post<FeedbackResponse>(url, feedback);
+    return data;
+  }
+
+  // === Workspace / Runtime ===
+  static async getWorkspaceZip(conversationId: string): Promise<Blob> {
+    const url = `/api/conversations/${conversationId}/zip-directory`;
+    const response = await openHands.get(url, { responseType: "blob" });
+    return response.data;
+  }
+
+  static async getVSCodeUrl(
+    conversationId: string,
+  ): Promise<GetVSCodeUrlResponse> {
+    const { data } = await openHands.get<GetVSCodeUrlResponse>(
+      `/api/conversations/${conversationId}/vscode-url`,
+    );
+    return data;
+  }
+
+  static async getRuntimeId(
+    conversationId: string,
+  ): Promise<{ runtime_id: string }> {
+    const { data } = await openHands.get<{ runtime_id: string }>(
+      `/api/conversations/${conversationId}/config`,
+    );
+    return data;
+  }
+
+  static async getTrajectory(
+    conversationId: string,
+  ): Promise<GetTrajectoryResponse> {
+    const { data } = await openHands.get<GetTrajectoryResponse>(
+      `/api/conversations/${conversationId}/trajectory`,
+    );
+    return data;
+  }
+
+  // === Conversation Management ===
+  static async getUserConversations(): Promise<Conversation[]> {
+    const { data } = await openHands.get<ResultSet<Conversation>>(
+      "/api/conversations?limit=9",
+    );
+    return data.results;
+  }
+
+  static async deleteUserConversation(conversationId: string): Promise<void> {
+    await openHands.delete(`/api/conversations/${conversationId}`);
+  }
+
+  static async updateUserConversation(
+    conversationId: string,
+    conversation: Partial<Omit<Conversation, "conversation_id">>,
+  ): Promise<void> {
+    await openHands.patch(`/api/conversations/${conversationId}`, conversation);
+  }
+
+  static async createConversation(
+    selectedRepository?: string,
+    initialUserMsg?: string,
+    imageUrls?: string[],
+    replayJson?: string,
+  ): Promise<Conversation> {
+    const body = {
+      selected_repository: selectedRepository,
+      selected_branch: undefined,
+      initial_user_msg: initialUserMsg,
+      image_urls: imageUrls,
+      replay_json: replayJson,
+    };
+    const { data } = await openHands.post<Conversation>(
+      "/api/conversations",
+      body,
+    );
+    return data;
+  }
+
+  static async getConversation(
+    conversationId: string,
+  ): Promise<Conversation | null> {
+    const { data } = await openHands.get<Conversation | null>(
+      `/api/conversations/${conversationId}`,
+    );
+    return data;
+  }
+
+  // === Settings ===
+  static async getSettings(): Promise<ApiSettings> {
+    const { data } = await openHands.get<ApiSettings>("/api/settings");
+    return data;
+  }
+
+  static async saveSettings(
+    settings: Partial<PostApiSettings>,
+  ): Promise<boolean> {
+    const response = await openHands.post("/api/settings", settings);
+    return response.status === 200;
+  }
+
+  // === Agent Configuration ===
+  static async getAgentConfig(): Promise<GetMultiAgentConfigResponse> {
+    const { data } =
+      await openHands.get<GetMultiAgentConfigResponse>("/api/agent-config");
+    return data;
+  }
+
+  static async updateAgentConfig(config: PostMultiAgentConfig): Promise<void> {
+    await openHands.post("/api/agent-config", config);
+  }
+
+  static async getAgentMetadata(): Promise<{
+    agents: string[];
+    metadata: Record<string, any>;
+  }> {
+    const { data } = await openHands.get<{
+      agents: string[];
+      metadata: Record<string, any>;
+    }>("/api/agent-metadata");
+    return data;
+  }
+
+  // === Prompt Enhancement ===
+  static async enhancePrompt(message: string): Promise<Response> {
+    const response = await fetch("/api/enhance-prompt", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ message }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    return response;
+  }
+
+  // === Billing ===
+  static async createCheckoutSession(amount: number): Promise<string> {
+    const { data } = await openHands.post(
+      "/api/billing/create-checkout-session",
+      { amount },
+    );
+    return data.redirect_url;
+  }
+
+  static async createBillingSessionResponse(): Promise<string> {
+    const { data } = await openHands.post(
+      "/api/billing/create-customer-setup-session",
+    );
+    return data.redirect_url;
+  }
+
+  static async getBalance(): Promise<string> {
+    const { data } = await openHands.get<{ credits: string }>(
+      "/api/billing/credits",
+    );
+    return data.credits;
+  }
+
+  // === GitHub API ===
+  static async getGitHubUserInstallationIds(): Promise<number[]> {
+    const response = await openHands.get<number[]>("/api/github/installations");
+    return response.data;
+  }
+
+  static async searchGitHubRepositories(
+    query: string,
+    per_page = 5,
+  ): Promise<GitHubRepository[]> {
+    const response = await openHands.get<GitHubRepository[]>(
+      "/api/github/search/repositories",
+      {
+        params: { query, per_page },
+      },
+    );
+    return response.data;
+  }
+
+  static async getGitHubRepositories(
+    page = 1,
+    per_page = 10,
+    sort = "pushed",
+    installation_id?: number,
+  ): Promise<GitHubRepository[]> {
+    const response = await openHands.get<GitHubRepository[]>(
+      "/api/github/repositories",
+      {
+        params: { page, per_page, sort, installation_id },
+      },
+    );
+    return response.data;
+  }
+
+  static async getSuggestedGitHubTasks(): Promise<SuggestedTask[]> {
+    const response = await openHands.get<SuggestedTask[]>(
+      "/api/github/suggested-tasks",
+    );
+    return response.data;
+  }
+}
+
+export default OpenHands;
 '''

@@ -187,7 +187,6 @@ export const calculateModelStats = (config: MultiAgentConfig) => {
   if (config.configurationMode === "unified") {
     return {
       modelsUsed: 1,
-      estimatedCost: "~$0.02",
       apiKeysRequired: 1,
     };
   }
@@ -205,7 +204,6 @@ export const calculateModelStats = (config: MultiAgentConfig) => {
 
   return {
     modelsUsed: Math.max(1, customAgents.length),
-    estimatedCost: customAgents.length > 2 ? "~$0.04" : "~$0.03",
     apiKeysRequired: uniqueProviders.size,
   };
 };
