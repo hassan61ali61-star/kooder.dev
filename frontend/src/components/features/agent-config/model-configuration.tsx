@@ -216,7 +216,7 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
                     <span>▼</span>
                   </button>
                   
-                  {showModelDropdown && (
+                                        {showModelDropdown && (
                     <div className="absolute top-full mt-1 w-full bg-base-primary border border-tertiary rounded-lg shadow-lg z-10 p-2">
                       {MODELS_BY_PROVIDER[selectedProvider as keyof typeof MODELS_BY_PROVIDER].map(model => (
                         <div key={model.id}>
@@ -230,7 +230,7 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
                             }`}
                           >
                             <span>{model.name}</span>
-                            {model.recommended && (
+                            {'recommended' in model && model.recommended && (
                               <span className="text-xs px-2 py-0.5 bg-success/20 text-success rounded">
                                 Recommended
                               </span>
@@ -314,7 +314,7 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
             <div className="bg-neutral-900 p-6 rounded-lg mb-6">
               <h3 className="text-lg font-semibold mb-4 text-white">🔑 API Keys Management</h3>
               <div className="grid grid-cols-3 gap-4">
-                {Object.entries(apiKeys).map(([provider, key]) => (
+                                      {Object.entries(apiKeys).map(([provider, key]) => (
                   <div key={provider}>
                     <div className="flex justify-between items-center mb-2">
                       <label className="text-sm text-gray-300">
@@ -328,7 +328,7 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
                     </div>
                     <input
                       type="password"
-                      value={key}
+                      value={key || ''}
                       onChange={(e) => setApiKeys(prev => ({ ...prev, [provider]: e.target.value }))}
                       placeholder={`Enter ${provider} API key`}
                       className="w-full px-3 py-2 bg-base-primary border border-tertiary rounded-lg focus:border-primary focus:outline-none text-sm text-white"
