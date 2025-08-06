@@ -1,3 +1,6 @@
+// Path: frontend/src/routes/settings.tsx
+// Updated settings page with model configuration tab
+
 import { NavLink, Outlet } from "react-router";
 import SettingsIcon from "#/icons/settings.svg?react";
 import { cn } from "#/utils/utils";
@@ -7,6 +10,17 @@ function SettingsScreen() {
   const { data: config } = useConfig();
   const isSaas = config?.APP_MODE === "saas";
   const billingIsEnabled = config?.FEATURE_FLAGS.ENABLE_BILLING;
+
+  // Define navigation tabs
+  const navTabs = [
+    { to: "/settings", text: "Account Settings", end: true },
+    { to: "/settings/model-config", text: "Model Configuration", end: false },
+  ];
+
+  // Add billing tab if enabled
+  if (isSaas && billingIsEnabled) {
+    navTabs.push({ to: "/settings/billing", text: "Credits & Billing", end: false });
+  }
 
   return (
     <main
@@ -27,34 +41,29 @@ function SettingsScreen() {
           </div>
         </div>
 
-        {/* Navigation Tabs (only show if billing is enabled) */}
-        {isSaas && billingIsEnabled && (
-          <nav
-            data-testid="settings-navbar"
-            className="flex items-center gap-1 mb-8 bg-neutral-800 rounded-xl p-1 max-w-fit"
-          >
-            {[
-              { to: "/settings", text: "Account Settings" },
-              { to: "/settings/billing", text: "Credits & Billing" },
-            ].map(({ to, text }) => (
-              <NavLink
-                end
-                key={to}
-                to={to}
-                className={({ isActive }) =>
-                  cn(
-                    "px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200",
-                    isActive 
-                      ? "bg-white text-black shadow-sm" 
-                      : "text-gray-400 hover:text-white hover:bg-neutral-700/50"
-                  )
-                }
-              >
-                {text}
-              </NavLink>
-            ))}
-          </nav>
-        )}
+        {/* Navigation Tabs */}
+        <nav
+          data-testid="settings-navbar"
+          className="flex items-center gap-1 mb-8 bg-neutral-800 rounded-xl p-1 max-w-fit"
+        >
+          {navTabs.map(({ to, text, end }) => (
+            <NavLink
+              end={end}
+              key={to}
+              to={to}
+              className={({ isActive }) =>
+                cn(
+                  "px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200",
+                  isActive 
+                    ? "bg-white text-black shadow-sm" 
+                    : "text-gray-400 hover:text-white hover:bg-neutral-700/50"
+                )
+              }
+            >
+              {text}
+            </NavLink>
+          ))}
+        </nav>
 
         {/* Content */}
         <div className="w-full">

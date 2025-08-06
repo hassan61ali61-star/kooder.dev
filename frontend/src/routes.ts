@@ -1,3 +1,6 @@
+// Path: frontend/src/routes.ts
+// Updated routes configuration with model configuration route
+
 import {
   type RouteConfig,
   layout,
@@ -10,7 +13,7 @@ export default [
   route("login", "routes/login.tsx"),
   route("waitlist", "routes/waitlist.tsx"),
 
-  route("auth/callback", "routes/auth-callback.tsx"), // <-- NEW ROUTE
+  route("auth/callback", "routes/auth-callback.tsx"),
 
   // Existing authenticated layout
   layout("routes/_oh/route.tsx", [
@@ -18,12 +21,13 @@ export default [
     route("settings", "routes/settings.tsx", [
       index("routes/account-settings.tsx"),
       route("billing", "routes/billing.tsx"),
+      route("model-config", "routes/model-config.tsx"), // <-- NEW ROUTE for multi-agent configuration
     ]),
     route("conversations/:conversationId", "routes/_oh.app/route.tsx", [
       index("routes/_oh.app._index/route.tsx"),
       route("browser", "routes/_oh.app.browser.tsx"),
       route("jupyter", "routes/_oh.app.jupyter.tsx"),
-      route("served", "routes/_oh.app.served/route.tsx"), // ✅ NEW PREVIEW COMPONENT
+      route("served", "routes/_oh.app.served/route.tsx"),
     ]),
   ]),
   // Add other top-level routes if necessary

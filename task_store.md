@@ -7,7 +7,7 @@ Html for the design:-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Enhanced Multi-Agent Model Configuration</title>
+    <title>Multi-Agent Model Configuration</title>
     <style>
         * {
             margin: 0;
@@ -341,54 +341,6 @@ Html for the design:-
             margin-bottom: 24px;
         }
         
-        .task-rule {
-            background: #0f0f0f;
-            border: 1px solid #2a2a2a;
-            border-radius: 8px;
-            padding: 16px;
-            margin-bottom: 16px;
-        }
-        
-        .task-header {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            margin-bottom: 12px;
-            font-size: 14px;
-            font-weight: 600;
-        }
-        
-        .task-icon {
-            width: 24px;
-            height: 24px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 4px;
-        }
-        
-        .quick-actions {
-            display: flex;
-            gap: 8px;
-            margin-top: 24px;
-        }
-        
-        .action-button {
-            padding: 8px 16px;
-            background: transparent;
-            border: 1px solid #27272a;
-            color: #9ca3af;
-            border-radius: 6px;
-            cursor: pointer;
-            font-size: 13px;
-            transition: all 0.2s;
-        }
-        
-        .action-button:hover {
-            border-color: #3f3f46;
-            color: #fff;
-            background: #18181b;
-        }
         
         .save-section {
             display: flex;
@@ -444,6 +396,7 @@ Html for the design:-
         .btn-secondary:hover {
             border-color: #ef4444;
             color: #ef4444;
+            background: rgba(239, 68, 68, 0.1);
         }
         
         .btn-primary {
@@ -464,6 +417,79 @@ Html for the design:-
             font-size: 11px;
             font-weight: 600;
             margin-left: 8px;
+        }
+        
+        .model-option {
+            padding: 8px 12px;
+            background: #0a0a0a;
+            border: 1px solid #2a2a2a;
+            border-radius: 6px;
+            margin-bottom: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .model-option:hover {
+            background: #1a1a1a;
+            border-color: #3b82f6;
+        }
+        
+        .model-option.selected {
+            background: rgba(59, 130, 246, 0.1);
+            border-color: #3b82f6;
+        }
+        
+        .model-name {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .recommend-badge {
+            padding: 2px 6px;
+            background: rgba(34, 197, 94, 0.1);
+            color: #22c55e;
+            border: 1px solid rgba(34, 197, 94, 0.2);
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 500;
+            margin-left: auto;
+        }
+        
+        .model-info {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 11px;
+            color: #6b7280;
+            margin: 4px 0;
+        }
+        
+        .model-dropdown {
+            position: relative;
+        }
+        
+        .model-dropdown-content {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: #0a0a0a;
+            border: 1px solid #3a3a3a;
+            border-radius: 8px;
+            margin-top: 4px;
+            padding: 8px;
+            z-index: 10;
+            max-height: 300px;
+            overflow-y: auto;
+            display: none;
+        }
+        
+        .model-dropdown-content.show {
+            display: block;
         }
         
         .disabled {
@@ -487,7 +513,7 @@ Html for the design:-
         <div class="header">
             <div class="icon-box">⚙️</div>
             <div class="title-section">
-                <h1>Agent Model Configuration</h1>
+                <h1>Model Configuration</h1>
                 <p>Configure AI models for your multi-agent system</p>
             </div>
         </div>
@@ -495,20 +521,17 @@ Html for the design:-
         <!-- Main Configuration Card -->
         <div class="card">
             <div class="card-header">
-                <h2 class="card-title">Model Assignment Strategy</h2>
-                <p class="card-description">Choose how to assign models to your agents</p>
+                <h2 class="card-title">Model Configuration</h2>
+                <p class="card-description">Choose how to configure AI models for your agents</p>
             </div>
 
             <!-- Mode Selector -->
             <div class="mode-selector">
                 <button class="mode-btn active" onclick="switchMode('unified')">
-                    🎯 Unified Model
+                    🎯 Unified Configuration
                 </button>
                 <button class="mode-btn" onclick="switchMode('individual')">
-                    🔧 Individual Models
-                </button>
-                <button class="mode-btn" onclick="switchMode('task')">
-                    📋 Task-Based
+                    🔧 Individual Configuration
                 </button>
             </div>
 
@@ -537,7 +560,7 @@ Html for the design:-
                 <div class="info-box">
                     <div class="info-icon">ℹ</div>
                     <div class="info-text">
-                        All agents will use the same model configuration. This is the simplest and most cost-effective option for most use cases.
+                        All agents will use the same model. Simple setup, perfect for getting started or when all agents need similar capabilities.
                     </div>
                 </div>
                 
@@ -557,11 +580,41 @@ Html for the design:-
                         
                         <div class="form-group">
                             <label class="form-label">Model</label>
-                            <select class="select-input" id="global-model">
-                                <option>claude-3-5-sonnet-20241022</option>
-                                <option>claude-3-opus-20240229</option>
-                                <option>claude-3-haiku-20240307</option>
-                            </select>
+                            <div class="model-dropdown">
+                                <div class="select-input" onclick="toggleModelDropdown(this)" style="cursor: pointer; display: flex; justify-content: space-between; align-items: center;">
+                                    <span id="selected-model">claude-3-5-sonnet-20241022</span>
+                                    <span>▼</span>
+                                </div>
+                                <div class="model-dropdown-content" id="global-model-dropdown">
+                                    <div class="model-option selected" onclick="selectModel(this, 'claude-3-5-sonnet-20241022')">
+                                        <div class="model-name">
+                                            <span>claude-3-5-sonnet-20241022</span>
+                                        </div>
+                                        <span class="recommend-badge">Recommended</span>
+                                    </div>
+                                    <div class="model-info">
+                                        <span>Best balance of speed, cost, and capability</span>
+                                    </div>
+                                    
+                                    <div class="model-option" onclick="selectModel(this, 'claude-3-opus-20240229')">
+                                        <div class="model-name">
+                                            <span>claude-3-opus-20240229</span>
+                                        </div>
+                                    </div>
+                                    <div class="model-info">
+                                        <span>Higher cost, best for complex tasks</span>
+                                    </div>
+                                    
+                                    <div class="model-option" onclick="selectModel(this, 'claude-3-haiku-20240307')">
+                                        <div class="model-name">
+                                            <span>claude-3-haiku-20240307</span>
+                                        </div>
+                                    </div>
+                                    <div class="model-info">
+                                        <span>Most cost-effective for simple tasks</span>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                     
@@ -657,7 +710,7 @@ Html for the design:-
                 <div class="info-box">
                     <div class="info-icon">ℹ</div>
                     <div class="info-text">
-                        Configure each agent with its own model. Use this for specialized workflows where different agents need different capabilities or when optimizing costs.
+                        Configure a specific model for each agent based on their specialized role. Optimize performance and costs by matching models to agent capabilities.
                     </div>
                 </div>
 
@@ -720,6 +773,7 @@ Html for the design:-
                                     <option>claude-3-opus-20240229</option>
                                     <option>claude-3-5-sonnet-20241022</option>
                                 </select>
+                                <span style="font-size: 11px; color: #22c55e; float: right; margin-top: 4px;">Recommended: claude-3-opus</span>
                             </div>
                             <div style="font-size: 11px; color: #22c55e; margin-top: -8px;">✓ Using Anthropic API key</div>
                         </div>
@@ -751,10 +805,11 @@ Html for the design:-
                             <div class="form-group">
                                 <label class="form-label">Model</label>
                                 <select class="select-input">
+                                    <option>gpt-4o</option>
                                     <option>gpt-4-turbo</option>
                                     <option>gpt-3.5-turbo</option>
-                                    <option>gpt-4o</option>
                                 </select>
+                                <span style="font-size: 11px; color: #22c55e; float: right; margin-top: 4px;">Recommended: gpt-4o</span>
                             </div>
                             <div style="font-size: 11px; color: #22c55e; margin-top: -8px;">✓ Using OpenAI API key</div>
                         </div>
@@ -789,6 +844,7 @@ Html for the design:-
                                     <option>claude-3-opus-20240229</option>
                                     <option>claude-3-5-sonnet-20241022</option>
                                 </select>
+                                <span style="font-size: 11px; color: #22c55e; float: right; margin-top: 4px;">Recommended: claude-3-opus</span>
                             </div>
                             <div style="font-size: 11px; color: #22c55e; margin-top: -8px;">✓ Using Anthropic API key</div>
                         </div>
@@ -823,6 +879,7 @@ Html for the design:-
                                     <option>claude-3-haiku-20240307</option>
                                     <option>claude-3-5-sonnet-20241022</option>
                                 </select>
+                                <span style="font-size: 11px; color: #22c55e; float: right; margin-top: 4px;">Recommended: claude-3-haiku</span>
                             </div>
                             <div style="font-size: 11px; color: #22c55e; margin-top: -8px;">✓ Using Anthropic API key</div>
                         </div>
@@ -830,85 +887,9 @@ Html for the design:-
                 </div>
             </div>
 
-            <!-- Task-Based Configuration -->
-            <div id="task-mode" class="configuration-section">
-                <div class="info-box">
-                    <div class="info-icon">ℹ</div>
-                    <div class="info-text">
-                        Define model selection rules based on task types. The system will automatically assign the appropriate model to agents based on the task requirements. Perfect for dynamic optimization.
-                    </div>
-                </div>
 
-                <h3 style="font-size: 16px; margin: 24px 0 16px;">Task-Based Rules</h3>
-                
-                <div class="task-rule">
-                    <div class="task-header">
-                        <div class="task-icon" style="background: linear-gradient(135deg, #a855f7, #7c3aed);">🎨</div>
-                        Creative Tasks
-                    </div>
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
-                        <div class="form-group">
-                            <label class="form-label">Preferred Model</label>
-                            <select class="select-input">
-                                <option>claude-3-opus-20240229</option>
-                                <option>gpt-4-turbo</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Assigned Agents</label>
-                            <input type="text" class="api-key-input" value="Designer, Kooder" readonly style="background: #1a1a1a;">
-                        </div>
-                    </div>
-                </div>
 
-                <div class="task-rule">
-                    <div class="task-header">
-                        <div class="task-icon" style="background: linear-gradient(135deg, #10b981, #059669);">⚡</div>
-                        Performance Tasks
-                    </div>
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
-                        <div class="form-group">
-                            <label class="form-label">Preferred Model</label>
-                            <select class="select-input">
-                                <option>claude-3-haiku-20240307</option>
-                                <option>gpt-3.5-turbo</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Assigned Agents</label>
-                            <input type="text" class="api-key-input" value="Executor, General_Executor" readonly style="background: #1a1a1a;">
-                        </div>
-                    </div>
-                </div>
 
-                <div class="task-rule">
-                    <div class="task-header">
-                        <div class="task-icon" style="background: linear-gradient(135deg, #3b82f6, #1e40af);">🧠</div>
-                        Complex Analysis
-                    </div>
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
-                        <div class="form-group">
-                            <label class="form-label">Preferred Model</label>
-                            <select class="select-input">
-                                <option>claude-3-opus-20240229</option>
-                                <option>gpt-4-turbo</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Assigned Agents</label>
-                            <input type="text" class="api-key-input" value="Kooder" readonly style="background: #1a1a1a;">
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Quick Actions -->
-            <div class="quick-actions">
-                <button class="action-button">📋 Copy Configuration</button>
-                <button class="action-button">📥 Import Settings</button>
-                <button class="action-button">📤 Export Settings</button>
-                <button class="action-button">🔄 Reset to Defaults</button>
-            </div>
         </div>
 
         <!-- Save Section -->
@@ -918,7 +899,7 @@ Html for the design:-
                 <span>Changes will be saved when you click Save</span>
             </div>
             <div class="btn-group">
-                <button class="btn btn-secondary">Cancel</button>
+                <button class="btn btn-secondary" onclick="resetToDefaults()">Reset to Defaults</button>
                 <button class="btn btn-primary">Save Configuration</button>
             </div>
         </div>
@@ -1019,10 +1000,34 @@ Html for the design:-
                 modelsUsed.textContent = Math.max(1, customAgents);
                 estCost.textContent = customAgents > 2 ? '~$0.04' : '~$0.03';
                 apiKeys.textContent = customAgents > 0 ? '2-3' : '1';
-            } else if (mode === 'task') {
-                modelsUsed.textContent = '2-3';
-                estCost.textContent = '~$0.03';
-                apiKeys.textContent = '2';
+            }
+        }
+
+        function resetToDefaults() {
+            if (confirm('Are you sure you want to reset all settings to defaults?')) {
+                // Reset to unified mode
+                switchMode('unified');
+                
+                // Reset provider and model
+                document.getElementById('global-provider').value = 'anthropic';
+                document.getElementById('global-model').innerHTML = `
+                    <option>claude-3-5-sonnet-20241022</option>
+                    <option>claude-3-opus-20240229</option>
+                    <option>claude-3-haiku-20240307</option>
+                `;
+                
+                // Reset all toggles to default
+                document.querySelectorAll('.toggle-switch').forEach(toggle => {
+                    toggle.classList.add('active');
+                });
+                
+                // Show confirmation
+                const btn = event.target;
+                const originalText = btn.textContent;
+                btn.textContent = 'Reset!';
+                setTimeout(() => {
+                    btn.textContent = originalText;
+                }, 1500);
             }
         }
 
@@ -1044,7 +1049,8 @@ Html for the design:-
 </html>
 '''
 
-Second, I want you to start create a plan for what you need to make this design, You have to identify what missing files needed to be adjusted, think in how the settings will be and what needed from my codebase, I'll give you some files and you have to see if you need any other files.
+Second, I want you to start create a plan for what you need to make this design, You have to identify what missing files needed to be adjusted, think in how the settings will be and what needed from my codebase, I'll give you some files and you have to see if you need any other files. After you create the intial plan start to implement the plan or adjust the files.
+
 
 # Backend:-
 ## openhands\server\routes\settings.py:-
