@@ -1,13 +1,13 @@
-// Path: frontend/src/routes/model-config.tsx
-// New route file for model configuration page
+// Path: frontend/src/routes/agent-config.tsx
+// Renamed route file for agent configuration page
 
 import React from 'react';
 import { useAgentConfig, useUpdateAgentConfig } from '#/hooks/query/use-agent-config';
 import { LoadingSpinner } from '#/components/shared/loading-spinner';
-import { ModelConfiguration } from '#/components/features/agent-config/model-configuration';
+import { AgentConfiguration } from '#/components/features/agent-config/agent-configuration';
 import { useAuth } from '#/context/auth-context';
 
-function ModelConfigRoute() {
+function AgentConfigRoute() {
   const { user } = useAuth();
   const { data: config, isLoading, error } = useAgentConfig();
   const { mutate: updateConfig, isPending } = useUpdateAgentConfig();
@@ -45,7 +45,7 @@ function ModelConfigRoute() {
   }
 
   return (
-    <ModelConfiguration 
+    <AgentConfiguration 
       config={config}
       onSave={updateConfig}
       isSaving={isPending}
@@ -53,4 +53,4 @@ function ModelConfigRoute() {
   );
 }
 
-export default ModelConfigRoute;
+export default AgentConfigRoute;

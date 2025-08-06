@@ -186,51 +186,51 @@ function AccountSettings() {
           >
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                   
-                  {/* === Multi-Agent Model Configuration Link Card === */}
-                  {!shouldHandleSpecialSaasCase && (
-                      <SettingsCard
-                          title="AI Model Configuration"
-                          description="Configure AI models for your agents"
-                          className="lg:col-span-2"
-                      >
-                          <Link to="/settings/model-config">
-                              <div className="p-4 bg-tertiary/30 rounded-lg border border-tertiary hover:border-primary transition-all duration-200 group cursor-pointer">
-                                  <div className="flex items-center justify-between">
-                                      <div className="space-y-3">
-                                          <div className="flex items-center gap-3">
-                                              <StatusBadge status="info" text="4 Agents" />
-                                              <StatusBadge status="active" text="Unified Mode" />
-                                              {currentSettings.LLM_API_KEY === "**********" && (
-                                                  <StatusBadge status="set" text="API Key Configured" />
-                                              )}
-                                          </div>
-                                          <div>
-                                              <p className="text-sm text-white font-medium mb-1">
-                                                  Multi-Agent Model Configuration
-                                              </p>
-                                              <p className="text-sm text-gray-400">
-                                                  Configure individual models for each agent or use a unified configuration for all agents. 
-                                                  Optimize performance and costs by matching models to agent capabilities.
-                                              </p>
-                                          </div>
-                                      </div>
-                                      <ArrowRightIcon className="w-5 h-5 text-gray-400 group-hover:text-primary transition-colors flex-shrink-0" />
-                                  </div>
-                              </div>
-                          </Link>
-                          
-                          <div className="mt-4 p-3 bg-blue-500/10 border border-blue-500/20 rounded-lg">
-                              <p className="text-xs text-blue-400 flex items-start gap-2">
-                                  <span className="flex-shrink-0">💡</span>
-                                  <span>
-                                      Choose between unified configuration (one model for all agents) or individual configuration 
-                                      (specific model per agent). Manage API keys and optimize costs based on your needs.
-                                  </span>
-                              </p>
-                          </div>
-                      </SettingsCard>
-                  )}
-
+                {/* === Multi-Agent Configuration Link Card === */}
+                {!shouldHandleSpecialSaasCase && (
+                    <SettingsCard
+                        title="AI Agent Configuration"  // Changed title
+                        description="Configure AI models for your agents"
+                        className="lg:col-span-2"
+                    >
+                        <Link to="/settings/agent-config">  {/* Updated link */}
+                            <div className="p-4 bg-tertiary/30 rounded-lg border border-tertiary hover:border-primary transition-all duration-200 group cursor-pointer">
+                                <div className="flex items-center justify-between">
+                                    <div className="space-y-3">
+                                        <div className="flex items-center gap-3">
+                                            <StatusBadge status="info" text="4 Agents" />
+                                            <StatusBadge status="active" text="Unified Mode" />
+                                            {currentSettings.LLM_API_KEY === "**********" && (
+                                                <StatusBadge status="set" text="API Key Configured" />
+                                            )}
+                                        </div>
+                                        <div>
+                                            <p className="text-sm text-white font-medium mb-1">
+                                                Multi-Agent Configuration
+                                            </p>
+                                            <p className="text-sm text-gray-400">
+                                                Configure individual models for each agent or use a unified configuration for all agents. 
+                                                Optimize performance by matching models to agent capabilities.
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <ArrowRightIcon className="w-5 h-5 text-gray-400 group-hover:text-primary transition-colors flex-shrink-0" />
+                                </div>
+                            </div>
+                        </Link>
+                        
+                        <div className="mt-4 p-3 bg-blue-500/10 border border-blue-500/20 rounded-lg">
+                            <p className="text-xs text-blue-400 flex items-start gap-2">
+                                <span className="flex-shrink-0">💡</span>
+                                <span>
+                                    Choose between unified configuration (one model for all agents) or individual configuration 
+                                    (specific model per agent). Manage API keys and optimize based on your needs.
+                                </span>
+                            </p>
+                        </div>
+                    </SettingsCard>
+                )}
+                
                   {/* === Account & Connections Card === */}
                   <SettingsCard
                       title="Account & Connections"

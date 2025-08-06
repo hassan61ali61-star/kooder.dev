@@ -1,5 +1,5 @@
-// Path: frontend/src/components/features/agent-config/model-configuration.tsx
-// Updated with API key visibility toggle and removed cost
+// Path: frontend/src/components/features/agent-config/agent-configuration.tsx
+// Renamed and updated component
 
 import React, { useState, useEffect } from 'react';
 import { 
@@ -28,13 +28,13 @@ const EyeOffIcon = ({ className }: { className?: string }) => (
   </svg>
 );
 
-interface ModelConfigurationProps {
+interface AgentConfigurationProps {
   config?: MultiAgentConfig;
   onSave: (config: Partial<MultiAgentConfig>) => void;
   isSaving: boolean;
 }
 
-export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({ 
+export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({ 
   config: initialConfig, 
   onSave, 
   isSaving 
@@ -55,7 +55,8 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
       openai: '',
       google: '',
       moonshot: '',
-      qwen: ''
+      qwen: '',
+      custom: ''
     }
   );
   const [showApiKeys, setShowApiKeys] = useState<Record<string, boolean>>({
@@ -64,7 +65,8 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
     openai: false,
     google: false,
     moonshot: false,
-    qwen: false
+    qwen: false,
+    custom: false
   });
   const [agentConfigs, setAgentConfigs] = useState<Record<string, any>>({});
   const [resetModalOpen, setResetModalOpen] = useState(false);
@@ -143,7 +145,7 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
     setConfigMode('unified');
     setSelectedProvider('anthropic');
     setSelectedModel('claude-sonnet-4-20250514');
-    setApiKeys({ anthropic: '', openai: '', google: '', moonshot: '', qwen: '' });
+    setApiKeys({ anthropic: '', openai: '', google: '', moonshot: '', qwen: '', custom: '' });
     setUnifiedApiKey('');
     
     // Reset agent configs
@@ -168,7 +170,7 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
       {/* Main Card */}
       <div className="bg-base-secondary border border-tertiary rounded-xl p-6">
         <div className="mb-6">
-          <h2 className="text-xl font-semibold mb-2">Model Configuration</h2>
+          <h2 className="text-xl font-semibold mb-2">Agent Configuration</h2>
           <p className="text-gray-400 text-sm">Choose how to configure AI models for your agents</p>
         </div>
 
@@ -178,7 +180,7 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
             onClick={() => setConfigMode('unified')}
             className={`flex-1 px-4 py-2 rounded-md font-medium transition-all ${
               configMode === 'unified'
-                ? 'bg-primary text-white'
+                ? 'bg-white text-black'  // Changed to black text on white background
                 : 'text-gray-400 hover:text-white'
             }`}
           >
@@ -188,7 +190,7 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
             onClick={() => setConfigMode('individual')}
             className={`flex-1 px-4 py-2 rounded-md font-medium transition-all ${
               configMode === 'individual'
-                ? 'bg-primary text-white'
+                ? 'bg-white text-black'  // Changed to black text on white background
                 : 'text-gray-400 hover:text-white'
             }`}
           >
@@ -196,7 +198,7 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
           </button>
         </div>
 
-        {/* Statistics */}
+        {/* Statistics - Removed Cost */}
         <div className="grid grid-cols-3 gap-4 p-4 bg-neutral-900 rounded-lg mb-6">
           <div className="text-center">
             <div className="text-2xl font-bold text-primary">4</div>
@@ -254,7 +256,7 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
                   </button>
                   
                   {showModelDropdown && (
-                    <div className="absolute top-full mt-1 w-full bg-base-primary border border-tertiary rounded-lg shadow-lg z-10 p-2 max-h-64 overflow-y-auto">
+                    <div className="absolute top-full mt-1 w-full bg-neutral-900 border border-tertiary rounded-lg shadow-lg z-10 p-2 max-h-64 overflow-y-auto">
                       {(MODELS_BY_PROVIDER[selectedProvider as keyof typeof MODELS_BY_PROVIDER] || []).map(model => (
                         <div key={model.id}>
                           <button
@@ -367,7 +369,7 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
                         {provider.charAt(0).toUpperCase() + provider.slice(1)} API Key
                       </label>
                       <span className={`text-xs px-2 py-0.5 rounded ${
-                        key ? 'bg-success/20 text-success' : 'bg-danger/20 text-danger'
+                        key ? 'bg-success/20 text-success' : 'bg-red-500/20 text-red-400'
                       }`}>
                         {key ? 'Configured' : 'Not Set'}
                       </span>

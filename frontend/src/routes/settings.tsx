@@ -1,5 +1,5 @@
 // Path: frontend/src/routes/settings.tsx
-// Updated settings page with model configuration tab
+// Updated with "Agent Configuration" tab name
 
 import { NavLink, Outlet } from "react-router";
 import SettingsIcon from "#/icons/settings.svg?react";
@@ -14,7 +14,7 @@ function SettingsScreen() {
   // Define navigation tabs
   const navTabs = [
     { to: "/settings", text: "Account Settings", end: true },
-    { to: "/settings/model-config", text: "Model Configuration", end: false },
+    { to: "/settings/agent-config", text: "Agent Configuration", end: false }, // Changed text
   ];
 
   // Add billing tab if enabled
@@ -55,7 +55,7 @@ function SettingsScreen() {
                 cn(
                   "px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200",
                   isActive 
-                    ? "bg-white text-black shadow-sm" 
+                    ? "bg-white text-black shadow-sm"  // Fixed: black text on white background
                     : "text-gray-400 hover:text-white hover:bg-neutral-700/50"
                 )
               }
