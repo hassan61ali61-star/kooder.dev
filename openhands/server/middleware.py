@@ -320,6 +320,7 @@ class SupabaseAuthMiddleware(BaseHTTPMiddleware):
             "/api/gitlab": ["GET", "POST"],
             "/api/billing": ["GET", "POST"],
             "/api/conversations": ["POST"],
+            "/api/agent-config": ["GET", "POST"],
         }
         protected_prefixes = ["/api/conversations/"]
 
