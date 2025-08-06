@@ -1,7 +1,7 @@
-/* FILE STATUS: SIMPLIFIED
+/* FILE STATUS: UPDATED
  * Path: frontend/src/api/open-hands.ts
- * Action: REMOVE PREVIEW API METHODS + ADD PROMPT ENHANCEMENT
- * Changes: [Removed preview API methods since agent signals directly via WebSocket, Added prompt enhancement]
+ * Action: ADD AGENT CONFIGURATION METHODS
+ * Changes: [Added agent configuration API methods]
  */
 import {
   SaveFileSuccessResponse,
@@ -19,6 +19,10 @@ import {
 } from "./open-hands.types";
 import { openHands } from "./open-hands-axios";
 import { ApiSettings, PostApiSettings } from "#/types/settings";
+import { 
+  GetMultiAgentConfigResponse, 
+  PostMultiAgentConfig 
+} from "#/types/agent-config";
 
 class OpenHands {
   // === Options ===
@@ -194,6 +198,28 @@ class OpenHands {
   ): Promise<boolean> {
     const response = await openHands.post("/api/settings", settings);
     return response.status === 200;
+  }
+
+  // === Agent Configuration ===
+  static async getAgentConfig(): Promise<GetMultiAgentConfigResponse> {
+    const { data } =
+      await openHands.get<GetMultiAgentConfigResponse>("/api/agent-config");
+    return data;
+  }
+
+  static async updateAgentConfig(config: PostMultiAgentConfig): Promise<void> {
+    await openHands.post("/api/agent-config", config);
+  }
+
+  static async getAgentMetadata(): Promise<{
+    agents: string[];
+    metadata: Record<string, any>;
+  }> {
+    const { data } = await openHands.get<{
+      agents: string[];
+      metadata: Record<string, any>;
+    }>("/api/agent-metadata");
+    return data;
   }
 
   // === Prompt Enhancement ===

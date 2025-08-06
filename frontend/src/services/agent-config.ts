@@ -1,7 +1,7 @@
 // Path: frontend/src/services/agent-config.ts
 // Service for agent configuration API calls
 
-import axios from 'axios';
+import OpenHands from '#/api/open-hands';
 import { 
   MultiAgentConfig, 
   GetMultiAgentConfigResponse, 
@@ -9,19 +9,14 @@ import {
 } from '#/types/agent-config';
 
 class AgentConfigService {
-  private readonly baseUrl = '/api';
-
   /**
    * Get the current multi-agent configuration
    */
   async getAgentConfig(): Promise<MultiAgentConfig> {
     try {
-      const response = await axios.get<GetMultiAgentConfigResponse>(
-        `${this.baseUrl}/agent-config`
-      );
-      
+      const response = await OpenHands.getAgentConfig();
       // Map snake_case API response to camelCase frontend types
-      return this.mapApiResponseToFrontend(response.data);
+      return this.mapApiResponseToFrontend(response);
     } catch (error) {
       console.error('Error fetching agent configuration:', error);
       throw error;
@@ -34,7 +29,7 @@ class AgentConfigService {
   async updateAgentConfig(config: Partial<MultiAgentConfig>): Promise<void> {
     try {
       const apiPayload = this.mapFrontendToApiPayload(config);
-      await axios.post(`${this.baseUrl}/agent-config`, apiPayload);
+      await OpenHands.updateAgentConfig(apiPayload);
     } catch (error) {
       console.error('Error updating agent configuration:', error);
       throw error;
@@ -46,8 +41,8 @@ class AgentConfigService {
    */
   async getAgentMetadata(): Promise<any> {
     try {
-      const response = await axios.get(`${this.baseUrl}/agent-metadata`);
-      return response.data;
+      const response = await OpenHands.getAgentMetadata();
+      return response;
     } catch (error) {
       console.error('Error fetching agent metadata:', error);
       throw error;
