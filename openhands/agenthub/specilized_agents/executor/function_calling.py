@@ -237,7 +237,8 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
 def get_tools(role: str) -> list[ChatCompletionToolParam]:
     tools = [
         CmdRunTool,
-        LLMBasedFileEditTool,
+        # LLMBasedFileEditTool,
+        create_str_replace_editor_tool,
         Request_API_ValuesTool,
     ]
     if role != 'General_Executor':
