@@ -2269,3 +2269,1161 @@ CRITICAL GUIDANCE:
 - Generate fresh design decisions while maintaining the same level of comprehensive documentation
 
 REMEMBER: The example demonstrates HOW to approach design documentation, not WHAT to design. Your output should be completely original content that matches the reference's quality and structure.
+
+
+=============================================================================Third_Example=============================================================================
+
+User Request: Build a Netflix-style video streaming web application with a content library, in-browser video player, user authentication (email/password & Google via Supabase Auth), single user profile per account, watch-history & favourites, and an admin upload interface for video metadata & S3 HLS links.  
+
+Project Context: Greenfield project using Next.js (App Router) + React, TailwindCSS for styling, Supabase (PostgreSQL) for database, Supabase Auth for authentication, AWS S3 for video storage with HLS streaming delivered via hls.js. Deployment dev server to run on provided host/port (e.g., https://50096.kooder.dev).   
+
+Design Scope: Full web application – landing/login/signup screens, main dashboard with horizontally scrolling rows of thumbnails, detail page with hero banner & play button, HLS video player page, user settings/profile page, admin upload dashboard. Responsive (mobile/tablet/desktop). Dark theme with red highlights, look & feel reminiscent of Netflix but unique branding.  
+
+Preferences: Dark UI (#141414 background), red primary accent (#E50914), white text, rounded thumbnail cards, smooth hover animations. Keep typography clean (Inter or similar).  
+
+Target Users: End-users who want to browse and watch videos; internal admins who upload/manage content.
+
+Result that he got:-
+'''
+# StreamFlix - Netflix-Style Video Streaming Platform
+Project Overview
+
+Project Type: Full-Stack Video Streaming Web Application
+Framework: Next.js 14+ (App Router) + React 18+ + TypeScript
+Styling Approach: TailwindCSS v3+ with custom design tokens
+Backend: Supabase (PostgreSQL + Auth + Realtime)
+Video Storage: AWS S3 with HLS streaming via hls.js
+Animation Library: Framer Motion for complex animations + CSS transitions
+Target Audience: Entertainment consumers & content administrators
+Key Requirements: Video streaming, user management, content discovery, admin content management
+User Journey: Discovery → Preview → Authentication → Streaming → Engagement
+Deployment: Development server (https://50096.kooder.dev)
+
+Authentication Strategy
+
+Pattern: Value-First with Content Previews
+Justification: Users need to see content value before committing to sign-up
+Public Features: Landing page, content browse (limited), trailers, pricing
+Protected Features: Full video streaming, watchlist, favorites, user profiles
+Onboarding Flow: Browse → Preview → Sign-up prompt → Stream → Engage
+
+User Experience Strategy
+First-Time User Flow
+
+Landing: Hero video with auto-playing trailer, compelling value proposition
+Exploration: Browse content library with preview thumbnails and metadata
+Conversion: "Watch now" buttons that prompt authentication at optimal moments
+Onboarding: Smooth sign-up with email/password or Google OAuth via Supabase
+
+Authentication Approach
+
+Strategy: Value-First
+Public Access: Landing page, content browsing (metadata only), trailers, pricing info
+Protected Features: Full video playback, watch history, favorites, user settings, admin panel
+Progressive Engagement: Anonymous browsing → Trial prompts → Registration → Full access
+
+Key UX Decisions
+
+Why this approach: Video streaming services need to showcase content quality before asking for commitment
+Friction points: Auth only required when user attempts to play full videos
+Value delivery: Immediate access to content discovery and trailer previews
+Trust signals: Content quality, trailer previews, social proof
+
+Layout Design
+Landing Page (Value-First Experience)
+CopyStreamFlix Landing Page - Desktop
++------------------------------------------------------------------+
+| Header: LOGO | Browse | Pricing | Sign In | [Get Started]      |
++------------------------------------------------------------------+
+| Hero Video Background (Auto-playing trailer)                     |
+| ┌──────────────────────────────────────────────────────────────┐ |
+| │ [Hero Trailer Video with subtle overlay]                     │ |
+| │                                                              │ |
+| │ "UNLIMITED MOVIES, TV SHOWS & MORE"                          │ |
+| │ "Stream anywhere. Cancel anytime."                           │ |
+| │                                                              │ |
+| │ [Start Watching] [Learn More]                                │ |
+| └──────────────────────────────────────────────────────────────┘ |
++------------------------------------------------------------------+
+| Content Preview Rows (Horizontal Scroll)                        |
+| ┌────────────────────────────────────────────────────────────┐  |
+| │ "Trending Now" →                                           │  |
+| │ [Thumb] [Thumb] [Thumb] [Thumb] [Thumb] [Thumb] [More→]   │  |
+| └────────────────────────────────────────────────────────────┘  |
+| ┌────────────────────────────────────────────────────────────┐  |
+| │ "Popular Movies" →                                         │  |
+| │ [Thumb] [Thumb] [Thumb] [Thumb] [Thumb] [Thumb] [More→]   │  |
+| └────────────────────────────────────────────────────────────┘  |
++------------------------------------------------------------------+
+| Features Section: HD Quality | Multi-Device | Offline           |
++------------------------------------------------------------------+
+| Pricing Tiers: Basic | Standard | Premium                       |
++------------------------------------------------------------------+
+| Footer: Links | Legal | Contact                                 |
++------------------------------------------------------------------+
+
+Mobile Adaptation:
+- Hero video responsive with mobile-optimized controls
+- Single column thumbnail rows with horizontal scroll
+- Simplified navigation with hamburger menu
+- Touch-optimized buttons and interactions
+Main Dashboard (Post-Authentication)
+CopyStreamFlix Dashboard - Authenticated User
++------------------------------------------------------------------+
+| Header: LOGO | Home | Movies | TV | My List | 👤 Profile        |
++------------------------------------------------------------------+
+| Featured Content Hero                                            |
+| ┌──────────────────────────────────────────────────────────────┐ |
+| │ [Large hero background image with gradient overlay]          │ |
+| │                                                              │ |
+| │ "FEATURED TITLE"                                             │ |
+| │ ⭐ 8.5 | 2h 15m | Action, Drama | 2024                      │ |
+| │ "Epic storyline description that hooks the viewer..."         │ |
+| │                                                              │ |
+| │ ▶️ [Play] ➕ [My List] ℹ️ [More Info]                        │ |
+| └──────────────────────────────────────────────────────────────┘ |
++------------------------------------------------------------------+
+| "Continue Watching" (if user has watch history)                 |
+| ┌────────────────────────────────────────────────────────────┐  |
+| │ [Thumb+Progress] [Thumb+Progress] [Thumb+Progress] [More→] │  |
+| └────────────────────────────────────────────────────────────┘  |
++------------------------------------------------------------------+
+| "My List" (User's favorites)                                    |
+| ┌────────────────────────────────────────────────────────────┐  |
+| │ [Thumb] [Thumb] [Thumb] [Thumb] [Thumb] [More→]           │  |
+| └────────────────────────────────────────────────────────────┘  |
++------------------------------------------------------------------+
+| "Trending Now" →                                                |
+| ┌────────────────────────────────────────────────────────────┐  |
+| │ [Thumb] [Thumb] [Thumb] [Thumb] [Thumb] [Thumb] [More→]   │  |
+| └────────────────────────────────────────────────────────────┘  |
++------------------------------------------------------------------+
+
+Thumbnail Hover States:
+- Scale up 1.05x with smooth shadow increase
+- Show title, rating, and quick action buttons
+- Preview trailer on 2-second hover delay
+- Smooth expand animation with metadata overlay
+Video Detail Page
+CopyStreamFlix - Video Detail Page
++------------------------------------------------------------------+
+| Header: ← Back | LOGO | 👤 Profile                               |
++------------------------------------------------------------------+
+| Hero Section                                                     |
+| ┌──────────────────────────────────────────────────────────────┐ |
+| │ [Large backdrop image with cinematic gradient]               │ |
+| │                                                              │ |
+| │ ┌─────────────────────┐ "MOVIE TITLE"                       │ |
+| │ │    [Movie Poster]   │ ⭐ 8.7 | 2h 23m | 2024 | 18+       │ |
+| │ │                     │                                      │ |
+| │ │                     │ Action • Drama • Thriller            │ |
+| │ └─────────────────────┘                                      │ |
+| │                                                              │ |
+| │ ▶️ [Play Now] ➕ [Add to List] 👍 [Like] 📤 [Share]         │ |
+| └──────────────────────────────────────────────────────────────┘ |
++------------------------------------------------------------------+
+| Content Details                                                  |
+| ┌─────────────────────┐ ┌─────────────────────────────────────┐ |
+| │ Synopsis            │ │ Cast & Crew                         │ |
+| │ Detailed plot...    │ │ • Director: Name                    │ |
+| │                     │ │ • Starring: Actor 1, Actor 2       │ |
+| │ Director: Name      │ │ • Producer: Name                    │ |
+| │ Writers: Names      │ │                                     │ |
+| └─────────────────────┘ └─────────────────────────────────────┘ |
++------------------------------------------------------------------+
+| "More Like This" →                                              |
+| ┌────────────────────────────────────────────────────────────┐  |
+| │ [Thumb] [Thumb] [Thumb] [Thumb] [Thumb] [More→]           │  |
+| └────────────────────────────────────────────────────────────┘  |
++------------------------------------------------------------------+
+Video Player Page
+CopyStreamFlix - HLS Video Player (Full Screen Mode)
++------------------------------------------------------------------+
+| Video Player Container (16:9 aspect ratio)                      |
+| ┌──────────────────────────────────────────────────────────────┐ |
+| │                                                              │ |
+| │                    [HLS Video Player]                       │ |
+| │                                                              │ |
+| │ Controls (Auto-hide after 3 seconds):                       │ |
+| │ ⏸️ │████████▶──────│ 45:32 / 2:15:47 │ 🔊 ⚙️ ⛶           │ |
+| │                                                              │ |
+| │ Title: "Movie Name" | Season 1, Episode 3                   │ |
+| │ ← Back to Browse                          Next Episode →     │ |
+| └──────────────────────────────────────────────────────────────┘ |
++------------------------------------------------------------------+
+
+Player Features:
+- HLS adaptive bitrate streaming
+- Custom controls with smooth fade in/out
+- Keyboard shortcuts (Space, Arrow keys, F for fullscreen)
+- Progress save to Supabase for "Continue Watching"
+- Mobile-optimized touch controls
+- Picture-in-Picture support
+- Closed captions support
+Admin Upload Dashboard
+CopyStreamFlix - Admin Panel
++------------------------------------------------------------------+
+| Header: LOGO | Content | Users | Analytics | 👤 Admin Profile    |
++------------------------------------------------------------------+
+| Content Management                                               |
+| ┌──────────────────────┐ ┌─────────────────────────────────────┐ |
+| │ Upload New Content   │ │ Content Library                     │ |
+| │                      │ │ 🔍 [Search content...]              │ |
+| │ Title: [_________]    │ │ ┌─────────────────────────────────┐ │ |
+| │ Description:         │ │ │ Title | Status | Views | Actions │ │ |
+| │ [________________]   │ │ │ Movie A | ✅ | 15.2K | Edit Del  │ │ |
+| │ [________________]   │ │ │ Movie B | ⏳ | 8.7K  | Edit Del  │ │ |
+| │ [________________]   │ │ │ Movie C | ❌ | 2.1K  | Edit Del  │ │ |
+| │                      │ │ └─────────────────────────────────┘ │ |
+| │ Genre: [Dropdown]    │ │ [Add New Content] [Bulk Actions]    │ |
+| │ Rating: [Dropdown]   │ │                                     │ |
+| │ Duration: [__:__]    │ └─────────────────────────────────────┘ |
+| │                      │                                         |
+| │ HLS URL:             │                                         |
+| │ [__________________] │                                         |
+| │                      │                                         |
+| │ Thumbnail:           │                                         |
+| │ [📁 Upload Image]    │                                         |
+| │                      │                                         |
+| │ [Save Draft] [Publish]│                                         |
+| └──────────────────────┘                                         |
++------------------------------------------------------------------+
+Component Architecture
+Application Structure
+CopyStreamFlix (Root Container)
+├── LandingLayout (Public)
+│   ├── HeroSection (Auto-playing trailer)
+│   ├── ContentPreviewRows (Public content browse)
+│   ├── FeaturesSection (Platform benefits)
+│   ├── PricingTiers (Subscription options)
+│   └── AuthPrompts (Strategic signup CTAs)
+├── AuthLayout (Authentication)
+│   ├── LoginForm (Email/Password + Google)
+│   ├── SignupForm (Registration flow)
+│   └── PasswordReset (Recovery flow)
+├── DashboardLayout (Authenticated Users)
+│   ├── FeaturedHero (Main content showcase)
+│   ├── ContentRows[] (Categorized content)
+│   ├── ContinueWatching (Resume viewing)
+│   ├── MyListRow (User favorites)
+│   └── SearchResults (Content discovery)
+├── VideoDetailLayout (Content details)
+│   ├── DetailHero (Movie/show information)
+│   ├── ActionButtons (Play, Add to List, Like)
+│   ├── ContentMetadata (Cast, crew, synopsis)
+│   └── RelatedContent (Recommendations)
+├── VideoPlayerLayout (Streaming interface)
+│   ├── HLSVideoPlayer (Core playback)
+│   ├── PlayerControls (Playback controls)
+│   ├── ProgressTracking (Watch history)
+│   └── NextEpisode (Auto-play suggestions)
+├── UserProfileLayout (Account management)
+│   ├── ProfileSettings (User preferences)
+│   ├── WatchHistory (Viewing history)
+│   ├── MyFavorites (Liked content)
+│   └── AccountSettings (Subscription, billing)
+└── AdminLayout (Content management)
+    ├── ContentUploadForm (New content entry)
+    ├── ContentLibrary (Content management)
+    ├── UserManagement (Account administration)
+    └── AnalyticsDashboard (Platform metrics)
+Performance Considerations
+
+Bundle Splitting: Route-based splitting for each major layout
+Lazy Loading: Video components loaded on-demand, thumbnail lazy loading
+Critical CSS: Above-the-fold hero section prioritized
+Video Optimization: HLS adaptive streaming, CDN delivery
+Image Optimization: Next.js Image component for all thumbnails
+Database Optimization: Supabase RLS policies, efficient queries
+
+Component Specifications
+HeroSection Component
+Purpose: Landing page hero with auto-playing trailer and conversion CTAs
+Role: Primary conversion driver for anonymous users
+Props/Interface:
+typescriptCopyinterface HeroSectionProps {
+  featuredContent: {
+    id: string;
+    title: string;
+    description: string;
+    trailerUrl: string;
+    backdropUrl: string;
+    year: number;
+    rating: string;
+  };
+  onGetStarted: () => void;
+  onLearnMore: () => void;
+  isAuthenticated: boolean;
+}
+Features:
+
+Auto-playing background trailer with muted audio
+Responsive video scaling for all device sizes
+Smooth text overlay with gradient background
+Compelling CTAs positioned strategically
+Progressive enhancement for video support
+
+Animation Specifications:
+
+Entrance: Fade in trailer over 1s, stagger text elements
+CTA Hover: Button scale 1.05x with glow effect
+Scroll Interaction: Parallax effect on background video
+Mobile: Touch-optimized controls with larger targets
+
+Responsive Behavior:
+
+Mobile: Portrait video cropping, simplified text
+Tablet: Maintains aspect ratio, adjusted typography
+Desktop: Full cinematic experience with larger CTAs
+
+Accessibility Requirements:
+
+Video Controls: Accessible play/pause controls
+Screen Reader: Alternative content description
+Keyboard Navigation: Tab-accessible CTAs
+Reduced Motion: Static image fallback
+
+ContentThumbnail Component
+Purpose: Interactive content preview cards with hover effects
+Role: Core content discovery interface element
+Props/Interface:
+typescriptCopyinterface ContentThumbnailProps {
+  content: {
+    id: string;
+    title: string;
+    thumbnailUrl: string;
+    duration?: number;
+    rating: number;
+    year: number;
+    genres: string[];
+    description: string;
+  };
+  size: 'small' | 'medium' | 'large';
+  showProgress?: number; // 0-100 for continue watching
+  onPlay: (id: string) => void;
+  onAddToList: (id: string) => void;
+  isInMyList: boolean;
+  previewDelay?: number; // ms
+}
+Features:
+
+Smooth scale animation on hover (1.05x)
+Metadata overlay with action buttons
+Progress bar for partially watched content
+Lazy loading for performance
+Preview trailer on extended hover
+
+Animation Specifications:
+
+Entrance: Stagger animation (50ms delay per item)
+Hover: Scale 1.05x + shadow increase (300ms ease-out)
+Preview: Fade in trailer after 2s hover
+Action Buttons: Scale and color transitions
+Loading: Skeleton shimmer animation
+
+Responsive Behavior:
+
+Mobile: Larger touch targets, simplified overlay
+Tablet: Optimal sizing for touch interaction
+Desktop: Full hover experience with previews
+
+Accessibility Requirements:
+
+Keyboard Focus: Clear focus indicators
+Screen Reader: Comprehensive content descriptions
+Touch Targets: Minimum 44px interactive areas
+
+HLSVideoPlayer Component
+Purpose: Core video streaming component with HLS support
+Role: Primary content consumption interface
+Props/Interface:
+typescriptCopyinterface HLSVideoPlayerProps {
+  videoUrl: string; // HLS stream URL
+  contentId: string;
+  title: string;
+  poster: string;
+  autoPlay?: boolean;
+  startTime?: number; // Resume position
+  onProgress: (currentTime: number, duration: number) => void;
+  onEnded: () => void;
+  onError: (error: string) => void;
+  nextEpisode?: {
+    id: string;
+    title: string;
+    thumbnailUrl: string;
+  };
+}
+Features:
+
+HLS adaptive bitrate streaming via hls.js
+Custom controls with smooth auto-hide
+Keyboard shortcuts and accessibility
+Progress saving to Supabase
+Picture-in-picture support
+Mobile-optimized touch controls
+
+Animation Specifications:
+
+Controls: Fade in/out (300ms) with 3s auto-hide
+Loading: Smooth spinner with backdrop
+Buffering: Progress indicator animation
+Fullscreen: Smooth transition animations
+
+Technical Requirements:
+
+HLS.js Integration: Adaptive streaming support
+Error Handling: Graceful fallbacks and retry logic
+Performance: Efficient memory usage and cleanup
+Analytics: Playback tracking and engagement metrics
+
+ContentRowsDisplay Component
+Purpose: Horizontal scrolling content categories
+Role: Primary content discovery and organization
+Props/Interface:
+typescriptCopyinterface ContentRowsDisplayProps {
+  rows: {
+    id: string;
+    title: string;
+    contents: ContentItem[];
+    type: 'trending' | 'genre' | 'continue_watching' | 'my_list';
+  }[];
+  isAuthenticated: boolean;
+  onContentClick: (id: string) => void;
+  onSeeAll: (categoryId: string) => void;
+}
+Features:
+
+Smooth horizontal scrolling with momentum
+Infinite scroll with lazy loading
+Category-specific styling and behavior
+Responsive thumbnail sizing
+Scroll position persistence
+
+Animation Specifications:
+
+Scroll: Smooth momentum scrolling with easing
+Load More: Fade in new content with stagger
+Category Change: Slide transition between rows
+Mobile: Touch-optimized scrolling physics
+
+AdminContentForm Component
+Purpose: Content upload and metadata management
+Role: Core admin functionality for content management
+Props/Interface:
+typescriptCopyinterface AdminContentFormProps {
+  mode: 'create' | 'edit';
+  initialData?: ContentMetadata;
+  onSubmit: (data: ContentMetadata) => Promise<void>;
+  onCancel: () => void;
+  uploadProgress?: number;
+}
+
+interface ContentMetadata {
+  title: string;
+  description: string;
+  duration: number; // seconds
+  releaseYear: number;
+  genres: string[];
+  rating: string;
+  cast: string[];
+  director: string;
+  hlsUrl: string;
+  thumbnailUrl: string;
+  backdropUrl: string;
+}
+Features:
+
+Multi-step form with validation
+Image upload with preview
+HLS URL validation and testing
+Drag-and-drop file uploads
+Form state persistence
+Bulk upload capabilities
+
+Animation Specifications:
+
+Form Steps: Slide transitions between sections
+Upload Progress: Smooth progress bars
+Validation: Error states with shake animation
+Success: Confirmation with checkmark animation
+
+Design System Specification
+Design Tokens
+cssCopy:root {
+  /* Netflix-Inspired Color Palette */
+  --color-netflix-red: #E50914;
+  --color-netflix-dark-red: #B20610;
+  --color-background: #141414;
+  --color-surface: #1f1f1f;
+  --color-surface-hover: #2a2a2a;
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #b3b3b3;
+  --color-text-muted: #808080;
+  
+  /* Semantic Colors */
+  --color-success: #46d369;
+  --color-warning: #ffa500;
+  --color-error: #f40612;
+  --color-info: #0071eb;
+  
+  /* Component Colors */
+  --color-button-primary: var(--color-netflix-red);
+  --color-button-primary-hover: var(--color-netflix-dark-red);
+  --color-button-secondary: rgba(255, 255, 255, 0.1);
+  --color-button-secondary-hover: rgba(255, 255, 255, 0.2);
+  
+  /* Typography */
+  --font-family-sans: 'Inter', 'Netflix Sans', 'Helvetica Neue', Arial, sans-serif;
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-base: 1rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.25rem;
+  --font-size-2xl: 1.5rem;
+  --font-size-3xl: 1.875rem;
+  --font-size-4xl: 2.25rem;
+  --font-size-5xl: 3rem;
+  
+  /* Spacing Scale (8px base) */
+  --spacing-1: 0.25rem; /* 4px */
+  --spacing-2: 0.5rem;  /* 8px */
+  --spacing-3: 0.75rem; /* 12px */
+  --spacing-4: 1rem;    /* 16px */
+  --spacing-5: 1.25rem; /* 20px */
+  --spacing-6: 1.5rem;  /* 24px */
+  --spacing-8: 2rem;    /* 32px */
+  --spacing-10: 2.5rem; /* 40px */
+  --spacing-12: 3rem;   /* 48px */
+  
+  /* Border Radius */
+  --radius-sm: 0.25rem; /* 4px */
+  --radius-md: 0.375rem; /* 6px */
+  --radius-lg: 0.5rem;  /* 8px */
+  --radius-xl: 0.75rem; /* 12px */
+  
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.5);
+  --shadow-xl: 0 20px 25px rgba(0, 0, 0, 0.6);
+  
+  /* Animation Timing */
+  --duration-fast: 150ms;
+  --duration-normal: 300ms;
+  --duration-slow: 500ms;
+  
+  --easing-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --easing-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --easing-spring: cubic-bezier(0.68, -0.55, 0.265, 1.55);
+}
+Component Variants
+Button Variants:
+
+Sizes: sm (32px), md (40px), lg (48px), xl (56px)
+Variants:
+
+primary (Netflix red background)
+secondary (transparent with border)
+ghost (transparent, hover effect)
+play (circular play button with icon)
+
+
+States: default, hover, focus, active, disabled, loading
+
+Card Variants:
+
+Sizes:
+
+small: 160x240px (mobile thumbnails)
+medium: 200x300px (tablet thumbnails)
+large: 300x450px (desktop thumbnails)
+hero: 400x600px (featured content)
+
+
+States: default, hover, selected, loading
+
+Typography System
+Font Families:
+
+Primary: Inter (clean, modern, excellent readability)
+Display: Inter Bold (headings and titles)
+Monospace: 'JetBrains Mono' (admin interface, technical content)
+
+Type Scale:
+
+Display Large: 3rem (48px) - Hero titles
+Display Medium: 2.25rem (36px) - Page titles
+Heading Large: 1.875rem (30px) - Section headers
+Heading Medium: 1.5rem (24px) - Content titles
+Body Large: 1.125rem (18px) - Important body text
+Body Medium: 1rem (16px) - Regular body text
+Body Small: 0.875rem (14px) - Secondary text
+Caption: 0.75rem (12px) - Metadata, labels
+
+Animation System
+Micro-interactions:
+
+Button Hover: Scale 1.05x + glow effect (300ms ease-out)
+Thumbnail Hover: Scale 1.05x + shadow increase (300ms)
+Input Focus: Border color transition + subtle glow (200ms)
+Card Select: Border highlight + slight scale (200ms)
+
+Page Transitions:
+
+Route Change: Fade out 150ms → Fade in 300ms
+Modal: Backdrop fade + scale up from 0.95 (300ms spring)
+Video Player: Fullscreen expand with easing (400ms)
+
+Data Animations:
+
+Content Load: Stagger fade-in (100ms delay per item)
+Progress Bars: Smooth fill animation with easing
+Scrolling: Momentum physics with smooth deceleration
+
+Theme Specification
+Netflix-Inspired Dark Theme
+Primary Palette:
+
+Netflix Red: #E50914 (CTAs, active states, highlights)
+Dark Red: #B20610 (hover states, pressed buttons)
+White: #FFFFFF (primary text, important content)
+
+Neutral Palette:
+
+Background: #141414 (main background, Netflix standard)
+Surface: #1F1F1F (card backgrounds, elevated content)
+Surface Hover: #2A2A2A (interactive surface states)
+Border: #333333 (subtle borders and dividers)
+
+Text Colors:
+
+Primary: #FFFFFF (main content, headings)
+Secondary: #B3B3B3 (supporting text, descriptions)
+Muted: #808080 (timestamps, metadata)
+Disabled: #404040 (disabled states)
+
+Layout Patterns
+Container Widths:
+
+Mobile: Full width with 16px padding
+Tablet: Max-width 768px with 24px padding
+Desktop: Max-width 1200px with 32px padding
+Large Desktop: Max-width 1400px with 40px padding
+
+Grid System:
+
+Content Rows: CSS Grid with auto-fit columns
+Thumbnails: Responsive grid (1-2-4-6 columns)
+Admin Tables: CSS Grid with fixed columns
+
+Advanced CSS Specifications
+Modern Layout Techniques
+cssCopy/* Hero Video Background */
+.hero-video {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16/9;
+}
+
+.hero-video video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+/* Content Rows with Horizontal Scroll */
+.content-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 200px;
+  gap: 1rem;
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE/Edge */
+}
+
+.content-row::-webkit-scrollbar {
+  display: none; /* Chrome/Safari */
+}
+
+/* Thumbnail Hover Effects */
+.thumbnail-card {
+  transition: transform 0.3s ease-out, box-shadow 0.3s ease-out;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.thumbnail-card:hover {
+  transform: scale(1.05);
+  box-shadow: var(--shadow-xl);
+  z-index: 10;
+}
+
+/* Video Player Container */
+.video-player {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16/9;
+  background: #000;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+/* Admin Form Layout */
+.admin-form {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 2rem;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+@media (max-width: 768px) {
+  .admin-form {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+}
+Performance Optimizations
+Critical CSS Strategy:
+cssCopy/* Above-the-fold critical styles */
+.hero-section {
+  min-height: 70vh;
+  background: var(--color-background);
+}
+
+/* Defer non-critical animations */
+@media (prefers-reduced-motion: no-preference) {
+  .thumbnail-card {
+    /* Enable animations only when motion is preferred */
+  }
+}
+
+/* Loading states */
+.skeleton {
+  background: linear-gradient(90deg, 
+    var(--color-surface) 25%, 
+    var(--color-surface-hover) 50%, 
+    var(--color-surface) 75%
+  );
+  background-size: 200% 100%;
+  animation: loading 1.5s infinite;
+}
+
+@keyframes loading {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+Interactive Patterns & Micro-interactions
+Content Discovery Interactions
+Thumbnail Hover Sequence:
+
+Initial Hover: Scale 1.05x + shadow increase (300ms)
+Extended Hover (2s): Fade in metadata overlay
+Long Hover (4s): Start preview trailer
+Action Buttons: Scale and glow on individual hover
+
+Row Navigation:
+
+Mouse: Smooth scrolling with momentum
+Keyboard: Arrow key navigation with focus indicators
+Touch: Native scroll physics with rubber banding
+
+Video Player Interactions
+Control Behavior:
+
+Auto-hide: Fade out after 3s of inactivity
+Mouse Movement: Immediate fade-in with cursor
+Touch: Show controls on tap, hide after delay
+Keyboard: Always visible during keyboard navigation
+
+Progress Interaction:
+
+Click: Jump to position with smooth seek
+Drag: Real-time scrubbing with preview
+Hover: Show timestamp tooltip
+Touch: Enhanced target area for mobile
+
+Form Interactions
+Input Enhancement:
+
+Focus: Border glow + label float animation
+Validation: Real-time with smooth error reveal
+Success: Checkmark animation with green accent
+Auto-complete: Dropdown with smooth transitions
+
+Upload Interactions:
+
+Drag & Drop: Visual feedback with border highlighting
+Progress: Smooth progress bar with percentage
+Success: Checkmark animation with preview
+Error: Shake animation with error message
+
+Responsive Behavior Specifications
+Breakpoint Strategy
+cssCopy/* StreamFlix Custom Breakpoints */
+/* Mobile: 320px - 640px */
+/* Tablet: 641px - 1024px */
+/* Desktop: 1025px - 1440px */
+/* Large: 1441px+ */
+Component Responsive Patterns
+Hero Section:
+
+Mobile: Portrait video crop, single column text
+Tablet: Landscape orientation, two-column layout
+Desktop: Full cinematic experience, enhanced CTAs
+
+Content Rows:
+
+Mobile: Single thumbnail visible, smooth scroll
+Tablet: 2-3 thumbnails visible, larger targets
+Desktop: 4-6 thumbnails visible, hover previews
+
+Video Player:
+
+Mobile: Full-screen orientation, touch controls
+Tablet: Enhanced controls, picture-in-picture
+Desktop: Advanced features, keyboard shortcuts
+
+Admin Interface:
+
+Mobile: Single column forms, simplified tables
+Tablet: Two-column layout, drawer navigation
+Desktop: Full dashboard with sidebar
+
+Accessibility Specifications (WCAG 2.1 AA+)
+Video Accessibility
+Player Controls:
+
+Keyboard Navigation: All controls accessible via Tab
+Screen Reader: Comprehensive ARIA labels
+Captions: Closed caption support with styling
+Audio Description: Support for descriptive audio tracks
+
+Content Discovery:
+
+Focus Management: Clear focus indicators
+Screen Reader: Content metadata announced
+Keyboard Navigation: Grid navigation with arrow keys
+Alternative Text: Descriptive image alternatives
+
+Color & Contrast
+High Contrast Mode:
+
+Text: 7 contrast ratio on dark background
+Interactive Elements: 4.5 minimum contrast
+Focus Indicators: High contrast outlines
+Error States: Color-independent error indication
+
+Motion & Animation
+Reduced Motion Support:
+cssCopy@media (prefers-reduced-motion: reduce) {
+  .thumbnail-card,
+  .hero-video,
+  .loading-spinner {
+    animation: none !important;
+    transition: none !important;
+  }
+  
+  /* Static alternatives for motion-based interactions */
+  .preview-on-hover {
+    display: none;
+  }
+}
+Database Schema (Supabase)
+Core Tables
+sqlCopy-- Content management
+CREATE TABLE content (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    title VARCHAR NOT NULL,
+    description TEXT,
+    hls_url VARCHAR NOT NULL,
+    thumbnail_url VARCHAR,
+    backdrop_url VARCHAR,
+    duration INTEGER, -- seconds
+    release_year INTEGER,
+    rating VARCHAR(10),
+    genres TEXT[], -- Array of genre strings
+    cast TEXT[], -- Array of cast members
+    director VARCHAR,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    is_published BOOLEAN DEFAULT FALSE
+);
+
+-- User profiles
+CREATE TABLE user_profiles (
+    id UUID PRIMARY KEY REFERENCES auth.users(id),
+    email VARCHAR UNIQUE NOT NULL,
+    full_name VARCHAR,
+    avatar_url VARCHAR,
+    subscription_status VARCHAR DEFAULT 'free',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Watch history
+CREATE TABLE watch_history (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID REFERENCES user_profiles(id) ON DELETE CASCADE,
+    content_id UUID REFERENCES content(id) ON DELETE CASCADE,
+    progress REAL DEFAULT 0, -- 0-1 percentage
+    last_watched TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    completed BOOLEAN DEFAULT FALSE,
+    UNIQUE(user_id, content_id)
+);
+
+-- User favorites
+CREATE TABLE user_favorites (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID REFERENCES user_profiles(id) ON DELETE CASCADE,
+    content_id UUID REFERENCES content(id) ON DELETE CASCADE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    UNIQUE(user_id, content_id)
+);
+
+-- Content ratings
+CREATE TABLE content_ratings (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID REFERENCES user_profiles(id) ON DELETE CASCADE,
+    content_id UUID REFERENCES content(id) ON DELETE CASCADE,
+    rating INTEGER CHECK (rating >= 1 AND rating <= 5),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    UNIQUE(user_id, content_id)
+);
+Row Level Security (RLS)
+sqlCopy-- Enable RLS on all tables
+ALTER TABLE content ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE watch_history ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_favorites ENABLE ROW LEVEL SECURITY;
+ALTER TABLE content_ratings ENABLE ROW LEVEL SECURITY;
+
+-- Content policies
+CREATE POLICY "Public content visible to all" ON content
+    FOR SELECT USING (is_published = TRUE);
+
+CREATE POLICY "Admins can manage content" ON content
+    FOR ALL USING (auth.jwt() ->> 'role' = 'admin');
+
+-- User profile policies
+CREATE POLICY "Users can view own profile" ON user_profiles
+    FOR SELECT USING (auth.uid() = id);
+
+CREATE POLICY "Users can update own profile" ON user_profiles
+    FOR UPDATE USING (auth.uid() = id);
+
+-- Watch history policies
+CREATE POLICY "Users can manage own watch history" ON watch_history
+    FOR ALL USING (auth.uid() = user_id);
+
+-- Favorites policies
+CREATE POLICY "Users can manage own favorites" ON user_favorites
+    FOR ALL USING (auth.uid() = user_id);
+API Routes Specification
+Next.js App Router API Routes
+typescriptCopy// app/api/content/route.ts - Get content with pagination
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const page = parseInt(searchParams.get('page') || '1');
+  const genre = searchParams.get('genre');
+  const search = searchParams.get('search');
+  
+  // Implement pagination, filtering, and search
+}
+
+// app/api/content/[id]/route.ts - Get specific content
+export async function GET(
+  request: Request,
+  { params }: { params: { id: string } }
+) {
+  // Get content details with related content
+}
+
+// app/api/user/watch-history/route.ts - User watch history
+export async function POST(request: Request) {
+  // Update user's watch progress
+}
+
+// app/api/user/favorites/route.ts - User favorites
+export async function POST(request: Request) {
+  // Add/remove from favorites
+}
+
+// app/api/admin/content/route.ts - Admin content management
+export async function POST(request: Request) {
+  // Create new content (admin only)
+}
+Testing Specifications
+Component Testing Strategy
+typescriptCopy// __tests__/components/ContentThumbnail.test.tsx
+describe('ContentThumbnail', () => {
+  test('renders content information correctly', () => {
+    // Test thumbnail rendering
+  });
+  
+  test('handles hover interactions', () => {
+    // Test hover animations and metadata display
+  });
+  
+  test('supports keyboard navigation', () => {
+    // Test accessibility features
+  });
+  
+  test('lazy loads images properly', () => {
+    // Test performance optimizations
+  });
+});
+
+// __tests__/components/HLSVideoPlayer.test.tsx
+describe('HLSVideoPlayer', () => {
+  test('initializes HLS stream correctly', () => {
+    // Test video player setup
+  });
+  
+  test('saves progress to database', () => {
+    // Test watch history integration
+  });
+  
+  test('handles network errors gracefully', () => {
+    // Test error handling and retries
+  });
+});
+Performance Testing
+javascriptCopy// lighthouse-config.js
+module.exports = {
+  extends: 'lighthouse:default',
+  settings: {
+    onlyCategories: ['performance', 'accessibility'],
+    skipAudits: ['uses-http2'], // Skip for dev server
+  },
+  audits: [
+    'first-contentful-paint',
+    'largest-contentful-paint',
+    'cumulative-layout-shift',
+    'total-blocking-time',
+  ],
+};
+
+// Target Metrics:
+// LCP: < 2.5s (hero section)
+// FID: < 100ms (interactions)
+// CLS: < 0.1 (layout stability)
+// TTI: < 3.5s (main thread ready)
+Accessibility Testing
+typescriptCopy// __tests__/accessibility/VideoPlayer.test.tsx
+import { axe, toHaveNoViolations } from 'jest-axe';
+
+expect.extend(toHaveNoViolations);
+
+test('video player meets WCAG standards', async () => {
+  const { container } = render(<HLSVideoPlayer {...props} />);
+  const results = await axe(container);
+  expect(results).toHaveNoViolations();
+});
+
+// Manual testing checklist:
+// [ ] Keyboard navigation through all controls
+// [ ] Screen reader announcements for state changes
+// [ ] Closed caption support and styling
+// [ ] High contrast mode support
+// [ ] Focus management during fullscreen transitions
+Success Criteria
+User Experience Metrics
+
+ Time to First Content: < 2 seconds for landing page
+ Content Discovery: Users can find relevant content within 30 seconds
+ Video Startup Time: < 3 seconds for HLS stream initialization
+ Authentication Flow: < 60 seconds from signup to first video play
+ Mobile Experience: Smooth playback on mobile devices
+ Offline Resilience: Graceful degradation when network is poor
+
+Technical Performance
+
+ Core Web Vitals: All metrics in green zone
+ Animation Performance: 60fps for all interactions
+ Bundle Size: Initial load < 300KB gzipped
+ Video Performance: Adaptive bitrate streaming working
+ Database Performance: Query times < 100ms average
+ Accessibility: WCAG 2.1 AA compliance verified
+
+Feature Completeness
+
+ Public Landing: Compelling preview experience
+ Authentication: Email/password + Google OAuth working
+ Content Discovery: Browse, search, and categorization
+ Video Streaming: HLS playback with progress tracking
+ User Features: Watchlist, favorites, and history
+ Admin Panel: Content upload and management
+ Responsive Design: Mobile, tablet, desktop optimization
+ Error Handling: Graceful fallbacks for all failure modes
+
+Quality Assurance
+
+ Cross-Browser: Chrome, Firefox, Safari, Edge compatibility
+ Device Testing: iOS, Android, desktop platforms
+ Performance Monitoring: Real User Monitoring (RUM) setup
+ Security: Supabase RLS policies protecting user data
+ SEO: Landing page optimized for search engines
+ Analytics: User behavior tracking for optimization
+
+This comprehensive specification provides the foundation for building a production-ready Netflix-style streaming platform with modern web technologies, excellent user experience, and scalable architecture.
+</parameter>
+</invoke>
+</function_calls>
+<function_calls>
+<invoke name="finish">
+<parameter name="outcome">Created comprehensive design specifications for StreamFlix Netflix-style streaming platform in design.md.
+Key Design Decisions:
+
+UX Strategy: Value-First approach with public content previews before authentication
+Architecture: Next.js App Router with modular component hierarchy for scalability
+User Experience: Landing page showcases content value → Authentication at natural conversion points → Full streaming experience
+Visual Design: Netflix-inspired dark theme (#141414 background, #E50914 red accents) with modern glassmorphism effects
+Core Features: HLS video streaming, content discovery rows, user profiles, admin dashboard
+Performance: Optimized for 60fps animations, lazy loading, and adaptive streaming
+
+Main Components: HeroSection, ContentThumbnail, HLSVideoPlayer, ContentRowsDisplay, AdminContentForm with complete responsive behavior and accessibility specifications.
+Ready for Next.js implementation with Supabase backend integration.</parameter>
+</invoke>
+</function_calls>
+I've created a comprehensive design specification for your Netflix-style streaming platform! 🎬
+Key Design Highlights
+🎯 User Experience Strategy
+
+Value-First Approach: Users see compelling content previews before signing up
+Progressive Engagement: Browse content → Watch trailers → Sign up → Full streaming access
+Natural Conversion: Authentication prompts appear when users want to watch full videos
+
+🎨 Visual Design
+
+Netflix-Inspired Theme: Dark background (#141414) with signature red accents (#E50914)
+Modern Interactions: Smooth thumbnail hover effects with 1.05x scale and preview trailers
+Responsive Design: Mobile-first with touch-optimized controls and desktop enhancements
+
+🏗️ Architecture
+
+Component Hierarchy: Modular layout system (Landing → Dashboard → Player → Admin)
+Performance-First: HLS adaptive streaming, lazy loading, and 60fps animations
+Accessibility: WCAG 2.1 AA compliance with keyboard navigation and screen reader support
+
+Core User Flows
+
+First-Time Visitor: Hero trailer → Content browse → Authentication prompt → Full access
+Returning User: Dashboard → Continue watching → Content discovery → Streaming
+Admin User: Content management → Upload interface → Analytics dashboard
+
+Next Steps
+The design.md file contains complete specifications for:
+
+✅ All major components with TypeScript interfaces
+✅ Responsive layouts for mobile/tablet/desktop
+✅ Database schema with Supabase RLS policies
+✅ Animation specifications with performance targets
+✅ Accessibility requirements and testing criteria
+
+You can now implement this with your Next.js + Supabase + TailwindCSS stack. The specifications are framework-agnostic but optimized for your chosen tech stack.
