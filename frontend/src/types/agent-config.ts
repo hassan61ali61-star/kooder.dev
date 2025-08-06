@@ -1,5 +1,5 @@
 // Path: frontend/src/types/agent-config.ts
-// New file for agent configuration types
+// Agent configuration type definitions - NO IMPORTS, NO SERVICE CODE
 
 export type ConfigurationMode = 'unified' | 'individual';
 
@@ -51,6 +51,14 @@ export interface PostMultiAgentConfig {
   provider_api_keys?: Record<string, string | null>;
 }
 
+// Model option interface
+export interface ModelOption {
+  id: string;
+  name: string;
+  info: string;
+  recommended?: boolean;
+}
+
 // Available agents in the system
 export const AVAILABLE_AGENTS = ['Kooder', 'Executor', 'Designer', 'General_Executor'] as const;
 export type AgentName = typeof AVAILABLE_AGENTS[number];
@@ -87,15 +95,7 @@ export const AGENT_METADATA: Record<AgentName, AgentMetadata> = {
   }
 };
 
-// Model type definition
-export interface ModelOption {
-  id: string;
-  name: string;
-  info: string;
-  recommended?: boolean;
-}
-
-// Available models by provider
+// Available models by provider - with proper typing
 export const MODELS_BY_PROVIDER: Record<string, ModelOption[]> = {
   anthropic: [
     { 
@@ -152,7 +152,7 @@ export const MODELS_BY_PROVIDER: Record<string, ModelOption[]> = {
   ]
 };
 
-// Helper functions
+// Helper function
 export const calculateModelStats = (config: MultiAgentConfig) => {
   if (config.configurationMode === 'unified') {
     return {

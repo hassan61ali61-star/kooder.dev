@@ -230,7 +230,7 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
                             }`}
                           >
                             <span>{model.name}</span>
-                            {'recommended' in model && model.recommended && (
+                            {model.recommended === true && (
                               <span className="text-xs px-2 py-0.5 bg-success/20 text-success rounded">
                                 Recommended
                               </span>
@@ -344,6 +344,8 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
               {AVAILABLE_AGENTS.map((agent) => {
                 const meta = AGENT_METADATA[agent as AgentName];
                 const agentConfig = agentConfigs[agent] || {};
+                const agentProvider = agentConfig.provider || 'anthropic';
+                const agentModel = agentConfig.model || meta.recommendedModel;
                 return (
                   <div key={agent} className="bg-neutral-900 border border-tertiary rounded-lg p-4">
                     <div className="flex items-center justify-between mb-4">
@@ -382,7 +384,7 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
                         <div>
                           <label className="block text-xs text-gray-400 mb-1">Provider</label>
                           <select
-                            value={agentConfig.provider || 'anthropic'}
+                            value={agentProvider}
                             onChange={(e) => handleAgentConfigChange(agent, 'provider', e.target.value)}
                             disabled={agentConfig.useDefault}
                             className="w-full px-2 py-1.5 bg-base-primary border border-tertiary rounded text-sm focus:border-primary focus:outline-none text-white"
@@ -396,12 +398,12 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
                         <div>
                           <label className="block text-xs text-gray-400 mb-1">Model</label>
                           <select
-                            value={agentConfig.model || meta.recommendedModel}
+                            value={agentModel}
                             onChange={(e) => handleAgentConfigChange(agent, 'model', e.target.value)}
                             disabled={agentConfig.useDefault}
                             className="w-full px-2 py-1.5 bg-base-primary border border-tertiary rounded text-sm focus:border-primary focus:outline-none text-white"
                           >
-                            {MODELS_BY_PROVIDER[(agentConfig.provider || 'anthropic') as keyof typeof MODELS_BY_PROVIDER].map(model => (
+                            {MODELS_BY_PROVIDER[agentProvider as keyof typeof MODELS_BY_PROVIDER].map(model => (
                               <option key={model.id} value={model.id}>{model.name}</option>
                             ))}
                           </select>
@@ -411,7 +413,7 @@ export const ModelConfiguration: React.FC<ModelConfigurationProps> = ({
                         </div>
                         
                         <p className="text-xs text-success">
-                          ✓ Using {agentConfig.provider || 'Anthropic'} API key
+                          ✓ Using {agentProvider.charAt(0).toUpperCase() + agentProvider.slice(1)} API key
                         </p>
                       </div>
                     </div>
