@@ -73,7 +73,7 @@ anthropic_model = LLMConfig(
     model="claude-sonnet-4-20250514",
     api_key=SecretStr(os.environ.get("ANTHROPIC_API_KEY", "")),
     temperature=1.0,
-    # reasoning_effort='low',
+    reasoning_effort='low',
 )
 openai_model = LLMConfig(
     model="o3-2025-04-16",
