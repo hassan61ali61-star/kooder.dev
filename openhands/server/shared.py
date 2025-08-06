@@ -79,7 +79,7 @@ openai_model = LLMConfig(
     model="o3-2025-04-16",
     api_key=SecretStr(os.environ.get("OPENAI_API_KEY", "")),
     temperature=1.0,
-    reasoning_effort='high',
+    reasoning_effort='medium',
 )
 
 # Azure OpenAI o4-mini configuration

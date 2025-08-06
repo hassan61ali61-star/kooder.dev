@@ -182,7 +182,7 @@ class Session:
         )
 
         executor_llm = LLM(
-            config=self.config.get_llm_config("anthropic_model"),
+            config=self.config.get_llm_config("kimi_k2_model"),
             retry_listener=self._notify_on_llm_retry,
         )
 
