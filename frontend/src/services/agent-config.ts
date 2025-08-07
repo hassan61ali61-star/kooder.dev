@@ -1,11 +1,13 @@
 // Path: frontend/src/services/agent-config.ts
-// Service for agent configuration API calls
+// Service for agent configuration API calls with proper types
 
 import OpenHands from '#/api/open-hands';
 import { 
   MultiAgentConfig, 
   GetMultiAgentConfigResponse, 
-  PostMultiAgentConfig 
+  PostMultiAgentConfig,
+  AgentModelConfig,
+  AgentConfigApiItem
 } from '#/types/agent-config';
 
 class AgentConfigService {
@@ -53,23 +55,27 @@ class AgentConfigService {
    * Map API response to frontend types
    */
   private mapApiResponseToFrontend(response: GetMultiAgentConfigResponse): MultiAgentConfig {
+    const agentConfigs: Record<string, AgentModelConfig> = {};
+    
+    // Map each agent config with proper types
+    Object.entries(response.agent_configs).forEach(([agent, config]) => {
+      agentConfigs[agent] = {
+        agentName: config.agent_name,
+        provider: config.provider,
+        model: config.model,
+        apiKey: config.api_key,
+        baseUrl: config.base_url,
+        useDefault: config.use_default
+      };
+    });
+
     return {
       configurationMode: response.configuration_mode as 'unified' | 'individual',
       unifiedProvider: response.unified_provider,
       unifiedModel: response.unified_model,
       unifiedApiKey: response.unified_api_key,
       unifiedBaseUrl: response.unified_base_url,
-      agentConfigs: Object.entries(response.agent_configs).reduce((acc, [agent, config]) => {
-        acc[agent] = {
-          agentName: config.agent_name,
-          provider: config.provider,
-          model: config.model,
-          apiKey: config.api_key,
-          baseUrl: config.base_url,
-          useDefault: config.use_default
-        };
-        return acc;
-      }, {} as Record<string, any>),
+      agentConfigs: agentConfigs,
       providerApiKeys: response.provider_api_keys
     };
   }
@@ -101,8 +107,10 @@ class AgentConfigService {
     }
     
     if (config.agentConfigs) {
-      payload.agent_configs = Object.entries(config.agentConfigs).reduce((acc, [agent, agentConfig]) => {
-        acc[agent] = {
+      const apiAgentConfigs: Record<string, AgentConfigApiItem> = {};
+      
+      Object.entries(config.agentConfigs).forEach(([agent, agentConfig]) => {
+        apiAgentConfigs[agent] = {
           agent_name: agentConfig.agentName,
           provider: agentConfig.provider,
           model: agentConfig.model,
@@ -110,8 +118,9 @@ class AgentConfigService {
           base_url: agentConfig.baseUrl,
           use_default: agentConfig.useDefault
         };
-        return acc;
-      }, {} as Record<string, any>);
+      });
+      
+      payload.agent_configs = apiAgentConfigs;
     }
     
     if (config.providerApiKeys) {
