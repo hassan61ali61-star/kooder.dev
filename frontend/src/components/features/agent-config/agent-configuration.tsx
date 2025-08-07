@@ -75,6 +75,8 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
 
   // Helper function to get the first available model for a provider
   const getDefaultModelForProvider = (provider: string): string => {
+    if (!provider) return 'claude-sonnet-4-20250514';
+    
     const normalizedProvider = provider.toLowerCase();
     const models = MODELS_BY_PROVIDER[normalizedProvider as keyof typeof MODELS_BY_PROVIDER];
     
@@ -205,7 +207,10 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
     // Check for missing API keys and warn user
     const missingKeys = getMissingApiKeys();
     if (missingKeys.length > 0) {
-      const providerNames = missingKeys.map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(', ');
+      const providerNames = missingKeys
+        .filter(p => p) // Filter out null/undefined
+        .map(p => p.charAt(0).toUpperCase() + p.slice(1))
+        .join(', ');
       if (!confirm(`⚠️ Missing API keys for: ${providerNames}\n\nAgents using these providers will fail at runtime.\n\nDo you want to save anyway?`)) {
         return;
       }
@@ -393,7 +398,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                   
                   {showModelDropdown && (
                     <div className="absolute top-full mt-1 w-full bg-neutral-900 border border-tertiary rounded-lg shadow-lg z-10 p-2 max-h-64 overflow-y-auto">
-                      {(MODELS_BY_PROVIDER[selectedProvider.toLowerCase() as keyof typeof MODELS_BY_PROVIDER] || []).map(model => (
+                      {(MODELS_BY_PROVIDER[selectedProvider?.toLowerCase() as keyof typeof MODELS_BY_PROVIDER] || []).map(model => (
                         <div key={model.id}>
                           <button
                             onClick={() => {
@@ -423,7 +428,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
               
               <div>
                 <label className="block text-sm text-gray-300 mb-2">
-                  API Key for {selectedProvider.charAt(0).toUpperCase() + selectedProvider.slice(1)}
+                  API Key for {selectedProvider ? selectedProvider.charAt(0).toUpperCase() + selectedProvider.slice(1) : 'Provider'}
                   {missingApiKeys.includes(selectedProvider) && (
                     <span className="text-yellow-400 ml-2">⚠️ Required</span>
                   )}
@@ -510,7 +515,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                   <div key={provider}>
                     <div className="flex justify-between items-center mb-2">
                       <label className="text-sm text-gray-300">
-                        {provider.charAt(0).toUpperCase() + provider.slice(1)} API Key
+                        {provider ? provider.charAt(0).toUpperCase() + provider.slice(1) : 'Provider'} API Key
                       </label>
                       <span className={`text-xs px-2 py-0.5 rounded ${
                         (apiKeys[provider] || initialConfig?.providerApiKeys?.[provider]) 
@@ -525,7 +530,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                         type={showApiKeys[provider] ? "text" : "password"}
                         value={apiKeys[provider] || ''}
                         onChange={(e) => setApiKeys(prev => ({ ...prev, [provider]: e.target.value }))}
-                        placeholder={`Enter ${provider} API key`}
+                        placeholder={`Enter ${provider ? provider : 'provider'} API key`}
                         className={`w-full px-3 py-2 pr-10 bg-base-primary border ${
                           missingApiKeys.includes(provider) ? 'border-yellow-600' : 'border-tertiary'
                         } rounded-lg focus:border-primary focus:outline-none text-sm text-white`}
@@ -642,8 +647,8 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                         
                         <p className={`text-xs ${hasApiKey ? 'text-success' : 'text-yellow-400'}`}>
                           {hasApiKey 
-                            ? `✓ Using ${agentProvider.charAt(0).toUpperCase() + agentProvider.slice(1)} API key`
-                            : `⚠️ ${agentProvider.charAt(0).toUpperCase() + agentProvider.slice(1)} API key required`
+                            ? `✓ Using ${agentProvider ? agentProvider.charAt(0).toUpperCase() + agentProvider.slice(1) : 'Provider'} API key`
+                            : `⚠️ ${agentProvider ? agentProvider.charAt(0).toUpperCase() + agentProvider.slice(1) : 'Provider'} API key required`
                           }
                         </p>
                       </div>
@@ -665,7 +670,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
             }`} />
             <span className="text-sm text-tertiary-alt">
               {missingApiKeys.length > 0 
-                ? `⚠️ Missing API keys for: ${missingApiKeys.map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(', ')}`
+                ? `⚠️ Missing API keys for: ${missingApiKeys.filter(p => p).map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(', ')}`
                 : '✅ Configuration is ready'
               }
             </span>

@@ -1,5 +1,5 @@
 # Path: openhands/server/routes/agent_config.py
-# Updated with simple API key validation
+# Fixed with proper route registration
 
 from fastapi import APIRouter, Request, status, Depends, HTTPException
 from pydantic import SecretStr, ValidationError
@@ -52,7 +52,7 @@ def validate_api_keys(config: MultiAgentConfig) -> List[str]:
     
     return missing_keys
 
-@app.get('/api/agent-config')
+@app.get('/agent-config')  # Remove duplicate /api prefix
 async def get_agent_config(
     user_id: str = Depends(require_user)
 ) -> GETMultiAgentConfig:
@@ -135,7 +135,7 @@ async def get_agent_config(
             provider_api_keys={}
         )
 
-@app.post('/api/agent-config', status_code=status.HTTP_200_OK)
+@app.post('/agent-config', status_code=status.HTTP_200_OK)  # Remove duplicate /api prefix
 async def update_agent_config(
     config_update: POSTMultiAgentConfig,
     user_id: str = Depends(require_user)
@@ -306,7 +306,7 @@ async def update_agent_config(
             detail=f'Error updating agent configuration: {str(e)}',
         )
 
-@app.get('/api/agent-config/validate')
+@app.get('/agent-config/validate')  # Remove duplicate /api prefix
 async def validate_agent_configuration(
     user_id: str = Depends(require_user)
 ) -> Dict:
@@ -380,7 +380,7 @@ async def validate_agent_configuration(
             detail=f'Error validating agent configuration: {str(e)}',
         )
 
-@app.get('/api/agent-metadata')
+@app.get('/agent-metadata')  # Remove duplicate /api prefix
 async def get_agent_metadata(
     user_id: str = Depends(require_user)
 ) -> dict:
