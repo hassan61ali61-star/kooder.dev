@@ -42,7 +42,8 @@ class LLMConfig(BaseModel):
         log_completions_folder: The folder to log LLM completions to. Required if log_completions is True.
         custom_tokenizer: A custom tokenizer to use for token counting.
         native_tool_calling: Whether to use native tool calling if supported by the model. Can be True, False, or not set.
-        reasoning_effort: The effort to put into reasoning. This is a string that can be one of 'low', 'medium', 'high', or 'none'. Can apply to all reasoning models.
+        reasoning_effort: The effort to put into reasoning. This is a string that can be one of 'low', 'medium', 'high', 'minimal', or 'none'. Can apply to all reasoning models.
+        verbosity: The verbosity level for GPT-5 models. Can be 'low', 'medium', or 'high'. Controls the length and detail of model responses.
         seed: The seed to use for the LLM.
     """
 
@@ -82,7 +83,8 @@ class LLMConfig(BaseModel):
     log_completions_folder: str = Field(default=os.path.join(LOG_DIR, 'completions'))
     custom_tokenizer: str | None = Field(default=None)
     native_tool_calling: bool | None = Field(default=None)
-    reasoning_effort: str | None = Field(default='None')
+    reasoning_effort: str | None = Field(default=None)
+    verbosity: str | None = Field(default=None)  # New field for GPT-5 verbosity
     seed: int | None = Field(default=None)
     
     model_config = {'extra': 'forbid'}
