@@ -88,7 +88,7 @@ class AgentDelegateAction(Action):
     agent: str
     inputs: dict
     role: str | None = None  # Optional role name when an agent exposes multiple roles
-    model: str = 'kimi_k2_model'  # Model to use for the delegate agent, defaults to 
+    model: str = 'gpt_5'  # Model to use for the delegate agent, defaults to 
     thought: str = ''
     action: str = ActionType.DELEGATE
 

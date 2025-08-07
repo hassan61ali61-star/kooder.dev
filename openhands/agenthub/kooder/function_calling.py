@@ -263,7 +263,7 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                         agent='Operator',
                         inputs=arguments,
                         role='design_reviewer',
-                        model='anthropic_model'
+                        model='gpt_5'
                     )
 
             # ================================================

@@ -82,6 +82,12 @@ openai_model = LLMConfig(
     reasoning_effort='high',
 )
 
+gpt_5 = openai_model = LLMConfig(
+    model="o3-2025-04-16",
+    api_key=SecretStr(os.environ.get("OPENAI_API_KEY", "")),
+    temperature=1.0,
+    reasoning_effort='high',
+)
 # Azure OpenAI o4-mini configuration
 azure_o4_mini = LLMConfig(
     model="azure/o4-mini",
