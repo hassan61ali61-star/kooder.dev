@@ -93,15 +93,15 @@ async def _create_new_conversation(
         if settings:
             session_init_args = {**settings.__dict__, **session_init_args}
             # Check LLM API key
-            if (
-                not settings.llm_api_key
-                or settings.llm_api_key.get_secret_value().isspace()
-            ):
-                # Legacy logging
-                logger.warn(f'Missing api key for model {settings.llm_model}')
-                raise LLMAuthenticationError(
-                    'Error authenticating with the LLM provider. Please check your API key'
-                )
+            # if (
+            #     not settings.llm_api_key
+            #     or settings.llm_api_key.get_secret_value().isspace()
+            # ):
+            #     # Legacy logging
+            #     logger.warn(f'Missing api key for model {settings.llm_model}')
+            #     raise LLMAuthenticationError(
+            #         'Error authenticating with the LLM provider. Please check your API key'
+            #     )
 
         # Continue with conversation initialization
         session_init_args['git_provider_tokens'] = git_provider_tokens
