@@ -1,10 +1,16 @@
 # Path: openhands/storage/settings/supabase_settings_store.py
-# Complete implementation with all needed methods
+# Updated to support agent configuration storage
 
 from __future__ import annotations
+
 import json
+from typing import Any, Dict, Optional
+
 from supabase import AsyncClient
+from postgrest import APIResponse
+
 from openhands.core.logger import openhands_logger as logger
+from openhands.core.config.app_config import AppConfig
 from openhands.server.settings import Settings
 from openhands.storage.settings.settings_store import SettingsStore
 
@@ -13,17 +19,38 @@ SUPABASE_SETTINGS_TABLE = "settings"
 class SupabaseSettingsStore(SettingsStore):
     """
     A Supabase-based implementation of the SettingsStore interface.
-    Stores settings AND agent config in the same JSONB column.
+    Uses the official supabase-py async client to store and retrieve settings.
     """
 
     def __init__(self, client: AsyncClient, user_id: str):
+        """
+        Initialize the store with the Supabase async client and user ID.
+        
+        Args:
+            client: The Supabase AsyncClient instance
+            user_id: The user ID to associate with settings data
+        """
         self.supabase_client = client
         self.user_id = user_id
         self.table_name = SUPABASE_SETTINGS_TABLE
         logger.debug(f"SupabaseSettingsStore initialized for user_id: {user_id}")
 
     @classmethod
-    async def get_instance(cls, config, user_id: str) -> SupabaseSettingsStore:
+    async def get_instance(
+        cls, config: AppConfig, user_id: str
+    ) -> SupabaseSettingsStore:
+        """
+        Create a new SupabaseSettingsStore instance.
+        
+        Args:
+            config: The application configuration
+            user_id: The user ID to associate with settings
+            
+        Returns:
+            A new SupabaseSettingsStore instance
+        """
+        logger.debug(f"Creating SupabaseSettingsStore instance for user_id: {user_id}")
+        
         from openhands.server.shared import get_supabase
         
         client = await get_supabase()
@@ -34,7 +61,12 @@ class SupabaseSettingsStore(SettingsStore):
         return SupabaseSettingsStore(client, user_id)
 
     async def load(self) -> Settings | None:
-        """Load settings from Supabase for the current user."""
+        """
+        Load settings from Supabase for the current user.
+        
+        Returns:
+            Settings object if found, None otherwise
+        """
         if not self.user_id:
             logger.warning("Cannot load settings: No user_id provided")
             return None
@@ -46,39 +78,47 @@ class SupabaseSettingsStore(SettingsStore):
                 logger.error("Supabase client is None in load() method")
                 return None
                 
-            resp = await (
-                self.supabase_client.table(self.table_name)
-                .select("settings")
-                .eq("user_id", self.user_id)
-                .maybe_single()
-                .execute()
-            )
-            
-            if resp is None:
-                logger.error(f"Supabase query returned None instead of a response object")
-                return None
-                
-            if not resp.data:
-                logger.info(f"No settings found for user_id: {self.user_id}")
-                return None
-                
-            if not isinstance(resp.data, dict) or "settings" not in resp.data or resp.data["settings"] is None:
-                logger.warning(f"Invalid settings data format for user_id: {self.user_id}")
-                return None
-                
-            settings_data = resp.data["settings"]
-            
-            # Remove multi_agent_config from the data before creating Settings object
-            # We'll handle it separately in the agent_config routes
-            settings_data_copy = settings_data.copy()
-            if "multi_agent_config" in settings_data_copy:
-                del settings_data_copy["multi_agent_config"]
-            
             try:
-                settings = Settings(**settings_data_copy)
-                return settings
-            except Exception as e:
-                logger.error(f"Error loading settings: {e}", exc_info=True)
+                resp = await (
+                    self.supabase_client.table(self.table_name)
+                    .select("settings")
+                    .eq("user_id", self.user_id)
+                    .maybe_single()
+                    .execute()
+                )
+                
+                if resp is None:
+                    logger.error(f"Supabase query returned None instead of a response object")
+                    return None
+                    
+                if not resp.data:
+                    logger.info(f"No settings found for user_id: {self.user_id}")
+                    return None
+                    
+                if not isinstance(resp.data, dict) or "settings" not in resp.data or resp.data["settings"] is None:
+                    logger.warning(f"Invalid settings data format for user_id: {self.user_id}")
+                    return None
+                    
+                settings_data = resp.data["settings"]
+                
+                # Filter out non-Settings fields like multi_agent_config
+                if isinstance(settings_data, dict):
+                    # Remove multi_agent_config if present as it's not part of Settings model
+                    settings_data_copy = settings_data.copy()
+                    settings_data_copy.pop('multi_agent_config', None)
+                    
+                    try:
+                        settings = Settings(**settings_data_copy)
+                        return settings
+                    except Exception as e:
+                        logger.error(f"Error loading settings: {e}", exc_info=True)
+                        return None
+                else:
+                    logger.error(f"Settings data is not a dictionary: {type(settings_data)}")
+                    return None
+                    
+            except Exception as query_error:
+                logger.error(f"Error executing Supabase query: {query_error}", exc_info=True)
                 return None
                 
         except Exception as e:
@@ -86,7 +126,9 @@ class SupabaseSettingsStore(SettingsStore):
             return None
 
     async def store(self, settings: Settings) -> None:
-        """Store settings in Supabase for the current user."""
+        """
+        Store settings in Supabase for the current user.
+        """
         if not self.user_id:
             logger.warning("Cannot store settings: No user_id provided")
             return
@@ -96,29 +138,19 @@ class SupabaseSettingsStore(SettingsStore):
                 logger.error("Supabase client is None in store() method")
                 raise RuntimeError("Supabase client not available")
 
-            # First, load existing data to preserve multi_agent_config
-            existing_data = {}
-            try:
-                resp = await (
-                    self.supabase_client.table(self.table_name)
-                    .select("settings")
-                    .eq("user_id", self.user_id)
-                    .maybe_single()
-                    .execute()
-                )
-                if resp and resp.data and resp.data.get("settings"):
-                    existing_data = resp.data["settings"]
-            except:
-                pass  # If no existing data, that's fine
+            # Get existing raw settings to preserve any extra fields like multi_agent_config
+            existing_raw = await self.get_raw_settings()
             
             # Convert settings to dict
             settings_dict = settings.model_dump(mode='json', context={'expose_secrets': True})
             
-            # Preserve multi_agent_config if it exists
-            if "multi_agent_config" in existing_data:
-                settings_dict["multi_agent_config"] = existing_data["multi_agent_config"]
+            # Merge with existing raw data to preserve multi_agent_config
+            if existing_raw:
+                # Preserve multi_agent_config if it exists
+                if 'multi_agent_config' in existing_raw:
+                    settings_dict['multi_agent_config'] = existing_raw['multi_agent_config']
             
-            logger.debug(f"Storing settings for user_id: {self.user_id}")
+            logger.debug(f"Storing settings for user_id: {self.user_id} to table: {self.table_name}")
             
             resp = await (
                 self.supabase_client.table(self.table_name)
@@ -129,18 +161,32 @@ class SupabaseSettingsStore(SettingsStore):
                 .execute()
             )
             
+            if hasattr(resp, 'error') and resp.error:
+                logger.error(f"Error response from Supabase: {resp.error}")
+                raise RuntimeError(f"Failed to store settings: {resp.error}")
+            
             logger.debug(f"Successfully stored settings for user_id: {self.user_id}")
                 
         except Exception as e:
             logger.error(f"Error storing settings to Supabase: {e}", exc_info=True)
             raise
-    
+
     async def get_raw_settings(self) -> dict | None:
-        """Get raw settings data including multi_agent_config"""
+        """
+        Get raw settings data from Supabase (including non-Settings fields like multi_agent_config).
+        This method is needed by the agent_config route.
+        """
         if not self.user_id:
-            return None
-            
+            logger.warning("Cannot get raw settings: No user_id provided")
+            return {}
+
         try:
+            logger.debug(f"Getting raw settings for user_id: {self.user_id}")
+            
+            if not self.supabase_client:
+                logger.error("Supabase client is None in get_raw_settings() method")
+                return {}
+                
             resp = await (
                 self.supabase_client.table(self.table_name)
                 .select("settings")
@@ -149,37 +195,58 @@ class SupabaseSettingsStore(SettingsStore):
                 .execute()
             )
             
-            if resp and resp.data and resp.data.get("settings"):
-                return resp.data["settings"]
-            return {}
+            if resp is None or not resp.data:
+                logger.info(f"No raw settings found for user_id: {self.user_id}")
+                return {}
+                
+            if not isinstance(resp.data, dict) or "settings" not in resp.data:
+                logger.warning(f"Invalid raw settings data format for user_id: {self.user_id}")
+                return {}
+                
+            return resp.data["settings"] if resp.data["settings"] else {}
+                
         except Exception as e:
-            logger.error(f"Error getting raw settings: {e}")
+            logger.error(f"Error getting raw settings from Supabase: {e}", exc_info=True)
             return {}
-    
-    async def update_agent_config(self, agent_config_dict: dict) -> None:
-        """Update only the multi_agent_config part of settings"""
+
+    async def update_agent_config(self, agent_config: dict) -> None:
+        """
+        Update only the agent configuration part of settings.
+        This method is needed by the agent_config route.
+        """
         if not self.user_id:
+            logger.warning("Cannot update agent config: No user_id provided")
             return
-            
+
         try:
-            # Get existing settings
-            existing_data = await self.get_raw_settings() or {}
+            logger.debug(f"Updating agent config for user_id: {self.user_id}")
             
-            # Update multi_agent_config
-            existing_data["multi_agent_config"] = agent_config_dict
+            if not self.supabase_client:
+                logger.error("Supabase client is None in update_agent_config() method")
+                raise RuntimeError("Supabase client not available")
+
+            # Get existing raw settings
+            existing_raw = await self.get_raw_settings() or {}
             
-            # Store back
-            await (
+            # Update the multi_agent_config field
+            existing_raw['multi_agent_config'] = agent_config
+            
+            # Store back the complete settings
+            resp = await (
                 self.supabase_client.table(self.table_name)
                 .upsert(
-                    {"user_id": self.user_id, "settings": existing_data},
+                    {"user_id": self.user_id, "settings": existing_raw},
                     on_conflict="user_id"
                 )
                 .execute()
             )
             
-            logger.debug(f"Updated agent config for user_id: {self.user_id}")
+            if hasattr(resp, 'error') and resp.error:
+                logger.error(f"Error response from Supabase: {resp.error}")
+                raise RuntimeError(f"Failed to update agent config: {resp.error}")
             
+            logger.debug(f"Successfully updated agent config for user_id: {self.user_id}")
+                
         except Exception as e:
-            logger.error(f"Error updating agent config: {e}")
+            logger.error(f"Error updating agent config in Supabase: {e}", exc_info=True)
             raise
