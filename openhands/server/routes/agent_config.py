@@ -1,8 +1,9 @@
 # Path: openhands/server/routes/agent_config.py
-# Final fixed version with proper storage
+# Updated with simple API key validation
 
 from fastapi import APIRouter, Request, status, Depends, HTTPException
 from pydantic import SecretStr, ValidationError
+from typing import List, Dict
 import json
 
 from openhands.core.logger import openhands_logger as logger
@@ -19,7 +20,39 @@ from openhands.server.shared import SettingsStoreImpl, config
 
 app = APIRouter(prefix='/api')
 
-@app.get('/agent-config')
+def validate_api_keys(config: MultiAgentConfig) -> List[str]:
+    """
+    Simple validation: Check which API keys are missing for the providers being used.
+    Returns list of providers that need API keys.
+    """
+    missing_keys = []
+    
+    if config.configuration_mode == "unified":
+        # In unified mode, check if the unified API key is set
+        if not config.unified_api_key:
+            missing_keys.append(config.unified_provider)
+    else:
+        # In individual mode, collect all providers being used
+        providers_in_use = set()
+        
+        for agent_name in AVAILABLE_AGENTS:
+            agent_config = config.get_agent_config(agent_name)
+            if agent_config.use_default:
+                # Agent uses unified settings
+                providers_in_use.add(config.unified_provider)
+            else:
+                # Agent uses its own provider
+                providers_in_use.add(agent_config.provider)
+        
+        # Check if API keys exist for all providers in use
+        for provider in providers_in_use:
+            # Check provider_api_keys dictionary
+            if provider not in config.provider_api_keys or not config.provider_api_keys[provider]:
+                missing_keys.append(provider)
+    
+    return missing_keys
+
+@app.get('/api/agent-config')
 async def get_agent_config(
     user_id: str = Depends(require_user)
 ) -> GETMultiAgentConfig:
@@ -41,35 +74,30 @@ async def get_agent_config(
         
         if raw_settings and "multi_agent_config" in raw_settings:
             config_data = raw_settings["multi_agent_config"]
-            logger.debug(f"GET: Found stored multi_agent_config with unified_api_key: {'set' if config_data.get('unified_api_key') else 'not set'}")
+            logger.debug(f"GET: Found stored multi_agent_config")
             multi_agent_config = MultiAgentConfig(**config_data)
         else:
             logger.debug("GET: No stored config, using defaults")
             multi_agent_config = MultiAgentConfig()
         
-        # Convert to GET model - EXPOSE ACTUAL API KEYS (not masked)
+        # Convert to GET model - expose actual API keys (not masked)
         response_data = {
             "configuration_mode": multi_agent_config.configuration_mode,
             "unified_provider": multi_agent_config.unified_provider,
             "unified_model": multi_agent_config.unified_model,
-            # Return actual API key value, not masked
             "unified_api_key": multi_agent_config.unified_api_key.get_secret_value() if multi_agent_config.unified_api_key else None,
             "unified_base_url": multi_agent_config.unified_base_url,
             "agent_configs": {},
             "provider_api_keys": {}
         }
         
-        # Log what we're returning
-        logger.debug(f"GET: Returning unified_api_key: {'set' if response_data['unified_api_key'] else 'not set'}")
-        
         # Process agent configs - ensure agentName is included
         for agent in AVAILABLE_AGENTS:
             agent_config = multi_agent_config.get_agent_config(agent)
             response_data["agent_configs"][agent] = {
-                "agent_name": agent,  # Ensure agent_name is set
+                "agent_name": agent,
                 "provider": agent_config.provider,
                 "model": agent_config.model,
-                # Return actual API key value, not masked
                 "api_key": agent_config.api_key.get_secret_value() if agent_config.api_key else None,
                 "base_url": agent_config.base_url,
                 "use_default": agent_config.use_default
@@ -77,7 +105,6 @@ async def get_agent_config(
         
         # Process provider API keys - return actual values
         for provider, key in multi_agent_config.provider_api_keys.items():
-            # Return actual API key value, not masked
             response_data["provider_api_keys"][provider] = key.get_secret_value() if key else None
         
         return GETMultiAgentConfig(**response_data)
@@ -108,7 +135,7 @@ async def get_agent_config(
             provider_api_keys={}
         )
 
-@app.post('/agent-config', status_code=status.HTTP_200_OK)
+@app.post('/api/agent-config', status_code=status.HTTP_200_OK)
 async def update_agent_config(
     config_update: POSTMultiAgentConfig,
     user_id: str = Depends(require_user)
@@ -121,11 +148,6 @@ async def update_agent_config(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not authenticated")
     
     try:
-        # Log what we received (mask sensitive data for logs)
-        logger.debug(f"Received unified_api_key: {'***' + config_update.unified_api_key[-4:] if config_update.unified_api_key and len(config_update.unified_api_key) > 4 else config_update.unified_api_key}")
-        logger.debug(f"Received unified_model: {config_update.unified_model}")
-        logger.debug(f"Received configuration_mode: {config_update.configuration_mode}")
-        
         # Use existing settings store
         settings_store = await SettingsStoreImpl.get_instance(config, user_id)
         
@@ -158,10 +180,10 @@ async def update_agent_config(
         if config_update.unified_api_key is not None:
             if config_update.unified_api_key == "":
                 multi_agent_config.unified_api_key = None
-                logger.debug("Clearing API key")
+                logger.debug("Clearing unified API key")
             else:
                 multi_agent_config.unified_api_key = SecretStr(config_update.unified_api_key)
-                logger.debug(f"Setting new API key (last 4 chars: ...{config_update.unified_api_key[-4:] if len(config_update.unified_api_key) > 4 else '****'})")
+                logger.debug(f"Setting new unified API key")
                 
         if config_update.unified_base_url is not None:
             multi_agent_config.unified_base_url = config_update.unified_base_url
@@ -188,7 +210,14 @@ async def update_agent_config(
                 elif key:
                     multi_agent_config.provider_api_keys[provider] = SecretStr(key)
         
-        # CRITICAL FIX: Manually extract SecretStr values for storage
+        # Simple validation: Check for missing API keys and log warning
+        missing_keys = validate_api_keys(multi_agent_config)
+        if missing_keys:
+            logger.warning(f"Configuration saved with missing API keys for providers: {missing_keys}")
+            # Note: We still save the configuration but warn about missing keys
+            # The frontend will warn the user before saving
+        
+        # Extract SecretStr values for storage
         config_dict = {}
         
         # Basic fields
@@ -223,11 +252,7 @@ async def update_agent_config(
             else:
                 config_dict['provider_api_keys'][provider] = None
         
-        # Log what we're about to save (without exposing actual keys)
-        logger.debug(f"Saving config with unified_api_key: {'set' if config_dict.get('unified_api_key') else 'not set'}")
-        logger.debug(f"Saving config with unified_model: {config_dict.get('unified_model')}")
-        
-        # Try to use update_agent_config if available
+        # Save the configuration
         try:
             await settings_store.update_agent_config(config_dict)
             logger.info(f"Successfully updated agent config via update_agent_config")
@@ -258,23 +283,13 @@ async def update_agent_config(
                 logger.error("No suitable storage method available")
                 raise RuntimeError("Storage backend doesn't support agent configuration")
         
-        # Verify it was saved
-        try:
-            verify_raw = await settings_store.get_raw_settings()
-            if verify_raw and "multi_agent_config" in verify_raw:
-                saved_config = verify_raw["multi_agent_config"]
-                logger.info(f"Verification: Config saved with unified_api_key: {'set' if saved_config.get('unified_api_key') else 'not set'}")
-                logger.info(f"Verification: Config saved with unified_model: {saved_config.get('unified_model')}")
-                
-                # Check if API keys are actually saved (not masked)
-                if saved_config.get('unified_api_key') == "**********":
-                    logger.error("WARNING: API key was saved as masked value!")
-            else:
-                logger.warning("Verification: multi_agent_config not found in saved data!")
-        except Exception as e:
-            logger.warning(f"Could not verify save: {e}")
-        
-        return {'message': 'Agent configuration updated successfully'}
+        # Return success message with warning if API keys are missing
+        if missing_keys:
+            return {
+                'message': f'Configuration saved. Warning: Missing API keys for {", ".join(missing_keys)}. Agents using these providers will fail.'
+            }
+        else:
+            return {'message': 'Agent configuration updated successfully'}
         
     except ValidationError as e:
         logger.error(f"Validation error: {e.errors()}")
@@ -291,7 +306,81 @@ async def update_agent_config(
             detail=f'Error updating agent configuration: {str(e)}',
         )
 
-@app.get('/agent-metadata')
+@app.get('/api/agent-config/validate')
+async def validate_agent_configuration(
+    user_id: str = Depends(require_user)
+) -> Dict:
+    """
+    Validate the current agent configuration.
+    Returns whether the configuration is valid and lists any missing API keys.
+    """
+    if not user_id:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not authenticated")
+    
+    try:
+        # Get current configuration
+        settings_store = await SettingsStoreImpl.get_instance(config, user_id)
+        
+        try:
+            raw_settings = await settings_store.get_raw_settings()
+        except (NotImplementedError, AttributeError):
+            raw_settings = {}
+        
+        if raw_settings and "multi_agent_config" in raw_settings:
+            config_data = raw_settings["multi_agent_config"]
+            multi_agent_config = MultiAgentConfig(**config_data)
+        else:
+            multi_agent_config = MultiAgentConfig()
+        
+        # Validate API keys
+        missing_keys = validate_api_keys(multi_agent_config)
+        
+        # Prepare detailed response
+        providers_status = {}
+        
+        if multi_agent_config.configuration_mode == "unified":
+            # Check unified provider
+            providers_status[multi_agent_config.unified_provider] = {
+                "required": True,
+                "configured": bool(multi_agent_config.unified_api_key),
+                "agents_affected": AVAILABLE_AGENTS
+            }
+        else:
+            # Check each provider used
+            provider_agents = {}
+            
+            for agent_name in AVAILABLE_AGENTS:
+                agent_config = multi_agent_config.get_agent_config(agent_name)
+                provider = multi_agent_config.unified_provider if agent_config.use_default else agent_config.provider
+                
+                if provider not in provider_agents:
+                    provider_agents[provider] = []
+                provider_agents[provider].append(agent_name)
+            
+            for provider, agents in provider_agents.items():
+                has_key = provider in multi_agent_config.provider_api_keys and multi_agent_config.provider_api_keys[provider]
+                providers_status[provider] = {
+                    "required": True,
+                    "configured": bool(has_key),
+                    "agents_affected": agents
+                }
+        
+        return {
+            "valid": len(missing_keys) == 0,
+            "missing_api_keys": missing_keys,
+            "providers_status": providers_status,
+            "configuration_mode": multi_agent_config.configuration_mode,
+            "message": "Configuration is valid" if len(missing_keys) == 0 else f"Missing API keys for: {', '.join(missing_keys)}"
+        }
+        
+    except Exception as e:
+        logger.error(f"Error validating configuration: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f'Error validating agent configuration: {str(e)}',
+        )
+
+@app.get('/api/agent-metadata')
 async def get_agent_metadata(
     user_id: str = Depends(require_user)
 ) -> dict:

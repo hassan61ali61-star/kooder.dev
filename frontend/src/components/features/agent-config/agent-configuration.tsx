@@ -1,5 +1,5 @@
 // Path: frontend/src/components/features/agent-config/agent-configuration.tsx
-// Fixed version that properly updates models when provider changes
+// Updated with simple API key validation
 
 import React, { useState, useEffect } from 'react';
 import { 
@@ -75,18 +75,54 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
 
   // Helper function to get the first available model for a provider
   const getDefaultModelForProvider = (provider: string): string => {
-    // Normalize provider name to lowercase for consistency
     const normalizedProvider = provider.toLowerCase();
     const models = MODELS_BY_PROVIDER[normalizedProvider as keyof typeof MODELS_BY_PROVIDER];
     
     if (models && models.length > 0) {
-      // Return the recommended model if available, otherwise the first one
       const recommendedModel = models.find(m => m.recommended);
       return recommendedModel ? recommendedModel.id : models[0].id;
     }
     
-    // Fallback to a default model
     return 'claude-sonnet-4-20250514';
+  };
+
+  // Simple validation: Get required providers and check API keys
+  const getRequiredProviders = (): Set<string> => {
+    const required = new Set<string>();
+    
+    if (configMode === 'unified') {
+      required.add(selectedProvider);
+    } else {
+      // Check which providers are actually being used
+      Object.values(agentConfigs).forEach(config => {
+        if (config.useDefault) {
+          required.add(selectedProvider); // Uses unified provider
+        } else {
+          required.add(config.provider);
+        }
+      });
+    }
+    
+    return required;
+  };
+
+  // Check which API keys are missing
+  const getMissingApiKeys = (): string[] => {
+    const required = getRequiredProviders();
+    const missing: string[] = [];
+    
+    required.forEach(provider => {
+      // Check if API key exists for this provider
+      const hasKey = configMode === 'unified' && provider === selectedProvider
+        ? (unifiedApiKey || initialConfig?.unifiedApiKey)
+        : (apiKeys[provider] || initialConfig?.providerApiKeys?.[provider]);
+      
+      if (!hasKey) {
+        missing.push(provider);
+      }
+    });
+    
+    return missing;
   };
 
   // Initialize agent configs from props with proper agentName field
@@ -152,11 +188,10 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
         [field]: value
       };
       
-      // CRITICAL FIX: When provider changes, update model to a valid one for that provider
+      // When provider changes, update model to a valid one for that provider
       if (field === 'provider') {
         const newModel = getDefaultModelForProvider(value);
         updatedConfig.model = newModel;
-        console.log(`Provider changed to ${value}, updating model to ${newModel}`);
       }
       
       return {
@@ -167,10 +202,18 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
   };
 
   const handleSave = () => {
+    // Check for missing API keys and warn user
+    const missingKeys = getMissingApiKeys();
+    if (missingKeys.length > 0) {
+      const providerNames = missingKeys.map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(', ');
+      if (!confirm(`⚠️ Missing API keys for: ${providerNames}\n\nAgents using these providers will fail at runtime.\n\nDo you want to save anyway?`)) {
+        return;
+      }
+    }
+    
     // Ensure all agent configs have agentName field and valid models
     const processedAgentConfigs: Record<string, any> = {};
     Object.entries(agentConfigs).forEach(([agent, config]) => {
-      // Validate that the model belongs to the selected provider
       const normalizedProvider = (config.provider || 'anthropic').toLowerCase();
       const availableModels = MODELS_BY_PROVIDER[normalizedProvider as keyof typeof MODELS_BY_PROVIDER] || [];
       const isValidModel = availableModels.some(m => m.id === config.model);
@@ -199,11 +242,6 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
     } else if (unifiedApiKeyChanged && unifiedApiKey === '') {
       configToSave.unifiedApiKey = null;
     }
-    
-    console.log('Saving config:', {
-      ...configToSave,
-      unifiedApiKey: configToSave.unifiedApiKey ? '[PRESENT]' : configToSave.unifiedApiKey
-    });
     
     onSave(configToSave);
   };
@@ -238,16 +276,33 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
     setUnifiedApiKeyChanged(true);
   };
 
-  // Handle unified provider change
   const handleUnifiedProviderChange = (provider: string) => {
     setSelectedProvider(provider);
-    // Update unified model to a valid one for the new provider
     const newModel = getDefaultModelForProvider(provider);
     setSelectedModel(newModel);
   };
 
+  // Get missing API keys for display
+  const missingApiKeys = getMissingApiKeys();
+  const requiredProviders = Array.from(getRequiredProviders());
+
   return (
     <div className="space-y-6">
+      {/* Configuration Status Alert */}
+      {missingApiKeys.length > 0 && (
+        <div className="bg-yellow-900/20 border border-yellow-600/30 rounded-xl p-4">
+          <div className="flex items-start gap-3">
+            <span className="text-yellow-500 text-xl">⚠️</span>
+            <div>
+              <h3 className="text-yellow-400 font-semibold mb-1">API Keys Required</h3>
+              <p className="text-yellow-300/80 text-sm">
+                The following providers need API keys: {missingApiKeys.map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(', ')}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Main Card */}
       <div className="bg-base-secondary border border-tertiary rounded-xl p-6">
         <div className="mb-6">
@@ -369,6 +424,9 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
               <div>
                 <label className="block text-sm text-gray-300 mb-2">
                   API Key for {selectedProvider.charAt(0).toUpperCase() + selectedProvider.slice(1)}
+                  {missingApiKeys.includes(selectedProvider) && (
+                    <span className="text-yellow-400 ml-2">⚠️ Required</span>
+                  )}
                 </label>
                 <div className="relative">
                   <input
@@ -386,7 +444,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                     {showApiKeys.unified ? <EyeOffIcon className="w-5 h-5" /> : <EyeIcon className="w-5 h-5" />}
                   </button>
                 </div>
-                {unifiedApiKey && (
+                {(unifiedApiKey || initialConfig?.unifiedApiKey) && (
                   <p className="text-xs text-success mt-2">✓ API key is configured</p>
                 )}
               </div>
@@ -439,29 +497,38 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
               </p>
             </div>
 
-            {/* API Keys Management */}
+            {/* Required API Keys Section - Only show what's needed */}
             <div className="bg-neutral-900 p-6 rounded-lg mb-6">
-              <h3 className="text-lg font-semibold mb-4 text-white">🔑 API Keys Management</h3>
+              <h3 className="text-lg font-semibold mb-4 text-white">
+                🔑 Required API Keys 
+                <span className="text-sm font-normal text-gray-400 ml-2">
+                  (Only showing providers in use)
+                </span>
+              </h3>
               <div className="grid grid-cols-3 gap-4">
-                {Object.entries(apiKeys).map(([provider, key]) => (
+                {requiredProviders.map((provider) => (
                   <div key={provider}>
                     <div className="flex justify-between items-center mb-2">
                       <label className="text-sm text-gray-300">
                         {provider.charAt(0).toUpperCase() + provider.slice(1)} API Key
                       </label>
                       <span className={`text-xs px-2 py-0.5 rounded ${
-                        key ? 'bg-success/20 text-success' : 'bg-red-500/20 text-red-400'
+                        (apiKeys[provider] || initialConfig?.providerApiKeys?.[provider]) 
+                          ? 'bg-success/20 text-success' 
+                          : 'bg-red-500/20 text-red-400'
                       }`}>
-                        {key ? 'Configured' : 'Not Set'}
+                        {(apiKeys[provider] || initialConfig?.providerApiKeys?.[provider]) ? 'Configured' : 'Required'}
                       </span>
                     </div>
                     <div className="relative">
                       <input
                         type={showApiKeys[provider] ? "text" : "password"}
-                        value={key || ''}
+                        value={apiKeys[provider] || ''}
                         onChange={(e) => setApiKeys(prev => ({ ...prev, [provider]: e.target.value }))}
                         placeholder={`Enter ${provider} API key`}
-                        className="w-full px-3 py-2 pr-10 bg-base-primary border border-tertiary rounded-lg focus:border-primary focus:outline-none text-sm text-white"
+                        className={`w-full px-3 py-2 pr-10 bg-base-primary border ${
+                          missingApiKeys.includes(provider) ? 'border-yellow-600' : 'border-tertiary'
+                        } rounded-lg focus:border-primary focus:outline-none text-sm text-white`}
                       />
                       <button
                         type="button"
@@ -482,14 +549,24 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
               {AVAILABLE_AGENTS.map((agent) => {
                 const meta = AGENT_METADATA[agent as AgentName];
                 const agentConfig = agentConfigs[agent] || {};
-                const agentProvider = (agentConfig.provider || 'anthropic').toLowerCase();
+                const agentProvider = agentConfig.useDefault 
+                  ? selectedProvider 
+                  : (agentConfig.provider || 'anthropic');
+                const agentProviderLower = agentProvider.toLowerCase();
                 const agentModel = agentConfig.model || meta.recommendedModel;
                 
                 // Get available models for this provider
-                const availableModels = MODELS_BY_PROVIDER[agentProvider as keyof typeof MODELS_BY_PROVIDER] || [];
+                const availableModels = MODELS_BY_PROVIDER[agentProviderLower as keyof typeof MODELS_BY_PROVIDER] || [];
+                
+                // Check if this agent's provider has API key
+                const hasApiKey = agentConfig.useDefault 
+                  ? (apiKeys[selectedProvider] || initialConfig?.providerApiKeys?.[selectedProvider])
+                  : (apiKeys[agentProvider] || initialConfig?.providerApiKeys?.[agentProvider]);
                 
                 return (
-                  <div key={agent} className="bg-neutral-900 border border-tertiary rounded-lg p-4">
+                  <div key={agent} className={`bg-neutral-900 border ${
+                    !hasApiKey ? 'border-yellow-600/50' : 'border-tertiary'
+                  } rounded-lg p-4`}>
                     <div className="flex items-center justify-between mb-4">
                       <div className="flex items-center gap-3">
                         <div className={`w-9 h-9 bg-gradient-to-br ${meta.colorGradient} rounded-lg flex items-center justify-center font-bold text-white`}>
@@ -505,6 +582,9 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                           <div className="text-xs text-gray-400">{meta.role}</div>
                         </div>
                       </div>
+                      {!hasApiKey && (
+                        <span className="text-xs text-yellow-400">⚠️</span>
+                      )}
                     </div>
                     
                     <button
@@ -560,8 +640,11 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                           </p>
                         </div>
                         
-                        <p className="text-xs text-success">
-                          ✓ Using {(agentConfig.provider || 'anthropic').charAt(0).toUpperCase() + (agentConfig.provider || 'anthropic').slice(1)} API key
+                        <p className={`text-xs ${hasApiKey ? 'text-success' : 'text-yellow-400'}`}>
+                          {hasApiKey 
+                            ? `✓ Using ${agentProvider.charAt(0).toUpperCase() + agentProvider.slice(1)} API key`
+                            : `⚠️ ${agentProvider.charAt(0).toUpperCase() + agentProvider.slice(1)} API key required`
+                          }
                         </p>
                       </div>
                     </div>
@@ -577,8 +660,15 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
       <div className="bg-base-secondary/50 backdrop-blur-sm border border-tertiary rounded-xl p-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-2 h-2 bg-success rounded-full animate-pulse" />
-            <span className="text-sm text-tertiary-alt">Changes will be saved when you click Save</span>
+            <div className={`w-2 h-2 rounded-full ${
+              missingApiKeys.length > 0 ? 'bg-yellow-500 animate-pulse' : 'bg-success'
+            }`} />
+            <span className="text-sm text-tertiary-alt">
+              {missingApiKeys.length > 0 
+                ? `⚠️ Missing API keys for: ${missingApiKeys.map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(', ')}`
+                : '✅ Configuration is ready'
+              }
+            </span>
           </div>
           <div className="flex gap-3">
             <BrandButton

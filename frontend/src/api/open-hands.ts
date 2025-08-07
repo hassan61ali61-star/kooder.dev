@@ -19,9 +19,9 @@ import {
 } from "./open-hands.types";
 import { openHands } from "./open-hands-axios";
 import { ApiSettings, PostApiSettings } from "#/types/settings";
-import { 
-  GetMultiAgentConfigResponse, 
-  PostMultiAgentConfig 
+import {
+  GetMultiAgentConfigResponse,
+  PostMultiAgentConfig,
 } from "#/types/agent-config";
 
 class OpenHands {
@@ -209,6 +209,24 @@ class OpenHands {
 
   static async updateAgentConfig(config: PostMultiAgentConfig): Promise<void> {
     await openHands.post("/api/agent-config", config);
+  }
+
+  static async validateAgentConfig(): Promise<{
+    valid: boolean;
+    missing_api_keys: string[];
+    providers_status: Record<
+      string,
+      {
+        required: boolean;
+        configured: boolean;
+        agents_affected: string[];
+      }
+    >;
+    configuration_mode: string;
+    message: string;
+  }> {
+    const { data } = await openHands.get("/api/agent-config/validate");
+    return data;
   }
 
   static async getAgentMetadata(): Promise<{

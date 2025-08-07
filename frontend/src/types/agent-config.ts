@@ -114,12 +114,12 @@ export const MODELS_BY_PROVIDER: Record<string, ModelOption[]> = {
   anthropic: [
     {
       id: "claude-opus-4-1-20250805",
-      name: "Claude Opus 4.1",
+      name: "claude-opus-4-1-20250805",
       info: "Higher cost, best for complex tasks",
     },
     {
       id: "claude-sonnet-4-20250514",
-      name: "Claude Sonnet 4",
+      name: "claude-sonnet-4-20250514",
       info: "Best balance of speed, cost, and capability",
       recommended: true,
     },
@@ -127,20 +127,20 @@ export const MODELS_BY_PROVIDER: Record<string, ModelOption[]> = {
   openai: [
     {
       id: "o3-2025-04-16",
-      name: "GPT-O3",
+      name: "o3-2025-04-16",
       info: "Best model for following instructions",
       recommended: true,
     },
     {
       id: "o4-mini",
-      name: "GPT-O4 Mini",
+      name: "o4-mini",
       info: "Good for medium tasks",
     },
   ],
   google: [
     {
       id: "gemini-2.5-pro",
-      name: "Gemini 2.5 Pro",
+      name: "gemini-2.5-pro",
       info: "Latest Gemini model",
       recommended: true,
     },
@@ -148,7 +148,7 @@ export const MODELS_BY_PROVIDER: Record<string, ModelOption[]> = {
   moonshot: [
     {
       id: "moonshot/kimi-k2-0711-preview",
-      name: "Kimi K2 Preview",
+      name: "kimi-k2-0711-preview",
       info: "Most cost-effective for medium tasks",
       recommended: true,
     },
@@ -156,7 +156,7 @@ export const MODELS_BY_PROVIDER: Record<string, ModelOption[]> = {
   qwen: [ // Changed from "Qwen" to "qwen" (lowercase)
     {
       id: "dashscope/qwen3-coder-plus-2025-07-22",
-      name: "Qwen3 Coder Plus",
+      name: "qwen3-coder-plus-2025-07-22",
       info: "Most cost-effective for medium tasks",
       recommended: true,
     },
