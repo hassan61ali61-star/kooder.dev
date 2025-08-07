@@ -1,5 +1,5 @@
 // Path: frontend/src/services/agent-config.ts
-// Service for agent configuration API calls with proper types
+// Fixed service with proper error handling and mapping
 
 import OpenHands from '#/api/open-hands';
 import { 
@@ -21,7 +21,23 @@ class AgentConfigService {
       return this.mapApiResponseToFrontend(response);
     } catch (error) {
       console.error('Error fetching agent configuration:', error);
-      throw error;
+      // Return default config on error
+      return {
+        configurationMode: 'unified',
+        unifiedProvider: 'anthropic',
+        unifiedModel: 'claude-sonnet-4-20250514',
+        unifiedApiKey: null,
+        unifiedBaseUrl: null,
+        agentConfigs: {},
+        providerApiKeys: {
+          anthropic: null,
+          openai: null,
+          google: null,
+          moonshot: null,
+          qwen: null,
+          custom: null
+        }
+      };
     }
   }
 
@@ -31,6 +47,11 @@ class AgentConfigService {
   async updateAgentConfig(config: Partial<MultiAgentConfig>): Promise<void> {
     try {
       const apiPayload = this.mapFrontendToApiPayload(config);
+      console.log('Sending to API:', {
+        ...apiPayload,
+        unified_api_key: apiPayload.unified_api_key ? '[HIDDEN]' : null,
+        provider_api_keys: apiPayload.provider_api_keys ? '[HIDDEN]' : null
+      });
       await OpenHands.updateAgentConfig(apiPayload);
     } catch (error) {
       console.error('Error updating agent configuration:', error);
@@ -58,25 +79,34 @@ class AgentConfigService {
     const agentConfigs: Record<string, AgentModelConfig> = {};
     
     // Map each agent config with proper types
-    Object.entries(response.agent_configs).forEach(([agent, config]) => {
-      agentConfigs[agent] = {
-        agentName: config.agent_name,
-        provider: config.provider,
-        model: config.model,
-        apiKey: config.api_key,
-        baseUrl: config.base_url,
-        useDefault: config.use_default
-      };
-    });
+    if (response.agent_configs) {
+      Object.entries(response.agent_configs).forEach(([agent, config]) => {
+        agentConfigs[agent] = {
+          agentName: agent, // Use the key as agentName if not provided
+          provider: config.provider || 'anthropic',
+          model: config.model || 'claude-sonnet-4-20250514',
+          apiKey: config.api_key || null,
+          baseUrl: config.base_url || null,
+          useDefault: config.use_default !== undefined ? config.use_default : true
+        };
+      });
+    }
 
     return {
-      configurationMode: response.configuration_mode as 'unified' | 'individual',
-      unifiedProvider: response.unified_provider,
-      unifiedModel: response.unified_model,
-      unifiedApiKey: response.unified_api_key,
-      unifiedBaseUrl: response.unified_base_url,
+      configurationMode: (response.configuration_mode as 'unified' | 'individual') || 'unified',
+      unifiedProvider: response.unified_provider || 'anthropic',
+      unifiedModel: response.unified_model || 'claude-sonnet-4-20250514',
+      unifiedApiKey: response.unified_api_key || null,
+      unifiedBaseUrl: response.unified_base_url || null,
       agentConfigs: agentConfigs,
-      providerApiKeys: response.provider_api_keys
+      providerApiKeys: response.provider_api_keys || {
+        anthropic: null,
+        openai: null,
+        google: null,
+        moonshot: null,
+        qwen: null,
+        custom: null
+      }
     };
   }
 
@@ -98,6 +128,7 @@ class AgentConfigService {
       payload.unified_model = config.unifiedModel;
     }
     
+    // Handle API key - only send if explicitly set (not undefined)
     if (config.unifiedApiKey !== undefined) {
       payload.unified_api_key = config.unifiedApiKey;
     }
@@ -110,20 +141,21 @@ class AgentConfigService {
       const apiAgentConfigs: Record<string, AgentConfigApiItem> = {};
       
       Object.entries(config.agentConfigs).forEach(([agent, agentConfig]) => {
+        // Ensure we have all required fields
         apiAgentConfigs[agent] = {
-          agent_name: agentConfig.agentName,
-          provider: agentConfig.provider,
-          model: agentConfig.model,
-          api_key: agentConfig.apiKey,
-          base_url: agentConfig.baseUrl,
-          use_default: agentConfig.useDefault
+          agent_name: agent, // Use the key as agent_name
+          provider: agentConfig.provider || 'anthropic',
+          model: agentConfig.model || 'claude-sonnet-4-20250514',
+          api_key: agentConfig.apiKey || null,
+          base_url: agentConfig.baseUrl || null,
+          use_default: agentConfig.useDefault !== undefined ? agentConfig.useDefault : true
         };
       });
       
       payload.agent_configs = apiAgentConfigs;
     }
     
-    if (config.providerApiKeys) {
+    if (config.providerApiKeys !== undefined) {
       payload.provider_api_keys = config.providerApiKeys;
     }
     

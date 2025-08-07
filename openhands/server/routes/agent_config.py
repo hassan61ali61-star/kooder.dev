@@ -47,11 +47,12 @@ async def get_agent_config(
             logger.debug("GET: No stored config, using defaults")
             multi_agent_config = MultiAgentConfig()
         
-        # Convert to GET model - properly handle SecretStr
+        # Convert to GET model - EXPOSE ACTUAL API KEYS (not masked)
         response_data = {
             "configuration_mode": multi_agent_config.configuration_mode,
             "unified_provider": multi_agent_config.unified_provider,
             "unified_model": multi_agent_config.unified_model,
+            # Return actual API key value, not masked
             "unified_api_key": multi_agent_config.unified_api_key.get_secret_value() if multi_agent_config.unified_api_key else None,
             "unified_base_url": multi_agent_config.unified_base_url,
             "agent_configs": {},
@@ -61,20 +62,22 @@ async def get_agent_config(
         # Log what we're returning
         logger.debug(f"GET: Returning unified_api_key: {'set' if response_data['unified_api_key'] else 'not set'}")
         
-        # Process agent configs
+        # Process agent configs - ensure agentName is included
         for agent in AVAILABLE_AGENTS:
             agent_config = multi_agent_config.get_agent_config(agent)
             response_data["agent_configs"][agent] = {
-                "agent_name": agent_config.agent_name,
+                "agent_name": agent,  # Ensure agent_name is set
                 "provider": agent_config.provider,
                 "model": agent_config.model,
+                # Return actual API key value, not masked
                 "api_key": agent_config.api_key.get_secret_value() if agent_config.api_key else None,
                 "base_url": agent_config.base_url,
                 "use_default": agent_config.use_default
             }
         
-        # Process provider API keys
+        # Process provider API keys - return actual values
         for provider, key in multi_agent_config.provider_api_keys.items():
+            # Return actual API key value, not masked
             response_data["provider_api_keys"][provider] = key.get_secret_value() if key else None
         
         return GETMultiAgentConfig(**response_data)
@@ -83,15 +86,25 @@ async def get_agent_config(
         raise
     except Exception as e:
         logger.error(f"Error loading agent configuration: {e}", exc_info=True)
-        # Return default config on error
+        # Return default config on error with proper agent_name fields
         default_config = MultiAgentConfig()
+        default_agent_configs = {}
+        for agent in AVAILABLE_AGENTS:
+            default_agent_configs[agent] = {
+                "agent_name": agent,
+                "provider": "anthropic",
+                "model": AGENT_METADATA[agent]["recommended_model"],
+                "api_key": None,
+                "base_url": None,
+                "use_default": True
+            }
         return GETMultiAgentConfig(
             configuration_mode=default_config.configuration_mode,
             unified_provider=default_config.unified_provider,
             unified_model=default_config.unified_model,
             unified_api_key=None,
             unified_base_url=None,
-            agent_configs={},
+            agent_configs=default_agent_configs,
             provider_api_keys={}
         )
 

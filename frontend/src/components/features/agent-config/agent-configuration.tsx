@@ -1,5 +1,5 @@
 // Path: frontend/src/components/features/agent-config/agent-configuration.tsx
-// Fixed to not send masked API keys
+// Fixed version with proper agentName field and visible API keys
 
 import React, { useState, useEffect } from 'react';
 import { 
@@ -59,29 +59,39 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
       custom: ''
     }
   );
+  // DEFAULT TO SHOWING API KEYS (true instead of false)
   const [showApiKeys, setShowApiKeys] = useState<Record<string, boolean>>({
-    unified: false,
-    anthropic: false,
-    openai: false,
-    google: false,
-    moonshot: false,
-    qwen: false,
-    custom: false
+    unified: true,  // Changed to true
+    anthropic: true, // Changed to true
+    openai: true,    // Changed to true
+    google: true,    // Changed to true
+    moonshot: true,  // Changed to true
+    qwen: true,      // Changed to true
+    custom: true     // Changed to true
   });
   const [agentConfigs, setAgentConfigs] = useState<Record<string, any>>({});
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [unifiedApiKey, setUnifiedApiKey] = useState('');
   const [unifiedApiKeyChanged, setUnifiedApiKeyChanged] = useState(false);
 
-  // Initialize agent configs from props
+  // Initialize agent configs from props with proper agentName field
   useEffect(() => {
     if (initialConfig?.agentConfigs) {
-      setAgentConfigs(initialConfig.agentConfigs);
+      // Ensure each config has agentName field
+      const configs: Record<string, any> = {};
+      Object.entries(initialConfig.agentConfigs).forEach(([agent, config]) => {
+        configs[agent] = {
+          ...config,
+          agentName: agent // Ensure agentName is set
+        };
+      });
+      setAgentConfigs(configs);
     } else {
-      // Initialize with defaults
+      // Initialize with defaults including agentName
       const defaultConfigs: Record<string, any> = {};
       AVAILABLE_AGENTS.forEach(agent => {
         defaultConfigs[agent] = {
+          agentName: agent, // Add agentName field
           useDefault: true,
           provider: 'anthropic',
           model: AGENT_METADATA[agent as AgentName].recommendedModel
@@ -95,8 +105,8 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
       setApiKeys(initialConfig.providerApiKeys);
     }
     if (initialConfig?.unifiedApiKey) {
-      // Don't set the actual key value, just indicate it exists
-      setUnifiedApiKey('');
+      // Set the actual key value for display
+      setUnifiedApiKey(initialConfig.unifiedApiKey);
       setUnifiedApiKeyChanged(false);
     }
   }, [initialConfig]);
@@ -117,6 +127,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
       ...prev,
       [agent]: {
         ...prev[agent],
+        agentName: agent, // Maintain agentName
         useDefault: !prev[agent]?.useDefault
       }
     }));
@@ -127,17 +138,27 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
       ...prev,
       [agent]: {
         ...prev[agent],
+        agentName: agent, // Always maintain agentName
         [field]: value
       }
     }));
   };
 
   const handleSave = () => {
+    // Ensure all agent configs have agentName field
+    const processedAgentConfigs: Record<string, any> = {};
+    Object.entries(agentConfigs).forEach(([agent, config]) => {
+      processedAgentConfigs[agent] = {
+        ...config,
+        agentName: agent // Ensure agentName is set
+      };
+    });
+
     const configToSave: Partial<MultiAgentConfig> = {
       configurationMode: configMode,
       unifiedProvider: selectedProvider,
       unifiedModel: selectedModel,
-      agentConfigs,
+      agentConfigs: processedAgentConfigs, // Use processed configs
       providerApiKeys: apiKeys
     };
     
@@ -152,7 +173,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
     
     console.log('Saving config:', {
       ...configToSave,
-      unifiedApiKey: configToSave.unifiedApiKey ? '***hidden***' : configToSave.unifiedApiKey
+      unifiedApiKey: configToSave.unifiedApiKey ? '[PRESENT]' : configToSave.unifiedApiKey
     });
     
     onSave(configToSave);
@@ -166,10 +187,11 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
     setUnifiedApiKey('');
     setUnifiedApiKeyChanged(true); // Mark as changed so it clears
     
-    // Reset agent configs
+    // Reset agent configs with agentName
     const resetConfigs: Record<string, any> = {};
     AVAILABLE_AGENTS.forEach(agent => {
       resetConfigs[agent] = {
+        agentName: agent, // Add agentName field
         useDefault: true,
         provider: 'anthropic',
         model: AGENT_METADATA[agent as AgentName].recommendedModel
@@ -203,7 +225,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
             onClick={() => setConfigMode('unified')}
             className={`flex-1 px-4 py-2 rounded-md font-medium transition-all ${
               configMode === 'unified'
-                ? 'bg-white text-black'  // Changed to black text on white background
+                ? 'bg-white text-black'
                 : 'text-gray-400 hover:text-white'
             }`}
           >
@@ -213,7 +235,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
             onClick={() => setConfigMode('individual')}
             className={`flex-1 px-4 py-2 rounded-md font-medium transition-all ${
               configMode === 'individual'
-                ? 'bg-white text-black'  // Changed to black text on white background
+                ? 'bg-white text-black'
                 : 'text-gray-400 hover:text-white'
             }`}
           >
@@ -311,16 +333,13 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
               <div>
                 <label className="block text-sm text-gray-300 mb-2">
                   API Key for {selectedProvider.charAt(0).toUpperCase() + selectedProvider.slice(1)}
-                  {initialConfig?.unifiedApiKey && !unifiedApiKeyChanged && (
-                    <span className="ml-2 text-xs text-green-400">(Currently set)</span>
-                  )}
                 </label>
                 <div className="relative">
                   <input
                     type={showApiKeys.unified ? "text" : "password"}
                     value={unifiedApiKey}
                     onChange={(e) => handleUnifiedApiKeyChange(e.target.value)}
-                    placeholder={initialConfig?.unifiedApiKey && !unifiedApiKeyChanged ? "API key is set (enter new value to change)" : "Enter your API key"}
+                    placeholder="Enter your API key"
                     className="w-full px-3 py-2 pr-10 bg-base-primary border border-tertiary rounded-lg focus:border-primary focus:outline-none text-white"
                   />
                   <button
@@ -331,7 +350,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                     {showApiKeys.unified ? <EyeOffIcon className="w-5 h-5" /> : <EyeIcon className="w-5 h-5" />}
                   </button>
                 </div>
-                {(unifiedApiKey || initialConfig?.unifiedApiKey) && (
+                {unifiedApiKey && (
                   <p className="text-xs text-success mt-2">✓ API key is configured</p>
                 )}
               </div>
