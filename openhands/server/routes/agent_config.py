@@ -121,7 +121,7 @@ async def update_agent_config(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not authenticated")
     
     try:
-        # Log what we received (mask sensitive data)
+        # Log what we received (mask sensitive data for logs)
         logger.debug(f"Received unified_api_key: {'***' + config_update.unified_api_key[-4:] if config_update.unified_api_key and len(config_update.unified_api_key) > 4 else config_update.unified_api_key}")
         logger.debug(f"Received unified_model: {config_update.unified_model}")
         logger.debug(f"Received configuration_mode: {config_update.configuration_mode}")
@@ -156,11 +156,7 @@ async def update_agent_config(
             
         # Handle API key properly
         if config_update.unified_api_key is not None:
-            # Check if it's a masked value from frontend
-            if config_update.unified_api_key == "******" or config_update.unified_api_key.startswith("***"):
-                # Don't update if it's masked - keep existing
-                logger.debug("Received masked API key, keeping existing value")
-            elif config_update.unified_api_key == "":
+            if config_update.unified_api_key == "":
                 multi_agent_config.unified_api_key = None
                 logger.debug("Clearing API key")
             else:
@@ -187,15 +183,47 @@ async def update_agent_config(
         # Update provider API keys
         if config_update.provider_api_keys:
             for provider, key in config_update.provider_api_keys.items():
-                if key == "":
+                if key == "" or key is None:
                     multi_agent_config.provider_api_keys[provider] = None
                 elif key:
                     multi_agent_config.provider_api_keys[provider] = SecretStr(key)
         
-        # Save configuration
-        config_dict = multi_agent_config.model_dump(mode='json', context={'expose_secrets': True})
+        # CRITICAL FIX: Manually extract SecretStr values for storage
+        config_dict = {}
         
-        # Log what we're about to save
+        # Basic fields
+        config_dict['configuration_mode'] = multi_agent_config.configuration_mode
+        config_dict['unified_provider'] = multi_agent_config.unified_provider
+        config_dict['unified_model'] = multi_agent_config.unified_model
+        config_dict['unified_base_url'] = multi_agent_config.unified_base_url
+        
+        # Extract unified API key
+        if multi_agent_config.unified_api_key:
+            config_dict['unified_api_key'] = multi_agent_config.unified_api_key.get_secret_value()
+        else:
+            config_dict['unified_api_key'] = None
+        
+        # Extract agent configs with actual API key values
+        config_dict['agent_configs'] = {}
+        for agent_name, agent_config in multi_agent_config.agent_configs.items():
+            config_dict['agent_configs'][agent_name] = {
+                'agent_name': agent_config.agent_name,
+                'provider': agent_config.provider,
+                'model': agent_config.model,
+                'api_key': agent_config.api_key.get_secret_value() if agent_config.api_key else None,
+                'base_url': agent_config.base_url,
+                'use_default': agent_config.use_default
+            }
+        
+        # Extract provider API keys
+        config_dict['provider_api_keys'] = {}
+        for provider, key in multi_agent_config.provider_api_keys.items():
+            if key:
+                config_dict['provider_api_keys'][provider] = key.get_secret_value()
+            else:
+                config_dict['provider_api_keys'][provider] = None
+        
+        # Log what we're about to save (without exposing actual keys)
         logger.debug(f"Saving config with unified_api_key: {'set' if config_dict.get('unified_api_key') else 'not set'}")
         logger.debug(f"Saving config with unified_model: {config_dict.get('unified_model')}")
         
@@ -237,6 +265,10 @@ async def update_agent_config(
                 saved_config = verify_raw["multi_agent_config"]
                 logger.info(f"Verification: Config saved with unified_api_key: {'set' if saved_config.get('unified_api_key') else 'not set'}")
                 logger.info(f"Verification: Config saved with unified_model: {saved_config.get('unified_model')}")
+                
+                # Check if API keys are actually saved (not masked)
+                if saved_config.get('unified_api_key') == "**********":
+                    logger.error("WARNING: API key was saved as masked value!")
             else:
                 logger.warning("Verification: multi_agent_config not found in saved data!")
         except Exception as e:

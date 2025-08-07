@@ -1,5 +1,5 @@
 # Path: openhands/server/agent_config.py
-# Fixed with proper nullable types
+# Remove the problematic json_encoders that cause masking
 
 from typing import Dict, List, Optional, Literal
 from pydantic import BaseModel, Field, SecretStr
@@ -48,10 +48,7 @@ class AgentModelConfig(BaseModel):
     base_url: Optional[str] = Field(default=None, description="Custom base URL if needed")
     use_default: bool = Field(default=True, description="Whether to use the default/unified model")
     
-    class Config:
-        json_encoders = {
-            SecretStr: lambda v: v.get_secret_value() if v else None
-        }
+    # REMOVED the Config class with json_encoders to prevent automatic masking
 
 class MultiAgentConfig(BaseModel):
     """Configuration for multi-agent system"""
@@ -131,7 +128,7 @@ class MultiAgentConfig(BaseModel):
                 providers.add(config.provider)
         return list(providers)
 
-# GET and POST models for API
+# GET and POST models for API remain the same
 class GETMultiAgentConfig(BaseModel):
     """Response model for GET /api/agent-config"""
     configuration_mode: str
@@ -150,5 +147,4 @@ class POSTMultiAgentConfig(BaseModel):
     unified_api_key: Optional[str] = None
     unified_base_url: Optional[str] = None
     agent_configs: Optional[Dict[str, dict]] = None
-    # FIX: Allow null values in the dictionary
     provider_api_keys: Optional[Dict[str, Optional[str]]] = None
