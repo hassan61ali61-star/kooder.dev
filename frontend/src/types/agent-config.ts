@@ -1,5 +1,5 @@
 // Path: frontend/src/types/agent-config.ts
-// Updated with current available models
+// Fixed with consistent lowercase provider names
 
 export type ConfigurationMode = "unified" | "individual";
 
@@ -77,7 +77,7 @@ export const AVAILABLE_AGENTS = [
 ] as const;
 export type AgentName = (typeof AVAILABLE_AGENTS)[number];
 
-// Agent metadata - keeping YOUR original models
+// Agent metadata
 export const AGENT_METADATA: Record<AgentName, AgentMetadata> = {
   Kooder: {
     role: "Main Orchestrator",
@@ -109,17 +109,17 @@ export const AGENT_METADATA: Record<AgentName, AgentMetadata> = {
   },
 };
 
-// Available models by provider - YOUR original models
+// Available models by provider - FIXED with lowercase keys
 export const MODELS_BY_PROVIDER: Record<string, ModelOption[]> = {
   anthropic: [
     {
       id: "claude-opus-4-1-20250805",
-      name: "claude-opus-4-1-20250805",
+      name: "Claude Opus 4.1",
       info: "Higher cost, best for complex tasks",
     },
     {
       id: "claude-sonnet-4-20250514",
-      name: "claude-sonnet-4-20250514",
+      name: "Claude Sonnet 4",
       info: "Best balance of speed, cost, and capability",
       recommended: true,
     },
@@ -127,35 +127,38 @@ export const MODELS_BY_PROVIDER: Record<string, ModelOption[]> = {
   openai: [
     {
       id: "o3-2025-04-16",
-      name: "o3-2025-04-16",
+      name: "GPT-O3",
       info: "Best model for following instructions",
       recommended: true,
     },
     {
       id: "o4-mini",
-      name: "o4-mini",
-      info: "Good for Medium tasks",
+      name: "GPT-O4 Mini",
+      info: "Good for medium tasks",
     },
   ],
   google: [
     {
       id: "gemini-2.5-pro",
-      name: "gemini-2.5-pro",
+      name: "Gemini 2.5 Pro",
       info: "Latest Gemini model",
+      recommended: true,
     },
   ],
   moonshot: [
     {
       id: "moonshot/kimi-k2-0711-preview",
-      name: "kimi-k2-0711-preview",
-      info: "Most cost-effective for Medium tasks",
+      name: "Kimi K2 Preview",
+      info: "Most cost-effective for medium tasks",
+      recommended: true,
     },
   ],
-  Qwen: [
+  qwen: [ // Changed from "Qwen" to "qwen" (lowercase)
     {
       id: "dashscope/qwen3-coder-plus-2025-07-22",
-      name: "qwen3-coder-plus-2025-07-22",
-      info: "Most cost-effective for Medium tasks",
+      name: "Qwen3 Coder Plus",
+      info: "Most cost-effective for medium tasks",
+      recommended: true,
     },
   ],
 };

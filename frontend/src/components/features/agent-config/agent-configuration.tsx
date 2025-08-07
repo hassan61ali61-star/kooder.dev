@@ -1,5 +1,5 @@
 // Path: frontend/src/components/features/agent-config/agent-configuration.tsx
-// Fixed version with proper agentName field and visible API keys
+// Fixed version that properly updates models when provider changes
 
 import React, { useState, useEffect } from 'react';
 import { 
@@ -59,39 +59,52 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
       custom: ''
     }
   );
-  // DEFAULT TO SHOWING API KEYS (true instead of false)
   const [showApiKeys, setShowApiKeys] = useState<Record<string, boolean>>({
-    unified: true,  // Changed to true
-    anthropic: true, // Changed to true
-    openai: true,    // Changed to true
-    google: true,    // Changed to true
-    moonshot: true,  // Changed to true
-    qwen: true,      // Changed to true
-    custom: true     // Changed to true
+    unified: true,
+    anthropic: true,
+    openai: true,
+    google: true,
+    moonshot: true,
+    qwen: true,
+    custom: true
   });
   const [agentConfigs, setAgentConfigs] = useState<Record<string, any>>({});
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [unifiedApiKey, setUnifiedApiKey] = useState('');
   const [unifiedApiKeyChanged, setUnifiedApiKeyChanged] = useState(false);
 
+  // Helper function to get the first available model for a provider
+  const getDefaultModelForProvider = (provider: string): string => {
+    // Normalize provider name to lowercase for consistency
+    const normalizedProvider = provider.toLowerCase();
+    const models = MODELS_BY_PROVIDER[normalizedProvider as keyof typeof MODELS_BY_PROVIDER];
+    
+    if (models && models.length > 0) {
+      // Return the recommended model if available, otherwise the first one
+      const recommendedModel = models.find(m => m.recommended);
+      return recommendedModel ? recommendedModel.id : models[0].id;
+    }
+    
+    // Fallback to a default model
+    return 'claude-sonnet-4-20250514';
+  };
+
   // Initialize agent configs from props with proper agentName field
   useEffect(() => {
     if (initialConfig?.agentConfigs) {
-      // Ensure each config has agentName field
       const configs: Record<string, any> = {};
       Object.entries(initialConfig.agentConfigs).forEach(([agent, config]) => {
         configs[agent] = {
           ...config,
-          agentName: agent // Ensure agentName is set
+          agentName: agent
         };
       });
       setAgentConfigs(configs);
     } else {
-      // Initialize with defaults including agentName
       const defaultConfigs: Record<string, any> = {};
       AVAILABLE_AGENTS.forEach(agent => {
         defaultConfigs[agent] = {
-          agentName: agent, // Add agentName field
+          agentName: agent,
           useDefault: true,
           provider: 'anthropic',
           model: AGENT_METADATA[agent as AgentName].recommendedModel
@@ -100,12 +113,10 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
       setAgentConfigs(defaultConfigs);
     }
     
-    // Initialize API keys from config
     if (initialConfig?.providerApiKeys) {
       setApiKeys(initialConfig.providerApiKeys);
     }
     if (initialConfig?.unifiedApiKey) {
-      // Set the actual key value for display
       setUnifiedApiKey(initialConfig.unifiedApiKey);
       setUnifiedApiKeyChanged(false);
     }
@@ -127,30 +138,51 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
       ...prev,
       [agent]: {
         ...prev[agent],
-        agentName: agent, // Maintain agentName
+        agentName: agent,
         useDefault: !prev[agent]?.useDefault
       }
     }));
   };
 
   const handleAgentConfigChange = (agent: string, field: string, value: any) => {
-    setAgentConfigs(prev => ({
-      ...prev,
-      [agent]: {
+    setAgentConfigs(prev => {
+      const updatedConfig = {
         ...prev[agent],
-        agentName: agent, // Always maintain agentName
+        agentName: agent,
         [field]: value
+      };
+      
+      // CRITICAL FIX: When provider changes, update model to a valid one for that provider
+      if (field === 'provider') {
+        const newModel = getDefaultModelForProvider(value);
+        updatedConfig.model = newModel;
+        console.log(`Provider changed to ${value}, updating model to ${newModel}`);
       }
-    }));
+      
+      return {
+        ...prev,
+        [agent]: updatedConfig
+      };
+    });
   };
 
   const handleSave = () => {
-    // Ensure all agent configs have agentName field
+    // Ensure all agent configs have agentName field and valid models
     const processedAgentConfigs: Record<string, any> = {};
     Object.entries(agentConfigs).forEach(([agent, config]) => {
+      // Validate that the model belongs to the selected provider
+      const normalizedProvider = (config.provider || 'anthropic').toLowerCase();
+      const availableModels = MODELS_BY_PROVIDER[normalizedProvider as keyof typeof MODELS_BY_PROVIDER] || [];
+      const isValidModel = availableModels.some(m => m.id === config.model);
+      
+      if (!isValidModel && !config.useDefault) {
+        console.warn(`Invalid model ${config.model} for provider ${config.provider}, using default`);
+        config.model = getDefaultModelForProvider(config.provider);
+      }
+      
       processedAgentConfigs[agent] = {
         ...config,
-        agentName: agent // Ensure agentName is set
+        agentName: agent
       };
     });
 
@@ -158,18 +190,15 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
       configurationMode: configMode,
       unifiedProvider: selectedProvider,
       unifiedModel: selectedModel,
-      agentConfigs: processedAgentConfigs, // Use processed configs
+      agentConfigs: processedAgentConfigs,
       providerApiKeys: apiKeys
     };
     
-    // Only send API key if it was changed
     if (unifiedApiKeyChanged && unifiedApiKey) {
       configToSave.unifiedApiKey = unifiedApiKey;
     } else if (unifiedApiKeyChanged && unifiedApiKey === '') {
-      // User cleared the API key
       configToSave.unifiedApiKey = null;
     }
-    // If not changed, don't send it at all (undefined)
     
     console.log('Saving config:', {
       ...configToSave,
@@ -185,13 +214,12 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
     setSelectedModel('claude-sonnet-4-20250514');
     setApiKeys({ anthropic: '', openai: '', google: '', moonshot: '', qwen: '', custom: '' });
     setUnifiedApiKey('');
-    setUnifiedApiKeyChanged(true); // Mark as changed so it clears
+    setUnifiedApiKeyChanged(true);
     
-    // Reset agent configs with agentName
     const resetConfigs: Record<string, any> = {};
     AVAILABLE_AGENTS.forEach(agent => {
       resetConfigs[agent] = {
-        agentName: agent, // Add agentName field
+        agentName: agent,
         useDefault: true,
         provider: 'anthropic',
         model: AGENT_METADATA[agent as AgentName].recommendedModel
@@ -208,6 +236,14 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
   const handleUnifiedApiKeyChange = (value: string) => {
     setUnifiedApiKey(value);
     setUnifiedApiKeyChanged(true);
+  };
+
+  // Handle unified provider change
+  const handleUnifiedProviderChange = (provider: string) => {
+    setSelectedProvider(provider);
+    // Update unified model to a valid one for the new provider
+    const newModel = getDefaultModelForProvider(provider);
+    setSelectedModel(newModel);
   };
 
   return (
@@ -279,7 +315,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                   <label className="block text-sm text-gray-300 mb-2">LLM Provider</label>
                   <select
                     value={selectedProvider}
-                    onChange={(e) => setSelectedProvider(e.target.value)}
+                    onChange={(e) => handleUnifiedProviderChange(e.target.value)}
                     className="w-full px-3 py-2 bg-base-primary border border-tertiary rounded-lg focus:border-primary focus:outline-none text-white"
                   >
                     <option value="anthropic">Anthropic</option>
@@ -302,7 +338,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                   
                   {showModelDropdown && (
                     <div className="absolute top-full mt-1 w-full bg-neutral-900 border border-tertiary rounded-lg shadow-lg z-10 p-2 max-h-64 overflow-y-auto">
-                      {(MODELS_BY_PROVIDER[selectedProvider as keyof typeof MODELS_BY_PROVIDER] || []).map(model => (
+                      {(MODELS_BY_PROVIDER[selectedProvider.toLowerCase() as keyof typeof MODELS_BY_PROVIDER] || []).map(model => (
                         <div key={model.id}>
                           <button
                             onClick={() => {
@@ -446,8 +482,12 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
               {AVAILABLE_AGENTS.map((agent) => {
                 const meta = AGENT_METADATA[agent as AgentName];
                 const agentConfig = agentConfigs[agent] || {};
-                const agentProvider = agentConfig.provider || 'anthropic';
+                const agentProvider = (agentConfig.provider || 'anthropic').toLowerCase();
                 const agentModel = agentConfig.model || meta.recommendedModel;
+                
+                // Get available models for this provider
+                const availableModels = MODELS_BY_PROVIDER[agentProvider as keyof typeof MODELS_BY_PROVIDER] || [];
+                
                 return (
                   <div key={agent} className="bg-neutral-900 border border-tertiary rounded-lg p-4">
                     <div className="flex items-center justify-between mb-4">
@@ -486,7 +526,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                         <div>
                           <label className="block text-xs text-gray-400 mb-1">Provider</label>
                           <select
-                            value={agentProvider}
+                            value={agentConfig.provider || 'anthropic'}
                             onChange={(e) => handleAgentConfigChange(agent, 'provider', e.target.value)}
                             disabled={agentConfig.useDefault}
                             className="w-full px-2 py-1.5 bg-base-primary border border-tertiary rounded text-sm focus:border-primary focus:outline-none text-white"
@@ -507,9 +547,13 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                             disabled={agentConfig.useDefault}
                             className="w-full px-2 py-1.5 bg-base-primary border border-tertiary rounded text-sm focus:border-primary focus:outline-none text-white"
                           >
-                            {(MODELS_BY_PROVIDER[agentProvider as keyof typeof MODELS_BY_PROVIDER] || []).map(model => (
-                              <option key={model.id} value={model.id}>{model.name}</option>
-                            ))}
+                            {availableModels.length > 0 ? (
+                              availableModels.map(model => (
+                                <option key={model.id} value={model.id}>{model.name}</option>
+                              ))
+                            ) : (
+                              <option value={agentModel}>{agentModel}</option>
+                            )}
                           </select>
                           <p className="text-xs text-success mt-1">
                             Recommended: {meta.recommendedModel.split('-').slice(0, 3).join('-')}
@@ -517,7 +561,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                         </div>
                         
                         <p className="text-xs text-success">
-                          ✓ Using {agentProvider.charAt(0).toUpperCase() + agentProvider.slice(1)} API key
+                          ✓ Using {(agentConfig.provider || 'anthropic').charAt(0).toUpperCase() + (agentConfig.provider || 'anthropic').slice(1)} API key
                         </p>
                       </div>
                     </div>
