@@ -1,8 +1,7 @@
 # Path: openhands/server/routes/agent_config.py
-# Diagnostic version to see what data is being sent
+# Final fixed version with proper storage
 
 from fastapi import APIRouter, Request, status, Depends, HTTPException
-from fastapi.responses import JSONResponse
 from pydantic import SecretStr, ValidationError
 import json
 
@@ -35,16 +34,17 @@ async def get_agent_config(
         # Try to get raw settings
         try:
             raw_settings = await settings_store.get_raw_settings()
+            logger.debug(f"GET: raw_settings keys: {list(raw_settings.keys()) if raw_settings else 'None'}")
         except (NotImplementedError, AttributeError):
-            # Fallback if method doesn't exist
             logger.info("get_raw_settings not implemented, using defaults")
             raw_settings = {}
         
         if raw_settings and "multi_agent_config" in raw_settings:
             config_data = raw_settings["multi_agent_config"]
+            logger.debug(f"GET: Found stored multi_agent_config with unified_api_key: {'set' if config_data.get('unified_api_key') else 'not set'}")
             multi_agent_config = MultiAgentConfig(**config_data)
         else:
-            # Use defaults
+            logger.debug("GET: No stored config, using defaults")
             multi_agent_config = MultiAgentConfig()
         
         # Convert to GET model - properly handle SecretStr
@@ -57,6 +57,9 @@ async def get_agent_config(
             "agent_configs": {},
             "provider_api_keys": {}
         }
+        
+        # Log what we're returning
+        logger.debug(f"GET: Returning unified_api_key: {'set' if response_data['unified_api_key'] else 'not set'}")
         
         # Process agent configs
         for agent in AVAILABLE_AGENTS:
@@ -94,80 +97,39 @@ async def get_agent_config(
 
 @app.post('/agent-config', status_code=status.HTTP_200_OK)
 async def update_agent_config(
-    request: Request,
+    config_update: POSTMultiAgentConfig,
     user_id: str = Depends(require_user)
 ) -> dict[str, str]:
-    """Update multi-agent configuration for the current user - DIAGNOSTIC VERSION."""
+    """Update multi-agent configuration for the current user."""
     
-    logger.info(f"=== POST /api/agent-config DIAGNOSTIC ===")
-    logger.info(f"User ID: {user_id}")
+    logger.info(f"POST /api/agent-config called for user: {user_id}")
     
     if not user_id:
-        logger.error("No user_id in update_agent_config")
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not authenticated")
     
     try:
-        # Get raw body to see what's being sent
-        body = await request.body()
-        logger.info(f"Raw request body: {body.decode('utf-8')}")
-        
-        # Parse JSON manually
-        try:
-            json_data = json.loads(body)
-            logger.info(f"Parsed JSON keys: {list(json_data.keys())}")
-            logger.info(f"Full JSON data: {json.dumps(json_data, indent=2)}")
-        except json.JSONDecodeError as e:
-            logger.error(f"Failed to parse JSON: {e}")
-            raise HTTPException(status_code=400, detail="Invalid JSON")
-        
-        # Try to validate with Pydantic model
-        try:
-            config_update = POSTMultiAgentConfig(**json_data)
-            logger.info("Successfully validated with POSTMultiAgentConfig")
-        except ValidationError as e:
-            logger.error(f"Pydantic validation failed: {e.errors()}")
-            logger.error(f"Validation error details: {json.dumps(e.errors(), indent=2)}")
-            # Continue anyway to try to process what we can
-            
-            # Create a partial config from what we have
-            config_update = POSTMultiAgentConfig()
-            
-            # Manually set fields that exist
-            if 'configuration_mode' in json_data:
-                config_update.configuration_mode = json_data['configuration_mode']
-            if 'unified_provider' in json_data:
-                config_update.unified_provider = json_data['unified_provider']
-            if 'unified_model' in json_data:
-                config_update.unified_model = json_data['unified_model']
-            if 'unified_api_key' in json_data:
-                config_update.unified_api_key = json_data['unified_api_key']
-            if 'unified_base_url' in json_data:
-                config_update.unified_base_url = json_data['unified_base_url']
-            if 'agent_configs' in json_data:
-                config_update.agent_configs = json_data['agent_configs']
-            if 'provider_api_keys' in json_data:
-                config_update.provider_api_keys = json_data['provider_api_keys']
+        # Log what we received (mask sensitive data)
+        logger.debug(f"Received unified_api_key: {'***' + config_update.unified_api_key[-4:] if config_update.unified_api_key and len(config_update.unified_api_key) > 4 else config_update.unified_api_key}")
+        logger.debug(f"Received unified_model: {config_update.unified_model}")
+        logger.debug(f"Received configuration_mode: {config_update.configuration_mode}")
         
         # Use existing settings store
         settings_store = await SettingsStoreImpl.get_instance(config, user_id)
-        logger.info(f"Got settings store instance: {type(settings_store)}")
         
         # Get existing config
         try:
             raw_settings = await settings_store.get_raw_settings()
-            logger.info(f"Retrieved raw_settings, has multi_agent_config: {'multi_agent_config' in raw_settings if raw_settings else False}")
-        except (NotImplementedError, AttributeError) as e:
-            logger.warning(f"get_raw_settings not available: {e}, using empty dict")
+        except (NotImplementedError, AttributeError):
             raw_settings = {}
         
         # Initialize or load existing config
         if raw_settings and "multi_agent_config" in raw_settings:
             config_data = raw_settings["multi_agent_config"]
             multi_agent_config = MultiAgentConfig(**config_data)
-            logger.info("Loaded existing multi_agent_config")
+            logger.debug("Loaded existing multi_agent_config")
         else:
             multi_agent_config = MultiAgentConfig()
-            logger.info("Created new default multi_agent_config")
+            logger.debug("Created new default multi_agent_config")
         
         # Update configuration
         if config_update.configuration_mode is not None:
@@ -178,17 +140,25 @@ async def update_agent_config(
             multi_agent_config.unified_provider = config_update.unified_provider
         if config_update.unified_model is not None:
             multi_agent_config.unified_model = config_update.unified_model
+            
+        # Handle API key properly
         if config_update.unified_api_key is not None:
-            if config_update.unified_api_key == "":
+            # Check if it's a masked value from frontend
+            if config_update.unified_api_key == "******" or config_update.unified_api_key.startswith("***"):
+                # Don't update if it's masked - keep existing
+                logger.debug("Received masked API key, keeping existing value")
+            elif config_update.unified_api_key == "":
                 multi_agent_config.unified_api_key = None
+                logger.debug("Clearing API key")
             else:
                 multi_agent_config.unified_api_key = SecretStr(config_update.unified_api_key)
+                logger.debug(f"Setting new API key (last 4 chars: ...{config_update.unified_api_key[-4:] if len(config_update.unified_api_key) > 4 else '****'})")
+                
         if config_update.unified_base_url is not None:
             multi_agent_config.unified_base_url = config_update.unified_base_url
         
         # Update agent configs
         if config_update.agent_configs:
-            logger.info(f"Updating agent configs for {len(config_update.agent_configs)} agents")
             for agent_name, agent_data in config_update.agent_configs.items():
                 if agent_name in AVAILABLE_AGENTS:
                     agent_config = AgentModelConfig(
@@ -203,7 +173,6 @@ async def update_agent_config(
         
         # Update provider API keys
         if config_update.provider_api_keys:
-            logger.info(f"Updating provider API keys")
             for provider, key in config_update.provider_api_keys.items():
                 if key == "":
                     multi_agent_config.provider_api_keys[provider] = None
@@ -213,12 +182,16 @@ async def update_agent_config(
         # Save configuration
         config_dict = multi_agent_config.model_dump(mode='json', context={'expose_secrets': True})
         
+        # Log what we're about to save
+        logger.debug(f"Saving config with unified_api_key: {'set' if config_dict.get('unified_api_key') else 'not set'}")
+        logger.debug(f"Saving config with unified_model: {config_dict.get('unified_model')}")
+        
         # Try to use update_agent_config if available
         try:
             await settings_store.update_agent_config(config_dict)
-            logger.info(f"Successfully updated agent config for user: {user_id}")
-        except (NotImplementedError, AttributeError) as e:
-            logger.warning(f"update_agent_config not available, trying fallback")
+            logger.info(f"Successfully updated agent config via update_agent_config")
+        except (NotImplementedError, AttributeError):
+            logger.info("update_agent_config not available, using fallback")
             
             # Fallback: update raw settings directly
             if not raw_settings:
@@ -236,12 +209,34 @@ async def update_agent_config(
                 )
                 
                 if hasattr(resp, 'error') and resp.error:
+                    logger.error(f"Supabase error: {resp.error}")
                     raise RuntimeError(f"Failed to update: {resp.error}")
-                
-                logger.info("Successfully updated via Supabase")
+                    
+                logger.info("Successfully updated via Supabase direct")
+            else:
+                logger.error("No suitable storage method available")
+                raise RuntimeError("Storage backend doesn't support agent configuration")
+        
+        # Verify it was saved
+        try:
+            verify_raw = await settings_store.get_raw_settings()
+            if verify_raw and "multi_agent_config" in verify_raw:
+                saved_config = verify_raw["multi_agent_config"]
+                logger.info(f"Verification: Config saved with unified_api_key: {'set' if saved_config.get('unified_api_key') else 'not set'}")
+                logger.info(f"Verification: Config saved with unified_model: {saved_config.get('unified_model')}")
+            else:
+                logger.warning("Verification: multi_agent_config not found in saved data!")
+        except Exception as e:
+            logger.warning(f"Could not verify save: {e}")
         
         return {'message': 'Agent configuration updated successfully'}
         
+    except ValidationError as e:
+        logger.error(f"Validation error: {e.errors()}")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Invalid configuration data: {e.errors()}"
+        )
     except HTTPException:
         raise
     except Exception as e:

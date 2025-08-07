@@ -1,5 +1,5 @@
 // Path: frontend/src/components/features/agent-config/agent-configuration.tsx
-// Renamed and updated component
+// Fixed to not send masked API keys
 
 import React, { useState, useEffect } from 'react';
 import { 
@@ -70,7 +70,8 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
   });
   const [agentConfigs, setAgentConfigs] = useState<Record<string, any>>({});
   const [resetModalOpen, setResetModalOpen] = useState(false);
-  const [unifiedApiKey, setUnifiedApiKey] = useState(initialConfig?.unifiedApiKey || '');
+  const [unifiedApiKey, setUnifiedApiKey] = useState('');
+  const [unifiedApiKeyChanged, setUnifiedApiKeyChanged] = useState(false);
 
   // Initialize agent configs from props
   useEffect(() => {
@@ -94,16 +95,18 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
       setApiKeys(initialConfig.providerApiKeys);
     }
     if (initialConfig?.unifiedApiKey) {
-      setUnifiedApiKey(initialConfig.unifiedApiKey);
+      // Don't set the actual key value, just indicate it exists
+      setUnifiedApiKey('');
+      setUnifiedApiKeyChanged(false);
     }
   }, [initialConfig]);
 
-  // Calculate statistics (without cost)
+  // Calculate statistics
   const stats = calculateModelStats({
     configurationMode: configMode,
     unifiedProvider: selectedProvider,
     unifiedModel: selectedModel,
-    unifiedApiKey: unifiedApiKey,
+    unifiedApiKey: unifiedApiKey || initialConfig?.unifiedApiKey || null,
     unifiedBaseUrl: null,
     agentConfigs,
     providerApiKeys: apiKeys
@@ -134,10 +137,24 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
       configurationMode: configMode,
       unifiedProvider: selectedProvider,
       unifiedModel: selectedModel,
-      unifiedApiKey: unifiedApiKey || null,
       agentConfigs,
       providerApiKeys: apiKeys
     };
+    
+    // Only send API key if it was changed
+    if (unifiedApiKeyChanged && unifiedApiKey) {
+      configToSave.unifiedApiKey = unifiedApiKey;
+    } else if (unifiedApiKeyChanged && unifiedApiKey === '') {
+      // User cleared the API key
+      configToSave.unifiedApiKey = null;
+    }
+    // If not changed, don't send it at all (undefined)
+    
+    console.log('Saving config:', {
+      ...configToSave,
+      unifiedApiKey: configToSave.unifiedApiKey ? '***hidden***' : configToSave.unifiedApiKey
+    });
+    
     onSave(configToSave);
   };
 
@@ -147,6 +164,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
     setSelectedModel('claude-sonnet-4-20250514');
     setApiKeys({ anthropic: '', openai: '', google: '', moonshot: '', qwen: '', custom: '' });
     setUnifiedApiKey('');
+    setUnifiedApiKeyChanged(true); // Mark as changed so it clears
     
     // Reset agent configs
     const resetConfigs: Record<string, any> = {};
@@ -163,6 +181,11 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
 
   const toggleApiKeyVisibility = (key: string) => {
     setShowApiKeys(prev => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const handleUnifiedApiKeyChange = (value: string) => {
+    setUnifiedApiKey(value);
+    setUnifiedApiKeyChanged(true);
   };
 
   return (
@@ -198,7 +221,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
           </button>
         </div>
 
-        {/* Statistics - Removed Cost */}
+        {/* Statistics */}
         <div className="grid grid-cols-3 gap-4 p-4 bg-neutral-900 rounded-lg mb-6">
           <div className="text-center">
             <div className="text-2xl font-bold text-primary">4</div>
@@ -288,13 +311,16 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
               <div>
                 <label className="block text-sm text-gray-300 mb-2">
                   API Key for {selectedProvider.charAt(0).toUpperCase() + selectedProvider.slice(1)}
+                  {initialConfig?.unifiedApiKey && !unifiedApiKeyChanged && (
+                    <span className="ml-2 text-xs text-green-400">(Currently set)</span>
+                  )}
                 </label>
                 <div className="relative">
                   <input
                     type={showApiKeys.unified ? "text" : "password"}
                     value={unifiedApiKey}
-                    onChange={(e) => setUnifiedApiKey(e.target.value)}
-                    placeholder="Enter your API key"
+                    onChange={(e) => handleUnifiedApiKeyChange(e.target.value)}
+                    placeholder={initialConfig?.unifiedApiKey && !unifiedApiKeyChanged ? "API key is set (enter new value to change)" : "Enter your API key"}
                     className="w-full px-3 py-2 pr-10 bg-base-primary border border-tertiary rounded-lg focus:border-primary focus:outline-none text-white"
                   />
                   <button
@@ -305,7 +331,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                     {showApiKeys.unified ? <EyeOffIcon className="w-5 h-5" /> : <EyeIcon className="w-5 h-5" />}
                   </button>
                 </div>
-                {unifiedApiKey && (
+                {(unifiedApiKey || initialConfig?.unifiedApiKey) && (
                   <p className="text-xs text-success mt-2">✓ API key is configured</p>
                 )}
               </div>

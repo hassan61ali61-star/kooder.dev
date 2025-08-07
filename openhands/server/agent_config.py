@@ -1,5 +1,5 @@
 # Path: openhands/server/agent_config.py
-# Updated with newer models and removed cost estimation
+# Fixed with proper nullable types
 
 from typing import Dict, List, Optional, Literal
 from pydantic import BaseModel, Field, SecretStr
@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field, SecretStr
 # Define available agents in the system
 AVAILABLE_AGENTS = ["Kooder", "Executor", "Designer", "General_Executor"]
 
-# Agent roles and descriptions with updated models
+# Agent roles and descriptions with YOUR original models
 AGENT_METADATA = {
     "Kooder": {
         "role": "Main Orchestrator",
@@ -150,4 +150,5 @@ class POSTMultiAgentConfig(BaseModel):
     unified_api_key: Optional[str] = None
     unified_base_url: Optional[str] = None
     agent_configs: Optional[Dict[str, dict]] = None
-    provider_api_keys: Optional[Dict[str, str]] = None
+    # FIX: Allow null values in the dictionary
+    provider_api_keys: Optional[Dict[str, Optional[str]]] = None
