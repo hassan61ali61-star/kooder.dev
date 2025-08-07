@@ -21,7 +21,7 @@ export default [
     route("settings", "routes/settings.tsx", [
       index("routes/account-settings.tsx"),
       route("billing", "routes/billing.tsx"),
-      route("model-config", "routes/model-config.tsx"), // <-- NEW ROUTE for multi-agent configuration
+      route("agent-config", "routes/agent-config.tsx"), // <-- NEW ROUTE for multi-agent configuration
     ]),
     route("conversations/:conversationId", "routes/_oh.app/route.tsx", [
       index("routes/_oh.app._index/route.tsx"),
