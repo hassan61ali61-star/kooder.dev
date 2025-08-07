@@ -1,5 +1,5 @@
 # Path: openhands/storage/settings/supabase_settings_store.py
-# Updated to handle multi_agent_config in JSONB
+# Complete implementation with all needed methods
 
 from __future__ import annotations
 import json
@@ -70,11 +70,12 @@ class SupabaseSettingsStore(SettingsStore):
             
             # Remove multi_agent_config from the data before creating Settings object
             # We'll handle it separately in the agent_config routes
-            if "multi_agent_config" in settings_data:
-                del settings_data["multi_agent_config"]
+            settings_data_copy = settings_data.copy()
+            if "multi_agent_config" in settings_data_copy:
+                del settings_data_copy["multi_agent_config"]
             
             try:
-                settings = Settings(**settings_data)
+                settings = Settings(**settings_data_copy)
                 return settings
             except Exception as e:
                 logger.error(f"Error loading settings: {e}", exc_info=True)
@@ -150,10 +151,10 @@ class SupabaseSettingsStore(SettingsStore):
             
             if resp and resp.data and resp.data.get("settings"):
                 return resp.data["settings"]
-            return None
+            return {}
         except Exception as e:
             logger.error(f"Error getting raw settings: {e}")
-            return None
+            return {}
     
     async def update_agent_config(self, agent_config_dict: dict) -> None:
         """Update only the multi_agent_config part of settings"""
@@ -176,6 +177,8 @@ class SupabaseSettingsStore(SettingsStore):
                 )
                 .execute()
             )
+            
+            logger.debug(f"Updated agent config for user_id: {self.user_id}")
             
         except Exception as e:
             logger.error(f"Error updating agent config: {e}")

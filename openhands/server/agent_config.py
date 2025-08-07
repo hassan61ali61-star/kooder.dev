@@ -149,5 +149,8 @@ class POSTMultiAgentConfig(BaseModel):
     unified_model: Optional[str] = None
     unified_api_key: Optional[str] = None
     unified_base_url: Optional[str] = None
-    agent_configs: Optional[Dict[str, dict]] = None
-    provider_api_keys: Optional[Dict[str, str]] = None
+    agent_configs: Optional[Dict[str, Any]] = None  # Changed to Any for flexibility
+    provider_api_keys: Optional[Dict[str, Optional[str]]] = None
+    
+    class Config:
+        extra = 'ignore'  # Ignore extra fields

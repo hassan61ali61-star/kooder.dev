@@ -1,5 +1,5 @@
 // Path: frontend/src/services/agent-config.ts
-// Service for agent configuration API calls
+// Fixed field name mapping
 
 import OpenHands from '#/api/open-hands';
 import { 
@@ -15,7 +15,6 @@ class AgentConfigService {
   async getAgentConfig(): Promise<MultiAgentConfig> {
     try {
       const response = await OpenHands.getAgentConfig();
-      // Map snake_case API response to camelCase frontend types
       return this.mapApiResponseToFrontend(response);
     } catch (error) {
       console.error('Error fetching agent configuration:', error);
@@ -75,15 +74,17 @@ class AgentConfigService {
   }
 
   /**
-   * Map frontend types to API payload
+   * Map frontend types to API payload - FIXED
    */
   private mapFrontendToApiPayload(config: Partial<MultiAgentConfig>): PostMultiAgentConfig {
     const payload: PostMultiAgentConfig = {};
     
+    // Map configuration mode
     if (config.configurationMode !== undefined) {
       payload.configuration_mode = config.configurationMode;
     }
     
+    // Map unified settings
     if (config.unifiedProvider !== undefined) {
       payload.unified_provider = config.unifiedProvider;
     }
@@ -100,10 +101,11 @@ class AgentConfigService {
       payload.unified_base_url = config.unifiedBaseUrl;
     }
     
+    // Map agent configs - FIXED to use snake_case
     if (config.agentConfigs) {
       payload.agent_configs = Object.entries(config.agentConfigs).reduce((acc, [agent, agentConfig]) => {
         acc[agent] = {
-          agent_name: agentConfig.agentName,
+          agent_name: agentConfig.agentName || agent,
           provider: agentConfig.provider,
           model: agentConfig.model,
           api_key: agentConfig.apiKey,
@@ -114,6 +116,7 @@ class AgentConfigService {
       }, {} as Record<string, any>);
     }
     
+    // Map provider API keys
     if (config.providerApiKeys) {
       payload.provider_api_keys = config.providerApiKeys;
     }
