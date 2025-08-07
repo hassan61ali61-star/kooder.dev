@@ -75,15 +75,28 @@ anthropic_model = LLMConfig(
     temperature=1.0,
     reasoning_effort='low',
 )
+
+# OpenAI models configuration
 openai_model = LLMConfig(
     model="o3-2025-04-16",
     api_key=SecretStr(os.environ.get("OPENAI_API_KEY", "")),
     temperature=1.0,
     reasoning_effort='high',
 )
-
 gpt_5 = openai_model = LLMConfig(
-    model="o3-2025-04-16",
+    model="gpt-5-2025-08-07",
+    api_key=SecretStr(os.environ.get("OPENAI_API_KEY", "")),
+    temperature=1.0,
+    reasoning_effort='high',
+)
+gpt_5_mini = openai_model = LLMConfig(
+    model="gpt-5-mini-2025-08-07",
+    api_key=SecretStr(os.environ.get("OPENAI_API_KEY", "")),
+    temperature=1.0,
+    reasoning_effort='high',
+)
+gpt_5_nano = openai_model = LLMConfig(
+    model="gpt-5-nano-2025-08-07",
     api_key=SecretStr(os.environ.get("OPENAI_API_KEY", "")),
     temperature=1.0,
     reasoning_effort='high',
@@ -155,6 +168,8 @@ config.llms["azure_o4_mini"] = azure_o4_mini
 config.llms["kimi_k2_model"] = kimi_k2_model  
 config.llms["qwen_model"] = qwen_model  
 config.llms["gpt_5"] = gpt_5
+config.llms["gpt_5_mini"] = gpt_5_mini
+config.llms["gpt_5_nano"] = gpt_5_nano
 
 # Configure agent configs to use specific LLMs
 agent2_config = AgentConfig(
