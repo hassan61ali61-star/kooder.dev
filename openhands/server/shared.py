@@ -154,6 +154,7 @@ config.llms["bedrock_model"] = bedrock_model
 config.llms["azure_o4_mini"] = azure_o4_mini  
 config.llms["kimi_k2_model"] = kimi_k2_model  
 config.llms["qwen_model"] = qwen_model  
+config.llms["gpt_5"] = gpt_5
 
 # Configure agent configs to use specific LLMs
 agent2_config = AgentConfig(
