@@ -1,8 +1,7 @@
 # Path: openhands/server/routes/agent_config.py
-# Updated to return actual API key values (not masked)
+# Updated to use settings store for agent config
 
 from fastapi import APIRouter, Request, status, Depends, HTTPException
-from fastapi.responses import JSONResponse
 from pydantic import SecretStr
 
 from openhands.core.logger import openhands_logger as logger
@@ -15,11 +14,9 @@ from openhands.server.agent_config import (
     AVAILABLE_AGENTS,
     AGENT_METADATA
 )
-from openhands.server.settings import Settings
 from openhands.server.shared import SettingsStoreImpl, config
 
 app = APIRouter(prefix='/api')
-
 
 @app.get('/agent-config')
 async def get_agent_config(
@@ -30,15 +27,18 @@ async def get_agent_config(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not authenticated")
     
     try:
+        # Use existing settings store
         settings_store = await SettingsStoreImpl.get_instance(config, user_id)
-        settings: Settings | None = await settings_store.load()
         
-        if settings is None:
-            settings = Settings.from_config() or Settings()
-            # Migrate from legacy if needed
-            settings.migrate_from_legacy()
+        # Get raw settings data
+        raw_settings = await settings_store.get_raw_settings() if hasattr(settings_store, 'get_raw_settings') else {}
         
-        multi_agent_config = settings.multi_agent_config
+        if raw_settings and "multi_agent_config" in raw_settings:
+            config_data = raw_settings["multi_agent_config"]
+            multi_agent_config = MultiAgentConfig(**config_data)
+        else:
+            # Use defaults
+            multi_agent_config = MultiAgentConfig()
         
         # Convert to GET model - return actual API key values
         response_data = {
@@ -51,7 +51,7 @@ async def get_agent_config(
             "provider_api_keys": {}
         }
         
-        # Process agent configs with actual API keys
+        # Process agent configs
         for agent in AVAILABLE_AGENTS:
             agent_config = multi_agent_config.get_agent_config(agent)
             response_data["agent_configs"][agent] = {
@@ -63,19 +63,25 @@ async def get_agent_config(
                 "use_default": agent_config.use_default
             }
         
-        # Process provider API keys - return actual values
+        # Process provider API keys
         for provider, key in multi_agent_config.provider_api_keys.items():
             response_data["provider_api_keys"][provider] = key.get_secret_value() if key else None
         
         return GETMultiAgentConfig(**response_data)
         
     except Exception as e:
-        logger.error(f"Error loading agent configuration: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail='Error loading agent configuration',
+        logger.error(f"Error loading agent configuration: {e}", exc_info=True)
+        # Return default config on error
+        default_config = MultiAgentConfig()
+        return GETMultiAgentConfig(
+            configuration_mode=default_config.configuration_mode,
+            unified_provider=default_config.unified_provider,
+            unified_model=default_config.unified_model,
+            unified_api_key=None,
+            unified_base_url=None,
+            agent_configs={},
+            provider_api_keys={}
         )
-
 
 @app.post('/agent-config', status_code=status.HTTP_200_OK)
 async def update_agent_config(
@@ -87,17 +93,19 @@ async def update_agent_config(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not authenticated")
     
     try:
+        # Use existing settings store
         settings_store = await SettingsStoreImpl.get_instance(config, user_id)
-        settings: Settings | None = await settings_store.load()
         
-        if settings is None:
-            settings = Settings.from_config() or Settings()
-            settings.migrate_from_legacy()
+        # Get existing config
+        raw_settings = await settings_store.get_raw_settings() if hasattr(settings_store, 'get_raw_settings') else {}
         
-        # Update multi-agent configuration
-        multi_agent_config = settings.multi_agent_config
+        if raw_settings and "multi_agent_config" in raw_settings:
+            config_data = raw_settings["multi_agent_config"]
+            multi_agent_config = MultiAgentConfig(**config_data)
+        else:
+            multi_agent_config = MultiAgentConfig()
         
-        # Update configuration mode
+        # Update configuration
         if config_update.configuration_mode is not None:
             multi_agent_config.configuration_mode = config_update.configuration_mode
         
@@ -136,24 +144,34 @@ async def update_agent_config(
                 elif key:
                     multi_agent_config.provider_api_keys[provider] = SecretStr(key)
         
-        # Also update legacy fields for backward compatibility
-        if multi_agent_config.configuration_mode == "unified":
-            settings.llm_model = multi_agent_config.unified_model
-            settings.llm_api_key = multi_agent_config.unified_api_key
-            settings.llm_base_url = multi_agent_config.unified_base_url
+        # Save configuration
+        config_dict = multi_agent_config.model_dump(mode='json', context={'expose_secrets': True})
         
-        # Save updated settings
-        await settings_store.store(settings)
+        if hasattr(settings_store, 'update_agent_config'):
+            await settings_store.update_agent_config(config_dict)
+        else:
+            # Fallback: update the whole settings
+            raw_settings = await settings_store.get_raw_settings() if hasattr(settings_store, 'get_raw_settings') else {}
+            raw_settings["multi_agent_config"] = config_dict
+            
+            # Store back using regular store method
+            await (
+                settings_store.supabase_client.table(settings_store.table_name)
+                .upsert(
+                    {"user_id": user_id, "settings": raw_settings},
+                    on_conflict="user_id"
+                )
+                .execute()
+            )
         
         return {'message': 'Agent configuration updated successfully'}
         
     except Exception as e:
-        logger.error(f"Error updating agent configuration: {e}")
+        logger.error(f"Error updating agent configuration: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f'Error updating agent configuration: {e}',
         )
-
 
 @app.get('/agent-metadata')
 async def get_agent_metadata(
