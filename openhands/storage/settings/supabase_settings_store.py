@@ -186,35 +186,16 @@ class SupabaseSettingsStore(SettingsStore):
             if not self.supabase_client:
                 logger.error("Supabase client is None in get_raw_settings() method")
                 return {}
-            
-            # Add retry logic for None responses
-            max_retries = 3
-            for attempt in range(max_retries):
-                try:
-                    resp = await (
-                        self.supabase_client.table(self.table_name)
-                        .select("settings")
-                        .eq("user_id", self.user_id)
-                        .maybe_single()
-                        .execute()
-                    )
-                    
-                    if resp is not None:
-                        break
-                        
-                    logger.warning(f"Attempt {attempt + 1}: Supabase returned None, retrying...")
-                    await asyncio.sleep(0.5)  # Short delay before retry
-                    
-                except Exception as e:
-                    logger.warning(f"Attempt {attempt + 1} failed: {e}")
-                    if attempt == max_retries - 1:
-                        raise
-            
-            if resp is None:
-                logger.warning(f"All attempts failed, Supabase returned None for user_id: {self.user_id}")
-                return {}
                 
-            if not resp.data:
+            resp = await (
+                self.supabase_client.table(self.table_name)
+                .select("settings")
+                .eq("user_id", self.user_id)
+                .maybe_single()
+                .execute()
+            )
+            
+            if resp is None or not resp.data:
                 logger.info(f"No raw settings found for user_id: {self.user_id}")
                 return {}
                 
