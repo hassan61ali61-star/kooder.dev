@@ -47,7 +47,7 @@ class LLMConfig(BaseModel):
     """
 
     model: str = Field(default='gemini/gemini-2.5-pro')
-    api_key: SecretStr | None = Field(default="aaasda")
+    api_key: SecretStr | None = Field(default=None)
     base_url: str | None = Field(default=None)
     api_version: str | None = Field(default=None)
     aws_access_key_id: SecretStr | None = Field(default=None)
