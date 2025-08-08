@@ -16,7 +16,6 @@ with warnings.catch_warnings():
 from litellm import ChatCompletionMessageToolCall, ModelInfo, PromptTokensDetails
 from litellm import Message as LiteLLMMessage
 from litellm import completion as litellm_completion
-from litellm import responses as litellm_responses  # 🔥 ADD THIS
 from litellm import completion_cost as litellm_completion_cost
 from litellm.exceptions import (
     RateLimitError,
@@ -120,16 +119,6 @@ REASONING_EFFORT_SUPPORTED_MODELS = [
     'gemini/gemini-2.5-pro',
 ]
 
-# 🔥 ADD THIS: GPT-5 models that require Responses API
-GPT5_MODELS = [
-    'gpt-5-2025-08-07',
-    'gpt-5-mini-2025-08-07',
-    'gpt-5-nano-2025-08-07',
-    'gpt-5',
-    'gpt-5-mini',
-    'gpt-5-nano',
-]
-
 MODELS_WITHOUT_STOP_WORDS = [
     'o1-mini',
     'o1-preview',
@@ -193,13 +182,6 @@ class LLM(RetryMixin, DebugMixin):
         else:
             self.tokenizer = None
 
-        # 🔥 MODIFY THIS SECTION: Check if this is a GPT-5 model
-        self.is_gpt5_model = (
-            self.config.model in GPT5_MODELS
-            or self.config.model.split('/')[-1] in GPT5_MODELS
-            or any(gpt5 in self.config.model for gpt5 in GPT5_MODELS)
-        )
-
         # set up the completion function
         kwargs: dict[str, Any] = {
             'temperature': self.config.temperature,
@@ -224,55 +206,29 @@ class LLM(RetryMixin, DebugMixin):
                     f'Gemini model {self.config.model} with reasoning_effort {self.config.reasoning_effort} mapped to thinking {kwargs.get("thinking")}'
                 )
 
-            # 🔥 ADD THIS: Handle GPT-5 models differently
-            elif self.is_gpt5_model:
-                # GPT-5 uses reasoning={"effort": "..."} format in Responses API
-                if self.config.reasoning_effort:
-                    kwargs['reasoning'] = {'effort': self.config.reasoning_effort}
-                logger.debug(
-                    f'GPT-5 model {self.config.model} with reasoning effort: {self.config.reasoning_effort}'
-                )
             else:
                 kwargs['reasoning_effort'] = self.config.reasoning_effort
             kwargs.pop(
                 'temperature'
             )  # temperature is not supported for reasoning models
 
-        # 🔥 MODIFY THIS: Use different completion functions for GPT-5
-        if self.is_gpt5_model:
-            self._completion = partial(
-                litellm_responses,  # Use responses API for GPT-5
-                model=self.config.model,
-                api_key=self.config.api_key.get_secret_value()
-                if self.config.api_key
-                else None,
-                base_url=self.config.base_url,
-                api_version=self.config.api_version,
-                custom_llm_provider=self.config.custom_llm_provider,
-                max_output_tokens=self.config.max_output_tokens,  # Note: different param name
-                timeout=self.config.timeout,
-                top_p=self.config.top_p,
-                drop_params=self.config.drop_params,
-                seed=self.config.seed,            
-                **kwargs,
-            )
-        else:
-            self._completion = partial(
-                litellm_completion,
-                model=self.config.model,
-                api_key=self.config.api_key.get_secret_value()
-                if self.config.api_key
-                else None,
-                base_url=self.config.base_url,
-                api_version=self.config.api_version,
-                custom_llm_provider=self.config.custom_llm_provider,
-                max_completion_tokens=self.config.max_output_tokens,
-                timeout=self.config.timeout,
-                top_p=self.config.top_p,
-                drop_params=self.config.drop_params,
-                seed=self.config.seed,            
-                **kwargs,
-            )
+
+        self._completion = partial(
+            litellm_completion,
+            model=self.config.model,
+            api_key=self.config.api_key.get_secret_value()
+            if self.config.api_key
+            else None,
+            base_url=self.config.base_url,
+            api_version=self.config.api_version,
+            custom_llm_provider=self.config.custom_llm_provider,
+            max_completion_tokens=self.config.max_output_tokens,
+            timeout=self.config.timeout,
+            top_p=self.config.top_p,
+            drop_params=self.config.drop_params,
+            seed=self.config.seed,            
+            **kwargs,
+        )
 
         self._completion_unwrapped = self._completion
 
@@ -299,21 +255,12 @@ class LLM(RetryMixin, DebugMixin):
                 # implementation wise: the partial function set the model as a kwarg already
                 # as well as other kwargs
                 messages = args[1] if len(args) > 1 else args[0]
-                
-                # 🔥 ADD THIS: Handle GPT-5 parameter mapping
-                if self.is_gpt5_model:
-                    kwargs['input'] = messages  # GPT-5 uses 'input' instead of 'messages'
-                else:
-                    kwargs['messages'] = messages
+                kwargs['messages'] = messages
 
                 # remove the first args, they're sent in kwargs
                 args = args[2:]
             elif 'messages' in kwargs:
                 messages = kwargs['messages']
-                
-                # 🔥 ADD THIS: Handle GPT-5 parameter mapping
-                if self.is_gpt5_model:
-                    kwargs['input'] = kwargs.pop('messages')  # Convert messages to input for GPT-5
 
             # ensure we work with a list of messages
             messages = messages if isinstance(messages, list) else [messages]
@@ -330,12 +277,7 @@ class LLM(RetryMixin, DebugMixin):
                         'openhands-lm' not in self.config.model
                     ),
                 )
-                
-                # 🔥 ADD THIS: Update the correct parameter for GPT-5
-                if self.is_gpt5_model:
-                    kwargs['input'] = messages
-                else:
-                    kwargs['messages'] = messages
+                kwargs['messages'] = messages
 
                 # add stop words if the model supports it
                 if self.config.model not in MODELS_WITHOUT_STOP_WORDS:
@@ -373,51 +315,9 @@ class LLM(RetryMixin, DebugMixin):
             start_time = time.time()
             # we don't support streaming here, thus we get a ModelResponse
             logger.debug(
-                f'LLM: calling litellm {"responses" if self.is_gpt5_model else "completion"} with model: {self.config.model}, base_url: {self.config.base_url}, args: {args}, kwargs: {kwargs}'
+                f'LLM: calling litellm completion with model: {self.config.model}, base_url: {self.config.base_url}, args: {args}, kwargs: {kwargs}'
             )
-            
-            # 🔥 ADD THIS: Handle GPT-5 response format conversion
             resp: ModelResponse = self._completion_unwrapped(*args, **kwargs)
-            
-            # Convert GPT-5 responses format to standard format if needed
-            if self.is_gpt5_model and hasattr(resp, 'output'):
-                # Convert GPT-5 responses format to standard ModelResponse format
-                converted_resp = ModelResponse()
-                converted_resp.id = getattr(resp, 'id', 'unknown')
-                converted_resp.object = 'chat.completion'
-                converted_resp.created = getattr(resp, 'created', int(time.time()))
-                converted_resp.model = self.config.model
-                converted_resp.usage = getattr(resp, 'usage', None)
-                
-                # Convert output to choices format
-                if resp.output:
-                    from litellm.types.utils import Choices, Message as ResponseMessage
-                    
-                    choice = Choices()
-                    choice.index = 0
-                    choice.finish_reason = 'stop'
-                    
-                    # Extract content from output
-                    content = ""
-                    if isinstance(resp.output, list) and len(resp.output) > 0:
-                        output_item = resp.output[0]
-                        if hasattr(output_item, 'content') and hasattr(output_item.content, 'text'):
-                            content = output_item.content.text
-                        elif hasattr(output_item, 'text'):
-                            content = output_item.text
-                    
-                    choice.message = ResponseMessage(
-                        role='assistant',
-                        content=content,
-                        tool_calls=None,
-                        function_call=None
-                    )
-                    
-                    converted_resp.choices = [choice]
-                else:
-                    converted_resp.choices = []
-                
-                resp = converted_resp
 
             # Check if choices are empty, which can happen with content filtering
             if not resp.choices:
@@ -483,7 +383,7 @@ class LLM(RetryMixin, DebugMixin):
                     'kwargs': {
                         k: v
                         for k, v in kwargs.items()
-                        if k not in ('messages', 'input', 'client')  # 🔥 ADD 'input' here
+                        if k not in ('messages', 'client')
                     },
                     'timestamp': time.time(),
                     'cost': cost,
