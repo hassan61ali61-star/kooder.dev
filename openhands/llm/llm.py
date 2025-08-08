@@ -79,9 +79,6 @@ FUNCTION_CALLING_SUPPORTED_MODELS = [
     'gpt-5-2025-08-07',
     'gpt-5-mini-2025-08-07',
     'gpt-5-nano-2025-08-07',
-    'gpt-5',
-    'gpt-5-mini',
-    'gpt-5-nano',
     
     # Google Gemini models
     'gemini/gemini-2.5-pro',
@@ -112,23 +109,8 @@ REASONING_EFFORT_SUPPORTED_MODELS = [
     'o3-mini',
     'o4-mini',
     'o4-mini-2025-04-16',
-    'gpt-5-2025-08-07',
-    'gpt-5-mini-2025-08-07',
-    'gpt-5-nano-2025-08-07',
-    'gpt-5',
-    'gpt-5-mini',
-    'gpt-5-nano',
     'gemini-2.5-flash',
     'gemini/gemini-2.5-pro',
-]
-
-VERBOSITY_SUPPORTED_MODELS = [
-    'gpt-5-2025-08-07',
-    'gpt-5-mini-2025-08-07',
-    'gpt-5-nano-2025-08-07',
-    'gpt-5',
-    'gpt-5-mini',
-    'gpt-5-nano',
 ]
 
 MODELS_WITHOUT_STOP_WORDS = [
@@ -198,8 +180,6 @@ class LLM(RetryMixin, DebugMixin):
         kwargs: dict[str, Any] = {
             'temperature': self.config.temperature,
         }
-        
-        # Handle reasoning effort for supported models
         if (
             self.config.model.lower() in REASONING_EFFORT_SUPPORTED_MODELS
             or self.config.model.split('/')[-1] in REASONING_EFFORT_SUPPORTED_MODELS
@@ -219,23 +199,13 @@ class LLM(RetryMixin, DebugMixin):
                 logger.debug(
                     f'Gemini model {self.config.model} with reasoning_effort {self.config.reasoning_effort} mapped to thinking {kwargs.get("thinking")}'
                 )
+
             else:
                 kwargs['reasoning_effort'] = self.config.reasoning_effort
-            kwargs.pop('temperature')  # temperature is not supported for reasoning models
+            kwargs.pop(
+                'temperature'
+            )  # temperature is not supported for reasoning models
 
-        # Handle verbosity for GPT-5 models
-        if (
-            self.config.model.lower() in VERBOSITY_SUPPORTED_MODELS
-            or self.config.model.split('/')[-1] in VERBOSITY_SUPPORTED_MODELS
-        ):
-            if self.config.verbosity is not None:
-                # For litellm, we need to pass this in extra_body
-                # litellm will forward it to the OpenAI API
-                kwargs['extra_body'] = kwargs.get('extra_body', {})
-                kwargs['extra_body']['text'] = {'verbosity': self.config.verbosity}
-                logger.debug(
-                    f'GPT-5 model {self.config.model} with verbosity {self.config.verbosity}'
-                )
 
         self._completion = partial(
             litellm_completion,
@@ -331,13 +301,9 @@ class LLM(RetryMixin, DebugMixin):
             # NOTE: this setting is global; unlike drop_params, it cannot be overridden in the litellm completion partial
             litellm.modify_params = self.config.modify_params
 
-            # Handle extra_body for verbosity or remove it if not needed
+            # if we're not using litellm proxy, remove the extra_body
             if 'litellm_proxy' not in self.config.model:
-                # Check if extra_body contains verbosity settings for GPT-5
-                extra_body = kwargs.get('extra_body', {})
-                if 'text' not in extra_body or 'verbosity' not in extra_body.get('text', {}):
-                    # Only remove extra_body if it doesn't contain verbosity
-                    kwargs.pop('extra_body', None)
+                kwargs.pop('extra_body', None)
                  
             # Record start time for latency measurement
             start_time = time.time()

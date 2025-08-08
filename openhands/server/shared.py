@@ -88,19 +88,23 @@ gpt_5 = openai_model = LLMConfig(
     api_key=SecretStr(os.environ.get("OPENAI_API_KEY", "")),
     temperature=1.0,
     reasoning_effort='high',
-    verbosity='high',  # Set verbosity to high for detailed response
+    verbosity='high', 
 )
 gpt_5_mini = openai_model = LLMConfig(
     model="gpt-5-mini-2025-08-07",
     api_key=SecretStr(os.environ.get("OPENAI_API_KEY", "")),
     temperature=1.0,
     reasoning_effort='high',
+    verbosity='high', 
+
 )
 gpt_5_nano = openai_model = LLMConfig(
     model="gpt-5-nano-2025-08-07",
     api_key=SecretStr(os.environ.get("OPENAI_API_KEY", "")),
     temperature=1.0,
     reasoning_effort='high',
+    verbosity='high',  
+
 )
 # Azure OpenAI o4-mini configuration
 azure_o4_mini = LLMConfig(
