@@ -248,7 +248,7 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                         agent='Operator',
                         inputs=arguments,
                         role='designer',
-                        model='qwen_model'
+                        model='gpt_5'
                     )
 
             # ================================================
@@ -320,6 +320,7 @@ def get_tools() -> list[ChatCompletionToolParam]:
         # Request_API_ValuesTool,
         # Uncomment these as needed:
         # ForCodeRetrivalTool,
-        # CmdRunTool,
+        Create_str_replace_editor_tool,
+        CmdRunTool,
     ]    
     return tools
