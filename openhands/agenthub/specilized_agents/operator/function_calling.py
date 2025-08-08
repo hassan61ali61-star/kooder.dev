@@ -183,8 +183,8 @@ def get_tools(role: str) -> list[ChatCompletionToolParam]:
     tools = [
         CmdRunTool,
         FinishTool,
-        # LLMBasedFileEditTool,
-        Create_str_replace_editor_tool,
+        LLMBasedFileEditTool,
+        # Create_str_replace_editor_tool,
     ]
     return tools
 
