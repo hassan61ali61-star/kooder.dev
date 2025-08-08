@@ -48,13 +48,6 @@ CACHE_PROMPT_SUPPORTED_MODELS = [
     'claude-3-5-haiku-20241022',
     'claude-3-haiku-20240307',
     'claude-3-opus-20240229',
-    # GPT-5 models with prompt caching support
-    'gpt-5',
-    'gpt-5-2025-08-07',
-    'gpt-5-mini',
-    'gpt-5-mini-2025-08-07',
-    'gpt-5-nano',
-    'gpt-5-nano-2025-08-07',
 ]
 
 # function calling supporting models 
@@ -83,13 +76,12 @@ FUNCTION_CALLING_SUPPORTED_MODELS = [
     'o4-mini',
     'o4-mini-2025-04-16',
     'gpt-4.1',
-    # GPT-5 models
-    'gpt-5',
     'gpt-5-2025-08-07',
-    'gpt-5-mini',
     'gpt-5-mini-2025-08-07',
-    'gpt-5-nano',
     'gpt-5-nano-2025-08-07',
+    'gpt-5',
+    'gpt-5-mini',
+    'gpt-5-nano',
     
     # Google Gemini models
     'gemini/gemini-2.5-pro',
@@ -120,25 +112,23 @@ REASONING_EFFORT_SUPPORTED_MODELS = [
     'o3-mini',
     'o4-mini',
     'o4-mini-2025-04-16',
+    'gpt-5-2025-08-07',
+    'gpt-5-mini-2025-08-07',
+    'gpt-5-nano-2025-08-07',
+    'gpt-5',
+    'gpt-5-mini',
+    'gpt-5-nano',
     'gemini-2.5-flash',
     'gemini/gemini-2.5-pro',
-    # GPT-5 models
-    'gpt-5',
-    'gpt-5-2025-08-07',
-    'gpt-5-mini',
-    'gpt-5-mini-2025-08-07',
-    'gpt-5-nano',
-    'gpt-5-nano-2025-08-07',
 ]
 
-# Verbosity supporting models (GPT-5 only)
 VERBOSITY_SUPPORTED_MODELS = [
-    'gpt-5',
     'gpt-5-2025-08-07',
-    'gpt-5-mini',
     'gpt-5-mini-2025-08-07',
-    'gpt-5-nano',
     'gpt-5-nano-2025-08-07',
+    'gpt-5',
+    'gpt-5-mini',
+    'gpt-5-nano',
 ]
 
 MODELS_WITHOUT_STOP_WORDS = [
@@ -229,32 +219,20 @@ class LLM(RetryMixin, DebugMixin):
                 logger.debug(
                     f'Gemini model {self.config.model} with reasoning_effort {self.config.reasoning_effort} mapped to thinking {kwargs.get("thinking")}'
                 )
-            # For GPT-5 models, handle reasoning effort with new format
-            elif any(model in self.config.model for model in ['gpt-5-2025-08-07', 'gpt-5-mini', 'gpt-5-nano', 'gpt-5']):
-                # Map reasoning_effort to the new reasoning.effort parameter format for GPT-5
-                if self.config.reasoning_effort and self.config.reasoning_effort != 'None':
-                    kwargs['reasoning'] = {'effort': self.config.reasoning_effort}
-                    # Allow the reasoning parameter for GPT-5
-                    kwargs['allowed_openai_params'] = kwargs.get('allowed_openai_params', []) + ['reasoning']
             else:
-                # For other models (o1, o3, etc.), use the old format
                 kwargs['reasoning_effort'] = self.config.reasoning_effort
-                
             kwargs.pop('temperature')  # temperature is not supported for reasoning models
 
         # Handle verbosity for GPT-5 models
         if (
             self.config.model.lower() in VERBOSITY_SUPPORTED_MODELS
             or self.config.model.split('/')[-1] in VERBOSITY_SUPPORTED_MODELS
-            or any(model in self.config.model for model in VERBOSITY_SUPPORTED_MODELS)
         ):
             if self.config.verbosity is not None:
-                # GPT-5 expects verbosity in a text object
-                kwargs['text'] = {'verbosity': self.config.verbosity}
-                # Allow the text parameter for GPT-5
-                if 'allowed_openai_params' not in kwargs:
-                    kwargs['allowed_openai_params'] = []
-                kwargs['allowed_openai_params'].append('text')
+                # For litellm, we need to pass this in extra_body
+                # litellm will forward it to the OpenAI API
+                kwargs['extra_body'] = kwargs.get('extra_body', {})
+                kwargs['extra_body']['text'] = {'verbosity': self.config.verbosity}
                 logger.debug(
                     f'GPT-5 model {self.config.model} with verbosity {self.config.verbosity}'
                 )
@@ -353,9 +331,13 @@ class LLM(RetryMixin, DebugMixin):
             # NOTE: this setting is global; unlike drop_params, it cannot be overridden in the litellm completion partial
             litellm.modify_params = self.config.modify_params
 
-            # if we're not using litellm proxy, remove the extra_body
+            # Handle extra_body for verbosity or remove it if not needed
             if 'litellm_proxy' not in self.config.model:
-                kwargs.pop('extra_body', None)
+                # Check if extra_body contains verbosity settings for GPT-5
+                extra_body = kwargs.get('extra_body', {})
+                if 'text' not in extra_body or 'verbosity' not in extra_body.get('text', {}):
+                    # Only remove extra_body if it doesn't contain verbosity
+                    kwargs.pop('extra_body', None)
                  
             # Record start time for latency measurement
             start_time = time.time()
