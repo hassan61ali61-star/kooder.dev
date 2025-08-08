@@ -79,7 +79,8 @@ class SandboxConfig(BaseModel):
     enable_gpu: bool = Field(default=False)
     docker_runtime_kwargs: dict | None = Field(default=None)
     selected_repo: str | None = Field(default=None)
-
+    
+    cuda_visible_devices: str | None = Field(default=None)
     model_config = {'extra': 'forbid'}
 
     @classmethod

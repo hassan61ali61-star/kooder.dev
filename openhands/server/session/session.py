@@ -177,7 +177,7 @@ class Session:
 
         # Both Planner and Executor use the same LLM (llm2)
         planner_llm = LLM(
-            config=self.config.get_llm_config("openai_model"),
+            config=self.config.get_llm_config("gpt_5"),
             retry_listener=self._notify_on_llm_retry,
         )
 
@@ -187,7 +187,7 @@ class Session:
         )
 
         # Agent configurations
-        planner_agent_config = self.config.get_agent_config("KooderAgent")
+        planner_agent_config = self.config.get_agent_config("Operator")
         executor_agent_config = self.config.get_agent_config("ExecutorAgent")
 
         # Create condensers if needed
@@ -205,7 +205,7 @@ class Session:
         # We will assume "KooderAgent" is the primary planner role.
         # And "ExecutorAgent" is the new executor role.
         try:
-            planner_agent_instance = Agent.get_cls("KooderAgent")(planner_llm, planner_agent_config)
+            planner_agent_instance = Agent.get_cls("Operator")(planner_llm, planner_agent_config)
             executor_agent_instance = Agent.get_cls("ExecutorAgent")(executor_llm, executor_agent_config)
         except Exception as e:
             self.logger.error(f"Failed to instantiate agents: {e}", exc_info=True)
