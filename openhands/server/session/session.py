@@ -177,7 +177,7 @@ class Session:
 
         # Both Planner and Executor use the same LLM (llm2)
         planner_llm = LLM(
-            config=self.config.get_llm_config("anthropic_model"),
+            config=self.config.get_llm_config("gpt_5"),
             retry_listener=self._notify_on_llm_retry,
         )
 

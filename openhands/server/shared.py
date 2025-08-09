@@ -87,7 +87,7 @@ gpt_5 = openai_model = LLMConfig(
     model="gpt-5-2025-08-07",
     api_key=SecretStr(os.environ.get("OPENAI_API_KEY", "")),
     temperature=1.0,
-    reasoning_effort='high',
+    reasoning_effort='low',
     verbosity='high', 
 )
 gpt_5_mini = openai_model = LLMConfig(
