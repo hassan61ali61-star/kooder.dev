@@ -1,5 +1,4 @@
 // Path: frontend/src/types/agent-config.ts
-// Fixed with consistent lowercase provider names
 
 export type ConfigurationMode = "unified" | "individual";
 
@@ -7,17 +6,18 @@ export interface AgentMetadata {
   role: string;
   iconLetter: string;
   isMain: boolean;
-  recommendedModel: string;
+  recommendedModel: string; // just a hint for UI
   colorGradient: string;
 }
 
+// A user's chosen config per agent (selection), not the allowlist.
 export interface AgentModelConfig {
   agentName: string;
-  provider: string;
+  provider: string; // ProviderId, but keep string to be tolerant to future values
   model: string;
   apiKey: string | null;
   baseUrl: string | null;
-  useDefault: boolean;
+  useDefault: boolean; // uses unified provider/model if true
 }
 
 export interface MultiAgentConfig {
@@ -60,14 +60,6 @@ export interface PostMultiAgentConfig {
   provider_api_keys?: Record<string, string | null>;
 }
 
-// Model option interface
-export interface ModelOption {
-  id: string;
-  name: string;
-  info: string;
-  recommended?: boolean;
-}
-
 // Available agents in the system
 export const AVAILABLE_AGENTS = [
   "Kooder",
@@ -75,9 +67,10 @@ export const AVAILABLE_AGENTS = [
   "Designer",
   "General_Executor",
 ] as const;
+
 export type AgentName = (typeof AVAILABLE_AGENTS)[number];
 
-// Agent metadata
+// Agent metadata (kept as before)
 export const AGENT_METADATA: Record<AgentName, AgentMetadata> = {
   Kooder: {
     role: "Main Orchestrator",
@@ -109,78 +102,17 @@ export const AGENT_METADATA: Record<AgentName, AgentMetadata> = {
   },
 };
 
-// Available models by provider - FIXED with lowercase keys
-export const MODELS_BY_PROVIDER: Record<string, ModelOption[]> = {
-  anthropic: [
-    {
-      id: "claude-opus-4-1-20250805",
-      name: "claude-opus-4-1-20250805",
-      info: "Higher cost, best for complex tasks",
-    },
-    {
-      id: "claude-sonnet-4-20250514",
-      name: "claude-sonnet-4-20250514",
-      info: "Best balance of speed, cost, and capability",
-      recommended: true,
-    },
-  ],
-  openai: [
-    {
-      id: "o3-2025-04-16",
-      name: "o3-2025-04-16",
-      info: "Best model for following instructions",
-      recommended: true,
-    },
-    {
-      id: "o4-mini",
-      name: "o4-mini",
-      info: "Good for medium tasks",
-    },
-  ],
-  google: [
-    {
-      id: "gemini-2.5-pro",
-      name: "gemini-2.5-pro",
-      info: "Latest Gemini model",
-      recommended: true,
-    },
-  ],
-  moonshot: [
-    {
-      id: "moonshot/kimi-k2-0711-preview",
-      name: "kimi-k2-0711-preview",
-      info: "Most cost-effective for medium tasks",
-      recommended: true,
-    },
-  ],
-  qwen: [ // Changed from "Qwen" to "qwen" (lowercase)
-    {
-      id: "dashscope/qwen3-coder-plus-2025-07-22",
-      name: "qwen3-coder-plus-2025-07-22",
-      info: "Most cost-effective for medium tasks",
-      recommended: true,
-    },
-  ],
-};
-
-// Helper function
+// Helper for UI stats
 export const calculateModelStats = (config: MultiAgentConfig) => {
   if (config.configurationMode === "unified") {
-    return {
-      modelsUsed: 1,
-      apiKeysRequired: 1,
-    };
+    return { modelsUsed: 1, apiKeysRequired: 1 };
   }
 
   const uniqueProviders = new Set<string>();
-  const customAgents = Object.values(config.agentConfigs).filter(
-    (c) => !c.useDefault,
-  );
+  const customAgents = Object.values(config.agentConfigs).filter((c) => !c.useDefault);
 
   Object.values(config.agentConfigs).forEach((agentConfig) => {
-    uniqueProviders.add(
-      agentConfig.useDefault ? config.unifiedProvider : agentConfig.provider,
-    );
+    uniqueProviders.add(agentConfig.useDefault ? config.unifiedProvider : agentConfig.provider);
   });
 
   return {
