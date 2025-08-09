@@ -1,5 +1,5 @@
 // Path: frontend/src/components/features/agent-config/agent-configuration.tsx
-// Uses per-agent provider/model allowlists from utils/verified-models
+// Fixed type mismatch for providerApiKeys (nullables → strings) and wired to new verified-models helpers.
 
 import React, { useState, useEffect } from "react";
 import {
@@ -22,7 +22,7 @@ import {
 import { BrandButton } from "#/components/features/settings/brand-button";
 import { ModalBackdrop } from "#/components/shared/modals/modal-backdrop";
 
-// Eye icons...
+// Icons
 const EyeIcon = ({ className }: { className?: string }) => (
   <svg className={className} width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
     <path d="M10 12a2 2 0 100-4 2 2 0 000 4z" />
@@ -42,6 +42,14 @@ interface AgentConfigurationProps {
   isSaving: boolean;
 }
 
+// normalize null → "" for safer local state typing
+const normalizeProviderApiKeys = (input?: Record<string, string | null>): Record<string, string> => {
+  if (!input) return {};
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(input)) out[k] = v ?? "";
+  return out;
+};
+
 export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
   config: initialConfig,
   onSave,
@@ -50,7 +58,6 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
   const [configMode, setConfigMode] = useState<"unified" | "individual">(
     initialConfig?.configurationMode || "unified",
   );
-
   const [showModelDropdown, setShowModelDropdown] = useState(false);
 
   // Unified selections
@@ -61,9 +68,9 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
     initialConfig?.unifiedModel || "claude-sonnet-4-20250514",
   );
 
-  // Provider API keys (dynamic providers supported)
+  // Provider API keys (now guaranteed non-null strings in state)
   const [apiKeys, setApiKeys] = useState<Record<string, string>>(
-    initialConfig?.providerApiKeys || {},
+    normalizeProviderApiKeys(initialConfig?.providerApiKeys),
   );
 
   const [showApiKeys, setShowApiKeys] = useState<Record<string, boolean>>({
@@ -75,38 +82,31 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
   const [unifiedApiKey, setUnifiedApiKey] = useState("");
   const [unifiedApiKeyChanged, setUnifiedApiKeyChanged] = useState(false);
 
-  // --- helpers wired to new catalog ---
+  // helpers wired to new catalog
   const getDefaultModelForProvider = (agent: AgentName, provider: string): string => {
     const prov = (provider || "anthropic").toLowerCase() as ProviderId;
     return getDefaultModelForAgentProvider(agent, prov) || "claude-sonnet-4-20250514";
-  };
-
+    };
   const getRequiredProviders = (): Set<string> => {
     const required = new Set<string>();
     if (configMode === "unified") {
       required.add(selectedProvider);
     } else {
-      Object.entries(agentConfigs).forEach(([agentName, cfg]) => {
-        const agent = agentName as AgentName;
-        if (cfg.useDefault) {
-          required.add(selectedProvider);
-        } else {
-          if (cfg.provider) required.add(String(cfg.provider));
-          // guard: ensure selected model belongs to that provider list
-        }
+      Object.values(agentConfigs).forEach((cfg: any) => {
+        if (cfg.useDefault) required.add(selectedProvider);
+        else if (cfg.provider) required.add(String(cfg.provider));
       });
     }
     return required;
   };
-
   const getMissingApiKeys = (): string[] => {
     const required = getRequiredProviders();
     const missing: string[] = [];
     required.forEach((provider) => {
       const hasKey =
-        configMode === "unified" && provider === selectedProvider
+        (configMode === "unified" && provider === selectedProvider
           ? unifiedApiKey || initialConfig?.unifiedApiKey
-          : apiKeys[provider] || initialConfig?.providerApiKeys?.[provider];
+          : apiKeys[provider] || initialConfig?.providerApiKeys?.[provider]) || "";
       if (!hasKey) missing.push(provider);
     });
     return missing;
@@ -134,7 +134,9 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
       setAgentConfigs(defaults);
     }
 
-    if (initialConfig?.providerApiKeys) setApiKeys(initialConfig.providerApiKeys);
+    if (initialConfig?.providerApiKeys) {
+      setApiKeys(normalizeProviderApiKeys(initialConfig.providerApiKeys));
+    }
     if (initialConfig?.unifiedApiKey) {
       setUnifiedApiKey(initialConfig.unifiedApiKey);
       setUnifiedApiKeyChanged(false);
@@ -169,7 +171,6 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
         updated.model = newModel;
       }
 
-      // Clamp model to allowlist if necessary
       if (field === "model" && updated.provider) {
         const prov = (updated.provider as string).toLowerCase() as ProviderId;
         const options = getModelsForAgentProvider(agent, prov);
@@ -198,7 +199,6 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
       }
     }
 
-    // Validate each agent's (provider, model) pair against allowlists
     const processed: Record<string, any> = {};
     Object.entries(agentConfigs).forEach(([agent, cfg]) => {
       const a = agent as AgentName;
@@ -206,7 +206,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
       let model = cfg.model;
 
       if (!cfg.useDefault) {
-        const prov = (provider.toLowerCase() as ProviderId);
+        const prov = provider.toLowerCase() as ProviderId;
         const models = getModelsForAgentProvider(a, prov);
         if (!models.some((m) => m.id === model)) {
           model = getDefaultModelForAgentProvider(a, prov);
@@ -263,7 +263,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
 
   const handleUnifiedProviderChange = (provider: string) => {
     setSelectedProvider(provider);
-    setSelectedModel("");// let user pick explicitly; or pick first? We'll pick default from Kooder
+    // pick a sensible default model (use Kooder's allowlist for unified picker)
     const def = getDefaultModelForAgentProvider("Kooder", provider as ProviderId) || "";
     setSelectedModel(def || selectedModel);
   };
@@ -296,9 +296,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
       <div className="bg-base-secondary border border-tertiary rounded-xl p-6">
         <div className="mb-6">
           <h2 className="text-xl font-semibold mb-2">Agent Configuration</h2>
-          <p className="text-gray-400 text-sm">
-            Choose how to configure AI models for your agents
-          </p>
+          <p className="text-gray-400 text-sm">Choose how to configure AI models for your agents</p>
         </div>
 
         {/* Mode selector */}
@@ -343,9 +341,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
             {/* Info */}
             <div className="flex gap-3 p-3 bg-primary/10 border border-primary/20 rounded-lg mb-6">
               <span className="text-primary">ℹ️</span>
-              <p className="text-sm text-primary-light">
-                All agents will use the same model. Simple setup.
-              </p>
+              <p className="text-sm text-primary-light">All agents will use the same model. Simple setup.</p>
             </div>
 
             {/* Unified settings */}
@@ -380,31 +376,27 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
 
                   {showModelDropdown && (
                     <div className="absolute top-full mt-1 w-full bg-neutral-900 border border-tertiary rounded-lg shadow-lg z-10 p-2 max-h-64 overflow-y-auto">
-                      {getModelsForAgentProvider("Kooder", selectedProvider as ProviderId).map(
-                        (model) => (
-                          <div key={model.id}>
-                            <button
-                              onClick={() => {
-                                setSelectedModel(model.id);
-                                setShowModelDropdown(false);
-                              }}
-                              className={`w-full px-3 py-2 text-left rounded hover:bg-neutral-700 flex justify-between items-center text-white ${
-                                selectedModel === model.id ? "bg-primary/20" : ""
-                              }`}
-                            >
-                              <span>{model.name}</span>
-                              {model.recommended && (
-                                <span className="text-xs px-2 py-0.5 bg-success/20 text-success rounded">
-                                  Recommended
-                                </span>
-                              )}
-                            </button>
-                            {model.info && (
-                              <p className="text-xs text-gray-500 px-3 pb-2">{model.info}</p>
+                      {getModelsForAgentProvider("Kooder", selectedProvider as ProviderId).map((model) => (
+                        <div key={model.id}>
+                          <button
+                            onClick={() => {
+                              setSelectedModel(model.id);
+                              setShowModelDropdown(false);
+                            }}
+                            className={`w-full px-3 py-2 text-left rounded hover:bg-neutral-700 flex justify-between items-center text-white ${
+                              selectedModel === model.id ? "bg-primary/20" : ""
+                            }`}
+                          >
+                            <span>{model.name}</span>
+                            {model.recommended && (
+                              <span className="text-xs px-2 py-0.5 bg-success/20 text-success rounded">
+                                Recommended
+                              </span>
                             )}
-                          </div>
-                        ),
-                      )}
+                          </button>
+                          {model.info && <p className="text-xs text-gray-500 px-3 pb-2">{model.info}</p>}
+                        </div>
+                      ))}
                     </div>
                   )}
                 </div>
@@ -412,13 +404,8 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
 
               <div>
                 <label className="block text-sm text-gray-300 mb-2">
-                  API Key for{" "}
-                  {selectedProvider
-                    ? selectedProvider.charAt(0).toUpperCase() + selectedProvider.slice(1)
-                    : "Provider"}
-                  {missingApiKeys.includes(selectedProvider) && (
-                    <span className="text-yellow-400 ml-2">⚠️ Required</span>
-                  )}
+                  API Key for {selectedProvider ? selectedProvider.charAt(0).toUpperCase() + selectedProvider.slice(1) : "Provider"}
+                  {missingApiKeys.includes(selectedProvider) && <span className="text-yellow-400 ml-2">⚠️ Required</span>}
                 </label>
                 <div className="relative">
                   <input
@@ -436,9 +423,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                     {showApiKeys.unified ? <EyeOffIcon className="w-5 h-5" /> : <EyeIcon className="w-5 h-5" />}
                   </button>
                 </div>
-                {(unifiedApiKey || initialConfig?.unifiedApiKey) && (
-                  <p className="text-xs text-success mt-2">✓ API key is configured</p>
-                )}
+                {(unifiedApiKey || initialConfig?.unifiedApiKey) && <p className="text-xs text-success mt-2">✓ API key is configured</p>}
               </div>
             </div>
 
@@ -448,32 +433,21 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
               {AVAILABLE_AGENTS.map((agent) => {
                 const meta = AGENT_METADATA[agent as AgentName];
                 return (
-                  <div
-                    key={agent}
-                    className="bg-neutral-900 border border-tertiary rounded-lg p-4 hover:border-primary transition-colors"
-                  >
+                  <div key={agent} className="bg-neutral-900 border border-tertiary rounded-lg p-4 hover:border-primary transition-colors">
                     <div className="flex items-center justify-between mb-3">
                       <div className="flex items-center gap-3">
-                        <div
-                          className={`w-9 h-9 bg-gradient-to-br ${meta.colorGradient} rounded-lg flex items-center justify-center font-bold text-white`}
-                        >
+                        <div className={`w-9 h-9 bg-gradient-to-br ${meta.colorGradient} rounded-lg flex items-center justify-center font-bold text-white`}>
                           {meta.iconLetter}
                         </div>
                         <div>
                           <div className="font-semibold flex items-center gap-2 text-white">
                             {agent}
-                            {meta.isMain && (
-                              <span className="text-xs px-2 py-0.5 bg-yellow-600/20 text-yellow-400 rounded">
-                                MAIN
-                              </span>
-                            )}
+                            {meta.isMain && <span className="text-xs px-2 py-0.5 bg-yellow-600/20 text-yellow-400 rounded">MAIN</span>}
                           </div>
                           <div className="text-xs text-gray-400">{meta.role}</div>
                         </div>
                       </div>
-                      <span className="text-xs px-2 py-1 bg-success/20 text-success rounded border border-success/30">
-                        Active
-                      </span>
+                      <span className="text-xs px-2 py-1 bg-success/20 text-success rounded border border-success/30">Active</span>
                     </div>
                     <div className="flex items-center gap-2 opacity-50">
                       <div className="w-10 h-5 bg-neutral-700 rounded-full relative">
@@ -499,8 +473,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
             {/* Required API Keys (only providers used) */}
             <div className="bg-neutral-900 p-6 rounded-lg mb-6">
               <h3 className="text-lg font-semibold mb-4 text-white">
-                🔑 Required API Keys{" "}
-                <span className="text-sm font-normal text-gray-400 ml-2">(Only showing providers in use)</span>
+                🔑 Required API Keys <span className="text-sm font-normal text-gray-400 ml-2">(Only showing providers in use)</span>
               </h3>
               <div className="grid grid-cols-3 gap-4">
                 {requiredProviders.map((provider) => (
@@ -511,9 +484,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                       </label>
                       <span
                         className={`text-xs px-2 py-0.5 rounded ${
-                          (apiKeys[provider] || initialConfig?.providerApiKeys?.[provider])
-                            ? "bg-success/20 text-success"
-                            : "bg-red-500/20 text-red-400"
+                          (apiKeys[provider] || initialConfig?.providerApiKeys?.[provider]) ? "bg-success/20 text-success" : "bg-red-500/20 text-red-400"
                         }`}
                       >
                         {(apiKeys[provider] || initialConfig?.providerApiKeys?.[provider]) ? "Configured" : "Required"}
@@ -549,9 +520,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                 const agent = agentName as AgentName;
                 const meta = AGENT_METADATA[agent];
                 const agentConfig = agentConfigs[agent] || {};
-                const provider = agentConfig.useDefault
-                  ? selectedProvider
-                  : (agentConfig.provider || "anthropic");
+                const provider = agentConfig.useDefault ? selectedProvider : (agentConfig.provider || "anthropic");
                 const provId = (provider.toLowerCase() as ProviderId);
 
                 const providerOptions = getProvidersForAgent(agent);
@@ -562,27 +531,16 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                   : apiKeys[provId] || initialConfig?.providerApiKeys?.[provId];
 
                 return (
-                  <div
-                    key={agent}
-                    className={`bg-neutral-900 border ${
-                      !hasApiKey ? "border-yellow-600/50" : "border-tertiary"
-                    } rounded-lg p-4`}
-                  >
+                  <div key={agent} className={`bg-neutral-900 border ${!hasApiKey ? "border-yellow-600/50" : "border-tertiary"} rounded-lg p-4`}>
                     <div className="flex items-center justify-between mb-4">
                       <div className="flex items-center gap-3">
-                        <div
-                          className={`w-9 h-9 bg-gradient-to-br ${meta.colorGradient} rounded-lg flex items-center justify-center font-bold text-white`}
-                        >
+                        <div className={`w-9 h-9 bg-gradient-to-br ${meta.colorGradient} rounded-lg flex items-center justify-center font-bold text-white`}>
                           {meta.iconLetter}
                         </div>
                         <div>
                           <div className="font-semibold flex items-center gap-2 text-white">
                             {agent}
-                            {meta.isMain && (
-                              <span className="text-xs px-2 py-0.5 bg-yellow-600/20 text-yellow-400 rounded">
-                                MAIN
-                              </span>
-                            )}
+                            {meta.isMain && <span className="text-xs px-2 py-0.5 bg-yellow-600/20 text-yellow-400 rounded">MAIN</span>}
                           </div>
                           <div className="text-xs text-gray-400">{meta.role}</div>
                         </div>
@@ -590,20 +548,9 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                       {!hasApiKey && <span className="text-xs text-yellow-400">⚠️</span>}
                     </div>
 
-                    <button
-                      onClick={() => handleToggleAgentDefault(agent)}
-                      className="flex items-center gap-2 mb-4"
-                    >
-                      <div
-                        className={`w-10 h-5 rounded-full relative transition-colors ${
-                          agentConfig.useDefault ? "bg-primary" : "bg-neutral-700"
-                        }`}
-                      >
-                        <div
-                          className={`w-4 h-4 bg-white rounded-full absolute top-0.5 transition-transform ${
-                            agentConfig.useDefault ? "translate-x-5" : "translate-x-0.5"
-                          }`}
-                        />
+                    <button onClick={() => handleToggleAgentDefault(agent)} className="flex items-center gap-2 mb-4">
+                      <div className={`w-10 h-5 rounded-full relative transition-colors ${agentConfig.useDefault ? "bg-primary" : "bg-neutral-700"}`}>
+                        <div className={`w-4 h-4 bg-white rounded-full absolute top-0.5 transition-transform ${agentConfig.useDefault ? "translate-x-5" : "translate-x-0.5"}`} />
                       </div>
                       <span className="text-sm text-gray-300">Use default model</span>
                     </button>
@@ -646,19 +593,13 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                               </option>
                             )}
                           </select>
-                          <p className="text-xs text-success mt-1">
-                            Recommended: {meta.recommendedModel}
-                          </p>
+                          <p className="text-xs text-success mt-1">Recommended: {meta.recommendedModel}</p>
                         </div>
 
                         <p className={`text-xs ${hasApiKey ? "text-success" : "text-yellow-400"}`}>
                           {hasApiKey
-                            ? `✓ Using ${
-                                provider ? provider.charAt(0).toUpperCase() + provider.slice(1) : "Provider"
-                              } API key`
-                            : `⚠️ ${
-                                provider ? provider.charAt(0).toUpperCase() + provider.slice(1) : "Provider"
-                              } API key required`}
+                            ? `✓ Using ${provider ? provider.charAt(0).toUpperCase() + provider.slice(1) : "Provider"} API key`
+                            : `⚠️ ${provider ? provider.charAt(0).toUpperCase() + provider.slice(1) : "Provider"} API key required`}
                         </p>
                       </div>
                     </div>
@@ -674,11 +615,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
       <div className="bg-base-secondary/50 backdrop-blur-sm border border-tertiary rounded-xl p-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div
-              className={`w-2 h-2 rounded-full ${
-                missingApiKeys.length > 0 ? "bg-yellow-500 animate-pulse" : "bg-success"
-              }`}
-            />
+            <div className={`w-2 h-2 rounded-full ${missingApiKeys.length > 0 ? "bg-yellow-500 animate-pulse" : "bg-success"}`} />
             <span className="text-sm text-tertiary-alt">
               {missingApiKeys.length > 0
                 ? `⚠️ Missing API keys for: ${missingApiKeys
@@ -712,9 +649,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
             className="bg-base-secondary p-6 rounded-xl flex flex-col gap-4 border border-tertiary max-w-sm text-white"
           >
             <p className="text-lg font-semibold">Reset Configuration?</p>
-            <p className="text-sm text-tertiary-alt">
-              Are you sure you want to reset all agent configurations to their default values?
-            </p>
+            <p className="text-sm text-tertiary-alt">Are you sure you want to reset all agent configurations to their default values?</p>
             <div className="w-full flex gap-3 mt-4">
               <BrandButton type="button" variant="secondary" className="grow" onClick={() => setResetModalOpen(false)}>
                 Cancel
