@@ -96,7 +96,7 @@ export const MODEL_CATALOG: Record<ProviderId, ModelOption[]> = {
   ],
   google: [
     {
-      id: "gemini-2.5-pro",
+      id: "gemini/gemini-2.5-pro",
       name: "gemini-2.5-pro",
       info: "Latest Gemini Pro",
       recommended: true,
@@ -255,13 +255,11 @@ export const AGENT_MODEL_ALLOWLIST: Record<
   }
 > = {
   Kooder: {
-    providers: ["openai", "anthropic", "google", "mistral", "qwen"],
+    providers: ["openai", "anthropic", "google"],
     modelsByProvider: {
-      openai: ["o3-2025-04-16", "o3", "o4-mini-2025-04-16", "o4-mini"],
-      anthropic: ["claude-sonnet-4-20250514", "claude-3-7-sonnet-20250219"],
+      openai: ["gpt-5", "o3", "o4-mini-2025-04-16", "o4-mini"],
+      anthropic: ["claude-sonnet-4-20250514","claude-opus-4-1-2025080"],
       google: ["gemini-2.5-pro"],
-      mistral: ["devstral-medium-2507", "devstral-small-2507"],
-      qwen: ["dashscope/qwen3-coder-plus-2025-07-22", "qwen3-coder-480b"],
     },
   },
   Executor: {

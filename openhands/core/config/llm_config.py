@@ -65,7 +65,7 @@ class LLMConfig(BaseModel):
     max_message_chars: int = Field(
         default=100_000
     )  # maximum number of characters in an observation's content when sent to the llm
-    temperature: float = Field(default=0.0)
+    temperature: float = Field(default=1.0)
     top_p: float = Field(default=1.0)
     custom_llm_provider: str | None = Field(default=None)
     max_input_tokens: int | None = Field(default=None)
@@ -83,7 +83,7 @@ class LLMConfig(BaseModel):
     log_completions_folder: str = Field(default=os.path.join(LOG_DIR, 'completions'))
     custom_tokenizer: str | None = Field(default=None)
     native_tool_calling: bool | None = Field(default=None)
-    reasoning_effort: str | None = Field(default=None)
+    reasoning_effort: str | None = Field(default="high")
     verbosity: str | None = Field(default=None)  # New field for GPT-5 verbosity
     seed: int | None = Field(default=None)
     
