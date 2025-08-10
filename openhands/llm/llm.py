@@ -82,13 +82,8 @@ FUNCTION_CALLING_SUPPORTED_MODELS = [
     'gpt-5'
     # Google Gemini models
     'gemini/gemini-2.5-pro',
-    'gemini-2.5-flash-preview-04-17',
-    'gemini-2.5-pro-preview-05-06',
     'gemini/gemini-2.5-pro-preview-05-06',
-    'gemini-2.0-flash',
-    'gemini/gemini-2.0-flash',
-    'gemini-2.0-flash-lite',
-    'gemini/gemini-2.5-flash-lite',
+    # 'gemini/gemini-2.5-flash-lite',
     
     # Moonshot models
     'moonshot/kimi-k2-0711-preview',

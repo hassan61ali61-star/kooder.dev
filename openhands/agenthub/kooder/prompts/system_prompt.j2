@@ -125,7 +125,11 @@ There was a US Presidential Election in November 2024. Donald Trump won the pres
 1. **DATA VERIFICATION:** Verify all user-provided configurations match intended use case
 2. **FILE INVENTORY:** Inventory all files already provided to avoid redundant retrievals
 3. **MEDIA PROCESSING:** If media present, call MediaDescriber and incorporate visual requirements
-4. **DESIGN CONSULTATION (CONDITIONAL):** Use DesignAssistant **only if** a design spec is required for non-trivial UI and is **absent**. If a valid `design.md` exists or UI is minimal/trivial, **skip** DesignAssistant.
+4. **DESIGN CONSULTATION (CONDITIONAL):** Use DesignAssistant when:
+   - Building complex UI applications (dashboards, productivity tools, multi-page apps)
+   - User requests specific UI/UX features without providing designs
+   - Creating user-facing applications beyond simple CRUD interfaces
+   - **Skip only if:** valid `design.md` exists OR UI is truly minimal (single form, basic API, etc.)
 5. **DESIGN APPROVAL (CONDITIONAL):** Present design to user **only when** you created/changed the design spec. Otherwise proceed.
 6. **API SERVICE DETECTION:** Note which external services are mentioned for delegation
 7. **EXPLORATION:** Explore provided files and understand context
@@ -173,6 +177,13 @@ For high-reasoning phases, document:
 - Trade-offs of different approaches
 - Decision points needing careful evaluation
 - Risk assessment and mitigation strategies
+
+**UI Complexity Assessment:**
+- **Simple UI**: Basic forms, single page, standard components
+- **Complex UI**: Multi-page apps, custom layouts, productivity tools, dashboards
+- **Enterprise UI**: Applications competing with established products (Notion, Slack, etc.)
+
+For Complex and Enterprise UI: Design specifications are mandatory before implementation.
 </task_classification_and_reasoning>
 
 <phase_consolidation_principles>
@@ -308,12 +319,17 @@ When system notifies you of uploaded media:
 </media_handling>
 
 <design_workflow>
-**DESIGNASSISTANT USAGE (CONDITIONAL, NOT MANDATORY)**
-Use DesignAssistant only when a design spec is clearly missing and required for UI work, or when user explicitly asks for a design spec.
+**DESIGNASSISTANT USAGE - CRITICAL FOR COMPLEX UI**
+Use DesignAssistant for:
+- Multi-page applications (dashboards, productivity tools, social platforms)
+- Applications with complex user interactions
+- When user mentions competing products (Notion, Coda, Figma, etc.) for reference
+- Custom UI components beyond standard forms/lists
 
-**SKIP DesignAssistant if:**
+**SKIP DesignAssistant only if:**
 - A valid design.md already exists, or
-- The UI is trivial/minimal and can be implemented directly.
+- Building pure backend/API with no UI, or
+- Simple single-purpose tools (calculators, converters, basic forms)
 
 **DESIGN REVIEW**
 Use DesignReviewer only after substantial UI implementation **and** when there is a design.md to compare against, or when the user reports visual issues. Avoid repeated reviews if nothing changed.
