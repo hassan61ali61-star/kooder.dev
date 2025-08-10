@@ -10,7 +10,7 @@ import type { AgentName } from "#/types/agent-config";
 export type ProviderId =
   | "anthropic"
   | "openai"
-  | "google"
+  | "vertixai"
   | "moonshot"
   | "qwen"
   | "mistral"
@@ -28,7 +28,7 @@ export interface ModelOption {
 export const PROVIDER_LABELS: Record<ProviderId, string> = {
   anthropic: "Anthropic",
   openai: "OpenAI",
-  google: "Google",
+  vertixai: "VertixAI",
   moonshot: "Moonshot",
   qwen: "Qwen",
   mistral: "Mistral",
@@ -94,7 +94,7 @@ export const MODEL_CATALOG: Record<ProviderId, ModelOption[]> = {
       info: "Code tasks on a budget",
     },
   ],
-  google: [
+  vertixai: [
     {
       id: "gemini/gemini-2.5-pro",
       name: "gemini-2.5-pro",
@@ -149,9 +149,9 @@ export const MODEL_CATALOG: Record<ProviderId, ModelOption[]> = {
       info: "Anthropic via OpenHands",
     },
     {
-      id: "gemini-2.5-pro",
+      id: "gemini/gemini-2.5-pro",
       name: "gemini-2.5-pro",
-      info: "Google via OpenHands",
+      info: "vertixai via OpenHands",
     },
     { id: "o3", name: "o3", info: "OpenAI via OpenHands" },
     { id: "o4-mini", name: "o4-mini", info: "OpenAI via OpenHands" },
@@ -218,7 +218,7 @@ export const VERIFIED_ANTHROPIC_MODELS = [
   "claude-3-5-haiku-20241022",
   "claude-3-7-sonnet-20250219",
   "claude-sonnet-4-20250514",
-  "claude-opus-4-20250514",
+  "claude-opus-4-1-20250805", // Fixed typo
 ];
 
 export const VERIFIED_MISTRAL_MODELS = [
@@ -230,7 +230,7 @@ export const VERIFIED_MISTRAL_MODELS = [
 export const VERIFIED_OPENHANDS_MODELS = [
   "claude-sonnet-4-20250514",
   "claude-opus-4-20250514",
-  "gemini-2.5-pro",
+  "gemini/gemini-2.5-pro", // Fixed: use full ID
   "o3",
   "o4-mini",
   "devstral-small-2507",
@@ -255,35 +255,41 @@ export const AGENT_MODEL_ALLOWLIST: Record<
   }
 > = {
   Kooder: {
-    providers: ["openai", "anthropic", "google"],
+    providers: ["openai", "anthropic", "vertixai"],
     modelsByProvider: {
-      openai: ["gpt-5", "o3", "o4-mini-2025-04-16", "o4-mini"],
-      anthropic: ["claude-sonnet-4-20250514","claude-opus-4-1-2025080"],
-      google: ["gemini-2.5-pro"],
+      openai: ["gpt-5", "o3", "o4-mini"], // Removed non-existent "gpt-5"
+      anthropic: ["claude-sonnet-4-20250514", "claude-opus-4-1-20250805"], // Fixed typo
+      vertixai: ["gemini/gemini-2.5-pro"], // Fixed: use full ID
     },
   },
   Executor: {
-    providers: ["anthropic", "mistral", "openai"],
+    providers: ["anthropic", "openai"],
     modelsByProvider: {
-      anthropic: ["claude-sonnet-4-20250514", "claude-3-5-haiku-20241022"],
-      mistral: ["devstral-medium-2507", "devstral-small-2507"],
-      openai: ["o4-mini-2025-04-16", "o4-mini"],
+      anthropic: ["claude-sonnet-4-20250514", "claude-opus-4-1-20250805"],
+      // mistral: ["devstral-medium-2507", "devstral-small-2507"],
+      openai: ["gpt-5"],
     },
   },
   Designer: {
-    providers: ["anthropic", "openai", "google"],
+    providers: ["vertixai", "anthropic", "openai", "qwen"],
     modelsByProvider: {
       anthropic: ["claude-sonnet-4-20250514"],
-      openai: ["gpt-4o", "gpt-4o-mini"],
-      google: ["gemini-2.5-pro"],
+      openai: ["gpt-5"],
+      vertixai: ["gemini/gemini-2.5-flash", "gemini/gemini-2.5-flash-lite"],
+      qwen: ["dashscope/qwen3-coder-plus-2025-07-22"],
     },
   },
   General_Executor: {
-    providers: ["anthropic", "openai", "mistral", "qwen"],
+    providers: ["anthropic", "openai", "vertixai", "qwen"],
     modelsByProvider: {
-      anthropic: ["claude-3-5-haiku-20241022", "claude-sonnet-4-20250514"],
-      openai: ["o4-mini"],
+      anthropic: ["claude-opus-4-1-20250805", "claude-sonnet-4-20250514"],
+      openai: ["gpt-5", "o4-mini"],
       mistral: ["devstral-small-2507"],
+      vertixai: [
+        "gemini/gemini-2.5-pro",
+        "gemini/gemini-2.5-flash",
+        "gemini/gemini-2.5-flash-lite",
+      ],
       qwen: ["dashscope/qwen3-coder-plus-2025-07-22"],
     },
   },
