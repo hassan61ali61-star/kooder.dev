@@ -83,6 +83,7 @@ FUNCTION_CALLING_SUPPORTED_MODELS = [
     # Google Gemini models
     'gemini/gemini-2.5-pro',
     'gemini/gemini-2.5-pro-preview-05-06',
+    'gemini/gemini-2.5-flash'
     # 'gemini/gemini-2.5-flash-lite',
     
     # Moonshot models
@@ -108,8 +109,7 @@ REASONING_EFFORT_SUPPORTED_MODELS = [
     'gpt-5-mini-2025-08-07',
     'gpt-5-nano-2025-08-07',
     
-    
-    'gemini-2.5-flash',
+    'gemini/gemini-2.5-flash'
     'gemini/gemini-2.5-pro',
 ]
 
