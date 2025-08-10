@@ -217,15 +217,16 @@ class Session:
         planner_agent_config = self.config.get_agent_config("KooderAgent")
         executor_agent_config = self.config.get_agent_config("ExecutorAgent")
 
-        # Create condensers if needed
-        if settings.enable_default_condenser:
             # Use the planner LLM config for condenser
-            default_condenser_config = LLMSummarizingCondenserConfig(
-                llm_config=planner_llm.config, keep_first=3, max_size=40
-            )
-            self.logger.info(f'Enabling default condenser: {default_condenser_config}')
-            planner_agent_config.condenser = default_condenser_config
-            executor_agent_config.condenser = default_condenser_config
+        planner_condenser_config = LLMSummarizingCondenserConfig(
+            llm_config=planner_llm.config, keep_first=3, max_size=120
+        )
+        executor_condenser_config = LLMSummarizingCondenserConfig(
+            llm_config=planner_llm.config, keep_first=3, max_size=120
+        )
+        self.logger.info(f'Enabled two condensers: {executor_condenser_config} and {planner_condenser_config}')
+        planner_agent_config.condenser = planner_condenser_config
+        executor_agent_config.condenser = executor_condenser_config
 
         # Instantiate Agents
         try:
