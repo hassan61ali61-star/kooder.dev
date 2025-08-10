@@ -30,6 +30,7 @@ from openhands.storage.files import FileStore
 from openhands.core.logger import openhands_logger as logger
 from openhands.events.action.api_values import APIValuesResponseAction
 from openhands.events.action.plan import PlanResponseAction
+from openhands.server.llm_factory import LLMFactory
 
 ROOM_KEY = 'room:{sid}'
 
@@ -136,11 +137,14 @@ class Session:
                 f"🔍plan_debugging: WARNING! initialize_agent called {self._initialize_count} times "
                 f"for session {self.sid}. This could cause issues!"
             )
+        
         # Add event to the primary (Planner) agent's stream
         self.agent_session.planner_event_stream.add_event(
             AgentStateChangedObservation('', AgentState.LOADING, ''),
             EventSource.ENVIRONMENT,
         )
+        
+        # Configure settings
         self.config.security.confirmation_mode = (
             self.config.security.confirmation_mode
             if settings.confirmation_mode is None
@@ -161,49 +165,69 @@ class Session:
         )
         max_iterations = settings.max_iterations or self.config.max_iterations
 
-        default_llm_config = self.config.get_llm_config() # Gets default LLM config
-        if default_llm_config:
-            default_llm_config.model = settings.llm_model or default_llm_config.model # Fallback to existing model
-            default_llm_config.api_key = settings.llm_api_key or default_llm_config.api_key
-            default_llm_config.base_url = settings.llm_base_url or default_llm_config.base_url
-        else:
-            # Create a new LLMConfig if default is not found, though get_llm_config usually provides one
-            default_llm_config = LLMConfig(
-                model=settings.llm_model or "",
-                api_key=settings.llm_api_key,
-                base_url=settings.llm_base_url
+        # ========== NEW SECTION: Dynamic LLM Configuration ==========
+        # Get appropriate LLM configurations based on user type
+        try:
+            # Force user config can be controlled via environment variable for testing
+            import os
+            force_user_config = os.getenv('FORCE_USER_LLM_CONFIG', 'false').lower() == 'true'
+            
+            # Get LLM configurations from factory
+            llm_configs = await LLMFactory.get_llm_configs_for_session(
+                user_id=self.user_id,
+                config=self.config,
+                force_user_config=force_user_config
             )
-            self.logger.warning("Default LLM config not found, created a new one based on settings.")
-
-        # Both Planner and Executor use the same LLM (llm2)
+            
+            logger.info(
+                f"Loaded LLM configurations for user {self.user_id}: "
+                f"agents={list(llm_configs.keys())}"
+            )
+            
+        except Exception as e:
+            logger.error(f"Failed to load LLM configurations: {e}", exc_info=True)
+            # Fallback to default configuration
+            default_llm_config = self.config.get_llm_config()
+            llm_configs = {
+                "KooderAgent": default_llm_config,
+                "ExecutorAgent": default_llm_config,
+                "Designer": default_llm_config,
+                "General_Executor": default_llm_config,
+            }
+        
+        # Create LLM instances from configurations
         planner_llm = LLM(
-            config=self.config.get_llm_config("gpt_5"),
+            config=llm_configs.get("KooderAgent", self.config.get_llm_config()),
             retry_listener=self._notify_on_llm_retry,
         )
-
+        
         executor_llm = LLM(
-            config=self.config.get_llm_config("gpt_5"),
+            config=llm_configs.get("ExecutorAgent", self.config.get_llm_config()),
             retry_listener=self._notify_on_llm_retry,
         )
-
-        # Agent configurations
+        
+        # Store additional LLM configs for other agents (Designer, General_Executor)
+        # These will be used when delegating to these agents
+        self.config.llms["Designer"] = llm_configs.get("Designer", self.config.get_llm_config())
+        self.config.llms["General_Executor"] = llm_configs.get("General_Executor", self.config.get_llm_config())
+        
+        # ========== END NEW SECTION ==========
+        
+        # Agent configurations (rest remains the same)
         planner_agent_config = self.config.get_agent_config("KooderAgent")
         executor_agent_config = self.config.get_agent_config("ExecutorAgent")
 
         # Create condensers if needed
         if settings.enable_default_condenser:
-            # Use the kooder LLM for condenser
+            # Use the planner LLM config for condenser
             default_condenser_config = LLMSummarizingCondenserConfig(
-                llm_config=planner_agent_config.config, keep_first=3, max_size=40
+                llm_config=planner_llm.config, keep_first=3, max_size=40
             )
             self.logger.info(f'Enabling default condenser: {default_condenser_config}')
             planner_agent_config.condenser = default_condenser_config
             executor_agent_config.condenser = default_condenser_config
 
         # Instantiate Agents
-        # The original code used Agent.get_cls("KooderAgent") and Agent.get_cls("KooderAgent")
-        # We will assume "KooderAgent" is the primary planner role.
-        # And "ExecutorAgent" is the new executor role.
         try:
             planner_agent_instance = Agent.get_cls("KooderAgent")(planner_llm, planner_agent_config)
             executor_agent_instance = Agent.get_cls("ExecutorAgent")(executor_llm, executor_agent_config)
@@ -212,6 +236,7 @@ class Session:
             await self.send_error(f"Failed to create agents: {e.__class__.__name__}")
             return
 
+        # Handle git provider tokens
         git_provider_tokens = None
         selected_repository = None
         selected_branch = None
@@ -223,7 +248,14 @@ class Session:
         logger.info(
             f"🔍plan_debugging: About to call agent_session.start for SID {self.sid}"
         )
+        
         try:
+            # ========== MODIFIED: Pass LLM configs to agent session ==========
+            # Create agent_to_llm_config mapping for all agents
+            agent_to_llm_config = {}
+            for agent_name, llm_config in llm_configs.items():
+                agent_to_llm_config[agent_name] = llm_config
+            
             await self.agent_session.start(
                 runtime_name=self.config.runtime,
                 config=self.config,
@@ -231,13 +263,15 @@ class Session:
                 executor_agent=executor_agent_instance,
                 max_iterations=max_iterations,
                 max_budget_per_task=self.config.max_budget_per_task,
-                agent_to_llm_config=self.config.get_agent_to_llm_config_map(),
+                agent_to_llm_config=agent_to_llm_config,  # Pass the dynamic configs
                 agent_configs=self.config.get_agent_configs(),
                 git_provider_tokens=git_provider_tokens,
                 selected_repository=selected_repository,
                 selected_branch=selected_branch,
                 initial_message=initial_message,
             )
+            # ========== END MODIFIED ==========
+            
             logger.info(
                 f"🔍plan_debugging: agent_session.start completed successfully for SID {self.sid}"
             )

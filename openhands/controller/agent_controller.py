@@ -1378,14 +1378,62 @@ class AgentController:
             return
 
         try:
-            # Import config from shared.py to access model configurations
-            from openhands.server.shared import config as shared_config
-
+            # ========== MODIFIED SECTION: Dynamic LLM Selection ==========
             agent_config = self.agent_configs.get(action.agent, self.agent.config)
-            # Use the model specified in the action (defaults to 'openai_model')
-            llm_config = shared_config.get_llm_config(action.model)
+            
+            # Determine which LLM to use based on the agent and role
+            llm_config = None
+            llm = None
+            
+            # Check if we have a specific LLM config for this agent in agent_to_llm_config
+            if self.agent_to_llm_config and action.agent in self.agent_to_llm_config:
+                llm_config = self.agent_to_llm_config[action.agent]
+                logger.info(f"Using agent-specific LLM config for {action.agent}")
+            
+            # Special handling for Designer and General_Executor roles
+            elif action.role == 'designer' and self.agent_to_llm_config:
+                # Designer role - check for Designer agent config
+                llm_config = self.agent_to_llm_config.get('Designer')
+                if llm_config:
+                    logger.info(f"Using Designer LLM config for role 'designer'")
+            elif action.role == 'General_Executor' and self.agent_to_llm_config:
+                # General_Executor role - check for General_Executor agent config
+                llm_config = self.agent_to_llm_config.get('General_Executor')
+                if llm_config:
+                    logger.info(f"Using General_Executor LLM config for role 'General_Executor'")
+            
+            # If no specific config found or action.model is specified, use the model from action
+            if not llm_config and action.model:
+                # Try to get the model from shared config (for backward compatibility)
+                try:
+                    from openhands.server.shared import config as shared_config
+                    llm_config = shared_config.get_llm_config(action.model)
+                    logger.info(f"Using model '{action.model}' from action for sub-delegate")
+                except Exception as e:
+                    logger.warning(f"Could not load model '{action.model}' from shared config: {e}")
+            
+            # Final fallback to default LLM
+            if not llm_config:
+                if self.agent_to_llm_config:
+                    # Use the parent agent's LLM config as fallback
+                    parent_agent_name = self.agent.name.replace('Agent', '') + 'Agent'
+                    llm_config = self.agent_to_llm_config.get(parent_agent_name)
+                
+                if not llm_config:
+                    # Ultimate fallback
+                    logger.warning(f"No LLM config found for sub-delegate {action.agent}, using agent's LLM")
+                    llm_config = self.agent.llm.config
+            
+            # Create LLM instance
             llm = LLM(config=llm_config, retry_listener=self._notify_on_llm_retry)
-
+            
+            logger.info(
+                f"Sub-delegate {action.agent} will use model: {llm_config.model} "
+                f"(provider: {getattr(llm_config, 'custom_llm_provider', 'default')})"
+            )
+            # ========== END MODIFIED SECTION ==========
+            
+            # Create the delegate agent instance
             delegate_agent_instance_args = {'llm': llm, 'config': agent_config}
             if action.role:
                 try:
@@ -1402,7 +1450,7 @@ class AgentController:
 
             # Sub-delegate state
             delegate_state = State(
-                session_id=self.id,  # Sub-delegate shares session_id concept for state file, but operates on parent's stream
+                session_id=self.id,  # Sub-delegate shares session_id concept for state file
                 agent_name=delegate_agent_instance.name,  # Set agent name for sub-delegate's state
                 inputs=action.inputs or {},
                 local_iteration=0,
@@ -1414,35 +1462,36 @@ class AgentController:
                 start_id=self.event_stream.get_latest_event_id() + 1,
             )
 
-            # Create the sub-delegate controller. It uses the PARENT'S event stream.
-            # Its is_delegate=True flag prevents it from re-subscribing.
+            # Create the sub-delegate controller
             self.delegate_controller = AgentController(
-                sid=f"{self.id}-subdelegate-{action.agent.replace('Agent','')}-{delegate_state.delegate_level}",  # Unique ID for sub-delegate controller
+                sid=f"{self.id}-subdelegate-{action.agent.replace('Agent','')}-{delegate_state.delegate_level}",
                 agent=delegate_agent_instance,
                 event_stream=self.event_stream,  # IMPORTANT: Sub-delegate uses parent's stream
                 max_iterations=self.state.max_iterations,
                 max_budget_per_task=self.max_budget_per_task,
-                agent_to_llm_config=self.agent_to_llm_config,
+                agent_to_llm_config=self.agent_to_llm_config,  # Pass along LLM configs
                 agent_configs=self.agent_configs,
                 initial_state=delegate_state,
                 is_delegate=True,  # Mark as a sub-delegate
                 headless_mode=self.headless_mode,
                 status_callback=self.status_callback,
-                other_agent_streams=self.other_agent_streams,  # Pass along for consistency, though sub-delegate might not use it
+                other_agent_streams=self.other_agent_streams,
             )
             self.delegate_controller.parent_controller = self  # Link back to parent
             logger.info(
-                f'Controller {self.id} successfully created sub-delegate controller: {self.delegate_controller.id} for agent {delegate_agent_instance.name} using model {action.model}'
+                f'Controller {self.id} successfully created sub-delegate controller: '
+                f'{self.delegate_controller.id} for agent {delegate_agent_instance.name} '
+                f'using model {llm.config.model}'
             )
 
         except Exception as e:
             logger.error(
-                f'Failed to create sub-delegate agent controller for {action.agent} with model {action.model}: {e}',
+                f'Failed to create sub-delegate agent controller for {action.agent}: {e}',
                 exc_info=True,
             )
             self.event_stream.add_event(
                 ErrorObservation(
-                    content=f'Failed to create sub-delegate for {action.agent} with model {action.model}: {e}'
+                    content=f'Failed to create sub-delegate for {action.agent}: {e}'
                 ),
                 EventSource.AGENT,
             )
