@@ -2,13 +2,19 @@
 
 from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChunk # type: ignore
 
-_PLANNER_FOR_EXECUTOR_DESCRIPTION = """Delegates tasks to appropriate executor agents. Supports both comprehensive task delegation and simple continuation commands.
+_PLANNER_FOR_EXECUTOR_DESCRIPTION = """Delegates tasks to appropriate executor agents. 
 
-- Use 'General_Executor' for project setup, infrastructure, or basic operations.
-- Use 'Executor' for frontend/backend implementation.
-- Set is_continuation=True for resuming previous work, False for new tasks.
-- Use minimal context for continuations, comprehensive context for new tasks.
+CRITICAL: Task content MUST match executor capabilities:
+- General_Executor: Setup, config, infrastructure ONLY (no design/UI references)
+- Executor: Implementation, features, UI (include design when relevant)
 
+Before delegating, ask: "Does this task content match this executor's role?"
+
+ROLE GUIDELINES:
+- Use 'General_Executor' for project setup, dependencies, database, API config
+- Use 'Executor' for UI implementation, features, styling, user-facing work
+- NEVER send design.md or UI specs to General_Executor
+- ONLY send technical/infrastructure context to General_Executor
 USAGE EXAMPLES:
 
 For continuation after error:
@@ -54,17 +60,35 @@ Planner_For_ExecutorTool = ChatCompletionToolParam(
                 'task': {
                     'type': 'string',
                     'description': (
-                        'Task description - format automatically based on complexity:\n\n'
-                        'FOR CONTINUATION COMMANDS:\n'
-                        '[Direct instruction referencing previous context]\n'
-                        'Examples: "Continue with UI implementation", "Resume building components", "Fix the design.md file access issue and continue"\n\n'
-                        'FOR NEW COMPREHENSIVE TASKS:\n'
+                        'Task description - format based on ROLE AND TASK TYPE:\n\n'
+                        '=== FOR GENERAL_EXECUTOR (setup/config/infrastructure) ===\n'
+                        'Include ONLY:\n'
+                        '- Technical requirements (packages, dependencies, environment)\n'
+                        '- Configuration steps (API keys, env vars, settings)\n'
+                        '- Infrastructure setup (database schema, services)\n'
+                        '- DO NOT include: design.md references, UI specifications, styling requirements\n\n'
+                        'Example format:\n'
                         '## Task Description\n'
-                        '[Detailed task instructions]\n\n'
+                        '[Setup/configuration instructions]\n\n'
+                        '## Technical Requirements\n'
+                        '- **Project Path:** /workspace/path\n'
+                        '- **Dependencies:** [packages to install]\n'
+                        '- **Services:** [APIs to configure]\n\n'
+                        '=== FOR EXECUTOR (implementation/features/UI) ===\n'
+                        'Include as needed:\n'
+                        '- Implementation requirements\n'
+                        '- Design specifications (when task involves UI)\n'
+                        '- Feature details\n'
+                        '- User flows\n\n'
+                        'Example format:\n'
+                        '## Task Description\n'
+                        '[Implementation instructions]\n\n'
                         '## Project Context\n'
-                        '- **Project Path:** /workspace/path-to-project\n'
-                        '- **Key Files:** [Important file paths]\n'
-                        '- **Project Structure:** [Brief description]'
+                        '- **Project Path:** /workspace/path\n'
+                        '- **Design Reference:** [if UI work] design.md\n'
+                        '- **Key Components:** [relevant files]\n\n'
+                        '=== FOR CONTINUATIONS (any role) ===\n'
+                        'Simple format: "Continue with [specific task]" or "Fix [issue] and continue"'
                     ),
                 },
                 'role': {
