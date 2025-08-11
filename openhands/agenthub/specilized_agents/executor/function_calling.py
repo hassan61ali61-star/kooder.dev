@@ -244,8 +244,8 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
 def get_tools(role: str) -> list[ChatCompletionToolParam]:
     tools = [
         CmdRunTool,
-        # LLMBasedFileEditTool,
-        Create_str_replace_editor_tool,
+        LLMBasedFileEditTool,
+        # Create_str_replace_editor_tool,
         Request_API_ValuesTool,
         CondensationRequestTool,
     ]

@@ -255,33 +255,38 @@ export const AGENT_MODEL_ALLOWLIST: Record<
   }
 > = {
   Kooder: {
-    providers: ["openai", "anthropic", "vertixai"],
+    providers: ["openai", "anthropic", "vertixai", "moonshot"],
     modelsByProvider: {
       openai: ["gpt-5", "o3", "o4-mini"], // Removed non-existent "gpt-5"
       anthropic: ["claude-sonnet-4-20250514", "claude-opus-4-1-20250805"], // Fixed typo
       vertixai: ["gemini/gemini-2.5-pro"], // Fixed: use full ID
-      moonshot: ["moonshot/kimi-k2-0711-preview"],
+      moonshot: [
+        "moonshot/kimi-k2-0711-preview",
+        "moonshot/kimi-k2-turbo-preview",
+      ],
     },
   },
   Executor: {
-    providers: ["anthropic", "openai"],
+    providers: ["anthropic", "moonshot"],
     modelsByProvider: {
       anthropic: ["claude-sonnet-4-20250514", "claude-opus-4-1-20250805"],
       // mistral: ["devstral-medium-2507", "devstral-small-2507"],
-      moonshot: ["moonshot/kimi-k2-0711-preview"],
+      moonshot: [
+        "moonshot/kimi-k2-0711-preview",
+        "moonshot/kimi-k2-turbo-preview",
+      ],
     },
   },
   Designer: {
-    providers: ["vertixai", "anthropic", "openai", "qwen"],
+    providers: ["anthropic", "qwen"],
     modelsByProvider: {
       anthropic: ["claude-sonnet-4-20250514"],
-      openai: ["gpt-5"],
-      vertixai: ["gemini/gemini-2.5-flash", "gemini/gemini-2.5-flash-lite"],
-      qwen: ["dashscope/qwen3-coder-plus-2025-07-22"],
+      // vertixai: ["gemini/gemini-2.5-flash", "gemini/gemini-2.5-flash-lite"],
+      // qwen: ["dashscope/qwen3-coder-plus-2025-07-22"],
     },
   },
   General_Executor: {
-    providers: ["anthropic", "openai", "vertixai", "qwen"],
+    providers: ["anthropic", "moonshot", "openai", "vertixai", "qwen"],
     modelsByProvider: {
       anthropic: ["claude-opus-4-1-20250805", "claude-sonnet-4-20250514"],
       openai: ["gpt-5", "o4-mini"],
@@ -292,7 +297,10 @@ export const AGENT_MODEL_ALLOWLIST: Record<
         "gemini/gemini-2.5-flash-lite",
       ],
       qwen: ["dashscope/qwen3-coder-plus-2025-07-22"],
-      moonshot: ["moonshot/kimi-k2-0711-preview"],
+      moonshot: [
+        "moonshot/kimi-k2-0711-preview",
+        "moonshot/kimi-k2-turbo-preview",
+      ],
     },
   },
 };
