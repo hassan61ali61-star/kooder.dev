@@ -9,7 +9,7 @@ from .str_replace_editor import Create_str_replace_editor_tool
 from .running_apps import APP_Is_Running
 from .design import ForDesignAssistantTool
 from .design_review import ForDesignReviewer
-
+from .condensation_request import CondensationRequestTool
 
 
 __all__ = [
@@ -25,4 +25,5 @@ __all__ = [
     'ForDesignAssistantTool',
     'ForDesignReviewer',
     'Request_API_ValuesTool',
+    'CondensationRequestTool',
 ]

@@ -28,7 +28,7 @@ class Settings(BaseModel):
     llm_api_key: SecretStr | None = Field(default=None)
     llm_base_url: str | None = Field(default=None)
     remote_runtime_resource_factor: int | None = Field(default=1)
-    enable_default_condenser: bool = Field(default=False)
+    enable_default_condenser: bool = Field(default=True)
     enable_sound_notifications: bool = Field(default=False)
     user_consents_to_analytics: bool | None = Field(default=None)
     sandbox_base_container_image: str | None = Field(default=None)

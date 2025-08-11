@@ -8,6 +8,9 @@ import socketio
 from openhands.controller.agent import Agent
 from openhands.core.config import AppConfig, LLMConfig
 from openhands.core.config.condenser_config import (
+    BrowserOutputCondenserConfig,
+    CondenserPipelineConfig,
+    ConversationWindowCondenserConfig,
     LLMSummarizingCondenserConfig,
 )
 from openhands.core.logger import OpenHandsLoggerAdapter
@@ -217,13 +220,33 @@ class Session:
         planner_agent_config = self.config.get_agent_config("KooderAgent")
         executor_agent_config = self.config.get_agent_config("ExecutorAgent")
 
-            # Use the planner LLM config for condenser
-        planner_condenser_config = LLMSummarizingCondenserConfig(
-            llm_config=planner_llm.config, keep_first=3, max_size=120
-        )
-        executor_condenser_config = LLMSummarizingCondenserConfig(
-            llm_config=planner_llm.config, keep_first=3, max_size=120
-        )
+        # Default condenser chains three condensers together:
+            # 1. a conversation window condenser that handles explicit
+            # condensation requests,
+            # 2. a condenser that limits the total size of browser observations,
+            # and
+            # 3. a condenser that limits the size of the view given to the LLM.
+            # The order matters: with the browser output first, the summarizer
+            # will only see the most recent browser output, which should keep
+            # the summarization cost down.
+        planner_condenser_config = CondenserPipelineConfig(
+                condensers=[
+                    ConversationWindowCondenserConfig(),
+                    # BrowserOutputCondenserConfig(attention_window=2),
+                    LLMSummarizingCondenserConfig(            
+            llm_config=planner_llm.config, keep_first=4, max_size=80
+                    ),
+                ]
+            )
+        executor_condenser_config = CondenserPipelineConfig(
+                condensers=[
+                    ConversationWindowCondenserConfig(),
+                    # BrowserOutputCondenserConfig(attention_window=2),
+                    LLMSummarizingCondenserConfig(            
+            llm_config=executor_llm.config, keep_first=3, max_size=80
+                    ),
+                ]
+            )
         self.logger.info(f'Enabled two condensers: {executor_condenser_config} and {planner_condenser_config}')
         planner_agent_config.condenser = planner_condenser_config
         executor_agent_config.condenser = executor_condenser_config
@@ -319,7 +342,10 @@ class Session:
         # UI might need enhancement to understand events from different agents if not already handled
         # For now, all AGENT/USER/ENV events are generically passed.
         event_dict_to_send = event_to_dict(event)
-
+        if isinstance(event, NullAction):
+            return
+        if isinstance(event, NullObservation):
+            return
         # If the event source is ENVIRONMENT and it's a CmdOutput or AgentStateChanged, UI expects AGENT source
         if event.source == EventSource.ENVIRONMENT and isinstance(event, (CmdOutputObservation, AgentStateChangedObservation)):
             event_dict_to_send['source'] = EventSource.AGENT.value # Ensure value for serialization

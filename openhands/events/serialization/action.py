@@ -10,7 +10,8 @@ from openhands.events.action.agent import (
     ChangeAgentStateAction,
     RecallAction,
     AppIsRunning,
-    
+    CondensationAction,
+    CondensationRequestAction,
 )
 from openhands.events.action.browse import BrowseInteractiveAction, BrowseURLAction
 from openhands.events.action.commands import (
@@ -23,7 +24,7 @@ from openhands.events.action.files import (
     FileReadAction,
     FileWriteAction,
 )
-from openhands.events.action.message import MessageAction
+from openhands.events.action.message import MessageAction, SystemMessageAction
 from openhands.events.action.inter_agent import DelegateToExistingAgentAction # New Import
 from openhands.events.action.plan import PlanAction, PlanResponseAction   # NEW
 from openhands.events.action.api_values import APIValuesRequestAction, APIValuesResponseAction
@@ -45,11 +46,14 @@ actions = (
     RecallAction,    
     ChangeAgentStateAction,
     MessageAction,
+    SystemMessageAction,
     PlanAction,               # NEW
     PlanResponseAction,       # NEW
     AppIsRunning,
     APIValuesRequestAction,
     APIValuesResponseAction,
+    CondensationAction,
+    CondensationRequestAction,
 )
 
 ACTION_TYPE_TO_CLASS = {action_class.action: action_class for action_class in actions}  # type: ignore[attr-defined]

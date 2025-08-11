@@ -1,3 +1,5 @@
+# openhands/agenthub/kooder/kooder_agent.py
+
 import os
 from collections import deque
 
@@ -7,18 +9,15 @@ from openhands.controller.state.state import State
 from openhands.core.config import AgentConfig
 from openhands.core.config.llm_config import LLMConfig
 from openhands.core.logger import openhands_logger as logger
-from openhands.core.message import ImageContent, Message, TextContent
+from openhands.core.message import ImageContent, Message
 from openhands.core.schema.agent import OT_Agent
-from openhands.events.action import (
-    Action,
-    AgentFinishAction,
-    AgentOneTask,
-)
+from openhands.events.action import Action, AgentFinishAction, MessageAction, AgentOneTask
 from openhands.events.action.message import MessageAction
 from openhands.events.action.plan import PlanAction
-from openhands.events.event import EventSource
+from openhands.events.event import Event
 from openhands.llm.llm import LLM
 from openhands.memory.condenser import Condenser
+from openhands.memory.condenser.condenser import Condensation, View  # minimal types for condenser
 from openhands.memory.conversation_memory import ConversationMemory
 
 from openhands.utils.prompt import PromptManager
@@ -65,7 +64,6 @@ class KooderAgent(Agent):
         )
         self.prompt_manager = PromptManager(
             prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts'), use_microagent_info=False,
-            
         )
 
         # Create a ConversationMemory instance
@@ -108,10 +106,37 @@ class KooderAgent(Agent):
         max_micro_agent_calls = 5  # Safety limit to prevent infinite loops
         micro_agent_count = 0
 
+        # NEW (per commit): derive initial user message from FULL history once
+        initial_user_message = self._get_initial_user_message(state.history)
+
         while micro_agent_count < max_micro_agent_calls:
+            # --- Minimal condenser handling (conservative) ---
+            # Condense the events from the state. If we get a view we'll pass those
+            # to the conversation manager for processing, but if we get a condensation
+            # event we'll just return that instead of an action. The controller will
+            # immediately ask the agent to step again with the new view.
+            events_for_llm: list[Event] = []
+            try:
+                condensed = self.condenser.condensed_history(current_state)
+                match condensed:
+                    case View(events=events):
+                        events_for_llm = events
+                    case Condensation(action=condensation_action):
+                        return condensation_action
+                    case _:
+                        events_for_llm = current_state.history
+            except Exception as e:
+                logger.warning(f"[KooderAgent] condenser.condensed_history failed; falling back to full history. Error: {e}")
+                events_for_llm = current_state.history
+            # -------------------------------------------------
+
             # prepare what we want to send to the LLM
-            messages = self._get_messages(current_state)
-            logger.info(f"🔍plan_debugging: KooderAgent.step about to call LLM. Number of messages: {len(messages)}. Last message role: {messages[-1].role if messages else 'None'}")
+            # IMPORTANT: pass initial_user_message (from full history) with possibly-condensed events
+            messages = self._get_messages(events_for_llm, initial_user_message)
+            logger.info(
+                f"🔍plan_debugging: KooderAgent.step about to call LLM. "
+                f"Number of messages: {len(messages)}. Last message role: {messages[-1].role if messages else 'None'}"
+            )
             
             # If we have a result from a microagent, append it to messages
             if micro_agent_result:
@@ -207,6 +232,7 @@ class KooderAgent(Agent):
         
         return action_to_return
 
+
     def _execute_micro_agent(self, action: AgentOneTask, state: State) -> str:
         """Executes a microagent and returns its result.
         
@@ -286,7 +312,29 @@ class KooderAgent(Agent):
             logger.error(f"[KooderAgent] Error executing microagent {action.agent}: {str(e)}")
             return f"Error in microagent {action.agent} execution: {str(e)}"
 
-    def _get_messages(self, state: State) -> list[Message]:
+    def _get_initial_user_message(self, history: list[Event]) -> MessageAction:
+        """Finds the initial user message action from the full history."""
+        initial_user_message: MessageAction | None = None
+        for event in history:
+            if isinstance(event, MessageAction) and event.source == 'user':
+                initial_user_message = event
+                break
+
+        if initial_user_message is None:
+            # This should not happen in a valid conversation
+            logger.error(
+                f'CRITICAL: Could not find the initial user MessageAction in the full {len(history)} events history.'
+            )
+            # Depending on desired robustness, could raise error or create a dummy action
+            # and log the error
+            raise ValueError(
+                'Initial user message not found in history. Please report this issue.'
+            )
+        return initial_user_message
+
+    def _get_messages(
+        self, events: list[Event], initial_user_message: MessageAction
+    ) -> list[Message]:
         """Constructs the message history for the LLM conversation.
 
         This method builds a structured conversation history by processing events from the state
@@ -294,20 +342,19 @@ class KooderAgent(Agent):
         message flow and function-calling scenarios.
 
         The method performs the following steps:
-        1. Initializes with system prompt and optional initial user message
-        2. Processes events (Actions and Observations) into messages
+        1. Checks for SystemMessageAction in events, adds one if missing (legacy support)
+        2. Processes events (Actions and Observations) into messages, including SystemMessageAction
         3. Handles tool calls and their responses in function-calling mode
         4. Manages message role alternation (user/assistant/tool)
         5. Applies caching for specific LLM providers (e.g., Anthropic)
         6. Adds environment reminders for non-function-calling mode
 
         Args:
-            state (State): The current state object containing conversation history and other metadata
+            events: The list of events to convert to messages
 
         Returns:
             list[Message]: A list of formatted messages ready for LLM consumption, including:
-                - System message with prompt
-                - Initial user message (if configured)
+                - System message with prompt (from SystemMessageAction)
                 - Action messages (from both user and assistant)
                 - Observation messages (including tool responses)
                 - Environment reminders (in non-function-calling mode)
@@ -321,69 +368,16 @@ class KooderAgent(Agent):
         if not self.prompt_manager:
             raise Exception('Prompt Manager not instantiated.')
 
-        # Use ConversationMemory to process initial messages
-        messages = self.conversation_memory.process_initial_messages(
-            with_caching=self.llm.is_caching_prompt_active()
-        )
-
-        # Condense the events from the state.
-        # events = self.condenser.condensed_history(state)
-
-        # logger.debug(
-        #     f'Processing {len(events)} events from a total of {len(state.history)} events'
-        # )
-
-        # ADD THIS LOG HERE (just before the CM call):
-        logger.info("🔍plan_debugging: _get_messages – history ids: %s",
-                    [e.id for e in state.history])
-
-        # Use ConversationMemory to process events
+        # Use ConversationMemory to process events (including SystemMessageAction)
         messages = self.conversation_memory.process_events(
-            condensed_history=state.history,
-            initial_messages=messages,
+            condensed_history=events,
+            initial_user_action=initial_user_message,            
             max_message_chars=self.llm.config.max_message_chars,
             vision_is_active=self.llm.vision_is_active(),
         )
-
-        # messages = self._enhance_messages(messages)
 
         if self.llm.is_caching_prompt_active():
             self.conversation_memory.apply_prompt_caching(messages)
 
         return messages
 
-    def _enhance_messages(self, messages: list[Message]) -> list[Message]:
-        """Enhances the user message with additional context based on keywords matched.
-
-        Args:
-            messages (list[Message]): The list of messages to enhance
-
-        Returns:
-            list[Message]: The enhanced list of messages
-        """
-        assert self.prompt_manager, 'Prompt Manager not instantiated.'
-
-        results: list[Message] = []
-        is_first_message_handled = False
-        prev_role = None
-
-        for msg in messages:
-            if msg.role == 'user' and not is_first_message_handled:
-                is_first_message_handled = True
-                # compose the first user message with examples
-                self.prompt_manager.add_examples_to_initial_message(msg)
-
-            elif msg.role == 'user':
-                # Add double newline between consecutive user messages
-                if prev_role == 'user' and len(msg.content) > 0:
-                    # Find the first TextContent in the message to add newlines
-                    for content_item in msg.content:
-                        if isinstance(content_item, TextContent):
-                            # If the previous message was also from a user, prepend two newlines to ensure separation
-                            content_item.text = '\n\n' + content_item.text
-                            break
-
-            results.append(msg)
-            prev_role = msg.role
-
-        return results

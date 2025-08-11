@@ -24,11 +24,13 @@ from openhands.agenthub.specilized_agents.executor.tools import (
     Create_str_replace_editor_tool,
     ReportToDelegator,
     Request_API_ValuesTool,
+    CondensationRequestTool,
 )
 from openhands.core.exceptions import (
     FunctionCallNotExistsError,
     FunctionCallValidationError,
 )
+from openhands.events.action.agent import CondensationRequestAction
 from openhands.events.action import (
     Action,
     AgentDelegateAction,
@@ -198,7 +200,12 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
             elif tool_call.function.name == ThinkTool['function']['name']:
                 action = AgentThinkAction(thought=arguments.get('thought', ''))
 
-
+            # ================================================
+            # CondensationRequestAction
+            # ================================================
+            elif tool_call.function.name == CondensationRequestTool['function']['name']:
+                action = CondensationRequestAction()
+                
             else:
                 raise FunctionCallNotExistsError(
                     f'Tool {tool_call.function.name} is not registered. (arguments: {arguments}). Please check the tool name and retry with an existing tool.'
@@ -240,6 +247,7 @@ def get_tools(role: str) -> list[ChatCompletionToolParam]:
         # LLMBasedFileEditTool,
         Create_str_replace_editor_tool,
         Request_API_ValuesTool,
+        CondensationRequestTool,
     ]
     if role != 'General_Executor':
         tools.append(For_ExecutorTool)

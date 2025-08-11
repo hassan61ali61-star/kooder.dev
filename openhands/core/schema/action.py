@@ -6,6 +6,10 @@ class ActionType(str, Enum):
     """Represents a message.
     """
 
+    SYSTEM = 'system'
+    """Represents a system message.
+    """
+    
     START = 'start'
     """Starts a new development task OR send chat from the user. Only sent by the client.
     """
@@ -96,3 +100,9 @@ class ActionType(str, Enum):
     API_VALUES_RESPONSE = 'api_values_response'
     
     APP_IS_RUNNING = 'app_is_running'
+    
+    CONDENSATION = 'condensation'
+    """Condenses a list of events into a summary."""
+
+    CONDENSATION_REQUEST = 'condensation_request'
+    """Request for condensation of a list of events."""

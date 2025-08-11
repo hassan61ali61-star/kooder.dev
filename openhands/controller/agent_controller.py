@@ -54,8 +54,13 @@ from openhands.events.action import (
     IPythonRunCellAction,
     MessageAction,
     NullAction,
+    SystemMessageAction,
 )
-from openhands.events.action.agent import RecallAction, AgentThinkAction
+from openhands.events.action.agent import (
+    CondensationAction,
+    CondensationRequestAction,
+    RecallAction,
+)
 from openhands.events.action.agent import AppIsRunning
 from openhands.events.action.api_values import APIValuesRequestAction, APIValuesResponseAction
 # New import for inter-agent delegation
@@ -64,7 +69,6 @@ from openhands.events.action.inter_agent import DelegateToExistingAgentAction
 from openhands.events.action.plan import PlanAction, PlanResponseAction
 from openhands.events.event import Event
 from openhands.events.observation import (
-    AgentCondensationObservation,
     AgentDelegateObservation,
     AgentStateChangedObservation,
     ErrorObservation,
@@ -203,16 +207,32 @@ class AgentController:
 
         # replay-related
         self._replay_manager = ReplayManager(replay_events)
-        logger.info(
-            f"🔍plan_debugging: AgentController {self.id} initialized. "
-            f"_pending_plan_action initialized to None"
-        )
+        
+        # Add the system message to the event stream
+        self._add_system_message()
 
-        logger.info(
-            f"🔍 DELEGATION_DEBUG: AgentController {self.id} initialized. "
-            f"Agent: {self.agent.name}, Session: {self.session}, "
-            f"Other streams: {list(self.other_agent_streams.keys())}"
-        )
+    def _add_system_message(self):
+        for event in self.event_stream.get_events(start_id=self.state.start_id):
+            if isinstance(event, MessageAction) and event.source == EventSource.USER:
+                # FIXME: Remove this after 6/1/2025
+                # Do not try to add a system message if we first run into
+                # a user message -- this means the eventstream exits before
+                # SystemMessageAction is introduced.
+                # We expect *agent* to handle this case gracefully.
+                return
+
+            if isinstance(event, SystemMessageAction):
+                # Do not try to add the system message if it already exists
+                return
+
+        # Add the system message to the event stream
+        # This should be done for all agents, including delegates
+        system_message = self.agent.get_system_message()
+        logger.debug(f'System message got from agent: {system_message}')
+        if system_message:
+            self.event_stream.add_event(system_message, EventSource.AGENT)
+            logger.debug(f'System message added to event stream: {system_message}')
+        
 
     async def close(self, set_stop_state=True) -> None:
         logger.info(
@@ -416,6 +436,10 @@ class AgentController:
             if isinstance(event, AgentDelegateAction):
                 logger.info(f'🔍 DELEGATION_DEBUG: should_step returning True - reason: AgentDelegateAction')
                 return True  # Original delegate action
+            if isinstance(event, CondensationAction):
+                return True
+            if isinstance(event, CondensationRequestAction):
+                return True
             # NEW: Handle plan response actions
             if isinstance(event, PlanResponseAction):
                 logger.info(
@@ -1650,7 +1674,9 @@ class AgentController:
                         self.agent.config
                         and self.agent.config.enable_history_truncation
                     ):
-                        self._handle_long_context_error()
+                        self.event_stream.add_event(
+                            CondensationRequestAction(), EventSource.AGENT
+                        )
                         return
                     else:
                         raise LLMContextWindowExceedError(
@@ -1803,11 +1829,6 @@ class AgentController:
             - Excludes all events between the action and observation
             - Includes the delegate action and observation themselves
 
-        The history is loaded in two parts if truncation_id is set:
-        1. First user message from start_id onwards
-        2. Rest of history from truncation_id to the end
-
-        Otherwise loads normally from start_id.
         """
         # define range of events to fetch
         # delegates start with a start_id and initially won't find any events
@@ -1838,17 +1859,7 @@ class AgentController:
 
         events: list[Event] = []
 
-        # If we have a truncation point, get first user message and then rest of history
-        if hasattr(self.state, 'truncation_id') and self.state.truncation_id > 0:
-            # Find first user message from stream
-            first_user_msg = self._first_user_message(
-                self.event_stream
-            )  # Use its own stream
-            if first_user_msg:
-                events.append(first_user_msg)
 
-            # the rest of the events are from the truncation point
-            start_id = self.state.truncation_id
 
         # Only attempt to get events if there are any to get
         if end_id >= start_id:
@@ -1915,108 +1926,6 @@ class AgentController:
             f'History initialized for {self.agent.name} with {len(self.state.history)} events. Effective start_id: {self.state.start_id}'
         )
 
-    def _handle_long_context_error(self) -> None:
-        # ADD THIS LOG HERE:
-        logger.info("🔍plan_debugging: _handle_long_context_error – history before=%d",
-                    len(self.state.history))
-
-        # When context window is exceeded, keep roughly half of agent interactions
-        self.state.history = self._apply_conversation_window(self.state.history)
-
-        # Save the ID of the first event in our truncated history for future reloading
-        if self.state.history:
-            self.state.start_id = self.state.history[0].id
-
-        # Add an error event to trigger another step by the agent
-        # Add to this controller's own stream
-        self.event_stream.add_event(
-            AgentCondensationObservation(
-                content='Trimming prompt to meet context window limitations'
-            ),
-            EventSource.AGENT,
-        )
-
-    def _apply_conversation_window(self, events: list[Event]) -> list[Event]:
-        """Cuts history roughly in half when context window is exceeded.
-
-        It preserves action-observation pairs and ensures that the first user message is always included.
-
-        The algorithm:
-        1. Cut history in half
-        2. Check first event in new history:
-           - If Observation: find and include its Action
-           - If MessageAction: ensure its related Action-Observation pair isn't split
-        3. Always include the first user message
-
-        Args:
-            events: List of events to filter
-
-        Returns:
-            Filtered list of events keeping newest half while preserving pairs
-        """
-        if not events:
-            return events
-
-        # Find first user message - we'll need to ensure it's included
-        # Use this controller's own stream
-        first_user_msg = self._first_user_message(self.event_stream)
-
-        # cut in half
-        mid_point = max(1, len(events) // 2)
-        kept_events = events[mid_point:]
-
-        # Handle first event in truncated history
-        if kept_events:
-            i = 0
-            while i < len(kept_events):
-                first_event = kept_events[i]
-                if isinstance(first_event, Observation) and first_event.cause:
-                    # Find its action and include it
-                    matching_action = next(
-                        (
-                            e
-                            for e in reversed(events[:mid_point])
-                            if isinstance(e, Action) and e.id == first_event.cause
-                        ),
-                        None,
-                    )
-                    if matching_action:
-                        kept_events = [matching_action] + kept_events
-                    else:
-                        self.log(
-                            'warning',
-                            f'Found Observation without matching Action at id={first_event.id} during truncation for {self.agent.name}.',
-                        )
-                        # drop this observation
-                        kept_events = kept_events[1:]
-                    break
-
-                elif isinstance(first_event, MessageAction) or (
-                    isinstance(first_event, Action)
-                    and first_event.source == EventSource.USER
-                ):
-                    # if it's a message action or a user action, keep it and continue to find the next event
-                    i += 1
-                    continue
-
-                else:
-                    break  # AGENT action, good starting point
-
-        # Ensure first user message is included
-        if first_user_msg and first_user_msg not in kept_events:
-            kept_events = [first_user_msg] + kept_events
-
-        # start_id points to first user message
-        if first_user_msg:
-            self.state.start_id = first_user_msg.id
-
-        # ADD THIS LOG HERE (before the return statement):
-        logger.info("🔍plan_debugging: _apply_conversation_window – kept=%d, dropped=%d, "
-                    "first_kept_id=%s",
-                    len(kept_events), len(events)-len(kept_events),
-                    kept_events[0].id if kept_events else "N/A")
-
-        return kept_events
 
     def _is_stuck(self) -> bool:
         """Checks if the agent or its delegate is stuck in a loop.

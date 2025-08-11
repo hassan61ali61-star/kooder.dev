@@ -11,6 +11,8 @@ from openhands.events.action import (
     Action,
     AgentFinishAction,
 )
+from openhands.events.event import Event
+
 from openhands.events.observation.commands import CmdOutputObservation
 from openhands.events.observation.delegate import AgentDelegateObservation
 from openhands.events.observation.error import ErrorObservation
@@ -18,6 +20,7 @@ from openhands.events.observation.files import FileEditObservation, FileReadObse
 from openhands.events.serialization.event import truncate_content
 from openhands.llm.llm import LLM
 from openhands.memory.condenser import Condenser
+from openhands.memory.condenser.condenser import Condensation, View
 from openhands.memory.conversation_memory import ConversationMemory
 from openhands.runtime.plugins import (
     AgentSkillsRequirement,
@@ -55,15 +58,15 @@ class CodeSeekerAgent(Agent):
         logger.info(
             f"TOOLS loaded for CodeSeekderAgent: {', '.join([tool.get('function').get('name') for tool in self.tools])}"
         )
-        # self.prompt_manager = PromptManager(
-        #     prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts'),
-        # )
+        self.prompt_manager = PromptManager(
+            prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts'),
+        )
 
         # Create a ConversationMemory instance
-        # self.conversation_memory = ConversationMemory(self.config, self.prompt_manager)
+        self.conversation_memory = ConversationMemory(self.config, self.prompt_manager)
 
-        # self.condenser = Condenser.from_config(self.config.condenser)
-        # logger.debug(f'Using condenser: {type(self.condenser)}')
+        self.condenser = Condenser.from_config(self.config.condenser)
+        logger.debug(f'Using condenser: {type(self.condenser)}')
 
     def reset(self) -> None:
         """Resets the CodeSeeker Agent."""

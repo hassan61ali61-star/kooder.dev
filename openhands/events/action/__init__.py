@@ -17,7 +17,7 @@ from openhands.events.action.files import (
     FileReadAction,
     FileWriteAction,
 )
-from openhands.events.action.message import MessageAction
+from openhands.events.action.message import MessageAction, SystemMessageAction
 from openhands.events.action.inter_agent import DelegateToExistingAgentAction
 from openhands.events.action.plan import PlanAction, PlanResponseAction
 from openhands.events.action.api_values import APIValuesRequestAction, APIValuesResponseAction
@@ -38,6 +38,7 @@ __all__ = [
     'ChangeAgentStateAction',
     'IPythonRunCellAction',
     'MessageAction',
+    'SystemMessageAction',
     'ActionConfirmationStatus',
     'AgentThinkAction',
     'RecallAction',

@@ -17,11 +17,13 @@ from openhands.agenthub.specilized_agents.operator.tools import (
     LLMBasedFileEditTool,
     CmdRunTool,
     Create_str_replace_editor_tool,
+    CondensationRequestTool,
 )
 from openhands.core.exceptions import (
     FunctionCallNotExistsError,
     FunctionCallValidationError,
 )
+from openhands.events.action.agent import CondensationRequestAction
 from openhands.events.action import (
     Action,
     AgentFinishAction,
@@ -143,7 +145,12 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                         impl_source=FileEditSource.OH_ACI,
                         **other_kwargs,
                     )
-
+            # ================================================
+            # CondensationRequestAction
+            # ================================================
+            elif tool_call.function.name == CondensationRequestTool['function']['name']:
+                action = CondensationRequestAction()
+                
             else:
                 raise FunctionCallNotExistsError(
                     f'Tool {tool_call.function.name} is not registered. (arguments: {arguments}). Please check the tool name and retry with an existing tool.'
@@ -185,6 +192,7 @@ def get_tools(role: str) -> list[ChatCompletionToolParam]:
         FinishTool,
         # LLMBasedFileEditTool,
         Create_str_replace_editor_tool,
+        CondensationRequestTool,
     ]
     return tools
 

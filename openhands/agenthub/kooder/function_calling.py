@@ -30,11 +30,14 @@ from openhands.agenthub.kooder.tools import (
     ForDesignAssistantTool,
     ForDesignReviewer,
     Request_API_ValuesTool,
+    CondensationRequestTool
 )
 from openhands.core.exceptions import (
     FunctionCallNotExistsError,
     FunctionCallValidationError,
 )
+from openhands.events.action.agent import CondensationRequestAction
+
 from openhands.events.action import (
     Action,
     MessageAction,
@@ -275,6 +278,12 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                     inputs=arguments,
                 )
 
+            # ================================================
+            # CondensationRequestAction
+            # ================================================
+            elif tool_call.function.name == CondensationRequestTool['function']['name']:
+                action = CondensationRequestAction()
+            
             else:
                 raise FunctionCallNotExistsError(
                     f'Tool {tool_call.function.name} is not registered. (arguments: {arguments}). Please check the tool name and retry with an existing tool.'
@@ -320,6 +329,7 @@ def get_tools() -> list[ChatCompletionToolParam]:
         # Request_API_ValuesTool,
         # Uncomment these as needed:
         # ForCodeRetrivalTool,
+        CondensationRequestTool,
         Create_str_replace_editor_tool,
         CmdRunTool,
     ]    

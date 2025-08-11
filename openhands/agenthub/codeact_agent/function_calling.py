@@ -19,6 +19,7 @@ from openhands.agenthub.codeact_agent.tools import (
     WebReadTool,
     create_cmd_run_tool,
     create_str_replace_editor_tool,
+    CondensationRequestTool,
 )
 from openhands.core.exceptions import (
     FunctionCallNotExistsError,
@@ -36,6 +37,10 @@ from openhands.events.action import (
     FileReadAction,
     IPythonRunCellAction,
     MessageAction,
+)
+from openhands.events.action.agent import CondensationRequestAction
+from openhands.agenthub.codeact_agent.tools.condensation_request import (
+    CondensationRequestTool,
 )
 from openhands.events.event import FileEditSource, FileReadSource
 from openhands.events.tool import ToolCallMetadata
@@ -177,6 +182,12 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                 action = AgentThinkAction(thought=arguments.get('thought', ''))
 
             # ================================================
+            # CondensationRequestAction
+            # ================================================
+            elif tool_call.function.name == CondensationRequestTool['function']['name']:
+                action = CondensationRequestAction()
+                
+            # ================================================
             # BrowserTool
             # ================================================
             elif tool_call.function.name == BrowserTool['function']['name']:
@@ -256,6 +267,9 @@ def get_tools(
         tools.append(IPythonTool)
     if codeact_enable_llm_editor:
         tools.append(LLMBasedFileEditTool)
+    # if self.config.enable_condensation_request:
+    #         tools.append(CondensationRequestTool)
+    
     else:
         tools.append(
             create_str_replace_editor_tool(
