@@ -10,7 +10,7 @@ ForDesignAssistantTool = ChatCompletionToolParam(
         """,
         parameters={
             "type": "object",
-            "required": ["task", "include_reference_example"],
+            "required": ["task"],
             "properties": {
                 "task": {
                     "type": "string",
@@ -24,15 +24,15 @@ ForDesignAssistantTool = ChatCompletionToolParam(
                     Target Users: [Who will use this interface]
                     """,
                 },
-                "include_reference_example": {
-                    "type": "boolean",
-                    "description": """
-                    Whether to include the comprehensive design reference example in the task context.
-                    Set to True for first call to SuperDesigner to establish quality standards.
-                    Set to False for subsequent calls to avoid redundant context and save tokens.
-                    """,
-                    "default": False
-                }
+                # "include_reference_example": {
+                #     "type": "boolean",
+                #     "description": """
+                #     Whether to include the comprehensive design reference example in the task context.
+                #     Set to True for first call to SuperDesigner to establish quality standards.
+                #     Set to False for subsequent calls to avoid redundant context and save tokens.
+                #     """,
+                #     "default": False
+                # }
             },
         },
     ),
