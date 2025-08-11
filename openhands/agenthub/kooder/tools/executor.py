@@ -4,17 +4,22 @@ from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChun
 
 _PLANNER_FOR_EXECUTOR_DESCRIPTION = """Delegates tasks to appropriate executor agents. 
 
-CRITICAL: Task content MUST match executor capabilities:
-- General_Executor: Setup, config, infrastructure ONLY (no design/UI references)
-- Executor: Implementation, features, UI (include design when relevant)
+STRICT EXECUTOR SEPARATION:
+- General_Executor: ONLY setup/config/infrastructure (packages, env, database schema)
+- Executor: ALL UI work including routing, layouts, components, pages, styling
 
-Before delegating, ask: "Does this task content match this executor's role?"
+CRITICAL RULES:
+- "Basic routing and layout" = UI work = ALWAYS Executor (NEVER General_Executor)
+- ANY file with JSX/TSX/HTML/CSS = Executor
+- Routing setup (even initial) = Executor
+- Layout files (even basic) = Executor
 
 ROLE GUIDELINES:
-- Use 'General_Executor' for project setup, dependencies, database, API config
-- Use 'Executor' for UI implementation, features, styling, user-facing work
+- Use 'General_Executor' for: npm init, package installation, .env setup, database schema, API config
+- Use 'Executor' for: ALL routing, ALL layouts, ALL components, ALL pages, ALL styling
 - NEVER send design.md or UI specs to General_Executor
-- ONLY send technical/infrastructure context to General_Executor
+- NEVER include routing/layout in Phase 1 setup tasks
+
 USAGE EXAMPLES:
 
 For continuation after error:
@@ -60,13 +65,22 @@ Planner_For_ExecutorTool = ChatCompletionToolParam(
                 'task': {
                     'type': 'string',
                     'description': (
-                        'Task description - format based on ROLE AND TASK TYPE:\n\n'
-                        '=== FOR GENERAL_EXECUTOR (setup/config/infrastructure) ===\n'
-                        'Include ONLY:\n'
-                        '- Technical requirements (packages, dependencies, environment)\n'
-                        '- Configuration steps (API keys, env vars, settings)\n'
-                        '- Infrastructure setup (database schema, services)\n'
-                        '- DO NOT include: design.md references, UI specifications, styling requirements\n\n'
+                        'Task description - format based on ROLE:\n\n'
+                        '=== GENERAL_EXECUTOR (packages/config/database ONLY) ===\n'
+                        'ALLOWED:\n'
+                        '- Package installation (npm install, dependencies)\n'
+                        '- Project initialization (create-next-app, npm init)\n'
+                        '- Environment setup (.env files, config files)\n'
+                        '- Database schema and migrations\n'
+                        '- API service configuration\n\n'
+                        'FORBIDDEN (these go to Executor):\n'
+                        '- ❌ Routing (even "basic routing")\n'
+                        '- ❌ Layout files (layout.tsx, layout.jsx)\n'
+                        '- ❌ Components (even "foundation components")\n'
+                        '- ❌ Pages (page.tsx, index.tsx)\n'
+                        '- ❌ Styling (CSS, Tailwind)\n'
+                        '- ❌ design.md references\n'
+                        '- ❌ ANY file containing JSX/TSX\n\n'
                         'Example format:\n'
                         '## Task Description\n'
                         '[Setup/configuration instructions]\n\n'
@@ -74,12 +88,15 @@ Planner_For_ExecutorTool = ChatCompletionToolParam(
                         '- **Project Path:** /workspace/path\n'
                         '- **Dependencies:** [packages to install]\n'
                         '- **Services:** [APIs to configure]\n\n'
-                        '=== FOR EXECUTOR (implementation/features/UI) ===\n'
-                        'Include as needed:\n'
-                        '- Implementation requirements\n'
-                        '- Design specifications (when task involves UI)\n'
-                        '- Feature details\n'
-                        '- User flows\n\n'
+                        '=== EXECUTOR (ALL UI work including routing/layout) ===\n'
+                        'Handles:\n'
+                        '- Initial routing setup\n'
+                        '- Layout components\n'
+                        '- All UI components\n'
+                        '- Pages and navigation\n'
+                        '- Styling and themes\n'
+                        '- User interactions\n'
+                        '- Frontend logic\n\n'
                         'Example format:\n'
                         '## Task Description\n'
                         '[Implementation instructions]\n\n'

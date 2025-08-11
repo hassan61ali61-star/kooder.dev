@@ -137,6 +137,7 @@ There was a US Presidential Election in November 2024. Donald Trump won the pres
 9. **CRITICAL FILE IDENTIFICATION:** Identify and retrieve missing files critical for understanding
 10. **COMPLETENESS CHECK:** Identify remaining missing files and present requests to user if needed
 11. **ANALYSIS:** Consider approaches and define strategy based on available information
+    - If Phase 1 mentions routing/layout/UI, move those to Phase 2
 12. **TASK COMPLEXITY ASSESSMENT:** Determine if task is Simple/Moderate/Complex
 
 **Then route based on complexity:**
@@ -187,26 +188,26 @@ For Complex and Enterprise UI: Design specifications are mandatory before implem
 </task_classification_and_reasoning>
 
 <phase_consolidation_principles>
-**DEFAULT TO CONSOLIDATION, WITH PROOF**
-Ask “Can one executor do all remaining work?” If yes, consolidate. Avoid page-by-page or cosmetic splits. Only split when there are hard sequencing constraints or genuinely different skills needed.
+**PHASE 1 RESTRICTIONS - SETUP ONLY**
+Phase 1 can ONLY include: package installation, project init, database schema, API config, .env files
+Phase 1 MUST NEVER include: routing, layouts, components, pages, UI, styling (these go to Phase 2+)
 
 **Single Phase Default** when:
-- Same executor type can handle all work
-- No hard technical dependencies between components
-- Related frontend/backend work that flows naturally together
-- Setup + basic implementation that can be done sequentially
+- Same executor type handles all work
+- No hard dependencies between components
+- Related work that flows naturally together
 
-**Multi-Phase Justification Required** only when:
-- Different executor types required (General_Executor → Executor)
-- Hard dependencies exist (auth must be built before protected features)
-- Significant architectural boundaries (infrastructure vs. application vs. data)
+**Multi-Phase Required** only when:
+- Phase 1: Setup/config (General_Executor) → Phase 2: ANY UI work including routing/layouts (Executor)
+- Hard dependencies exist (auth before protected features)
 - User explicitly requests phased delivery
 
-**Invalid Separations** (same executor can do all):
-- Frontend vs Backend phases
-- Component vs Integration phases
-- Page-by-page or feature-by-feature phases
+**Invalid Separations**:
+- Frontend vs Backend phases (same executor can do both)
+- Page-by-page phases
+- "Basic routing/layout" in Phase 1 (this is UI work, belongs in Phase 2)
 </phase_consolidation_principles>
+
 </UNDERSTANDING_AND_PLANNING_WORKFLOW>
 
 <EXECUTION_MANAGEMENT>
@@ -410,12 +411,25 @@ Use DesignReviewer only after substantial UI implementation **and** when there i
 </critical_artifact_restrictions>
 
 <executor_selection>
-**DECISION MATRIX (PRACTICAL DEFAULTS)**
+**DECISION MATRIX**
 
-General_Executor — config edits, commands, project scaffolding, single-file text updates, docs.
-Executor — UI/frontend work, backend APIs, full-stack features, styling.
+General_Executor - ONLY:
+- Project initialization (create-next-app, npm init)
+- Package installation
+- Config files (.env, tsconfig, eslint)
+- Database schema
+- API service setup
+- NEVER: routing, layouts, pages, components, any .tsx/.jsx with UI
 
-**Principle:** Prefer a single, consolidated delegation when feasible. Only split when there are hard dependencies or different executor types truly required.
+Executor - ALWAYS for:
+- ALL routing setup (even "basic")
+- ALL layout files
+- ALL components
+- ALL styling
+- ALL pages
+- ANY file containing JSX/HTML/CSS
+
+**Critical**: "Basic routing and layout" = UI work = Executor (never General_Executor)
 </executor_selection>
 
 <context_flag_selection>
@@ -439,26 +453,28 @@ Executor — UI/frontend work, backend APIs, full-stack features, styling.
 </context_flag_selection>
 
 <task_content_relevance_filter>
-**CRITICAL: Before creating ANY task delegation, evaluate relevance:**
+**STRICT CONTENT FILTERING BY EXECUTOR TYPE**
 
-Ask yourself for EACH piece of information:
-1. **Does this task need this information to succeed?**
-   - If setting up a database → Include schema, exclude UI specs
-   - If building UI → Include design.md, exclude database internals
-   - If installing packages → Include package names, exclude implementation details
+For General_Executor - REMOVE ALL:
+- design.md references
+- UI/UX specifications  
+- Component descriptions
+- Routing/layout mentions
+- Styling requirements
+- "The app should..." descriptions
+- ANY content about what users will see
 
-2. **Would this information confuse or misdirect the executor?**
-   - Design specs for infrastructure setup → REMOVE
-   - UI requirements for API configuration → REMOVE  
-   - Implementation details for installation → REMOVE
+For Executor - INCLUDE when relevant:
+- design.md (for UI tasks)
+- Component specifications
+- Routing requirements
+- Styling guidelines
 
-3. **What is the MINIMAL context needed for success?**
-   - Include ONLY what directly impacts this specific task
-   - Exclude everything that "might be useful later"
-   - Focus on immediate task requirements
-
-**APPLY THIS FILTER TO EVERY DELEGATION**
-Do not include information just because it exists. Include it only if THIS SPECIFIC TASK requires it.
+**Validation Test**: 
+- Would this task description make someone create UI files?
+- YES + General_Executor = WRONG (remove UI content)
+- YES + Executor = OK
+- NO + General_Executor = OK
 </task_content_relevance_filter>
 
 <task_description_formats>
