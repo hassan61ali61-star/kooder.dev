@@ -109,6 +109,11 @@ export const MODEL_CATALOG: Record<ProviderId, ModelOption[]> = {
       info: "Kimi preview",
       recommended: true,
     },
+    {
+      id: "moonshot/kimi-k2-instruct",
+      name: "kimi-k2-instruct",
+      info: "Kimi Instruct",
+    },
   ],
   qwen: [
     {
@@ -260,10 +265,7 @@ export const AGENT_MODEL_ALLOWLIST: Record<
       openai: ["gpt-5", "o3", "o4-mini"], // Removed non-existent "gpt-5"
       anthropic: ["claude-sonnet-4-20250514", "claude-opus-4-1-20250805"], // Fixed typo
       vertixai: ["gemini/gemini-2.5-pro"], // Fixed: use full ID
-      moonshot: [
-        "moonshot/kimi-k2-0711-preview",
-        "moonshot/kimi-k2-turbo-preview",
-      ],
+      moonshot: ["moonshot/kimi-k2-0711-preview", "moonshot/kimi-k2-instruct"],
     },
   },
   Executor: {
@@ -271,10 +273,7 @@ export const AGENT_MODEL_ALLOWLIST: Record<
     modelsByProvider: {
       anthropic: ["claude-sonnet-4-20250514", "claude-opus-4-1-20250805"],
       // mistral: ["devstral-medium-2507", "devstral-small-2507"],
-      moonshot: [
-        "moonshot/kimi-k2-0711-preview",
-        "moonshot/kimi-k2-turbo-preview",
-      ],
+      moonshot: ["moonshot/kimi-k2-0711-preview", "moonshot/kimi-k2-instruct"],
     },
   },
   Designer: {
@@ -297,10 +296,7 @@ export const AGENT_MODEL_ALLOWLIST: Record<
         "gemini/gemini-2.5-flash-lite",
       ],
       qwen: ["dashscope/qwen3-coder-plus-2025-07-22"],
-      moonshot: [
-        "moonshot/kimi-k2-0711-preview",
-        "moonshot/kimi-k2-turbo-preview",
-      ],
+      moonshot: ["moonshot/kimi-k2-0711-preview", "moonshot/kimi-k2-instruct"],
     },
   },
 };
