@@ -9,7 +9,7 @@ from openhands.controller.state.state import State
 from openhands.core.config import AgentConfig
 from openhands.core.config.llm_config import LLMConfig
 from openhands.core.logger import openhands_logger as logger
-from openhands.core.message import ImageContent, Message
+from openhands.core.message import ImageContent, Message, TextContent
 from openhands.core.schema.agent import OT_Agent
 from openhands.events.action import Action, AgentFinishAction, MessageAction, AgentOneTask
 from openhands.events.action.message import MessageAction

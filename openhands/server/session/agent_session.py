@@ -326,7 +326,6 @@ class AgentSession:
                 # Define other_agent_streams for Planner (empty initially, populated when executor is created)
                 planner_other_streams = {}
                 
-                t_planner_start = time.perf_counter()
                 planner_controller_task = call_sync_from_async(
                     self._create_controller,
                     agent=planner_agent,
@@ -340,9 +339,7 @@ class AgentSession:
                     controller_id_suffix="KooderAgent", # Use agent name for suffix
                     other_agent_streams=planner_other_streams # Pass other streams
                 )
-                
-                # self.logger.info(f"🔍kooder_debugging: Planner controller task created in {time.perf_counter() - t_planner_start:.3f}s")
-                
+                                
                 # Wait for memory and planner controller only
                 t_gather_start = time.perf_counter()
                 # self.logger.info(f"🔍kooder_debugging: Waiting for memory and planner controller to complete...")
@@ -353,13 +350,9 @@ class AgentSession:
                     planner_controller_task,
                 )
                 
-                gather_duration = time.perf_counter() - t_gather_start
-                memory_duration = time.perf_counter() - t_memory_start
                 controllers_duration = time.perf_counter() - t_controllers_start
                 
-                # self.logger.info(f"🔍kooder_debugging: Memory creation completed in {memory_duration:.3f}s")
-                # self.logger.info(f"🔍kooder_debugging: Controller creation completed in {controllers_duration:.3f}s")
-                # self.logger.info(f"🔍kooder_debugging: Async gather completed in {gather_duration:.3f}s")
+
                 
                 self.logger.info(
                     '[Performance] Controllers & Memory ready in %.3f seconds',
@@ -381,7 +374,6 @@ class AgentSession:
                 # Alias primary controller
                 self.controller = self.planner_controller 
                 finished_planner_setup = True
-                # self.logger.info(f"🔍kooder_debugging: Planner component initialized successfully")
 
             else: # Runtime not connected
                 self.memory = None
@@ -389,7 +381,6 @@ class AgentSession:
                 self.logger.warning(
                     'Runtime did not connect. Controllers and Memory will not be initialized.'
                 )
-                # self.logger.info(f"🔍kooder_debugging: Runtime not connected - skipping memory and controller initialization")
 
             if not self._closed: # If session not closed during setup
                 # Initial message handling
@@ -401,16 +392,12 @@ class AgentSession:
                         ChangeAgentStateAction(AgentState.RUNNING, ''),
                         EventSource.ENVIRONMENT,
                     )
-                    # self.logger.info(f"🔍kooder_debugging: Added initial message to planner stream")
                 else:
                     self.planner_event_stream.add_event(
                         ChangeAgentStateAction(AgentState.AWAITING_USER_INPUT, ''),
                         EventSource.ENVIRONMENT,
                     )
-                    # self.logger.info(f"🔍kooder_debugging: Set planner to awaiting user input")
                 
-                initial_msg_duration = time.perf_counter() - t_initial_msg_start
-                # self.logger.info(f"🔍kooder_debugging: Initial message handling completed in {initial_msg_duration:.3f}s")
         finally:
             self._starting = False
             total_start_duration = time.perf_counter() - started_at_perf
@@ -419,7 +406,6 @@ class AgentSession:
                 and finished_planner_setup
                 and bool(self.memory)
             )
-            # self.logger.info(f"🔍kooder_debugging: AgentSession.start() COMPLETE | success={success} | total={total_start_duration:.3f}s")
             self.logger.info(
                 '[Performance] AgentSession start complete | success=%s | total=%.3f seconds',
                 success,

@@ -105,11 +105,11 @@ REASONING_EFFORT_SUPPORTED_MODELS = [
     'o4-mini',
     'o4-mini-2025-04-16',
     'gpt-5-2025-08-07',
-    'gpt-5'
+    'gpt-5',
     'gpt-5-mini-2025-08-07',
     'gpt-5-nano-2025-08-07',
     
-    'gemini/gemini-2.5-flash'
+    'gemini/gemini-2.5-flash',
     'gemini/gemini-2.5-pro',
 ]
 
