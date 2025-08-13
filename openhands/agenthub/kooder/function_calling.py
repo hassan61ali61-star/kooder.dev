@@ -330,8 +330,8 @@ def get_tools() -> list[ChatCompletionToolParam]:
         # Uncomment these as needed:
         # ForCodeRetrivalTool,
         CondensationRequestTool,
-        LLMBasedFileEditTool,
-        # Create_str_replace_editor_tool,
+        # LLMBasedFileEditTool,
+        Create_str_replace_editor_tool,
         CmdRunTool,
     ]    
     return tools
