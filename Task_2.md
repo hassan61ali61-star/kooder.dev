@@ -3,10 +3,13 @@ My system is a an agentic system that help developers build apps using my websit
 
 
 # My Problem:-
-Now When I start new session and i send message to the system Kooder is responble to interact with user and when the task need another agent to do the task and when the kooder Delegat to interanl agent via AgentDelegateAction user can stop the agent work for this agent or send message to it,etc but when kooder delegate task via DelegateToExistingAgentAction I can't stop the agent or send message to it.
+Now When I start new session and i send message to the system Kooder is responble to interact with user and when the task need another agent to do the task and when the kooder Delegat to interanl agent via AgentDelegateAction user can interact with the agent work for this agent or send message to it,etc but when kooder delegate task via DelegateToExistingAgentAction User doesn't have the same level of interaction.
 
 # Task:-
 Your task to find why this problem is happing and then find a solution for this problem.
+
+# Insructions:-
+1. You have to ensure you have all needed files to understand how my system work to not add anything and this cause problems you have to be carfull and smart.
 
 # Files:-
 ## openhands\controller\agent_controller.py:-
@@ -67,16 +70,21 @@ from openhands.events.action import (
     IPythonRunCellAction,
     MessageAction,
     NullAction,
+    SystemMessageAction,
 )
-from openhands.events.action.agent import RecallAction, AgentThinkAction
+from openhands.events.action.agent import (
+    CondensationAction,
+    CondensationRequestAction,
+    RecallAction,
+)
 from openhands.events.action.agent import AppIsRunning
+from openhands.events.action.api_values import APIValuesRequestAction, APIValuesResponseAction
 # New import for inter-agent delegation
 from openhands.events.action.inter_agent import DelegateToExistingAgentAction
 # NEW: Import plan actions
 from openhands.events.action.plan import PlanAction, PlanResponseAction
 from openhands.events.event import Event
 from openhands.events.observation import (
-    AgentCondensationObservation,
     AgentDelegateObservation,
     AgentStateChangedObservation,
     ErrorObservation,
@@ -124,6 +132,7 @@ class AgentController:
 
     _pending_action: Action | None = None
     _pending_plan_action: PlanAction | None = None  # NEW: Track pending plan actions
+    _pending_api_values_action: APIValuesRequestAction | None = None  # NEW
     _closed: bool = False
     filter_out: ClassVar[tuple[type[Event], ...]] = (
         NullAction,
@@ -214,23 +223,40 @@ class AgentController:
 
         # replay-related
         self._replay_manager = ReplayManager(replay_events)
-        logger.info(
-            f"🔍plan_debugging: AgentController {self.id} initialized. "
-            f"_pending_plan_action initialized to None"
-        )
+        
+        # Add the system message to the event stream
+        self._add_system_message()
 
-        logger.info(
-            f"🔍 DELEGATION_DEBUG: AgentController {self.id} initialized. "
-            f"Agent: {self.agent.name}, Session: {self.session}, "
-            f"Other streams: {list(self.other_agent_streams.keys())}"
-        )
+    def _add_system_message(self):
+        for event in self.event_stream.get_events(start_id=self.state.start_id):
+            if isinstance(event, MessageAction) and event.source == EventSource.USER:
+                # FIXME: Remove this after 6/1/2025
+                # Do not try to add a system message if we first run into
+                # a user message -- this means the eventstream exits before
+                # SystemMessageAction is introduced.
+                # We expect *agent* to handle this case gracefully.
+                return
+
+            if isinstance(event, SystemMessageAction):
+                # Do not try to add the system message if it already exists
+                return
+
+        # Add the system message to the event stream
+        # This should be done for all agents, including delegates
+        system_message = self.agent.get_system_message()
+        logger.debug(f'System message got from agent: {system_message}')
+        if system_message:
+            self.event_stream.add_event(system_message, EventSource.AGENT)
+            logger.debug(f'System message added to event stream: {system_message}')
+        
 
     async def close(self, set_stop_state=True) -> None:
         logger.info(
             f"🔍plan_debugging: CONTROLLER CLOSING - "
             f"Instance: {self._instance_id}, "
             f"Controller ID: {self.id}, "
-            f"Had pending plan: {self._pending_plan_action is not None}"
+            f"Had pending plan: {self._pending_plan_action is not None}, "
+            f"Had pending API values: {self._pending_api_values_action is not None}"  # NEW
         )
         logger.info(
             f"🔍plan_debugging: close() called for controller {self.id}. "
@@ -426,6 +452,10 @@ class AgentController:
             if isinstance(event, AgentDelegateAction):
                 logger.info(f'🔍 DELEGATION_DEBUG: should_step returning True - reason: AgentDelegateAction')
                 return True  # Original delegate action
+            if isinstance(event, CondensationAction):
+                return True
+            if isinstance(event, CondensationRequestAction):
+                return True
             # NEW: Handle plan response actions
             if isinstance(event, PlanResponseAction):
                 logger.info(
@@ -433,6 +463,14 @@ class AgentController:
                 )
                 logger.info(f'🔍 DELEGATION_DEBUG: should_step returning True - reason: PlanResponseAction')
                 return True
+            # NEW: Handle API values response actions
+            if isinstance(event, APIValuesResponseAction):
+                logger.info(
+                    '🔍api_values_debugging: should_step is True due to APIValuesResponseAction.'
+                )
+                logger.info(f'🔍 DELEGATION_DEBUG: should_step returning True - reason: APIValuesResponseAction')
+                return True
+            
             # For Phase 2: If DelegateToExistingAgentAction is meant to trigger a step in *this* controller (e.g. to note it down)
             # if isinstance(event, DelegateToExistingAgentAction) and event.target_agent_name != self.agent.name: return True
             logger.info(f'🔍 DELEGATION_DEBUG: should_step returning False - reason: Action but no matching conditions')
@@ -644,6 +682,67 @@ class AgentController:
             await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)
             return
 
+        # NEW: Handle APIValuesRequestAction  
+        elif isinstance(action, APIValuesRequestAction):
+            logger.info(
+                f"🔍api_values_debugging: ===== API VALUES REQUEST RECEIVED ===== "
+                f"\n  Controller Instance: {self._instance_id}"
+                f"\n  Controller ID: {self.id}"
+                f"\n  Agent: {self.agent.name}"
+                f"\n  Action ID: {action.id}"
+                f"\n  Required values: {action.required_values}"
+                f"\n  Setting _pending_api_values_action NOW"
+            )
+
+            self.log("info", f"API values request received for {len(action.required_values)} values")
+            self._pending_api_values_action = action
+
+            # Verify it was set
+            logger.info(
+                f"🔍api_values_debugging: API VALUES REQUEST SET VERIFICATION - "
+                f"Instance: {self._instance_id}, "
+                f"_pending_api_values_action is now: {self._pending_api_values_action.id if self._pending_api_values_action else 'FAILED TO SET!'}"
+            )
+
+            await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)
+            return
+
+        # NEW: Handle APIValuesResponseAction
+        elif isinstance(action, APIValuesResponseAction):
+            logger.info(
+                f"🔍api_values_debugging: ===== API VALUES RESPONSE RECEIVED ===== "
+                f"\n  Controller Instance: {self._instance_id}"
+                f"\n  Controller ID: {self.id}"
+                f"\n  Agent: {self.agent.name}"
+                f"\n  Values provided: {list(action.values.keys())}"
+                f"\n  Current _pending_api_values_action: {self._pending_api_values_action.id if self._pending_api_values_action else 'None'}"
+            )
+
+            if not self._pending_api_values_action:
+                logger.error(
+                    f"🔍api_values_debugging: !!!!! CRITICAL ERROR !!!!!"
+                    f"\n  No pending API values action found!"
+                    f"\n  Controller Instance: {self._instance_id}"
+                    f"\n  Controller ID: {self.id}"
+                    f"\n  This means the controller was reinitialized between APIValuesRequestAction and APIValuesResponseAction!"
+                )
+            else:
+                logger.info(
+                    f"🔍api_values_debugging: SUCCESS - Found pending API values action {self._pending_api_values_action.id}"
+                )
+
+            self.log("info", f"API values response received with {len(action.values)} values")
+            self._pending_api_values_action = None
+
+            self.log("info", "API values provided by user, resuming execution")
+            logger.info(
+                "🔍api_values_debugging: API values received. Setting agent state to RUNNING."
+            )
+
+            await self.set_agent_state_to(AgentState.RUNNING)
+            # DON'T convert to MessageAction – let ConversationMemory handle it
+            return
+        
         # ──────────────────────────────────────────────
         # PHASE 2: Handle DelegateToExistingAgentAction
         # ──────────────────────────────────────────────
@@ -1201,6 +1300,8 @@ class AgentController:
         # reset the pending action, this will be called when the agent is STOPPED or ERROR
         self._pending_action = None
         self._pending_plan_action = None  # NEW: Reset pending plan action
+        self._pending_api_values_action = None  # NEW: Reset pending API values action
+
         logger.info(
             f"🔍plan_debugging: _reset called for controller {self.id}. "
             f"_pending_plan_action cleared"
@@ -1302,7 +1403,7 @@ class AgentController:
 
     async def start_delegate(self, action: AgentDelegateAction) -> None:
         logger.info(
-            f'Controller {self.id} ({self.agent.name}) starting SUB-delegate for agent type: {action.agent}'
+            f'Controller {self.id} ({self.agent.name}) starting SUB-delegate for agent type: {action.agent} with model: {action.model}'
         )
         try:
             agent_cls: Type[Agent] = Agent.get_cls(action.agent)
@@ -1317,14 +1418,62 @@ class AgentController:
             return
 
         try:
-            # Import config from shared.py to access azure_o4_mini
-            from openhands.server.shared import config as shared_config
-
+            # ========== MODIFIED SECTION: Dynamic LLM Selection ==========
             agent_config = self.agent_configs.get(action.agent, self.agent.config)
-            # Use azure_o4_mini for all delegate agents
-            llm_config = shared_config.get_llm_config("azure_o4_mini")
+            
+            # Determine which LLM to use based on the agent and role
+            llm_config = None
+            llm = None
+            
+            # Check if we have a specific LLM config for this agent in agent_to_llm_config
+            if self.agent_to_llm_config and action.agent in self.agent_to_llm_config:
+                llm_config = self.agent_to_llm_config[action.agent]
+                logger.info(f"Using agent-specific LLM config for {action.agent}")
+            
+            # Special handling for Designer and General_Executor roles
+            elif action.role == 'designer' and self.agent_to_llm_config:
+                # Designer role - check for Designer agent config
+                llm_config = self.agent_to_llm_config.get('Designer')
+                if llm_config:
+                    logger.info(f"Using Designer LLM config for role 'designer'")
+            elif action.role == 'General_Executor' and self.agent_to_llm_config:
+                # General_Executor role - check for General_Executor agent config
+                llm_config = self.agent_to_llm_config.get('General_Executor')
+                if llm_config:
+                    logger.info(f"Using General_Executor LLM config for role 'General_Executor'")
+            
+            # If no specific config found or action.model is specified, use the model from action
+            if not llm_config and action.model:
+                # Try to get the model from shared config (for backward compatibility)
+                try:
+                    from openhands.server.shared import config as shared_config
+                    llm_config = shared_config.get_llm_config(action.model)
+                    logger.info(f"Using model '{action.model}' from action for sub-delegate")
+                except Exception as e:
+                    logger.warning(f"Could not load model '{action.model}' from shared config: {e}")
+            
+            # Final fallback to default LLM
+            if not llm_config:
+                if self.agent_to_llm_config:
+                    # Use the parent agent's LLM config as fallback
+                    parent_agent_name = self.agent.name.replace('Agent', '') + 'Agent'
+                    llm_config = self.agent_to_llm_config.get(parent_agent_name)
+                
+                if not llm_config:
+                    # Ultimate fallback
+                    logger.warning(f"No LLM config found for sub-delegate {action.agent}, using agent's LLM")
+                    llm_config = self.agent.llm.config
+            
+            # Create LLM instance
             llm = LLM(config=llm_config, retry_listener=self._notify_on_llm_retry)
-
+            
+            logger.info(
+                f"Sub-delegate {action.agent} will use model: {llm_config.model} "
+                f"(provider: {getattr(llm_config, 'custom_llm_provider', 'default')})"
+            )
+            # ========== END MODIFIED SECTION ==========
+            
+            # Create the delegate agent instance
             delegate_agent_instance_args = {'llm': llm, 'config': agent_config}
             if action.role:
                 try:
@@ -1341,7 +1490,7 @@ class AgentController:
 
             # Sub-delegate state
             delegate_state = State(
-                session_id=self.id,  # Sub-delegate shares session_id concept for state file, but operates on parent's stream
+                session_id=self.id,  # Sub-delegate shares session_id concept for state file
                 agent_name=delegate_agent_instance.name,  # Set agent name for sub-delegate's state
                 inputs=action.inputs or {},
                 local_iteration=0,
@@ -1353,25 +1502,26 @@ class AgentController:
                 start_id=self.event_stream.get_latest_event_id() + 1,
             )
 
-            # Create the sub-delegate controller. It uses the PARENT'S event stream.
-            # Its is_delegate=True flag prevents it from re-subscribing.
+            # Create the sub-delegate controller
             self.delegate_controller = AgentController(
-                sid=f"{self.id}-subdelegate-{action.agent.replace('Agent','')}-{delegate_state.delegate_level}",  # Unique ID for sub-delegate controller
+                sid=f"{self.id}-subdelegate-{action.agent.replace('Agent','')}-{delegate_state.delegate_level}",
                 agent=delegate_agent_instance,
                 event_stream=self.event_stream,  # IMPORTANT: Sub-delegate uses parent's stream
                 max_iterations=self.state.max_iterations,
                 max_budget_per_task=self.max_budget_per_task,
-                agent_to_llm_config=self.agent_to_llm_config,
+                agent_to_llm_config=self.agent_to_llm_config,  # Pass along LLM configs
                 agent_configs=self.agent_configs,
                 initial_state=delegate_state,
                 is_delegate=True,  # Mark as a sub-delegate
                 headless_mode=self.headless_mode,
                 status_callback=self.status_callback,
-                other_agent_streams=self.other_agent_streams,  # Pass along for consistency, though sub-delegate might not use it
+                other_agent_streams=self.other_agent_streams,
             )
             self.delegate_controller.parent_controller = self  # Link back to parent
             logger.info(
-                f'Controller {self.id} successfully created sub-delegate controller: {self.delegate_controller.id} for agent {delegate_agent_instance.name}'
+                f'Controller {self.id} successfully created sub-delegate controller: '
+                f'{self.delegate_controller.id} for agent {delegate_agent_instance.name} '
+                f'using model {llm.config.model}'
             )
 
         except Exception as e:
@@ -1386,7 +1536,7 @@ class AgentController:
                 EventSource.AGENT,
             )
             self.delegate_controller = None  # Ensure it's None on failure
-
+            
     # For original AgentDelegateAction (sub-tasking)
     async def end_delegate(self) -> None:
         if self.delegate_controller is None:
@@ -1540,7 +1690,9 @@ class AgentController:
                         self.agent.config
                         and self.agent.config.enable_history_truncation
                     ):
-                        self._handle_long_context_error()
+                        self.event_stream.add_event(
+                            CondensationRequestAction(), EventSource.AGENT
+                        )
                         return
                     else:
                         raise LLMContextWindowExceedError(
@@ -1693,11 +1845,6 @@ class AgentController:
             - Excludes all events between the action and observation
             - Includes the delegate action and observation themselves
 
-        The history is loaded in two parts if truncation_id is set:
-        1. First user message from start_id onwards
-        2. Rest of history from truncation_id to the end
-
-        Otherwise loads normally from start_id.
         """
         # define range of events to fetch
         # delegates start with a start_id and initially won't find any events
@@ -1728,17 +1875,7 @@ class AgentController:
 
         events: list[Event] = []
 
-        # If we have a truncation point, get first user message and then rest of history
-        if hasattr(self.state, 'truncation_id') and self.state.truncation_id > 0:
-            # Find first user message from stream
-            first_user_msg = self._first_user_message(
-                self.event_stream
-            )  # Use its own stream
-            if first_user_msg:
-                events.append(first_user_msg)
 
-            # the rest of the events are from the truncation point
-            start_id = self.state.truncation_id
 
         # Only attempt to get events if there are any to get
         if end_id >= start_id:
@@ -1805,108 +1942,6 @@ class AgentController:
             f'History initialized for {self.agent.name} with {len(self.state.history)} events. Effective start_id: {self.state.start_id}'
         )
 
-    def _handle_long_context_error(self) -> None:
-        # ADD THIS LOG HERE:
-        logger.info("🔍plan_debugging: _handle_long_context_error – history before=%d",
-                    len(self.state.history))
-
-        # When context window is exceeded, keep roughly half of agent interactions
-        self.state.history = self._apply_conversation_window(self.state.history)
-
-        # Save the ID of the first event in our truncated history for future reloading
-        if self.state.history:
-            self.state.start_id = self.state.history[0].id
-
-        # Add an error event to trigger another step by the agent
-        # Add to this controller's own stream
-        self.event_stream.add_event(
-            AgentCondensationObservation(
-                content='Trimming prompt to meet context window limitations'
-            ),
-            EventSource.AGENT,
-        )
-
-    def _apply_conversation_window(self, events: list[Event]) -> list[Event]:
-        """Cuts history roughly in half when context window is exceeded.
-
-        It preserves action-observation pairs and ensures that the first user message is always included.
-
-        The algorithm:
-        1. Cut history in half
-        2. Check first event in new history:
-           - If Observation: find and include its Action
-           - If MessageAction: ensure its related Action-Observation pair isn't split
-        3. Always include the first user message
-
-        Args:
-            events: List of events to filter
-
-        Returns:
-            Filtered list of events keeping newest half while preserving pairs
-        """
-        if not events:
-            return events
-
-        # Find first user message - we'll need to ensure it's included
-        # Use this controller's own stream
-        first_user_msg = self._first_user_message(self.event_stream)
-
-        # cut in half
-        mid_point = max(1, len(events) // 2)
-        kept_events = events[mid_point:]
-
-        # Handle first event in truncated history
-        if kept_events:
-            i = 0
-            while i < len(kept_events):
-                first_event = kept_events[i]
-                if isinstance(first_event, Observation) and first_event.cause:
-                    # Find its action and include it
-                    matching_action = next(
-                        (
-                            e
-                            for e in reversed(events[:mid_point])
-                            if isinstance(e, Action) and e.id == first_event.cause
-                        ),
-                        None,
-                    )
-                    if matching_action:
-                        kept_events = [matching_action] + kept_events
-                    else:
-                        self.log(
-                            'warning',
-                            f'Found Observation without matching Action at id={first_event.id} during truncation for {self.agent.name}.',
-                        )
-                        # drop this observation
-                        kept_events = kept_events[1:]
-                    break
-
-                elif isinstance(first_event, MessageAction) or (
-                    isinstance(first_event, Action)
-                    and first_event.source == EventSource.USER
-                ):
-                    # if it's a message action or a user action, keep it and continue to find the next event
-                    i += 1
-                    continue
-
-                else:
-                    break  # AGENT action, good starting point
-
-        # Ensure first user message is included
-        if first_user_msg and first_user_msg not in kept_events:
-            kept_events = [first_user_msg] + kept_events
-
-        # start_id points to first user message
-        if first_user_msg:
-            self.state.start_id = first_user_msg.id
-
-        # ADD THIS LOG HERE (before the return statement):
-        logger.info("🔍plan_debugging: _apply_conversation_window – kept=%d, dropped=%d, "
-                    "first_kept_id=%s",
-                    len(kept_events), len(events)-len(kept_events),
-                    kept_events[0].id if kept_events else "N/A")
-
-        return kept_events
 
     def _is_stuck(self) -> bool:
         """Checks if the agent or its delegate is stuck in a loop.
@@ -2346,7 +2381,6 @@ class AgentSession:
                 # Define other_agent_streams for Planner (empty initially, populated when executor is created)
                 planner_other_streams = {}
                 
-                t_planner_start = time.perf_counter()
                 planner_controller_task = call_sync_from_async(
                     self._create_controller,
                     agent=planner_agent,
@@ -2360,9 +2394,7 @@ class AgentSession:
                     controller_id_suffix="KooderAgent", # Use agent name for suffix
                     other_agent_streams=planner_other_streams # Pass other streams
                 )
-                
-                # self.logger.info(f"🔍kooder_debugging: Planner controller task created in {time.perf_counter() - t_planner_start:.3f}s")
-                
+                                
                 # Wait for memory and planner controller only
                 t_gather_start = time.perf_counter()
                 # self.logger.info(f"🔍kooder_debugging: Waiting for memory and planner controller to complete...")
@@ -2373,13 +2405,9 @@ class AgentSession:
                     planner_controller_task,
                 )
                 
-                gather_duration = time.perf_counter() - t_gather_start
-                memory_duration = time.perf_counter() - t_memory_start
                 controllers_duration = time.perf_counter() - t_controllers_start
                 
-                # self.logger.info(f"🔍kooder_debugging: Memory creation completed in {memory_duration:.3f}s")
-                # self.logger.info(f"🔍kooder_debugging: Controller creation completed in {controllers_duration:.3f}s")
-                # self.logger.info(f"🔍kooder_debugging: Async gather completed in {gather_duration:.3f}s")
+
                 
                 self.logger.info(
                     '[Performance] Controllers & Memory ready in %.3f seconds',
@@ -2401,7 +2429,6 @@ class AgentSession:
                 # Alias primary controller
                 self.controller = self.planner_controller 
                 finished_planner_setup = True
-                # self.logger.info(f"🔍kooder_debugging: Planner component initialized successfully")
 
             else: # Runtime not connected
                 self.memory = None
@@ -2409,7 +2436,6 @@ class AgentSession:
                 self.logger.warning(
                     'Runtime did not connect. Controllers and Memory will not be initialized.'
                 )
-                # self.logger.info(f"🔍kooder_debugging: Runtime not connected - skipping memory and controller initialization")
 
             if not self._closed: # If session not closed during setup
                 # Initial message handling
@@ -2421,16 +2447,12 @@ class AgentSession:
                         ChangeAgentStateAction(AgentState.RUNNING, ''),
                         EventSource.ENVIRONMENT,
                     )
-                    # self.logger.info(f"🔍kooder_debugging: Added initial message to planner stream")
                 else:
                     self.planner_event_stream.add_event(
                         ChangeAgentStateAction(AgentState.AWAITING_USER_INPUT, ''),
                         EventSource.ENVIRONMENT,
                     )
-                    # self.logger.info(f"🔍kooder_debugging: Set planner to awaiting user input")
                 
-                initial_msg_duration = time.perf_counter() - t_initial_msg_start
-                # self.logger.info(f"🔍kooder_debugging: Initial message handling completed in {initial_msg_duration:.3f}s")
         finally:
             self._starting = False
             total_start_duration = time.perf_counter() - started_at_perf
@@ -2439,7 +2461,6 @@ class AgentSession:
                 and finished_planner_setup
                 and bool(self.memory)
             )
-            # self.logger.info(f"🔍kooder_debugging: AgentSession.start() COMPLETE | success={success} | total={total_start_duration:.3f}s")
             self.logger.info(
                 '[Performance] AgentSession start complete | success=%s | total=%.3f seconds',
                 success,
@@ -2692,12 +2713,14 @@ import time
 from copy import deepcopy
 from logging import LoggerAdapter
 
-from openhands.events.action.plan import PlanResponseAction
 import socketio
 
 from openhands.controller.agent import Agent
 from openhands.core.config import AppConfig, LLMConfig
 from openhands.core.config.condenser_config import (
+    BrowserOutputCondenserConfig,
+    CondenserPipelineConfig,
+    ConversationWindowCondenserConfig,
     LLMSummarizingCondenserConfig,
 )
 from openhands.core.logger import OpenHandsLoggerAdapter
@@ -2718,6 +2741,9 @@ from openhands.server.session.conversation_init_data import ConversationInitData
 from openhands.server.settings import Settings
 from openhands.storage.files import FileStore
 from openhands.core.logger import openhands_logger as logger
+from openhands.events.action.api_values import APIValuesResponseAction
+from openhands.events.action.plan import PlanResponseAction
+from openhands.server.llm_factory import LLMFactory
 
 ROOM_KEY = 'room:{sid}'
 
@@ -2824,11 +2850,14 @@ class Session:
                 f"🔍plan_debugging: WARNING! initialize_agent called {self._initialize_count} times "
                 f"for session {self.sid}. This could cause issues!"
             )
+        
         # Add event to the primary (Planner) agent's stream
         self.agent_session.planner_event_stream.add_event(
             AgentStateChangedObservation('', AgentState.LOADING, ''),
             EventSource.ENVIRONMENT,
         )
+        
+        # Configure settings
         self.config.security.confirmation_mode = (
             self.config.security.confirmation_mode
             if settings.confirmation_mode is None
@@ -2849,50 +2878,90 @@ class Session:
         )
         max_iterations = settings.max_iterations or self.config.max_iterations
 
-        default_llm_config = self.config.get_llm_config() # Gets default LLM config
-        if default_llm_config:
-            default_llm_config.model = settings.llm_model or default_llm_config.model # Fallback to existing model
-            default_llm_config.api_key = settings.llm_api_key or default_llm_config.api_key
-            default_llm_config.base_url = settings.llm_base_url or default_llm_config.base_url
-        else:
-            # Create a new LLMConfig if default is not found, though get_llm_config usually provides one
-            default_llm_config = LLMConfig(
-                model=settings.llm_model or "",
-                api_key=settings.llm_api_key,
-                base_url=settings.llm_base_url
+        # ========== NEW SECTION: Dynamic LLM Configuration ==========
+        # Get appropriate LLM configurations based on user type
+        try:
+            # Force user config can be controlled via environment variable for testing
+            import os
+            force_user_config = os.getenv('FORCE_USER_LLM_CONFIG', 'false').lower() == 'true'
+            
+            # Get LLM configurations from factory
+            llm_configs = await LLMFactory.get_llm_configs_for_session(
+                user_id=self.user_id,
+                config=self.config,
+                force_user_config=force_user_config
             )
-            self.logger.warning("Default LLM config not found, created a new one based on settings.")
-
-
-        # Both Planner and Executor use the same LLM (llm2)
+            
+            logger.info(
+                f"Loaded LLM configurations for user {self.user_id}: "
+                f"agents={list(llm_configs.keys())}"
+            )
+            
+        except Exception as e:
+            logger.error(f"Failed to load LLM configurations: {e}", exc_info=True)
+            # Fallback to default configuration
+            default_llm_config = self.config.get_llm_config()
+            llm_configs = {
+                "KooderAgent": default_llm_config,
+                "ExecutorAgent": default_llm_config,
+                "Designer": default_llm_config,
+                "General_Executor": default_llm_config,
+            }
+        
+        # Create LLM instances from configurations
         planner_llm = LLM(
-            config=self.config.get_llm_config("llm2"),
+            config=llm_configs.get("KooderAgent", self.config.get_llm_config()),
             retry_listener=self._notify_on_llm_retry,
         )
-
+        
         executor_llm = LLM(
-            config=self.config.get_llm_config("anthropic_model"),
+            config=llm_configs.get("ExecutorAgent", self.config.get_llm_config()),
             retry_listener=self._notify_on_llm_retry,
         )
-
-        # Agent configurations
+        
+        # Store additional LLM configs for other agents (Designer, General_Executor)
+        # These will be used when delegating to these agents
+        self.config.llms["Designer"] = llm_configs.get("Designer", self.config.get_llm_config())
+        self.config.llms["General_Executor"] = llm_configs.get("General_Executor", self.config.get_llm_config())
+        
+        # ========== END NEW SECTION ==========
+        
+        # Agent configurations (rest remains the same)
         planner_agent_config = self.config.get_agent_config("KooderAgent")
         executor_agent_config = self.config.get_agent_config("ExecutorAgent")
 
-        # Create condensers if needed
-        if settings.enable_default_condenser:
-            # Use the kooder LLM for condenser
-            default_condenser_config = LLMSummarizingCondenserConfig(
-                llm_config=default_llm_config.config, keep_first=3, max_size=40
+        # Default condenser chains three condensers together:
+            # 1. a conversation window condenser that handles explicit
+            # condensation requests,
+            # 2. a condenser that limits the total size of browser observations,
+            # and
+            # 3. a condenser that limits the size of the view given to the LLM.
+            # The order matters: with the browser output first, the summarizer
+            # will only see the most recent browser output, which should keep
+            # the summarization cost down.
+        planner_condenser_config = CondenserPipelineConfig(
+                condensers=[
+                    ConversationWindowCondenserConfig(),
+                    # BrowserOutputCondenserConfig(attention_window=2),
+                    LLMSummarizingCondenserConfig(            
+            llm_config=planner_llm.config, keep_first=4, max_size=80
+                    ),
+                ]
             )
-            self.logger.info(f'Enabling default condenser: {default_condenser_config}')
-            planner_agent_config.condenser = default_condenser_config
-            executor_agent_config.condenser = default_condenser_config
+        executor_condenser_config = CondenserPipelineConfig(
+                condensers=[
+                    ConversationWindowCondenserConfig(),
+                    # BrowserOutputCondenserConfig(attention_window=2),
+                    LLMSummarizingCondenserConfig(            
+            llm_config=executor_llm.config, keep_first=3, max_size=80
+                    ),
+                ]
+            )
+        self.logger.info(f'Enabled two condensers: {executor_condenser_config} and {planner_condenser_config}')
+        planner_agent_config.condenser = planner_condenser_config
+        executor_agent_config.condenser = executor_condenser_config
 
         # Instantiate Agents
-        # The original code used Agent.get_cls("KooderAgent") and Agent.get_cls("KooderAgent")
-        # We will assume "KooderAgent" is the primary planner role.
-        # And "ExecutorAgent" is the new executor role.
         try:
             planner_agent_instance = Agent.get_cls("KooderAgent")(planner_llm, planner_agent_config)
             executor_agent_instance = Agent.get_cls("ExecutorAgent")(executor_llm, executor_agent_config)
@@ -2901,6 +2970,7 @@ class Session:
             await self.send_error(f"Failed to create agents: {e.__class__.__name__}")
             return
 
+        # Handle git provider tokens
         git_provider_tokens = None
         selected_repository = None
         selected_branch = None
@@ -2912,7 +2982,14 @@ class Session:
         logger.info(
             f"🔍plan_debugging: About to call agent_session.start for SID {self.sid}"
         )
+        
         try:
+            # ========== MODIFIED: Pass LLM configs to agent session ==========
+            # Create agent_to_llm_config mapping for all agents
+            agent_to_llm_config = {}
+            for agent_name, llm_config in llm_configs.items():
+                agent_to_llm_config[agent_name] = llm_config
+            
             await self.agent_session.start(
                 runtime_name=self.config.runtime,
                 config=self.config,
@@ -2920,13 +2997,15 @@ class Session:
                 executor_agent=executor_agent_instance,
                 max_iterations=max_iterations,
                 max_budget_per_task=self.config.max_budget_per_task,
-                agent_to_llm_config=self.config.get_agent_to_llm_config_map(),
+                agent_to_llm_config=agent_to_llm_config,  # Pass the dynamic configs
                 agent_configs=self.config.get_agent_configs(),
                 git_provider_tokens=git_provider_tokens,
                 selected_repository=selected_repository,
                 selected_branch=selected_branch,
                 initial_message=initial_message,
             )
+            # ========== END MODIFIED ==========
+            
             logger.info(
                 f"🔍plan_debugging: agent_session.start completed successfully for SID {self.sid}"
             )
@@ -2973,7 +3052,10 @@ class Session:
         # UI might need enhancement to understand events from different agents if not already handled
         # For now, all AGENT/USER/ENV events are generically passed.
         event_dict_to_send = event_to_dict(event)
-
+        if isinstance(event, NullAction):
+            return
+        if isinstance(event, NullObservation):
+            return
         # If the event source is ENVIRONMENT and it's a CmdOutput or AgentStateChanged, UI expects AGENT source
         if event.source == EventSource.ENVIRONMENT and isinstance(event, (CmdOutputObservation, AgentStateChangedObservation)):
             event_dict_to_send['source'] = EventSource.AGENT.value # Ensure value for serialization
@@ -3011,7 +3093,20 @@ class Session:
             f"SID: {self.sid}, Data type: {data.get('type', 'unknown')}"
         )
 
-         # ADD: Handle plan responses BEFORE trying event_from_dict
+        # Handle API values responses
+        if data.get("type") == "api_values_response":
+            api_values_resp = APIValuesResponseAction(
+                message_id=str(data.get("messageId")),
+                values=data.get("values", {})  # Dictionary of value_name: user_provided_value
+            )
+
+            # Forward to the planner stream
+            self.agent_session.planner_event_stream.add_event(
+                api_values_resp, EventSource.USER
+            )
+            return
+        
+        # ADD: Handle plan responses BEFORE trying event_from_dict
         if data.get("type") == "plan_response":
             plan_resp = PlanResponseAction(
                 message_id   = str(data.get("messageId")),
@@ -3099,4 +3194,1586 @@ class Session:
             )
         else:
             logger.error("Session event loop not available for queue_status_message.")
+'''
+
+## openhands\agenthub\kooder\kooder_agent.py:-
+'''
+# openhands/agenthub/kooder/kooder_agent.py
+
+import os
+from collections import deque
+
+import openhands.agenthub.kooder.function_calling as kooder_function_calling
+from openhands.controller.agent import Agent
+from openhands.controller.state.state import State
+from openhands.core.config import AgentConfig
+from openhands.core.config.llm_config import LLMConfig
+from openhands.core.logger import openhands_logger as logger
+from openhands.core.message import ImageContent, Message, TextContent
+from openhands.core.schema.agent import OT_Agent
+from openhands.events.action import Action, AgentFinishAction, MessageAction, AgentOneTask
+from openhands.events.action.message import MessageAction
+from openhands.events.action.plan import PlanAction
+from openhands.events.event import Event
+from openhands.llm.llm import LLM
+from openhands.memory.condenser import Condenser
+from openhands.memory.condenser.condenser import Condensation, View  # minimal types for condenser
+from openhands.memory.conversation_memory import ConversationMemory
+
+from openhands.utils.prompt import PromptManager
+from openhands.agenthub.specilized_agents.one_task_agents.onetask_agent import OneTaskAgent
+from openhands.runtime.plugins import (
+    AgentSkillsRequirement,
+    PluginRequirement,
+)
+
+
+class KooderAgent(Agent):
+    VERSION = '1.0'
+    """
+    The Kooder Agent is a minimalist agent.
+    The agent works by passing the model a list of action-observation pairs and prompting the model to take the next step.
+    """
+
+    sandbox_plugins: list[PluginRequirement] = [
+        # NOTE: AgentSkillsRequirement need to go before JupyterRequirement, since
+        # AgentSkillsRequirement provides a lot of Python functions,
+        # and it needs to be initialized before Jupyter for Jupyter to use those functions.
+        AgentSkillsRequirement(),
+        # JupyterRequirement(),
+    ]
+
+    def __init__(
+        self,
+        llm: LLM,
+        config: AgentConfig,
+    ) -> None:
+        """Initializes a new instance of the KooderAgent class.
+
+        Parameters:
+        - llm (LLM): The llm to be used by this agent
+        """
+        super().__init__(llm, config)
+        self.pending_actions: deque[Action] = deque()
+        self.reset()
+
+        # Retrieve the enabled tools
+        self.tools = kooder_function_calling.get_tools()
+        logger.debug(
+            f"TOOLS loaded for KooderAgent: {', '.join([tool.get('function').get('name') for tool in self.tools])}"
+        )
+        self.prompt_manager = PromptManager(
+            prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts'), use_microagent_info=False,
+        )
+
+        # Create a ConversationMemory instance
+        self.conversation_memory = ConversationMemory(self.config, self.prompt_manager)
+
+        self.condenser = Condenser.from_config(self.config.condenser)
+        logger.debug(f'Using condenser: {type(self.condenser)}')
+
+    def reset(self) -> None:
+        """Resets the Kooder Agent."""
+        super().reset()
+        self.pending_actions.clear()
+
+    def step(self, state: State) -> Action:
+        """Performs one step using the Kooder Agent.
+        This includes gathering info on previous steps and prompting the model to make a command to execute.
+
+        Returns various action types depending on the agent's decision.
+        """
+        logger.info(f"🔍plan_debugging: KooderAgent.step() called. Pending actions: {len(self.pending_actions)}")
+        
+        # Continue with pending actions if any
+        if self.pending_actions:
+            action_to_return = self.pending_actions.popleft()
+            logger.info(f"🔍plan_debugging: Returning pending action: {type(action_to_return).__name__}. Remaining pending: {len(self.pending_actions)}")
+            if isinstance(action_to_return, PlanAction):
+                logger.info(f"🔍plan_debugging: Returning PlanAction with {len(action_to_return.phases)} phases")
+                logger.info(f"🔍plan_debugging: PlanAction phases: {action_to_return.phases}")
+            return action_to_return
+
+        # if we're done, go back
+        latest_user_message = state.get_last_user_message()
+        if latest_user_message and latest_user_message.content.strip() == '/exit':
+            logger.info(f"🔍plan_debugging: User exited, returning AgentFinishAction")
+            return AgentFinishAction()
+
+        # Set up for microagent loop
+        current_state = state
+        micro_agent_result = None
+        max_micro_agent_calls = 5  # Safety limit to prevent infinite loops
+        micro_agent_count = 0
+
+        # NEW (per commit): derive initial user message from FULL history once
+        initial_user_message = self._get_initial_user_message(state.history)
+
+        while micro_agent_count < max_micro_agent_calls:
+            # --- Minimal condenser handling (conservative) ---
+            # Condense the events from the state. If we get a view we'll pass those
+            # to the conversation manager for processing, but if we get a condensation
+            # event we'll just return that instead of an action. The controller will
+            # immediately ask the agent to step again with the new view.
+            events_for_llm: list[Event] = []
+            try:
+                condensed = self.condenser.condensed_history(current_state)
+                match condensed:
+                    case View(events=events):
+                        events_for_llm = events
+                    case Condensation(action=condensation_action):
+                        return condensation_action
+                    case _:
+                        events_for_llm = current_state.history
+            except Exception as e:
+                logger.warning(f"[KooderAgent] condenser.condensed_history failed; falling back to full history. Error: {e}")
+                events_for_llm = current_state.history
+            # -------------------------------------------------
+
+            # prepare what we want to send to the LLM
+            # IMPORTANT: pass initial_user_message (from full history) with possibly-condensed events
+            messages = self._get_messages(events_for_llm, initial_user_message)
+            logger.info(
+                f"🔍plan_debugging: KooderAgent.step about to call LLM. "
+                f"Number of messages: {len(messages)}. Last message role: {messages[-1].role if messages else 'None'}"
+            )
+            
+            # If we have a result from a microagent, append it to messages
+            if micro_agent_result:
+                messages.append(
+                    Message(
+                        role="assistant",
+                        content=[TextContent(text=f"[Result from delegated_agent]: {micro_agent_result}")],
+                    )
+                )
+                # Reset for next iteration
+                micro_agent_result = None
+            
+            params: dict = {
+                'messages': self.llm.format_messages_for_llm(messages),
+            }
+            params['tools'] = self.tools
+            params['extra_body'] = {'metadata': current_state.to_llm_metadata(agent_name=self.name)}
+            
+            logger.info(f"🔍plan_debugging: Calling LLM with tools: {[t['function']['name'] for t in self.tools]}")
+            response = self.llm.completion(**params)
+            
+            logger.info(f"🔍plan_debugging: LLM response received. Response ID: {response.id}")
+            actions = kooder_function_calling.response_to_actions(response)
+            logger.info(f"🔍plan_debugging: LLM response parsed into {len(actions)} actions: {[type(a).__name__ for a in actions]}")
+            
+            # Log details of each action
+            for i, action in enumerate(actions):
+                logger.info(f"🔍plan_debugging: Action {i}: {type(action).__name__}")
+                if isinstance(action, PlanAction):
+                    logger.info(f"🔍plan_debugging: PlanAction details - phases: {len(action.phases)}, wait_for_response: {action.wait_for_response}")
+                    logger.info(f"🔍plan_debugging: PlanAction phases content: {action.phases}")
+
+            # If the LLM returns a plan, we only take the FIRST plan and stop processing further actions from this response.
+            # This is a safeguard against the LLM returning multiple plans and causing a loop.
+            plan_actions = [action for action in actions if isinstance(action, PlanAction)]
+            if plan_actions:
+                logger.info(f"🔍plan_debugging: Found {len(plan_actions)} PlanAction(s) in response")
+                if len(plan_actions) > 1:
+                    logger.warning(f"🔍plan_debugging: LLM returned {len(plan_actions)} plans. Using the first and discarding the rest.")
+                
+                # We only queue the first plan action
+                first_plan = plan_actions[0]
+                logger.info(f"🔍plan_debugging: Appending PlanAction to pending_actions: {type(first_plan).__name__}")
+                logger.info(f"🔍plan_debugging: PlanAction object ID before append: {id(first_plan)}")
+                self.pending_actions.append(first_plan)
+                logger.info(f"🔍plan_debugging: Pending actions after append: {len(self.pending_actions)}")
+                
+                # Since we have a plan, we break out of the micro-agent loop.
+                # The plan will be returned in the next call to step().
+                logger.info(f"🔍plan_debugging: Breaking out of micro-agent loop due to PlanAction")
+                break
+
+            # Check if there's an AgentOneTask action
+            agent_one_task = None
+            for action in actions:
+                if isinstance(action, AgentOneTask):
+                    agent_one_task = action
+                    logger.info(f"🔍plan_debugging: Found AgentOneTask action")
+                    break
+                else:
+                    logger.info(f"🔍plan_debugging: Appending non-AgentOneTask action to pending_actions: {type(action).__name__}")
+                    self.pending_actions.append(action)
+            
+            # If no AgentOneTask found, exit the loop
+            if not agent_one_task:
+                logger.info(f"🔍plan_debugging: No AgentOneTask found, exiting micro-agent loop")
+                break
+                
+            # Execute the microagent and get its result
+            logger.info(f"🔍plan_debugging: Executing microagent {agent_one_task.agent} for task: {agent_one_task.inputs}")
+            micro_agent_result = self._execute_micro_agent(agent_one_task, current_state)
+            # Add microagent interaction to state history
+            micro_task_message = MessageAction(
+                content=f"[Delegated to microagent {agent_one_task.agent}]: {agent_one_task.inputs}",
+            )
+            micro_result_message = MessageAction(
+                content=f"[Microagent result]: {micro_agent_result}",
+            )
+            current_state.history.append(micro_task_message)
+            current_state.history.append(micro_result_message)
+            
+            micro_agent_count += 1
+        
+        # Final return logic
+        if self.pending_actions:
+            action_to_return = self.pending_actions.popleft()
+            logger.info(f"🔍plan_debugging: End of step, returning pending action: {type(action_to_return).__name__}")
+            if isinstance(action_to_return, PlanAction):
+                logger.info(f"🔍plan_debugging: Final return is PlanAction with {len(action_to_return.phases)} phases")
+        else:
+            logger.info(f"🔍plan_debugging: No pending actions, returning AgentFinishAction")
+            action_to_return = AgentFinishAction()
+        
+        return action_to_return
+
+
+    def _execute_micro_agent(self, action: AgentOneTask, state: State) -> str:
+        """Executes a microagent and returns its result.
+        
+        Parameters:
+        - action (AgentOneTask): The action containing the agent name and task
+        - state (State): The current state
+        
+        Returns:
+        - str: The result from the microagent
+        """
+        try:
+            # Define mapping for agent-specific LLM configs (empty by default)
+            agent_to_llm_config: dict[str, LLMConfig] = {}
+            
+            # Select LLM config: default to this agent's config if no override
+            llm_config = agent_to_llm_config.get(action.agent, self.llm.config)
+            llm = LLM(config=llm_config)
+            
+            # Create the OneTaskAgent with the specific agent type
+            micro_agent = OneTaskAgent(agent_name=action.agent, llm=llm)
+            # logger.info(f"[KooderAgent] Created OneTaskAgent for {action.agent}")
+
+            # Prepare inputs safely whether it's a dict or object
+            inputs = action.inputs
+            if isinstance(inputs, dict):
+                # Handle different input structures based on agent type
+                if action.agent == OT_Agent.MEDIA_AGENT:
+                    task_context = inputs.get('task_context', '')
+                    analysis_focus = inputs.get('analysis_focus', '')
+                    media_type = inputs.get('media_type', '')
+                    text = (
+                        f"Media Type: {media_type}\n"
+                        f"Task Context: {task_context}\n"
+                        f"Analysis Focus: {analysis_focus}"
+                    )
+                elif action.agent == OT_Agent.DESIGNER_AGENT:
+                    task = inputs.get('task', '')
+                    text = f"Design Task: {task}"
+                else:
+                    # Generic fallback for future agent types
+                    text = f"Task: {inputs}"
+            else:
+                # Handle object inputs
+                if hasattr(inputs, 'task_context'):
+                    task_context = inputs.task_context
+                    analysis_focus = getattr(inputs, 'analysis_focus', '')
+                    text = (
+                        f"Task: {task_context}\n"
+                        f"Analysis Focus: {analysis_focus}"
+                    )
+                elif hasattr(inputs, 'task'):
+                    text = f"Design Task: {inputs.task}"
+                else:
+                    text = str(inputs)
+
+            # Get image URLs from the last user message if available
+            image_urls = []
+            last_user_message = state.get_last_user_message()
+            if last_user_message and hasattr(last_user_message, 'image_urls'):
+                image_urls = last_user_message.image_urls
+
+            # Create the message for the micro agent
+            message = Message(
+                role='user',
+                content=[
+                    TextContent(text=text),
+                    ImageContent(image_urls=image_urls),
+                ],
+            )
+            
+            # logger.info(f"[KooderAgent] Calling micro_agent.step() for {action.agent}")
+            result = micro_agent.step(message)
+            # logger.info(f"[KooderAgent] Result from {action.agent}: {result[:100]}..." if len(result) > 100 else f"[KooderAgent] Result from {action.agent}: {result}")
+            return result
+
+        except Exception as e:
+            logger.error(f"[KooderAgent] Error executing microagent {action.agent}: {str(e)}")
+            return f"Error in microagent {action.agent} execution: {str(e)}"
+
+    def _get_initial_user_message(self, history: list[Event]) -> MessageAction:
+        """Finds the initial user message action from the full history."""
+        initial_user_message: MessageAction | None = None
+        for event in history:
+            if isinstance(event, MessageAction) and event.source == 'user':
+                initial_user_message = event
+                break
+
+        if initial_user_message is None:
+            # This should not happen in a valid conversation
+            logger.error(
+                f'CRITICAL: Could not find the initial user MessageAction in the full {len(history)} events history.'
+            )
+            # Depending on desired robustness, could raise error or create a dummy action
+            # and log the error
+            raise ValueError(
+                'Initial user message not found in history. Please report this issue.'
+            )
+        return initial_user_message
+
+    def _get_messages(
+        self, events: list[Event], initial_user_message: MessageAction
+    ) -> list[Message]:
+        """Constructs the message history for the LLM conversation.
+
+        This method builds a structured conversation history by processing events from the state
+        and formatting them into messages that the LLM can understand. It handles both regular
+        message flow and function-calling scenarios.
+
+        The method performs the following steps:
+        1. Checks for SystemMessageAction in events, adds one if missing (legacy support)
+        2. Processes events (Actions and Observations) into messages, including SystemMessageAction
+        3. Handles tool calls and their responses in function-calling mode
+        4. Manages message role alternation (user/assistant/tool)
+        5. Applies caching for specific LLM providers (e.g., Anthropic)
+        6. Adds environment reminders for non-function-calling mode
+
+        Args:
+            events: The list of events to convert to messages
+
+        Returns:
+            list[Message]: A list of formatted messages ready for LLM consumption, including:
+                - System message with prompt (from SystemMessageAction)
+                - Action messages (from both user and assistant)
+                - Observation messages (including tool responses)
+                - Environment reminders (in non-function-calling mode)
+
+        Note:
+            - In function-calling mode, tool calls and their responses are carefully tracked
+              to maintain proper conversation flow
+            - Messages from the same role are combined to prevent consecutive same-role messages
+            - For Anthropic models, specific messages are cached according to their documentation
+        """
+        if not self.prompt_manager:
+            raise Exception('Prompt Manager not instantiated.')
+
+        # Use ConversationMemory to process events (including SystemMessageAction)
+        messages = self.conversation_memory.process_events(
+            condensed_history=events,
+            initial_user_action=initial_user_message,            
+            max_message_chars=self.llm.config.max_message_chars,
+            vision_is_active=self.llm.vision_is_active(),
+        )
+
+        if self.llm.is_caching_prompt_active():
+            self.conversation_memory.apply_prompt_caching(messages)
+
+        return messages
+
+
+'''
+
+## openhands\agenthub\specilized_agents\executor\executor_agent.py:-
+'''
+import os
+from collections import deque
+
+import openhands.agenthub.specilized_agents.executor.function_calling as executor_function_calling
+from openhands.controller.agent import Agent
+from openhands.controller.state.state import State
+from openhands.core.config import AgentConfig
+from openhands.core.logger import openhands_logger as logger
+from openhands.core.message import Message
+from openhands.events.action import Action, AgentFinishAction, MessageAction
+from openhands.events.event import Event
+from openhands.llm.llm import LLM
+from openhands.memory.condenser import Condenser
+from openhands.memory.condenser.condenser import Condensation, View
+from openhands.memory.conversation_memory import ConversationMemory
+from openhands.utils.prompt import PromptManager
+
+
+class ExecutorAgent(Agent):
+    VERSION = '1.0'
+    """
+    The Executor Agent is a minimalist agent.
+    """
+
+    def __init__(
+        self,
+        llm: LLM,
+        config: AgentConfig,
+        role: str = 'FullStack_Executor'
+    ) -> None:
+        """Initializes a new instance of the ExecutorAgent class.
+
+        Parameters:
+        - llm (LLM): The llm to be used by this agent
+        """
+        super().__init__(llm, config)
+        self.pending_actions: deque[Action] = deque()
+        self.reset()
+
+        # Retrieve the enabled tools
+        self.tools = executor_function_calling.get_tools(role=role)
+        # logger.info(
+        #     f"TOOLS loaded for ExecutorAgent: {', '.join([tool.get('function').get('name') for tool in self.tools])}"
+        # )
+        # logger.info(f'Rollllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllle of the agent is {role}.')
+        self.prompt_manager = PromptManager(
+            prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts'),
+            agent_name=role,
+            use_additional_info=True,
+            use_microagent_info=True,
+        )
+
+        # Create a ConversationMemory instance
+        self.conversation_memory = ConversationMemory(self.config, self.prompt_manager)
+
+        self.condenser = Condenser.from_config(self.config.condenser)
+        logger.debug(f'Using condenser: {type(self.condenser)}')
+
+    def reset(self) -> None:
+        """Resets the Executor Agent."""
+        super().reset()
+        self.pending_actions.clear()
+
+    def step(self, state: State) -> Action:
+        """Performs one step using the Executor Agent.
+        This includes gathering info on previous steps and prompting the model to make a command to execute.
+
+        Parameters:
+        - state (State): used to get updated info
+
+        Returns:
+        - CmdRunAction(command) - bash command to run
+        - IPythonRunCellAction(code) - IPython code to run
+        - AgentDelegateAction(agent, inputs) - delegate action for (sub)task
+        - MessageAction(content) - Message action to run (e.g. ask for clarification)
+        - AgentFinishAction() - end the interaction
+        """
+        import json
+        # Continue with pending actions if any
+        if self.pending_actions:
+            # logger.info('Executor Agent: Returning a pending action.')
+            return self.pending_actions.popleft()
+        
+        # logger.info('Executor Agent: Starting new step.')
+        # if we're done, go back
+        latest_user_message = state.get_last_user_message()
+        if latest_user_message and latest_user_message.content.strip() == '/exit':
+            return AgentFinishAction()
+
+        # Condense the events from the state. If we get a view we'll pass those
+        # to the conversation manager for processing, but if we get a condensation
+        # event we'll just return that instead of an action. The controller will
+        # immediately ask the agent to step again with the new view.
+        condensed_history: list[Event] = []
+        match self.condenser.condensed_history(state):
+            case View(events=events):
+                condensed_history = events
+
+            case Condensation(action=condensation_action):
+                return condensation_action
+
+        logger.debug(
+            f'Processing {len(condensed_history)} events from a total of {len(state.history)} events'
+        )
+
+        initial_user_message = self._get_initial_user_message(state.history)
+        messages = self._get_messages(condensed_history, initial_user_message)
+        params: dict = {
+            'messages': self.llm.format_messages_for_llm(messages),
+        }
+        params['tools'] = self.tools
+        # log to litellm proxy if possible
+        params['extra_body'] = {'metadata': state.to_llm_metadata(agent_name=self.name)}
+        
+        response = self.llm.completion(**params)
+
+        actions = executor_function_calling.response_to_actions(response)
+        # logger.info(f"ExecutorAgent: PARSED ACTIONS from LLM response: {[type(a).__name__ for a in actions]}")
+
+        if not actions:
+            logger.error("ExecutorAgent: No actions were parsed from the LLM response. Returning AgentFinishAction.")
+            return AgentFinishAction()
+
+        for action in actions:
+            self.pending_actions.append(action)
+        return self.pending_actions.popleft()
+
+    def _get_initial_user_message(self, history: list[Event]) -> MessageAction:
+        """Finds the initial user message action from the full history."""
+        initial_user_message: MessageAction | None = None
+        for event in history:
+            if isinstance(event, MessageAction) and event.source == 'user':
+                initial_user_message = event
+                break
+
+        if initial_user_message is None:
+            # This should not happen in a valid conversation
+            logger.error(
+                f'CRITICAL: Could not find the initial user MessageAction in the full {len(history)} events history.'
+            )
+            # Depending on desired robustness, could raise error or create a dummy action
+            # and log the error
+            raise ValueError(
+                'Initial user message not found in history. Please report this issue.'
+            )
+        return initial_user_message
+
+    def _get_messages(
+        self, events: list[Event], initial_user_message: MessageAction
+    ) -> list[Message]:
+        """Constructs the message history for the LLM conversation.
+
+        This method builds a structured conversation history by processing events from the state
+        and formatting them into messages that the LLM can understand. It handles both regular
+        message flow and function-calling scenarios.
+
+        The method performs the following steps:
+        1. Checks for SystemMessageAction in events, adds one if missing (legacy support)
+        2. Processes events (Actions and Observations) into messages, including SystemMessageAction
+        3. Handles tool calls and their responses in function-calling mode
+        4. Manages message role alternation (user/assistant/tool)
+        5. Applies caching for specific LLM providers (e.g., Anthropic)
+        6. Adds environment reminders for non-function-calling mode
+
+        Args:
+            events: The list of events to convert to messages
+
+        Returns:
+            list[Message]: A list of formatted messages ready for LLM consumption, including:
+                - System message with prompt (from SystemMessageAction)
+                - Action messages (from both user and assistant)
+                - Observation messages (including tool responses)
+                - Environment reminders (in non-function-calling mode)
+
+        Note:
+            - In function-calling mode, tool calls and their responses are carefully tracked
+              to maintain proper conversation flow
+            - Messages from the same role are combined to prevent consecutive same-role messages
+            - For Anthropic models, specific messages are cached according to their documentation
+        """
+        if not self.prompt_manager:
+            raise Exception('Prompt Manager not instantiated.')
+
+
+        # Use ConversationMemory to process events (including SystemMessageAction)
+        messages = self.conversation_memory.process_events(
+            condensed_history=events,
+            initial_user_action=initial_user_message,
+            max_message_chars=300000,
+            vision_is_active=self.llm.vision_is_active(),
+        )
+
+        if self.llm.is_caching_prompt_active():
+            self.conversation_memory.apply_prompt_caching(messages)
+
+        return messages
+'''
+
+## openhands\controller\state\state.py:-
+'''
+import base64
+import os
+import pickle
+from dataclasses import dataclass, field
+from enum import Enum
+from typing import Any
+
+import openhands
+from openhands.controller.state.task import RootTask
+from openhands.core.logger import openhands_logger as logger
+from openhands.core.schema import AgentState
+from openhands.events.action import (
+    MessageAction,
+)
+from openhands.events.action.agent import AgentFinishAction
+from openhands.events.event import Event, EventSource
+from openhands.llm.metrics import Metrics
+from openhands.memory.view import View
+from openhands.storage.files import FileStore
+from openhands.storage.locations import get_conversation_agent_state_filename
+
+
+class TrafficControlState(str, Enum):
+    # default state, no rate limiting
+    NORMAL = 'normal'
+
+    # task paused due to traffic control
+    THROTTLING = 'throttling'
+
+    # traffic control is temporarily paused
+    PAUSED = 'paused'
+
+
+RESUMABLE_STATES = [
+    AgentState.RUNNING,
+    AgentState.PAUSED,
+    AgentState.AWAITING_USER_INPUT,
+    AgentState.FINISHED,
+]
+
+
+@dataclass
+class State:
+    """
+    Represents the running state of an agent in the OpenHands system, saving data of its operation and memory.
+
+    - Multi-agent/delegate state:
+      - store the task (conversation between the agent and the user)
+      - the subtask (conversation between an agent and the user or another agent)
+      - global and local iterations
+      - delegate levels for multi-agent interactions
+      - almost stuck state
+
+    - Running state of an agent:
+      - current agent state (e.g., LOADING, RUNNING, PAUSED)
+      - traffic control state for rate limiting
+      - confirmation mode
+      - the last error encountered
+
+    - Data for saving and restoring the agent:
+      - save to and restore from a session
+      - serialize with pickle and base64
+
+    - Save / restore data about message history
+      - start and end IDs for events in agent's history
+      - summaries and delegate summaries
+
+    - Metrics:
+      - global metrics for the current task
+      - local metrics for the current subtask
+
+    - Extra data:
+      - additional task-specific data
+    """
+
+    root_task: RootTask = field(default_factory=RootTask)
+    session_id: str = '' # This will be the unique controller_id (e.g. session_id-AgentName)
+    agent_name: str = "" # Name of the agent this state belongs to
+    # global iteration for the current task
+    iteration: int = 0
+    # local iteration for the current subtask
+    local_iteration: int = 0
+    # max number of iterations for the current task
+    max_iterations: int = 100
+    confirmation_mode: bool = False
+    history: list[Event] = field(default_factory=list)
+    inputs: dict = field(default_factory=dict)
+    outputs: dict = field(default_factory=dict)
+    agent_state: AgentState = AgentState.LOADING
+    resume_state: AgentState | None = None
+    traffic_control_state: TrafficControlState = TrafficControlState.NORMAL
+    # global metrics for the current task
+    metrics: Metrics = field(default_factory=Metrics)
+    # local metrics for the current subtask
+    local_metrics: Metrics = field(default_factory=Metrics)
+    # root agent has level 0, and every delegate increases the level by one
+    delegate_level: int = 0
+    # start_id and end_id track the range of events in history
+    start_id: int = -1
+    end_id: int = -1
+
+
+    delegates: dict[tuple[int, int], tuple[str, str]] = field(default_factory=dict) # For original sub-delegation
+    delegated_by_agent_name: str | None = None # For new inter-agent delegation: stores name of agent who delegated TO this agent
+    # NOTE: This will never be used by the controller, but it can be used by different
+    # evaluation tasks to store extra data needed to track the progress/state of the task.
+    extra_data: dict[str, Any] = field(default_factory=dict)
+    last_error: str = ''
+
+    def save_to_session(self, sid: str, file_store: FileStore, user_id: str | None):
+        # For Phase 2, state is still saved per-session (sid), not per-agent-controller yet.
+        # If agent-specific state files are needed, sid here would need to be the unique controller_id
+        # or a new function like get_controller_specific_state_filename(controller_id, user_id)
+        pickled = pickle.dumps(self)
+        logger.debug(f'Saving state for agent {self.agent_name} in session {sid}, state: {self.agent_state}')
+        encoded = base64.b64encode(pickled).decode('utf-8')
+        try:
+            # Currently uses session_id (original sid) for path. If state becomes controller-specific,
+            # this pathing (and restore) needs to use the controller's unique ID.
+            # For now, assumes one state file per session, primarily for the Planner.
+            file_store.write(
+                get_conversation_agent_state_filename(sid, user_id), encoded
+            )
+        except Exception as e:
+            logger.error(f'Failed to save state for agent {self.agent_name} in session {sid}: {e}')
+            raise e
+
+    @staticmethod
+    def restore_from_session(
+        sid: str, file_store: FileStore, user_id: str | None
+    ) -> 'State':
+        """
+        Restores the state from the previously saved session.
+        """
+
+        state: State
+        try:
+            # Pathing currently uses session_id. See note in save_to_session.
+            encoded = file_store.read(
+                get_conversation_agent_state_filename(sid, user_id)
+            )
+            pickled = base64.b64decode(encoded)
+            state = pickle.loads(pickled)
+            logger.info(f"State restored for session {sid}. Agent name in state: {state.agent_name if hasattr(state, 'agent_name') else 'N/A'}")
+        except FileNotFoundError:
+            logger.info(f'No state file found for session {sid}. A new state will be created.')
+            # This should not re-raise FileNotFoundError if it's okay for state to be missing.
+            # The caller (AgentSession._maybe_restore_state) handles this gracefully.
+            raise # Re-raise so caller knows it wasn't found
+        except Exception as e:
+            logger.error(f'Could not restore state from session {sid}: {e}', exc_info=True)
+            raise e
+
+        # update state
+        if state.agent_state in RESUMABLE_STATES:
+            state.resume_state = state.agent_state
+        else:
+            state.resume_state = None
+
+        # first state after restore
+        state.agent_state = AgentState.LOADING
+        return state
+
+    def __getstate__(self):
+        # don't pickle history, it will be restored from the event stream
+        state = self.__dict__.copy()
+        state['history'] = []
+        
+        # Remove any view caching attributes. They'll be rebuilt frmo the
+        # history after that gets reloaded.
+        state.pop('_history_checksum', None)
+
+        state.pop('_view', None)
+
+        return state
+
+    def __setstate__(self, state):
+        self.__dict__.update(state)
+
+        # make sure we always have the attribute history
+        if not hasattr(self, 'history'):
+            self.history = []
+        if not hasattr(self, 'agent_name'): self.agent_name = "" # ensure new field exists
+        if not hasattr(self, 'delegated_by_agent_name'): self.delegated_by_agent_name = None # ensure new field exists
+
+
+    def get_current_user_intent(self) -> tuple[str | None, list[str] | None]:
+        """Returns the latest user message and image(if provided) that appears after a FinishAction, or the first (the task) if nothing was finished yet."""
+        last_user_message = None
+        last_user_message_image_urls: list[str] | None = []
+        for event in reversed(self.view):
+            if isinstance(event, MessageAction) and event.source == 'user':
+                last_user_message = event.content
+                last_user_message_image_urls = event.image_urls # May be None
+            elif isinstance(event, AgentFinishAction):
+                if last_user_message is not None:
+                    return last_user_message, last_user_message_image_urls
+
+        return last_user_message, last_user_message_image_urls
+
+    def get_last_agent_message(self) -> MessageAction | None:
+        for event in reversed(self.view):
+            if isinstance(event, MessageAction) and event.source == EventSource.AGENT:
+                return event
+        return None
+
+    def get_last_user_message(self) -> MessageAction | None:
+        for event in reversed(self.view):
+            if isinstance(event, MessageAction) and event.source == EventSource.USER:
+                return event
+        return None
+    
+    def to_llm_metadata(self, agent_name: str | None = None) -> dict[str, Any]:
+        """Returns the LLM metadata for the current state."""
+        return {
+            'session_id': self.session_id,
+            'agent_name': agent_name,
+        }
+        
+    @property
+    def view(self) -> View:
+        # Compute a simple checksum from the history to see if we can re-use any
+        # cached view.
+        history_checksum = len(self.history)
+        old_history_checksum = getattr(self, '_history_checksum', -1)
+
+        # If the history has changed, we need to re-create the view and update
+        # the caching.
+        if history_checksum != old_history_checksum:
+            self._history_checksum = history_checksum
+            self._view = View.from_events(self.history)
+
+        return self._view        
+'''
+
+## openhands\events\stream.py:-
+'''
+import asyncio
+import os
+import queue
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+from enum import Enum
+from functools import partial
+from typing import Any, AsyncIterator, Callable, Iterable, TYPE_CHECKING
+import traceback
+
+from openhands.core.logger import openhands_logger as logger
+from openhands.events.action.plan import PlanAction
+from openhands.events.event import Event, EventSource
+from openhands.events.serialization.event import event_from_dict, event_to_dict
+from openhands.io import json
+from openhands.storage import FileStore
+from openhands.storage.locations import (
+    get_conversation_dir,
+    get_conversation_event_filename,
+    get_conversation_events_dir,
+)
+from openhands.utils.async_utils import call_sync_from_async
+from openhands.utils.shutdown_listener import should_continue
+
+if TYPE_CHECKING:
+    # This is to avoid circular import, EventStream is used in type hints for callbacks
+    _EventStreamSelf = Any
+else:
+    _EventStreamSelf = 'EventStream'
+
+
+class EventStreamSubscriber(str, Enum):
+    AGENT_CONTROLLER = 'agent_controller'
+    SECURITY_ANALYZER = 'security_analyzer'
+    RESOLVER = 'openhands_resolver'
+    SERVER = 'server'
+    RUNTIME = 'runtime'
+    MEMORY = 'memory'
+    MAIN = 'main'
+    TEST = 'test'
+
+
+async def session_exists(
+    sid: str, file_store: FileStore, user_id: str | None # Allow user_id to be None
+) -> bool:
+    # Log session existence check start
+    logger.debug(f"session_exists called with sid={sid}, user_id={user_id}")
+    directory = get_conversation_dir(sid, user_id)
+    logger.debug(f"Computed conversation directory: {directory}")
+    try:
+        logger.debug("Calling file_store.list to check session directory existence...")
+        await call_sync_from_async(file_store.list, directory)
+        logger.debug("file_store.list completed successfully, session exists")
+        return True
+    except FileNotFoundError as e:
+        logger.debug(f"FileNotFoundError: session directory not found: {e}")
+        return False
+    except Exception as e:
+        logger.debug(f"Unexpected error in session_exists: {e}")
+        raise
+
+
+class AsyncEventStreamWrapper:
+    def __init__(self, event_stream: 'EventStream', *args: Any, **kwargs: Any) -> None:
+        self.event_stream = event_stream
+        self.args = args
+        self.kwargs = kwargs
+
+    async def __aiter__(self) -> AsyncIterator[Event]:
+        loop = asyncio.get_running_loop()
+
+        # Create an async generator that yields events
+        for event in self.event_stream.get_events(*self.args, **self.kwargs):
+            # Run the blocking get_events() in a thread pool
+            def get_event(e: Event = event) -> Event:
+                return e
+
+            yield await loop.run_in_executor(None, get_event)
+
+class EventStream:
+    sid: str
+    user_id: str | None
+    agent_name: str | None
+    file_store: FileStore
+    secrets: dict[str, str]
+    # For each subscriber ID, there is a map of callback functions - useful
+    # when there are multiple listeners
+    _subscribers: dict[str, dict[str, Callable[[Event, _EventStreamSelf], None]]] # Callback now takes Event and EventStream
+    _cur_id: int = 0
+    _lock: threading.Lock
+    _queue: queue.Queue[Event]
+    _queue_thread: threading.Thread
+    _queue_loop: asyncio.AbstractEventLoop | None
+    _thread_pools: dict[str, dict[str, ThreadPoolExecutor]]
+    _thread_loops: dict[str, dict[str, asyncio.AbstractEventLoop]]
+
+    def __init__(self, sid: str, file_store: FileStore, user_id: str | None, agent_name: str | None = None):
+        # Log session initialization
+        logger.debug(f"Initializing EventStream for sid={sid}, user_id={user_id}, agent_name={agent_name}")
+        self.sid = sid
+        self.file_store = file_store
+        self.user_id = user_id
+        self.agent_name = agent_name
+        self._stop_flag = threading.Event()
+        self._closed = False
+        self._queue: queue.Queue[Event] = queue.Queue()
+        self._thread_pools = {}
+        self._thread_loops = {}
+        self._queue_loop = None
+        self._queue_thread = threading.Thread(target=self._run_queue_loop, name=f"EventStreamQueue-{sid}-{agent_name or 'shared'}")
+        self._queue_thread.daemon = True
+        self._queue_thread.start()
+        self._subscribers = {}
+        self._lock = threading.Lock()
+        self._cur_id = 0
+        self.secrets = {}
+
+        # load the stream
+        self.__post_init__()
+        
+
+    def __post_init__(self) -> None:
+        # Log retrieval of stored events
+        logger.debug(f"Retrieving events for session {self.sid}, user {self.user_id}, agent {self.agent_name}")
+        
+        all_event_filenames = []
+
+        # Path 1: Current agent-specific path
+        events_dir_agent_specific = get_conversation_events_dir(self.sid, self.user_id, self.agent_name)
+        try:
+            all_event_filenames.extend(self.file_store.list(events_dir_agent_specific))
+            logger.debug(f"Found {len(all_event_filenames)} events in agent-specific path: {events_dir_agent_specific}")
+        except FileNotFoundError:
+            logger.debug(f'No events found for session {self.sid}, agent {self.agent_name} at {events_dir_agent_specific}')
+
+        # Path 2: Fallback to shared path if agent_name is specified and agent-specific path yielded no events
+        # This helps load history if transitioning from shared to agent-specific for an existing session
+        if self.agent_name and not all_event_filenames:
+            events_dir_shared = get_conversation_events_dir(self.sid, self.user_id, None)
+            try:
+                shared_events = self.file_store.list(events_dir_shared)
+                all_event_filenames.extend(shared_events)
+                logger.debug(f"Found {len(shared_events)} events in shared path (fallback): {events_dir_shared}")
+            except FileNotFoundError:
+                logger.debug(f'No events found at shared path {events_dir_shared} either.')
+        
+        # Path 3: Legacy fallback (user_id/sid swap, shared events)
+        # This is typically for older sessions before user_id was consistently in the primary path slot.
+        # This should ideally also check a shared path (agent_name=None).
+        if not all_event_filenames and self.user_id: # Only if user_id was present
+            # Assuming the legacy structure had sid where user_id is now, and user_id where sid is now.
+            # And it was a shared event log.
+            events_dir_legacy_shared = get_conversation_events_dir(sid=self.user_id, user_id=self.sid, agent_name=None)
+            try:
+                legacy_events = self.file_store.list(events_dir_legacy_shared)
+                all_event_filenames.extend(legacy_events)
+                logger.debug(f"Found {len(legacy_events)} events in legacy shared path (fallback): {events_dir_legacy_shared}")
+            except FileNotFoundError:
+                logger.debug(f'No events found for session {self.sid} at legacy shared path {events_dir_legacy_shared}')
+        
+        # Deduplicate filenames in case fallbacks listed the same directory (e.g., agent_name=None initially)
+        # This is unlikely if paths are truly distinct but safe.
+        unique_event_filenames = sorted(list(set(all_event_filenames)))
+
+        if not unique_event_filenames:
+            self._cur_id = 0
+            return
+
+        # if we have events, we need to find the highest id to prepare for new events
+        for event_str in unique_event_filenames:
+            id_val = self._get_id_from_filename(event_str)
+            if id_val >= self._cur_id:
+                self._cur_id = id_val + 1
+        logger.debug(f"Event stream for agent '{self.agent_name}' initialized. Next event ID will be: {self._cur_id}")
+
+
+    def _init_thread_loop(self, subscriber_id: str, callback_id: str) -> None:
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        if subscriber_id not in self._thread_loops:
+            self._thread_loops[subscriber_id] = {}
+        self._thread_loops[subscriber_id][callback_id] = loop
+
+    def close(self) -> None:
+        """Close the event stream, ensuring all pending events are written first."""
+        # === VERIFICATION LOGS FOR STREAM.PY ===
+        # In EventStream.close method:
+        if self._closed:
+            logger.info(f"🐬verify_fixes: EventStream already closed for {self.sid}/{self.agent_name}")
+            return
+        
+        queue_size = self._queue.qsize()
+        logger.info(f"🐬verify_fixes: Closing EventStream for {self.sid}/{self.agent_name} with {queue_size} events in queue")
+        
+        # Set closed flag to prevent new events
+        self._closed = True
+        
+        # Give queue thread time to process remaining events
+        max_wait = 5.0  # Maximum seconds to wait for queue to empty
+        start_time = time.time()
+        
+        while not self._queue.empty() and (time.time() - start_time) < max_wait:
+            current_size = self._queue.qsize()
+            logger.info(f"🐬verify_fixes: Waiting for queue to flush... {current_size} events remaining")
+            time.sleep(0.1)
+        
+        final_size = self._queue.qsize()
+        if final_size == 0:
+            logger.info(f"🐬verify_fixes: ✅ Successfully flushed all events before closing {self.sid}/{self.agent_name}")
+        else:
+            logger.warning(f"🐬verify_fixes: ⚠️ Closing with {final_size} events still in queue for {self.sid}/{self.agent_name}")
+        
+        # Now stop the processing thread
+        self._stop_flag.set()
+        if self._queue_thread.is_alive():
+            self._queue_thread.join(timeout=5.0)
+            if self._queue_thread.is_alive():
+                logger.warning(
+                    f"EventStream queue thread for sid={self.sid}, agent={self.agent_name} "
+                    f"did not terminate gracefully."
+                )
+        
+        # Clean up subscribers
+        subscriber_ids = list(self._subscribers.keys())
+        for subscriber_id in subscriber_ids:
+            callback_ids = list(self._subscribers[subscriber_id].keys())
+            for callback_id in callback_ids:
+                self._clean_up_subscriber(subscriber_id, callback_id)
+        
+        # Clear any remaining items in queue
+        while not self._queue.empty():
+            try:
+                self._queue.get_nowait()
+            except queue.Empty:
+                break
+        
+        logger.info(f"EventStream closed for sid={self.sid}, agent={self.agent_name}")
+
+    def _clean_up_subscriber(self, subscriber_id: str, callback_id: str) -> None:
+        logger.debug(f"Cleaning up subscriber {subscriber_id}/{callback_id} for agent {self.agent_name}")
+        if subscriber_id not in self._subscribers:
+            logger.warning(f'Subscriber not found during cleanup: {subscriber_id}')
+            return
+        if callback_id not in self._subscribers[subscriber_id]:
+            logger.warning(f'Callback not found during cleanup: {callback_id}')
+            return
+        
+        # Stop and close the asyncio event loop for the subscriber thread
+        if (
+            subscriber_id in self._thread_loops
+            and callback_id in self._thread_loops[subscriber_id]
+        ):
+            loop = self._thread_loops[subscriber_id][callback_id]
+            if loop.is_running():
+                loop.call_soon_threadsafe(loop.stop) # Request stop
+            # Give some time for tasks to finish, then close
+            # Note: Direct loop.close() can be problematic if tasks are pending.
+            # Consider a more robust shutdown if issues arise.
+            try:
+                # Ensure all tasks are given a chance to complete or cancel
+                # This is a simplified shutdown. For robust handling, might need to gather all tasks and await/cancel them.
+                # loop.run_until_complete(loop.shutdown_asyncgens()) # If using async generators
+                # loop.run_until_complete(loop.shutdown_default_executor()) # If using default executor
+                if not loop.is_closed():
+                    loop.close()
+            except Exception as e:
+                logger.warning(
+                    f'Error closing loop for {subscriber_id}/{callback_id} on agent {self.agent_name}: {e}'
+                )
+            del self._thread_loops[subscriber_id][callback_id]
+
+        # Shutdown the ThreadPoolExecutor
+        if (
+            subscriber_id in self._thread_pools
+            and callback_id in self._thread_pools[subscriber_id]
+        ):
+            pool = self._thread_pools[subscriber_id][callback_id]
+            pool.shutdown(wait=True) # Wait for tasks to complete
+            del self._thread_pools[subscriber_id][callback_id]
+
+        del self._subscribers[subscriber_id][callback_id]
+        logger.debug(f"Finished cleaning up subscriber {subscriber_id}/{callback_id} for agent {self.agent_name}")
+
+    @staticmethod
+    def _get_id_from_filename(filename: str) -> int:
+        try:
+            # Ensure we only split the actual filename, not directory parts
+            return int(os.path.basename(filename).split('.')[0])
+        except ValueError:
+            logger.warning(f'get id from filename ({filename}) failed.')
+            return -1
+
+    def get_events(
+        self,
+        start_id: int = 0,
+        end_id: int | None = None,
+        reverse: bool = False,
+        filter_out_type: tuple[type[Event], ...] | None = None,
+        filter_hidden: bool = False,
+    ) -> Iterable[Event]:
+        """
+        Retrieve events from the event stream, optionally filtering out events of a given type
+        and events marked as hidden.
+
+        Args:
+            start_id: The ID of the first event to retrieve. Defaults to 0.
+            end_id: The ID of the last event to retrieve. Defaults to the last event in the stream.
+            reverse: Whether to retrieve events in reverse order. Defaults to False.
+            filter_out_type: A tuple of event types to filter out. Typically used to filter out backend events from the agent.
+            filter_hidden: If True, filters out events with the 'hidden' attribute set to True.
+
+        Yields:
+            Events from the stream that match the criteria.
+        """
+        # Log event retrieval parameters
+        logger.debug(f"Retrieving events for session {self.sid}, user {self.user_id}, agent {self.agent_name}, start_id={start_id}, end_id={end_id}, reverse={reverse}")
+
+        def should_filter(event: Event) -> bool:
+            if filter_hidden and hasattr(event, 'hidden') and event.hidden:
+                return True
+            if filter_out_type is not None and isinstance(event, filter_out_type):
+                return True
+            return False
+
+        if reverse:
+            current_event_id = (self._cur_id - 1) if end_id is None else end_id
+            while current_event_id >= start_id and should_continue():
+                try:
+                    event = self.get_event(current_event_id)
+                    # quick probe 2 – inside events/stream.py get_events(), just before `if filter_hidden …`
+                    if isinstance(event, PlanAction):
+                        logger.info("PLAN‑DEBUG on read : hidden attr present? %s", hasattr(event, 'hidden'))
+                    if not should_filter(event):
+                        yield event
+                except FileNotFoundError:
+                    logger.debug(f'No event found for ID {current_event_id} (reverse iteration) on agent {self.agent_name}')
+                current_event_id -= 1
+        else:
+            current_event_id = start_id
+            while should_continue():
+                if end_id is not None and current_event_id > end_id:
+                    break
+                try:
+                    event = self.get_event(current_event_id)
+                    # quick probe 2 – inside events/stream.py get_events(), just before `if filter_hidden …`
+                    if isinstance(event, PlanAction):
+                        logger.info("PLAN‑DEBUG on read : hidden attr present? %s", hasattr(event, 'hidden'))
+                    if not should_filter(event):
+                        yield event
+                except FileNotFoundError:
+                    logger.debug(f"No event found for ID {current_event_id} (forward iteration) on agent {self.agent_name}, stopping.")
+                    break # Stop if an event ID is missing in sequential order
+                current_event_id += 1
+
+    def get_event(self, id: int) -> Event:
+        # Path 1: Try with current agent_name and user_id
+        filename_agent_specific = get_conversation_event_filename(self.sid, id, self.user_id, self.agent_name)
+        try:
+            content = self.file_store.read(filename_agent_specific)
+            data = json.loads(content)
+            evt = event_from_dict(data)
+            # LOG LOCATION 2: in EventStream.get_event, just after event_from_dict
+            logger.debug("STREAM‑LOAD: id=%s type=%s hidden=%s",
+                         id, type(evt).__name__, getattr(evt, 'hidden', None))
+            return evt
+        except FileNotFoundError:
+            logger.debug(f"Event id={id} not found at agent-specific path for agent '{self.agent_name}': {filename_agent_specific}")
+
+            # Path 2: Fallback to shared path (agent_name=None) if an agent_name was originally specified
+            if self.agent_name is not None:
+                filename_shared = get_conversation_event_filename(self.sid, id, self.user_id, None)
+                try:
+                    content = self.file_store.read(filename_shared)
+                    data = json.loads(content)
+                    evt = event_from_dict(data)
+                    # LOG LOCATION 2: in EventStream.get_event, just after event_from_dict (fallback path 1)
+                    logger.debug("STREAM‑LOAD: id=%s type=%s hidden=%s",
+                                 id, type(evt).__name__, getattr(evt, 'hidden', None))
+                    logger.debug(f"Found event id={id} in shared path (fallback 1) for agent '{self.agent_name}': {filename_shared}")
+                    return evt
+                except FileNotFoundError:
+                    logger.debug(f"Event id={id} not found at shared path for agent '{self.agent_name}': {filename_shared}")
+            
+            # Path 3: Legacy fallback (user_id/sid swap, shared events)
+            # This is tried if user_id was present, as the original fallback logic implied.
+            if self.user_id:
+                # Assuming sid was old user_id, and user_id was old sid, and events were shared.
+                filename_legacy_shared = get_conversation_event_filename(sid=self.user_id, id=id, user_id=self.sid, agent_name=None)
+                try:
+                    content = self.file_store.read(filename_legacy_shared)
+                    data = json.loads(content)
+                    evt = event_from_dict(data)
+                    # LOG LOCATION 2: in EventStream.get_event, just after event_from_dict (fallback path 2)
+                    logger.debug("STREAM‑LOAD: id=%s type=%s hidden=%s",
+                                 id, type(evt).__name__, getattr(evt, 'hidden', None))
+                    logger.debug(f"Found event id={id} in legacy shared path (fallback 2) for agent '{self.agent_name}': {filename_legacy_shared}")
+                    return evt
+                except FileNotFoundError:
+                    logger.debug(f"Event id={id} not found at legacy shared path for agent '{self.agent_name}': {filename_legacy_shared}")
+
+            # If all fallbacks fail, raise the error for the primary (agent-specific) path
+            raise FileNotFoundError(f"Event file not found for id {id} for agent '{self.agent_name}' at primary path {filename_agent_specific} or any fallback paths.")
+
+    def get_latest_event(self) -> Event:
+        if self._cur_id == 0:
+            raise FileNotFoundError(f"No events in the stream for agent '{self.agent_name}' to get the latest event.")
+        return self.get_event(self._cur_id - 1)
+
+    def get_latest_event_id(self) -> int:
+        return self._cur_id - 1
+
+    def subscribe(
+        self,
+        subscriber_id: EventStreamSubscriber,
+        callback: Callable[[Event, _EventStreamSelf], None], # Callback now takes Event and EventStream
+        callback_id: str,
+    ) -> None:
+        sub_id_val = subscriber_id.value
+        initializer = partial(self._init_thread_loop, sub_id_val, callback_id) # Use .value for Enum
+        # Using a more descriptive thread name prefix
+        thread_name = f"EventStream-{self.sid}-{self.agent_name or 'shared'}-{sub_id_val}-{callback_id}"
+        pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix=thread_name, initializer=initializer)
+        
+        if sub_id_val not in self._subscribers:
+            self._subscribers[sub_id_val] = {}
+            self._thread_pools[sub_id_val] = {}
+
+        if callback_id in self._subscribers[sub_id_val]:
+            # Clean up existing before re-subscribing to avoid resource leaks
+            logger.warning(f'Callback ID {callback_id} on subscriber {sub_id_val} for agent {self.agent_name} already exists. Cleaning up old one first.')
+            self._clean_up_subscriber(sub_id_val, callback_id)
+            # raise ValueError(
+            #     f'Callback ID on subscriber {subscriber_id.value} already exists: {callback_id}'
+            # )
+
+        self._subscribers[sub_id_val][callback_id] = callback
+        self._thread_pools[sub_id_val][callback_id] = pool
+        logger.info(f"Subscribed {sub_id_val}/{callback_id} to event stream for sid={self.sid}, agent={self.agent_name or 'shared'}")
+
+
+    def unsubscribe(
+        self, subscriber_id: EventStreamSubscriber, callback_id: str
+    ) -> None:
+        sub_id_val = subscriber_id.value
+        if sub_id_val not in self._subscribers:
+            logger.warning(f'Subscriber not found during unsubscribe: {sub_id_val} for agent {self.agent_name}')
+            return
+
+        if callback_id not in self._subscribers[sub_id_val]:
+            logger.warning(f'Callback not found during unsubscribe for {sub_id_val}: {callback_id} for agent {self.agent_name}')
+            return
+
+        self._clean_up_subscriber(sub_id_val, callback_id)
+        logger.info(f"Unsubscribed {sub_id_val}/{callback_id} from event stream for sid={self.sid}, agent={self.agent_name or 'shared'}")
+
+
+    def add_event(self, event: Event, source: EventSource) -> None:
+        if event.id != Event.INVALID_ID:
+            raise ValueError(
+                f'Event already has an ID:{event.id}. It was probably added back to the EventStream for agent {self.agent_name} from inside a handler, triggering a loop.'
+            )
+        
+        with self._lock:
+            while True:
+                candidate = self._cur_id
+                filename = get_conversation_event_filename(
+                    self.sid, candidate, self.user_id, self.agent_name
+                )
+                try:
+                    # Check if file already exists by trying to read it
+                    self.file_store.read(filename)
+                    # If we get here, file exists - advance to next ID
+                    self._cur_id += 1
+                except FileNotFoundError:
+                    # File doesn't exist, we can use this ID
+                    event._id = candidate
+                    self._cur_id = candidate + 1
+                    break
+        
+        event_type_name = type(event).__name__
+        logger.info(f'🔍plan_debugging: Adding {event_type_name} id={event.id} from {source.name} to stream for agent {self.agent_name or "shared"}')
+        
+        event._timestamp = datetime.now().isoformat()
+        event._source = source  # type: ignore [attr-defined]
+        data = event_to_dict(event)
+        
+        # Add logging here to see the serialized data
+        if isinstance(event, PlanAction):
+            logger.info(f'🔍plan_debugging: PlanAction serialized data: {json.dumps(data, indent=2)}')
+        
+        # quick probe 1 – inside events/stream.py add_event()
+        if isinstance(event, PlanAction):
+            logger.info("PLAN‑DEBUG on write: wait_for_response=%s  hidden=%s",
+                        getattr(event, 'wait_for_response', None),
+                        getattr(event, 'hidden', None))
+        
+        data = self._replace_secrets(data)
+        
+        if event.id is not None:
+            filename_to_write = get_conversation_event_filename(self.sid, event.id, self.user_id, self.agent_name)
+            logger.info(f"🔍plan_debugging: Writing {event_type_name} with id={event.id} to {filename_to_write}")
+            try:
+                # LOG LOCATION 1: in EventStream.add_event, just before write
+                logger.debug("STREAM‑ADD: id=%s type=%s hidden=%s",
+                             event.id, type(event).__name__, getattr(event, 'hidden', None))
+                self.file_store.write(filename_to_write, json.dumps(data))
+                logger.info(f"🔍plan_debugging: Successfully wrote {event_type_name} to storage")
+                
+                # Immediately read it back to verify
+                if isinstance(event, PlanAction):
+                    read_back = self.file_store.read(filename_to_write)
+                    logger.info(f"🔍plan_debugging: Read back PlanAction from storage: {read_back}")
+            except Exception as e:
+                logger.error(f"🔍plan_debugging: Failed to write {event_type_name}: {e}", exc_info=True)
+        
+        self._queue.put(event)
+
+    def set_secrets(self, secrets: dict[str, str]) -> None:
+        self.secrets = secrets.copy()
+
+    def update_secrets(self, secrets: dict[str, str]) -> None:
+        self.secrets.update(secrets)
+
+    def _replace_secrets(self, data: dict[str, Any]) -> dict[str, Any]:
+        # Protect against very large or deeply nested data structures if they are not expected
+        # This is a basic check; more sophisticated checks might be needed for production systems.
+        MAX_DEPTH = 20 
+        
+        def recursive_replace(current_data, depth):
+            if depth > MAX_DEPTH:
+                logger.warning("Max recursion depth reached in _replace_secrets. Skipping deeper levels.")
+                return current_data
+
+            if isinstance(current_data, dict):
+                new_dict = {}
+                for key, value in current_data.items():
+                    new_dict[key] = recursive_replace(value, depth + 1)
+                return new_dict
+            elif isinstance(current_data, list):
+                new_list = []
+                for item in current_data:
+                    new_list.append(recursive_replace(item, depth + 1))
+                return new_list
+            elif isinstance(current_data, str):
+                temp_val = current_data
+                for secret_val in self.secrets.values():
+                    if secret_val and isinstance(secret_val, str) and secret_val in temp_val: # Ensure secret_val is not empty and is a string
+                        temp_val = temp_val.replace(secret_val, '<secret_hidden>')
+                return temp_val
+            return current_data
+
+        return recursive_replace(data, 0)
+
+
+    def _run_queue_loop(self) -> None:
+        self._queue_loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(self._queue_loop)
+        try:
+            logger.debug(f"Starting event processing queue loop for sid={self.sid}, agent={self.agent_name or 'shared'}")
+            self._queue_loop.run_until_complete(self._process_queue())
+        except Exception as e:
+            logger.error(f"Exception in _run_queue_loop for sid={self.sid}, agent={self.agent_name or 'shared'}: {e}", exc_info=True)
+        finally:
+            if self._queue_loop and not self._queue_loop.is_closed():
+                self._queue_loop.close()
+            logger.debug(f"Event processing queue loop stopped for sid={self.sid}, agent={self.agent_name or 'shared'}")
+
+
+    async def _process_queue(self) -> None:
+        """Process events from the queue, respecting the closed state."""
+        while should_continue() and not self._stop_flag.is_set():
+            event_to_process: Event | None = None
+            try:
+                # Don't accept new events if we're closed
+                if self._closed and self._queue.empty():
+                    logger.debug(
+                        f"EventStream closed and queue empty for sid={self.sid}, "
+                        f"agent={self.agent_name}. Stopping queue processing."
+                    )
+                    break
+                    
+                event_to_process = self._queue.get(timeout=0.1)
+            except queue.Empty:
+                await asyncio.sleep(0.01)
+                continue
+            
+            if event_to_process is None:
+                continue
+            # Process the event to all subscribers
+            subscriber_keys = list(self._subscribers.keys())
+            for key_sub_id_val in subscriber_keys:
+                if key_sub_id_val not in self._subscribers:
+                    continue
+                    
+                callbacks_for_sub = self._subscribers[key_sub_id_val]
+                callback_ids = list(callbacks_for_sub.keys())
+                
+                for cb_id in callback_ids:
+                    if cb_id not in callbacks_for_sub:
+                        continue
+                    actual_callback = callbacks_for_sub[cb_id]
+                    thread_pool = self._thread_pools.get(key_sub_id_val, {}).get(cb_id)
+                    if thread_pool and not getattr(thread_pool, '_shutdown', True):
+                        try:
+                            future = thread_pool.submit(
+                                actual_callback, event_to_process, self
+                            )
+                            future.add_done_callback(
+                                self._make_error_handler(cb_id, key_sub_id_val)
+                            )
+                        except RuntimeError as e:
+                            logger.error(
+                                f"RuntimeError submitting task to pool for "
+                                f"{key_sub_id_val}/{cb_id} (agent {self.agent_name}): {e}"
+                            )
+                        except Exception as e:
+                            logger.error(
+                                f"Error submitting task to pool for "
+                                f"{key_sub_id_val}/{cb_id} (agent {self.agent_name}): {e}",
+                                exc_info=True
+                            )
+                    elif thread_pool and getattr(thread_pool, '_shutdown', False):
+                        logger.warning(
+                            f"ThreadPoolExecutor for {key_sub_id_val}/{cb_id} "
+                            f"(agent {self.agent_name}) is shutdown. Cannot submit event."
+                        )
+                    else:
+                        logger.warning(
+                            f"ThreadPoolExecutor not found or already shutdown for "
+                            f"{key_sub_id_val}/{cb_id} (agent {self.agent_name})."
+                        )
+        
+        logger.debug(
+            f"Queue processing loop exited for sid={self.sid}, agent={self.agent_name}"
+        )
+
+
+    def _make_error_handler(
+        self, callback_id: str, subscriber_id: str 
+    ) -> Callable[[Any], None]:
+        def _handle_callback_error(fut: Any) -> None:
+            try:
+                # This will raise any exception that occurred during callback execution
+                fut.result(timeout=10.0) # Increased timeout for callbacks
+            except asyncio.TimeoutError:
+                logger.error(f'Timeout in event callback {callback_id} for subscriber {subscriber_id} on agent {self.agent_name}')
+            except Exception as e:
+                logger.error(
+                    f'Error in event callback {callback_id} for subscriber {subscriber_id} on agent {self.agent_name}: {str(e)}',
+                    exc_info=True # Log full traceback
+                )
+                # Depending on severity, you might want to re-raise or handle differently
+                # For now, just logging. Re-raising might stop the event processing loop.
+        return _handle_callback_error
+
+    def filtered_events_by_source(self, source: EventSource) -> Iterable[Event]:
+        for event in self.get_events():
+            if event.source == source:
+                yield event
+
+    def _should_filter_event(
+        self,
+        event: Event,
+        query: str | None = None,
+        event_types: tuple[type[Event], ...] | None = None,
+        source: str | None = None,
+        start_date: str | None = None,
+        end_date: str | None = None,
+    ) -> bool:
+        """Check if an event should be filtered out based on the given criteria.
+
+        Args:
+            event: The event to check
+            query: Text to search for in event content
+            event_type: Filter by event type classes (e.g., (FileReadAction, ) ).
+            source: Filter by event source
+            start_date: Filter events after this date (ISO format)
+            end_date: Filter events before this date (ISO format)
+
+        Returns:
+            bool: True if the event should be filtered out, False if it matches all criteria
+        """
+        if event_types and not isinstance(event, event_types):
+            return True
+
+        if source:
+            if event.source is None or event.source.value != source:
+                return True
+
+        if start_date and event.timestamp is not None and event.timestamp < start_date:
+            return True
+
+        if end_date and event.timestamp is not None and event.timestamp > end_date:
+            return True
+
+        # Text search in event content if query provided
+        if query:
+            event_dict = event_to_dict(event)
+            event_str = json.dumps(event_dict).lower()
+            if query.lower() not in event_str:
+                return True
+
+        return False
+
+    def get_matching_events(
+        self,
+        query: str | None = None,
+        event_types: tuple[type[Event], ...] | None = None,
+        source: str | None = None,
+        start_date: str | None = None,
+        end_date: str | None = None,
+        start_id: int = 0,
+        limit: int = 100,
+        reverse: bool = False,
+    ) -> list[Event]:
+        """Get matching events from the event stream based on filters.
+
+        Args:
+            query: Text to search for in event content
+            event_types: Filter by event type classes (e.g., (FileReadAction, ) ).
+            source: Filter by event source
+            start_date: Filter events after this date (ISO format)
+            end_date: Filter events before this date (ISO format)
+            start_id: Starting ID in the event stream. Defaults to 0
+            limit: Maximum number of events to return. Must be between 1 and 100. Defaults to 100
+            reverse: Whether to retrieve events in reverse order. Defaults to False.
+
+        Returns:
+            list: List of matching events (as dicts)
+
+        Raises:
+            ValueError: If limit is less than 1 or greater than 100
+        """
+        if not 1 <= limit <= 100:
+            raise ValueError('Limit must be between 1 and 100')
+
+        matching_events: list = []
+
+        for event in self.get_events(start_id=start_id, reverse=reverse):
+            if self._should_filter_event(
+                event, query, event_types, source, start_date, end_date
+            ):
+                continue
+
+            matching_events.append(event)
+
+            # Stop if we have enough events
+            if len(matching_events) >= limit:
+                break
+
+        return matching_events
 '''
