@@ -377,65 +377,93 @@ class Session:
             f"Agent session exists: {self.agent_session is not None}"
         )
 
-    async def dispatch(self, data: dict):
-        logger.info(
-            f"🔍plan_debugging: Session.dispatch called. "
-            f"SID: {self.sid}, Data type: {data.get('type', 'unknown')}"
-        )
+    def _get_active_inter_agent_delegate_stream(self) -> EventStream | None:
+        """
+        Check if there's an active inter-agent delegation (DelegateToExistingAgentAction).
+        Returns the delegate's stream if active, None otherwise.
+        """
+        # Check if Planner is waiting on Executor
+        planner = self.agent_session.planner_controller
+        if planner and getattr(planner, '_waiting_on_delegate', False):
+            # Executor should be handling the task
+            if self.agent_session.executor_event_stream:
+                return self.agent_session.executor_event_stream
+        
+        # Check if Executor is actively working on a delegated task
+        executor = self.agent_session.executor_controller
+        if executor and executor.state:
+            if executor.state.delegated_by_agent_name == "KooderAgent":
+                return self.agent_session.executor_event_stream
+        
+        return None
 
-        # Handle API values responses
+    def _determine_target_event_stream(self) -> EventStream:
+        """
+        Determine which event stream should receive user events.
+        """
+        # Check for active inter-agent delegation
+        delegate_stream = self._get_active_inter_agent_delegate_stream()
+        if delegate_stream:
+            logger.info(f"🔍 event_routing: Routing to delegate: {delegate_stream.agent_name}")
+            return delegate_stream
+        
+        # Default to planner stream
+        logger.info("🔍 event_routing: Routing to planner (default)")
+        return self.agent_session.planner_event_stream
+
+    def _get_controller_for_stream(self, stream: EventStream):
+        """Get the controller associated with a given event stream."""
+        if stream == self.agent_session.planner_event_stream:
+            return self.agent_session.planner_controller
+        elif stream == self.agent_session.executor_event_stream:
+            return self.agent_session.executor_controller
+        return None
+
+    async def dispatch(self, data: dict):
+        """Route user messages to the appropriate agent stream."""
+        logger.info(f"🔍 Session.dispatch: type={data.get('type', 'unknown')}")
+        
+        # Determine target stream ONCE at the beginning
+        target_stream = self._determine_target_event_stream()
+        
+        # Handle special message types
         if data.get("type") == "api_values_response":
             api_values_resp = APIValuesResponseAction(
                 message_id=str(data.get("messageId")),
-                values=data.get("values", {})  # Dictionary of value_name: user_provided_value
+                values=data.get("values", {})
             )
-
-            # Forward to the planner stream
-            self.agent_session.planner_event_stream.add_event(
-                api_values_resp, EventSource.USER
-            )
+            target_stream.add_event(api_values_resp, EventSource.USER)
             return
         
-        # ADD: Handle plan responses BEFORE trying event_from_dict
         if data.get("type") == "plan_response":
             plan_resp = PlanResponseAction(
-                message_id   = str(data.get("messageId")),
-                response_type= data.get("response"),   # "confirmed" or "rejected"
-                feedback     = data.get("feedback", "")
+                message_id=str(data.get("messageId")),
+                response_type=data.get("response"),
+                feedback=data.get("feedback", "")
             )
-
-            # forward to the planner stream
-            self.agent_session.planner_event_stream.add_event(
-                plan_resp, EventSource.USER
-            )
-
+            target_stream.add_event(plan_resp, EventSource.USER)
             return
-
+        
+        # Parse regular events
         event = event_from_dict(data.copy())
-
-
-        # User messages from dispatch go to the primary (Planner) agent's stream
-        # And primary (Planner) controller for image validation.
-        primary_controller = self.agent_session.planner_controller
-
+        
+        # Validate images if needed
         if isinstance(event, MessageAction) and event.image_urls:
-            if primary_controller:
-                if primary_controller.agent.llm.config.disable_vision:
-                    await self.send_error(
-                        'Support for images is disabled for this model, try without an image.'
-                    )
+            controller = self._get_controller_for_stream(target_stream)
+            if controller:
+                if controller.agent.llm.config.disable_vision:
+                    await self.send_error('Support for images is disabled for this model.')
                     return
-                if not primary_controller.agent.llm.vision_is_active():
-                    await self.send_error(
-                        'Model does not support image upload, change to a different model or try without an image.'
-                    )
+                if not controller.agent.llm.vision_is_active():
+                    await self.send_error('Model does not support image upload.')
                     return
             else:
-                 await self.send_error('Agent controller not ready for image validation.')
-                 return
-
-        # Add user-dispatched events to the Planner's stream
-        self.agent_session.planner_event_stream.add_event(event, EventSource.USER)
+                await self.send_error('Agent controller not ready.')
+                return
+        
+        # Route to target stream
+        target_stream.add_event(event, EventSource.USER)
+        logger.info(f"🔍 event_routing: Routed to {target_stream.agent_name}")
 
     async def send(self, data: dict[str, object]):
         if asyncio.get_running_loop() != self.loop:
