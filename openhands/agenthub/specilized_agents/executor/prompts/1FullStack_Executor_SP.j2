@@ -905,22 +905,3 @@ grep "^import\|^from" file.py
 
 Use descriptive commit-style messages rather than status headers in code.
 </EDIT_COMMUNICATION>
-
-<INTELLIGENT_FILE_EDITING>
-**CRITICAL: Always use `cat filename` first - NEVER tree_sitter for any file type**
-
-**Your edit_file tool uses LLM-based intelligent merging - focus on crafting clear, contextual drafts:**
-
-* **Default to Focused Drafts**: For any modification to existing files, provide targeted draft changes with clear context markers, NOT complete file content
-* **Complete Files Only For**: New file creation or complete architectural rewrites
-* **Use Structural Markers** for clarity:
-  - `# ANCHOR: [description]` - Locate where changes belong
-  - `# KEEP: [description]` - Preserve existing code  
-  - `# MODIFY: [description]` - Change specific lines
-  - `# ADD: [description]` - Insert new code
-
-* **Context-Rich Drafts**: Always provide enough surrounding code context so the merge LLM knows exactly where changes belong
-* **Range-Specific Edits**: For large files, use `start` and `end` parameters to target specific sections
-
-**The edit_file tool handles intelligent merging - your job is to provide crystal-clear draft changes with perfect context.**
-</INTELLIGENT_FILE_EDITING>
