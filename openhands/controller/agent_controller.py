@@ -12,6 +12,7 @@ from litellm.exceptions import (  # noqa
     APIError,
     AuthenticationError,
     BadRequestError,
+    ContentPolicyViolationError,
     ContextWindowExceededError,
     InternalServerError,
     NotFoundError,
@@ -355,6 +356,12 @@ class AgentController:
                 err_id = 'STATUS$ERROR_LLM_INTERNAL_SERVER_ERROR'
             elif isinstance(e, BadRequestError) and 'ExceededBudget' in str(e):
                 err_id = 'STATUS$ERROR_LLM_OUT_OF_CREDITS'
+                self.state.last_error = err_id
+            elif isinstance(e, ContentPolicyViolationError) or (
+                isinstance(e, BadRequestError)
+                and 'ContentPolicyViolationError' in str(e)
+            ):
+                err_id = 'STATUS$ERROR_LLM_CONTENT_POLICY_VIOLATION'
             elif isinstance(e, RateLimitError):
                 await self.set_agent_state_to(AgentState.RATE_LIMITED)
                 return
@@ -372,32 +379,36 @@ class AgentController:
     def step(self):
         asyncio.create_task(self._step_with_exception_handling())
 
-    async def _step_with_exception_handling(self):
+    async def _step_with_exception_handling(self) -> None:
         try:
             await self._step()
         except Exception as e:
             self.log(
                 'error',
-                f'Error while running agent ({self.agent.name}): {e}. Traceback: {traceback.format_exc()}',
+                f'Error while running the agent (session ID: {self.id}): {e}. '
+                f'Traceback: {traceback.format_exc()}',
             )
-            reported_error = e
-            if not isinstance(
-                e,
-                (
-                    Timeout,
-                    APIError,
-                    BadRequestError,
-                    NotFoundError,
-                    InternalServerError,
-                    AuthenticationError,
-                    RateLimitError,
-                    LLMContextWindowExceedError,
-                ),
+            reported = RuntimeError(
+                f'There was an unexpected error while running the agent: {e.__class__.__name__}. You can refresh the page or ask the agent to try again.'
+            )
+            if (
+                isinstance(e, Timeout)
+                or isinstance(e, APIError)
+                or isinstance(e, BadRequestError)
+                or isinstance(e, NotFoundError)
+                or isinstance(e, InternalServerError)
+                or isinstance(e, AuthenticationError)
+                or isinstance(e, RateLimitError)
+                or isinstance(e, ContentPolicyViolationError)
+                or isinstance(e, LLMContextWindowExceedError)
             ):
-                reported_error = RuntimeError(
-                    f'There was an unexpected error in {self.agent.name}: {e.__class__.__name__}.'
+                reported = e
+            else:
+                self.log(
+                    'warning',
+                    f'Unknown exception type while running the agent: {type(e).__name__}.',
                 )
-            await self._react_to_exception(reported_error)
+            await self._react_to_exception(reported)
 
     def should_step(
         self, event: Event, originating_stream: 'EventStreamType'

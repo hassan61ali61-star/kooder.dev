@@ -5,7 +5,7 @@ import os
 import traceback
 import asyncio
 from datetime import datetime, timezone
-
+from openhands.utils.conversation_summary import generate_conversation_title
 from fastapi import APIRouter, Body, Request, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -340,23 +340,6 @@ async def get_conversation(
     try:
         metadata = await conversation_store.get_metadata(conversation_id)
         is_running = await conversation_manager.is_agent_loop_running(get_user_id(request), conversation_id)
-        
-        # Check if we need to update the title
-        if is_running and metadata:
-            # Check if the title is a default title (contains the conversation ID or is 'Untitled')
-            if metadata.title and (conversation_id[:5] in metadata.title or metadata.title == 'Untitled'):
-                # Generate a new title
-                new_title = await auto_generate_title(
-                    conversation_id, get_user_id(request)
-                )
-
-                if new_title:
-                    # Update the metadata
-                    metadata.title = new_title
-                    await conversation_store.save_metadata(metadata)
-
-                    # Refresh metadata after update
-                    metadata = await conversation_store.get_metadata(conversation_id)
                     
         conversation_info = await _get_conversation_info(metadata, is_running)
         return conversation_info
@@ -433,9 +416,7 @@ async def auto_generate_title(conversation_id: str, user_id: str) -> str:
 
         # Try LLM-based title generation first
         try:
-            from openhands.utils.conversation_summary import generate_conversation_title
-
-            sm_llm = config.get_llm_config('sm_llm')
+            sm_llm = config.get_llm_config('conversation_title_llm')
             if sm_llm:
                 llm_title = await generate_conversation_title(first_user_message, sm_llm)
                 if llm_title:

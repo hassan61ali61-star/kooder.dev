@@ -206,7 +206,7 @@ class GithubIssueHandler(IssueHandlerInterface):
             }
             """
 
-        comment_reply = f'Openhands fix success summary\n\n\n{reply}'
+        comment_reply = f'Kooder fix success summary\n\n\n{reply}'
         variables = {'body': comment_reply, 'pullRequestReviewThreadId': comment_id}
         url = self.get_graphql_url()
         headers = {

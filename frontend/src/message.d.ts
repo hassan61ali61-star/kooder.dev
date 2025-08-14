@@ -3,13 +3,13 @@ export type Message = {
   content: string;
   timestamp: string;
   imageUrls?: string[];
-  type?: "thought" | "error" | "action" | "plan";  // Add "plan"
+  type?: "thought" | "error" | "action" | "plan";
   success?: boolean;
   pending?: boolean;
   translationID?: string;
   eventID?: number;
   
-  // NEW: Plan-specific fields
+  // Plan-specific fields
   planData?: {
     phases: Array<{
       phase_title: string;
@@ -18,4 +18,8 @@ export type Message = {
   };
   planStatus?: 'pending' | 'confirmed' | 'rejected' | 'feedback';
   planFeedback?: string;
+  
+  // NEW: Add observation and action fields
+  observation?: any;
+  action?: any;
 };

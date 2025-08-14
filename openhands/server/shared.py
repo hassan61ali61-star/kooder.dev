@@ -54,7 +54,12 @@ sm_llm = LLMConfig(
     reasoning_effort='high',
     temperature=1.0,
 )
-
+conversation_title_llm = LLMConfig(
+    model="gemini/gemini-2.5-flash-lite",
+    api_key=SecretStr(os.environ.get("GOOGLE_API_KEY", "")),
+    reasoning_effort= None,
+    temperature=1.0,
+)
 draft_editor = LLMConfig(
     model="gemini/gemini-2.5-flash-lite-preview-06-17",
     api_key=SecretStr(os.environ.get("GOOGLE_API_KEY", "")),

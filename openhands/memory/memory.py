@@ -137,7 +137,11 @@ class Memory:
     def _on_workspace_context_recall(
         self, event: RecallAction # event itself is not used much here, but kept for consistency
     ) -> RecallObservation | None:
-        """Add repository and runtime information to the stream as a RecallObservation."""
+        """Add repository and runtime information to the stream as a RecallObservation.
+
+        This method collects information from all available repo microagents and concatenates their contents.
+        Multiple repo microagents are supported, and their contents will be concatenated with newlines between them.
+        """
 
         # Create WORKSPACE_CONTEXT info:
         # - repository_info

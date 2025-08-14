@@ -1,4 +1,3 @@
-// frontend/src/state/chat-slice.ts:
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 import type { Message } from "#/message";
 
@@ -39,15 +38,15 @@ function getRiskText(risk: ActionSecurityRisk) {
   }
 }
 
-// Ensure Message type can hold planStatus, planFeedback, and API values properties
 interface ChatMessage extends Message {
   planStatus?: 'pending' | 'confirmed' | 'rejected' | 'feedback';
   planFeedback?: string;
   planData?: { phases: Array<{ phase_title: string; phase_details: string }> };
-  // NEW: Add API values properties
   apiValuesStatus?: 'pending' | 'submitted';
   apiValues?: Record<string, string>;
   apiValuesData?: { instructions: string; requiredValues: string[] };
+  observation?: PayloadAction<OpenHandsObservation>;
+  action?: PayloadAction<OpenHandsAction>;
 }
 
 const initialState: SliceState = {
@@ -123,7 +122,6 @@ export const chatSlice = createSlice({
       } else if (actionID === "browse") {
         text = `Browsing ${action.payload.args.url}`;
       } else if (actionID === "browse_interactive") {
-        // Include the browser_actions in the content
         text = `**Action:**\n\n\`\`\`python\n${action.payload.args.browser_actions}\n\`\`\``;
       }
       if (actionID === "run" || actionID === "run_ipython") {
@@ -143,6 +141,7 @@ export const chatSlice = createSlice({
         content: text,
         imageUrls: [],
         timestamp: new Date().toISOString(),
+        action: { payload: action.payload, type: 'action' },
       };
       state.messages.push(message);
     },
@@ -164,19 +163,18 @@ export const chatSlice = createSlice({
         return;
       }
       causeMessage.translationID = translationID;
+      causeMessage.observation = { payload: observation.payload, type: 'observation' };
+      
       // Set success property based on observation type
       if (observationID === "run") {
         const commandObs = observation.payload as CommandObservation;
         causeMessage.success = commandObs.extras.metadata.exit_code === 0;
       } else if (observationID === "run_ipython") {
-        // For IPython, we consider it successful if there's no error message
         const ipythonObs = observation.payload as IPythonObservation;
         causeMessage.success = !ipythonObs.content
           .toLowerCase()
           .includes("error:");
       } else if (observationID === "read" || observationID === "edit") {
-        // For read/edit operations, we consider it successful if there's content and no error
-
         if (observation.payload.extras.impl_source === "oh_aci") {
           causeMessage.success =
             observation.payload.content.length > 0 &&
@@ -196,12 +194,12 @@ export const chatSlice = createSlice({
         content = `${
           causeMessage.content
         }\n\nOutput:\n\`\`\`\n${content.trim() || "[Command finished execution with no output]"}\n\`\`\``;
-        causeMessage.content = content; // Observation content includes the action
+        causeMessage.content = content;
       } else if (observationID === "read") {
-        causeMessage.content = `\`\`\`\n${observation.payload.content}\n\`\`\``; // Content is already truncated by the ACI
+        causeMessage.content = `\`\`\`\n${observation.payload.content}\n\`\`\``;
       } else if (observationID === "edit") {
         if (causeMessage.success) {
-          causeMessage.content = `\`\`\`diff\n${observation.payload.extras.diff}\n\`\`\``; // Content is already truncated by the ACI
+          causeMessage.content = `\`\`\`diff\n${observation.payload.extras.diff}\n\`\`\``;
         } else {
           causeMessage.content = observation.payload.content;
         }
@@ -229,7 +227,7 @@ export const chatSlice = createSlice({
         type: "error",
         sender: "assistant",
         timestamp: new Date().toISOString(),
-      } as ChatMessage); // Cast to ChatMessage
+      } as ChatMessage);
     },
 
     clearMessages(state: SliceState) {
@@ -240,8 +238,8 @@ export const chatSlice = createSlice({
       phases: Array<{ phase_title: string; phase_details: string }>;
       timestamp: string;
       eventID?: number;
-      planStatus?: 'pending' | 'confirmed' | 'rejected' | 'feedback'; // ADDED optional
-      planFeedback?: string; // ADDED optional
+      planStatus?: 'pending' | 'confirmed' | 'rejected' | 'feedback';
+      planFeedback?: string;
     }>) => {
       const { phases, timestamp, eventID, planStatus, planFeedback } = action.payload;
       const message: ChatMessage = {
@@ -250,8 +248,8 @@ export const chatSlice = createSlice({
         timestamp,
         type: "plan",
         planData: { phases },
-        planStatus: planStatus || "pending", // Use provided status or default to pending
-        planFeedback: planFeedback || undefined, // Use provided feedback or default
+        planStatus: planStatus || "pending",
+        planFeedback: planFeedback || undefined,
         eventID,
       };
       state.messages.push(message);
@@ -264,18 +262,17 @@ export const chatSlice = createSlice({
     }>) => {
       const { messageId, status, feedback } = action.payload;
       const messageIndex = state.messages.findIndex(
-        (msg: ChatMessage) => msg.eventID?.toString() === messageId // Use ChatMessage for typing
+        (msg: ChatMessage) => msg.eventID?.toString() === messageId
       );
       
       if (messageIndex !== -1) {
         (state.messages[messageIndex] as ChatMessage).planStatus = status;
-        if (feedback !== undefined) { // Check for undefined to allow clearing feedback
+        if (feedback !== undefined) {
           (state.messages[messageIndex] as ChatMessage).planFeedback = feedback;
         }
       }
     },
 
-    // NEW: Add API values message
     addAPIValuesMessage: (state, action: PayloadAction<{
       instructions: string;
       requiredValues: string[];
@@ -286,7 +283,6 @@ export const chatSlice = createSlice({
     }>) => {
       const { instructions, requiredValues, timestamp, eventID, apiValuesStatus, apiValues } = action.payload;
       
-      // Convert eventID to number if it's a string
       let numericEventID: number | undefined;
       if (typeof eventID === 'string') {
         const parsed = parseInt(eventID, 10);
@@ -299,7 +295,7 @@ export const chatSlice = createSlice({
         sender: "assistant",
         content: `API configuration required: ${requiredValues.length} values needed`,
         timestamp,
-        type: "thought", // Use valid message type
+        type: "thought",
         apiValuesData: { instructions, requiredValues },
         apiValuesStatus: apiValuesStatus || "pending",
         apiValues: apiValues || {},
@@ -308,7 +304,6 @@ export const chatSlice = createSlice({
       state.messages.push(message);
     },
 
-    // NEW: Update API values status
     updateAPIValuesStatus: (state, action: PayloadAction<{
       messageId: string;
       status: 'pending' | 'submitted';
@@ -338,7 +333,7 @@ export const {
   clearMessages,
   addPlanMessage,
   updatePlanStatus,
-  addAPIValuesMessage,      // NEW: Export API values actions
-  updateAPIValuesStatus,    // NEW: Export API values actions
+  addAPIValuesMessage,
+  updateAPIValuesStatus,
 } = chatSlice.actions;
 export default chatSlice.reducer;

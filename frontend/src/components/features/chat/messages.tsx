@@ -1,5 +1,3 @@
-// Update frontend/src/components/features/chat/messages.tsx - fix the message detection order:
-
 import React from "react";
 import type { Message } from "#/message";
 import { ChatMessage } from "#/components/features/chat/chat-message";
@@ -7,7 +5,7 @@ import { ConfirmationButtons } from "#/components/shared/buttons/confirmation-bu
 import { ImageCarousel } from "../images/image-carousel";
 import { ExpandableMessage } from "./expandable-message";
 import { PlanMessage, isPlanMessagePending as isPlanUiPending } from "./plan-message";
-import { APIValuesMessage, isAPIValuesMessagePending } from "./api-values-message"; // NEW: Import API values component
+import { APIValuesMessage, isAPIValuesMessagePending } from "./api-values-message";
 
 interface PlanData {
   phases: Array<{
@@ -16,7 +14,6 @@ interface PlanData {
   }>;
 }
 
-// NEW: Add API values data interface
 interface APIValuesData {
   instructions: string;
   requiredValues: string[];
@@ -26,10 +23,11 @@ interface ExtendedMessage extends Message {
   planData?: PlanData;
   planStatus?: 'pending' | 'confirmed' | 'rejected' | 'feedback';
   planFeedback?: string;
-  // NEW: Add API values properties
   apiValuesData?: APIValuesData;
   apiValuesStatus?: 'pending' | 'submitted';
   apiValues?: Record<string, string>;
+  observation?: any;
+  action?: any;
 }
 
 interface MessagesProps {
@@ -37,7 +35,6 @@ interface MessagesProps {
   isAwaitingUserConfirmation: boolean;
   onPlanConfirm?: (messageId: string) => void;
   onPlanReject?: (messageId: string, feedback: string) => void;
-  // NEW: Add API values handlers
   onAPIValuesSubmit?: (messageId: string, values: Record<string, string>) => void;
 }
 
@@ -52,7 +49,7 @@ export const Messages: React.FC<MessagesProps> = React.memo(
             message.sender === "assistant" &&
             isAwaitingUserConfirmation;
 
-          // Handle Plan Messages FIRST (check for planData)
+          // Handle Plan Messages FIRST
           if (message.planData) {
             return (
               <div key={message.eventID?.toString() || `plan-${index}`}>
@@ -69,7 +66,7 @@ export const Messages: React.FC<MessagesProps> = React.memo(
             );
           }
 
-          // Handle API Values Messages SECOND (check for apiValuesData)
+          // Handle API Values Messages SECOND
           if (message.apiValuesData) {
             return (
               <div key={message.eventID?.toString() || `api-values-${index}`}>
@@ -95,13 +92,15 @@ export const Messages: React.FC<MessagesProps> = React.memo(
                   id={message.translationID}
                   message={message.content}
                   success={message.success}
+                  observation={message.observation}
+                  action={message.action}
                 />
                 {shouldShowConfirmationButtons && <ConfirmationButtons />}
               </div>
             );
           }
 
-          // Handle Regular Chat Messages LAST (default case)
+          // Handle Regular Chat Messages LAST
           return (
             <ChatMessage
               key={message.timestamp || `chat-${index}`}
@@ -123,7 +122,6 @@ export const Messages: React.FC<MessagesProps> = React.memo(
 Messages.displayName = "Messages";
 
 export const shouldDisableChatInput = (messages: ExtendedMessage[]): boolean => {
-  // ONLY block for pending plans, NOT for API values
   return messages.some(msg => 
     msg.planData && isPlanUiPending(msg.planStatus)
   );

@@ -47,7 +47,6 @@ const mapFrontendToApi = (frontendSettings: Partial<PostSettings>): Partial<Post
 // The actual mutation function called by react-query
 const saveSettingsMutationFnInternal = async (frontendSettings: Partial<PostSettings>) => {
     const apiPayload = mapFrontendToApi(frontendSettings);
-    // console.log("Sending settings to API:", apiPayload);
     await OpenHands.saveSettings(apiPayload); // This expects PostApiSettings (snake_case)
 };
 

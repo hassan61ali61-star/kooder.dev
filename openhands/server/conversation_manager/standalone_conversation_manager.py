@@ -878,61 +878,39 @@ class StandaloneConversationManager(ConversationManager):
     def _create_conversation_update_callback(
         self, user_id: str,  conversation_id: str
     ) -> Callable:
-        logger.debug(
-            f"_create_conversation_update_callback: Creating callback for SID={conversation_id}, UserID={user_id}",
-            extra={'session_id': conversation_id, 'user_id': user_id}
-        )
-        def callback(*args, **kwargs):
-            event_type = args[0].__class__.__name__ if args else "UnknownEvent"
-            logger.debug(
-                f"_conversation_update_callback: Triggered for SID={conversation_id} by event: {event_type}. Scheduling timestamp update.",
-                extra={'session_id': conversation_id, 'event_type': event_type}
-            )
+        def callback(event, *args, **kwargs):
             call_async_from_sync(
-                self._update_timestamp_for_conversation,
+                self._update_conversation_for_event,
                 GENERAL_TIMEOUT,
                 user_id,
                 conversation_id,
             )
         return callback
 
-    async def _update_timestamp_for_conversation(
-        self, user_id: str, conversation_id: str
+    async def _update_conversation_for_event(
+        self, user_id: str, conversation_id: str, event=None
     ):
-        logger.debug(
-            f"_update_timestamp_for_conversation: Attempting update for SID={conversation_id}, UserID={user_id}",
-            extra={'session_id': conversation_id, 'user_id': user_id}
-        )
         try:
             conversation_store = await self._get_conversation_store(user_id)
-            logger.debug(
-                f"_update_timestamp_for_conversation: Getting metadata for SID={conversation_id}",
-                extra={'session_id': conversation_id}
-            )
             conversation = await conversation_store.get_metadata(conversation_id)
-            if conversation:
-                new_timestamp = datetime.now(timezone.utc)
-                conversation.last_updated_at = new_timestamp
-                logger.debug(
-                    f"_update_timestamp_for_conversation: Saving updated metadata for SID={conversation_id} with timestamp {new_timestamp.isoformat()}",
-                    extra={'session_id': conversation_id}
-                )
-                await conversation_store.save_metadata(conversation)
-                logger.debug(
-                    f"_update_timestamp_for_conversation: Successfully updated timestamp for SID={conversation_id}",
-                    extra={'session_id': conversation_id}
-                )
-            else:
-                logger.warning(
-                    f"_update_timestamp_for_conversation: Could not find conversation metadata for SID={conversation_id} to update timestamp.",
-                    extra={'session_id': conversation_id}
-                )
-        except Exception as e:
-            logger.error(
-                f"_update_timestamp_for_conversation: Error updating timestamp for conversation SID={conversation_id}: {e}",
-                exc_info=True,
-                extra={'session_id': conversation_id}
-            )
+            conversation.last_updated_at = datetime.now(timezone.utc)
+        
+        # Update cost/token metrics if event has llm_metrics
+        if event and hasattr(event, 'llm_metrics') and event.llm_metrics:
+            metrics = event.llm_metrics
+            
+            # Update accumulated cost
+            if hasattr(metrics, 'accumulated_cost'):
+                conversation.accumulated_cost = metrics.accumulated_cost
+            
+            # Update token usage
+            if hasattr(metrics, 'accumulated_token_usage'):
+                token_usage = metrics.accumulated_token_usage
+                conversation.prompt_tokens = token_usage.prompt_tokens
+                conversation.completion_tokens = token_usage.completion_tokens
+                conversation.total_tokens = token_usage.prompt_tokens + token_usage.completion_tokens
+        
+        await conversation_store.save_metadata(conversation)
 
 
 def _last_updated_at_key(conversation: ConversationMetadata) -> float:

@@ -1,5 +1,8 @@
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { PayloadAction } from "@reduxjs/toolkit";
+import { OpenHandsAction } from "#/types/core/actions";
+import { OpenHandsObservation } from "#/types/core/observations";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Link } from "react-router";
@@ -11,12 +14,23 @@ import CheckCircle from "#/icons/check-circle-solid.svg?react";
 import XCircle from "#/icons/x-circle-solid.svg?react";
 import { cn } from "#/utils/utils";
 import { useConfig } from "#/hooks/query/use-config";
+import { PathComponent } from "./path-component";
+import { MonoComponent } from "./mono-component";
+
+const trimText = (text: string, maxLength: number): string => {
+  if (!text) return "";
+  return text.length > maxLength 
+    ? `${text.substring(0, maxLength)}...`
+    : text;
+};
 
 interface ExpandableMessageProps {
   id?: string;
   message: string;
   type: string;
   success?: boolean;
+  observation?: PayloadAction<OpenHandsObservation>;
+  action?: PayloadAction<OpenHandsAction>;
 }
 
 export function ExpandableMessage({
@@ -24,20 +38,80 @@ export function ExpandableMessage({
   message,
   type,
   success,
+  observation,
+  action,
 }: ExpandableMessageProps) {
   const { data: config } = useConfig();
   const { t, i18n } = useTranslation();
   const [showDetails, setShowDetails] = useState(true);
   const [headline, setHeadline] = useState("");
   const [details, setDetails] = useState(message);
+  const [translationId, setTranslationId] = useState<string | undefined>(id);
+  const [translationParams, setTranslationParams] = useState<
+    Record<string, unknown>
+  >({
+    observation: observation?.payload,
+    action: action?.payload,
+  });
 
   useEffect(() => {
-    if (id && i18n.exists(id)) {
-      setHeadline(t(id));
+    let processedObservation = observation;
+    let processedAction = action;
+
+    if (action && action.payload.action === "run") {
+      const trimmedCommand = trimText(action.payload.args.command, 80);
+      processedAction = {
+        ...action,
+        payload: {
+          ...action.payload,
+          args: {
+            ...action.payload.args,
+            command: trimmedCommand,
+          },
+        },
+      };
+    }
+
+    if (observation && observation.payload.observation === "run") {
+      const trimmedCommand = trimText(observation.payload.extras.command, 80);
+      processedObservation = {
+        ...observation,
+        payload: {
+          ...observation.payload,
+          extras: {
+            ...observation.payload.extras,
+            command: trimmedCommand,
+          },
+        },
+      };
+    }
+
+    setTranslationId(id);
+    setTranslationParams({
+      observation: processedObservation?.payload,
+      action: processedAction?.payload,
+    });
+  }, [id, observation, action, i18n.language]);
+
+  useEffect(() => {
+    if (translationId && i18n.exists(translationId)) {
+      const translatedHeadline = t(translationId, {
+        ...translationParams,
+        components: {
+          bold: <strong />,
+          path: <PathComponent />,
+          cmd: <MonoComponent />,
+        },
+      });
+      setHeadline(translatedHeadline);
       setDetails(message);
       setShowDetails(false);
+    } else {
+      setHeadline("");
+      setDetails(message);
+      setShowDetails(true);
     }
-  }, [id, message, i18n.language]);
+  }, [translationId, translationParams, message, i18n.language, t]);
 
   const statusIconClasses = "h-3 w-3 flex-shrink-0";
   const isError = type === "error";
@@ -111,7 +185,7 @@ export function ExpandableMessage({
             "text-xs font-medium truncate",
             isError ? "text-destructive" : "text-card-foreground"
           )}>
-            {headline || details.split('\n')[0].substring(0, 40) + (details.length > 40 ? '...' : '')}
+            {headline || trimText(details.split('\n')[0], 40)}
           </h3>
         </div>
         
