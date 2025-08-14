@@ -1,3 +1,4 @@
+// frontend/src/components/features/chat/path-component.tsx
 import { ReactNode } from "react";
 import EventLogger from "#/utils/event-logger";
 
@@ -38,14 +39,21 @@ function PathComponent(props: { children?: ReactNode }) {
       // Extract the filename from the decoded path
       const filename = extractFilename(decodedPath);
       return (
-        <span className="font-mono" title={decodedPath}>
+        <span 
+          className="font-mono bg-muted/50 px-1.5 py-0.5 rounded text-[11px]" 
+          title={decodedPath}
+        >
           {filename}
         </span>
       );
     } catch (e) {
       // Just log the error without any message to avoid localization issues
       EventLogger.error(String(e));
-      return <span className="font-mono">{path}</span>;
+      return (
+        <span className="font-mono bg-muted/50 px-1.5 py-0.5 rounded text-[11px]">
+          {path}
+        </span>
+      );
     }
   };
 
@@ -61,7 +69,7 @@ function PathComponent(props: { children?: ReactNode }) {
     return <strong>{processPath(children)}</strong>;
   }
 
-  return <strong className="font-mono">{children}</strong>;
+  return <strong className="font-mono bg-muted/50 px-1.5 py-0.5 rounded text-[11px]">{children}</strong>;
 }
 
 export { PathComponent };
