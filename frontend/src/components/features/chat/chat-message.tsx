@@ -12,7 +12,7 @@ interface ChatMessageProps {
 }
 
 const AssistantAvatar = () => (
-  <div className="flex-shrink-0 size-8 rounded-lg bg-black flex items-center justify-center font-mono text-lg text-white font-bold">
+  <div className="flex-shrink-0 size-8 rounded-lg bg-orange-500 flex items-center justify-center font-mono text-lg text-white font-bold">
     K
   </div>
 );
@@ -21,9 +21,9 @@ const CopyIcon = () => (
   <svg
     className="copy-icon overflow-visible"
     fill="currentColor"
-    height="16"
+    height="14"
     viewBox="0 0 16 16"
-    width="16"
+    width="14"
     xmlns="http://www.w3.org/2000/svg"
   >
     <style>
@@ -31,11 +31,11 @@ const CopyIcon = () => (
           .copy-icon * {
             transition: transform 0.35s cubic-bezier(0.35, 0.2, 0.14, 0.95), d 0.35s cubic-bezier(0.35, 0.2, 0.14, 0.95);
           }
-          button:hover .copy-icon .left, button:focus-visible .copy-icon .left {
+          .copy-button:hover .copy-icon .left, .copy-button:focus-visible .copy-icon .left {
             d: path("M 2.75 0.5 C 1.7835 0.5 1 1.2835 1 2.25 V 9.75 C 1 10.7165 1.7835 11.5 2.75 11.5 H 3.75 H 6.5 V 10 H 3.75 H 2.75 C 2.6119 10 2.5 9.8881 2.5 9.75 V 2.25 C 2.5 2.1119 2.6119 2 2.75 2 H 8.25 C 8.3881 2 8.5 2.1119 8.5 2.25 V 5 H 10 V 2.25 C 10 1.2835 9.2165 0.5 8.25 0.5 H 2.75 Z");
             transform: translate(-1px, -1px);
           }
-          button:hover .copy-icon .right, button:focus-visible .copy-icon .right {
+          .copy-button:hover .copy-icon .right, .copy-button:focus-visible .copy-icon .right {
             transform: translate(1px, 1px);
           }
         `}
@@ -60,9 +60,9 @@ const CopyIcon = () => (
 const CheckIcon = () => (
   <svg
     fill="currentColor"
-    height="16"
+    height="14"
     viewBox="0 0 16 16"
-    width="16"
+    width="14"
     xmlns="http://www.w3.org/2000/svg"
   >
     <path d="M13.78,4.22a.75.75,0,0,1,0,1.06l-7.5,7.5a.75.75,0,0,1-1.06,0l-3.5-3.5a.75.75,0,0,1,1.06-1.06L5.5,10.94l7-7a.75.75,0,0,1,1.06,0Z" />
@@ -74,6 +74,7 @@ export function ChatMessage({
   message,
   children,
 }: React.PropsWithChildren<ChatMessageProps>) {
+  const [isHovering, setIsHovering] = React.useState(false);
   const [isCopy, setIsCopy] = React.useState(false);
 
   const handleCopyToClipboard = async () => {
@@ -96,35 +97,25 @@ export function ChatMessage({
   }, [isCopy]);
 
   return (
-    <div
+    <article
+      data-testid={`${type}-message`}
+      onMouseEnter={() => setIsHovering(true)}
+      onMouseLeave={() => setIsHovering(false)}
       className={cn(
-        "group flex w-full items-start",
-        type === "user" ? "justify-end" : "justify-start gap-2",
+        "rounded-xl relative",
+        "flex flex-col gap-2",
+        type === "user" && "max-w-[305px] p-4 bg-secondary self-end",
+        type === "assistant" && "mt-6 max-w-full bg-transparent",
       )}
     >
-      {type === "assistant" && <AssistantAvatar />}
-      <div
-        className={cn(
-          "flex flex-col gap-1.5 max-w-[85%]",
-          type === "user" ? "items-end" : "items-start",
-        )}
-      >
-        <article
-          data-testid={`${type}-message`}
-          className={cn(
-            "relative flex flex-col",
-            type === "user"
-              ? "rounded-xl gap-2 p-4 bg-secondary"
-              : "pt-1",
-          )}
-        >
-          {type === "assistant" ? (
-            <div
-              className={cn(
-                "text-sm overflow-auto break-words prose prose-sm dark:prose-invert leading-normal prose-p:my-0 prose-headings:my-2 prose-ul:my-0 prose-ol:my-0 prose-pre:my-0",
-                "[--tw-prose-body:hsl(var(--foreground))] [--tw-prose-invert-body:hsl(var(--foreground))]",
-              )}
-            >
+      {type === "assistant" && (
+        <div className="flex items-start gap-3">
+          <AssistantAvatar />
+          <div className="flex-1 min-w-0">
+            <div className="text-orange-500 font-semibold text-sm mb-1">
+              Here's
+            </div>
+            <div className="text-sm overflow-auto break-words">
               <Markdown
                 components={{
                   code,
@@ -137,23 +128,32 @@ export function ChatMessage({
                 {message}
               </Markdown>
             </div>
-          ) : (
-            <div className="text-sm overflow-auto break-words">{message}</div>
-          )}
+            {children}
+          </div>
+        </div>
+      )}
+      
+      {type === "user" && (
+        <>
+          <div className="text-sm overflow-auto break-words">
+            {message}
+          </div>
           {children}
-        </article>
+        </>
+      )}
 
-        <button
-          onClick={handleCopyToClipboard}
-          className={cn(
-            "w-6 h-6 flex items-center justify-center rounded-md opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-foreground hover:bg-background-subtle",
-            isCopy && "!opacity-100",
-          )}
-          aria-label="Copy message"
-        >
-          {isCopy ? <CheckIcon /> : <CopyIcon />}
-        </button>
-      </div>
-    </div>
+      <button
+        onClick={handleCopyToClipboard}
+        className={cn(
+          "copy-button absolute -bottom-7 right-0 p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-all",
+          "opacity-0",
+          isHovering && "opacity-100",
+          isCopy && "!opacity-100 text-green-500",
+        )}
+        aria-label="Copy message"
+      >
+        {isCopy ? <CheckIcon /> : <CopyIcon />}
+      </button>
+    </article>
   );
 }
