@@ -36,28 +36,15 @@ export function ExpandableMessage({
 }: ExpandableMessageProps) {
   const { data: config } = useConfig();
   const { t, i18n } = useTranslation();
-  const [showDetails, setShowDetails] = useState(false);
-  const [headline, setHeadline] = useState("");
-  const [details, setDetails] = useState(message);
-  const [translationId, setTranslationId] = useState<string | undefined>(id);
-  const [translationParams, setTranslationParams] = useState<Record<string, unknown>>({
-    observation: observation,
-    action: action,
-  });
+  const [showDetails, setShowDetails] = useState(true);
+  const [details] = useState(message);
 
   useEffect(() => {
     if (id && i18n.exists(id)) {
-      setTranslationId(id);
-      setTranslationParams({
-        observation: observation,
-        action: action,
-      });
-      setDetails(message);
       setShowDetails(false);
     }
-  }, [id, message, i18n.language, observation, action]);
+  }, [id, i18n]);
 
-  const statusIconClasses = "h-4 w-4 ml-2 inline";
   const isError = type === "error";
   const isAction = type === "action";
 
@@ -74,7 +61,7 @@ export function ExpandableMessage({
       >
         <div className="flex items-center justify-between px-3 py-2 bg-destructive/10 border-b border-destructive/20">
           <div className="flex items-center gap-2">
-            <XCircle className={cn(statusIconClasses, "fill-destructive")} />
+            <XCircle className={cn("h-3 w-3 flex-shrink-0", "fill-destructive")} />
             <h3 className="text-xs font-medium text-destructive">
               {t("STATUS$ERROR_LLM_OUT_OF_CREDITS")}
             </h3>
@@ -92,113 +79,137 @@ export function ExpandableMessage({
     );
   }
 
-  return (
-    <div className="flex flex-row justify-between items-center">
-      <div className="flex-shrink-0">
-        <span
-          className={cn(
-            "text-sm overflow-auto",
-            isError && "text-sm overflow-auto",
-          )}
-        >
-          {(headline && (
-            <>
-              <button
-                type="button"
-                onClick={() => setShowDetails(!showDetails)}
-                className="cursor-pointer text-left"
-              >
-                {showDetails ? (
-                  <ArrowUp
-                    className={cn(
-                      "h-4 w-4 ml-2 inline",
-                      isError ? "fill-danger" : "fill-neutral-300",
-                    )}
-                  />
-                ) : (
-                  <ArrowDown
-                    className={cn(
-                      "h-4 w-4 ml-2 inline",
-                      isError ? "fill-danger" : "fill-neutral-300",
-                    )}
-                  />
-                )}
-              </button>
-            </>
-          )) || (
-            <>{headline && (<>&gt;</>
-          )}</>
-          )}
-          {translationId && i18n.exists(translationId) ? (
-            <Trans
-              i18nKey={translationId}
-              values={translationParams}
-              components={{
-                bold: <strong />,
-                path: <PathComponent />,
-                cmd: <MonoComponent />,
-              }}
-            />
-          ) : (
-            message
-          )}
-        </span>
-        {type === "action" && success !== undefined && (
-          <span className="flex-shrink-0">
+  const headline = id && i18n.exists(id) ? (
+    <Trans
+      i18nKey={id}
+      values={{
+        observation: observation,
+        action: action,
+      }}
+      components={{
+        bold: <strong />,
+        path: <PathComponent />,
+        cmd: <MonoComponent />,
+      }}
+    />
+  ) : null;
+
+  // Simple inline display for messages without translations
+  if (!headline) {
+    return (
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <span className="flex-grow">{message}</span>
+        {isAction && success !== undefined && (
+          <>
             {success ? (
               <CheckCircle
                 data-testid="status-icon"
-                className={cn(
-                  statusIconClasses,
-                  "fill-neutral-300",
-                )}
+                className="h-4 w-4 flex-shrink-0 fill-green-500"
               />
             ) : (
               <XCircle
                 data-testid="status-icon"
+                className="h-4 w-4 flex-shrink-0 fill-destructive"
+              />
+            )}
+          </>
+        )}
+      </div>
+    );
+  }
+
+  // Card-style display for messages with translations
+  return (
+    <div className={cn(
+      "flex flex-col gap-2 p-3 rounded-lg border",
+      isError ? "border-destructive/50 bg-destructive/5" : "border-border bg-muted/30"
+    )}>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2 flex-1 min-w-0">
+          <button
+            type="button"
+            onClick={() => setShowDetails(!showDetails)}
+            className="p-0.5 hover:bg-muted rounded transition-colors flex-shrink-0"
+            aria-label={showDetails ? "Collapse" : "Expand"}
+          >
+            {showDetails ? (
+              <ArrowUp
                 className={cn(
-                  statusIconClasses,
-                  isError ? "fill-danger" : "fill-neutral-300",
+                  "h-3 w-3",
+                  isError ? "fill-destructive" : "fill-muted-foreground"
+                )}
+              />
+            ) : (
+              <ArrowDown
+                className={cn(
+                  "h-3 w-3",
+                  isError ? "fill-destructive" : "fill-muted-foreground"
                 )}
               />
             )}
+          </button>
+          <span
+            className={cn(
+              "text-sm font-medium",
+              isError ? "text-destructive" : "text-foreground"
+            )}
+          >
+            {headline}
           </span>
+        </div>
+        
+        {isAction && success !== undefined && (
+          <div className="flex-shrink-0">
+            {success ? (
+              <CheckCircle
+                data-testid="status-icon"
+                className="h-4 w-4 fill-green-500"
+              />
+            ) : (
+              <XCircle
+                data-testid="status-icon"
+                className="h-4 w-4 fill-destructive"
+              />
+            )}
+          </div>
         )}
       </div>
-      {((!headline || showDetails) && (
-        <div className="text-sm overflow-auto">
-          <Markdown
-            components={{
-              code,
-              ul,
-              ol,
-            }}
-            remarkPlugins={[remarkGfm]}
-          >
-            {message}
-          </Markdown>
+
+      {showDetails && details && (
+        <div className="pl-7">
+          <div className="text-xs text-muted-foreground overflow-auto max-h-64">
+            <Markdown
+              components={{
+                code: ({ children, className, ...props }) => {
+                  const match = /language-(\w+)/.exec(className || "");
+                  const isMultiline = String(children).includes("\n");
+                  
+                  if (!match && !isMultiline) {
+                    return (
+                      <code className="bg-secondary text-secondary-foreground px-1 py-0.5 rounded text-xs font-mono">
+                        {children}
+                      </code>
+                    );
+                  }
+                  
+                  return (
+                    <pre className="bg-secondary/50 border border-border rounded p-2 my-1 overflow-x-auto">
+                      <code className="text-xs font-mono">
+                        {String(children).replace(/\n$/, "")}
+                      </code>
+                    </pre>
+                  );
+                },
+                ul,
+                ol,
+              }}
+              remarkPlugins={[remarkGfm]}
+            >
+              {details}
+            </Markdown>
+          </div>
         </div>
-      )) || <button
-        type="button"
-        onClick={() => setShowDetails(!showDetails)}
-        className="cursor-pointer text-left"
-      >
-        {showDetails ? (
-          <ArrowUp
-            className={cn(
-              "h-4 w-4 ml-2 inline",
-              type === "error" ? "fill-danger" : "fill-neutral-300",
-            )}
-          />
-        ) : (
-          <ArrowDown
-            className={cn(
-              "h-4 w-4 ml-2 inline",
-              type === "error" ? "fill-danger" : "fill-neutral-300",
-            )}
-          />
-        )}
-      </button>}
+      )}
     </div>
   );
 }
