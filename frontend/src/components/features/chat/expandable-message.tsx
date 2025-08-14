@@ -17,11 +17,6 @@ import { PathComponent } from "./path-component";
 import { OpenHandsObservation } from "#/types/core/observations";
 import { OpenHandsAction } from "#/types/core/actions";
 
-const trimText = (text: string, maxLength: number): string => {
-  if (!text) return "";
-  return text.length > maxLength ? `${text.substring(0, maxLength)}...` : text;
-};
-
 interface ExpandableMessageProps {
   id?: string;
   message: string;
@@ -42,60 +37,22 @@ export function ExpandableMessage({
   const { data: config } = useConfig();
   const { t, i18n } = useTranslation();
   const [showDetails, setShowDetails] = useState(true);
+  const [headline, setHeadline] = useState("");
   const [details, setDetails] = useState(message);
-  const [translationId, setTranslationId] = useState<string | undefined>(id);
-  const [translationParams, setTranslationParams] = useState<
-    Record<string, unknown>
-  >({
-    observation,
-    action,
-  });
 
   useEffect(() => {
     if (id && i18n.exists(id)) {
-      let processedObservation = observation;
-      let processedAction = action;
-
-      if (action && action.payload.action === "run") {
-        const trimmedCommand = trimText(action.payload.args.command, 80);
-        processedAction = {
-          ...action,
-          payload: {
-            ...action.payload,
-            args: {
-              ...action.payload.args,
-              command: trimmedCommand,
-            },
-          },
-        };
-      }
-
-      if (observation && observation.payload.observation === "run") {
-        const trimmedCommand = trimText(observation.payload.extras.command, 80);
-        processedObservation = {
-          ...observation,
-          payload: {
-            ...observation.payload,
-            extras: {
-              ...observation.payload.extras,
-              command: trimmedCommand,
-            },
-          },
-        };
-      }
-
-      setTranslationId(id);
-      setTranslationParams({
-        observation: processedObservation,
-        action: processedAction,
-      });
+      setHeadline(t(id));
       setDetails(message);
       setShowDetails(false);
     }
-  }, [id, message, observation, action, i18n.language]);
+  }, [id, message, i18n.language]);
 
-  const statusIconClasses = "h-4 w-4 ml-2 inline";
   const isError = type === "error";
+  const isAction = type === "action";
+  
+  // Check if this is a "read" observation to show "Here's" indicator
+  const isReadObservation = observation?.payload?.observation === "read";
 
   // Special handling for out of credits message
   if (
@@ -124,76 +81,117 @@ export function ExpandableMessage({
   }
 
   return (
-    <div
-      className={cn(
-        "flex gap-2 items-center justify-start border-l-2 pl-2 my-2 py-2",
-        isError ? "border-destructive" : "border-neutral-300",
-      )}
-    >
+    <div className={cn(
+      "flex gap-2 items-center justify-start border-l-2 pl-2 my-2 py-2",
+      isError ? "border-destructive" : "border-muted-foreground/30"
+    )}>
       <div className="text-sm w-full">
         <div className="flex flex-row justify-between items-center w-full">
-          <span
-            className={cn(
-              "font-bold",
-              isError ? "text-destructive" : "text-neutral-300",
+          <span className={cn(
+            "font-bold flex items-center gap-1",
+            isError ? "text-destructive" : "text-card-foreground"
+          )}>
+            {/* Add "Here's" indicator for read observations */}
+            {isReadObservation && !isError && (
+              <span className="bg-orange-500 text-white px-1.5 py-0.5 text-xs rounded mr-1">
+                Here's
+              </span>
             )}
-          >
-            {translationId && i18n.exists(translationId) ? (
-              <Trans
-                i18nKey={translationId}
-                values={translationParams}
-                components={{
-                  bold: <strong />,
-                  path: <PathComponent />,
-                  cmd: <MonoComponent />,
-                }}
-              />
+            
+            {headline ? (
+              id && i18n.exists(id) ? (
+                <Trans
+                  i18nKey={id}
+                  values={{
+                    observation: observation,
+                    action: action,
+                  }}
+                  components={{
+                    bold: <strong />,
+                    path: <PathComponent />,
+                    cmd: <MonoComponent />,
+                  }}
+                />
+              ) : (
+                headline
+              )
             ) : (
-              message.split('\n')[0].substring(0, 80) + (message.length > 80 ? '...' : '')
+              details.split('\n')[0].substring(0, 80) + (details.length > 80 ? '...' : '')
             )}
-            <button
-              type="button"
-              onClick={() => setShowDetails(!showDetails)}
-              className="cursor-pointer text-left"
-            >
-              {showDetails ? (
-                <ArrowUp
-                  className={cn(
-                    "h-4 w-4 ml-2 inline",
-                    isError ? "fill-destructive" : "fill-neutral-300",
-                  )}
-                />
-              ) : (
-                <ArrowDown
-                  className={cn(
-                    "h-4 w-4 ml-2 inline",
-                    isError ? "fill-destructive" : "fill-neutral-300",
-                  )}
-                />
-              )}
-            </button>
+            
+            {headline && (
+              <button
+                type="button"
+                onClick={() => setShowDetails(!showDetails)}
+                className="cursor-pointer ml-1"
+              >
+                {showDetails ? (
+                  <ArrowUp
+                    className={cn(
+                      "h-4 w-4",
+                      isError ? "fill-destructive" : "fill-muted-foreground"
+                    )}
+                  />
+                ) : (
+                  <ArrowDown
+                    className={cn(
+                      "h-4 w-4",
+                      isError ? "fill-destructive" : "fill-muted-foreground"
+                    )}
+                  />
+                )}
+              </button>
+            )}
           </span>
-          {type === "action" && success !== undefined && (
-            <span className="flex-shrink-0">
-              {success ? (
-                <CheckCircle
-                  data-testid="status-icon"
-                  className={cn(statusIconClasses, "fill-green-500")}
-                />
-              ) : (
-                <XCircle
-                  data-testid="status-icon"
-                  className={cn(statusIconClasses, "fill-destructive")}
-                />
-              )}
-            </span>
-          )}
+          
+          <div className="flex items-center gap-2 flex-shrink-0">
+            {isAction && !isError && (
+              <span className="px-2 py-0.5 text-xs rounded font-medium bg-accent text-accent-foreground">
+                Action
+              </span>
+            )}
+            {isAction && success !== undefined && (
+              <>
+                {success ? (
+                  <CheckCircle
+                    data-testid="status-icon"
+                    className="h-4 w-4 fill-green-500"
+                  />
+                ) : (
+                  <XCircle
+                    data-testid="status-icon"
+                    className="h-4 w-4 fill-destructive"
+                  />
+                )}
+              </>
+            )}
+          </div>
         </div>
-        {showDetails && (
-          <div className="text-sm overflow-auto mt-1">
+
+        {(!headline || showDetails) && (
+          <div className="mt-2 text-sm text-muted-foreground overflow-auto">
             <Markdown
               components={{
-                code,
+                code: ({ children, className, ...props }) => {
+                  const match = /language-(\w+)/.exec(className || "");
+                  const isInline = !className && !String(children).includes("\n");
+                  
+                  if (isInline) {
+                    return (
+                      <code className="bg-muted px-1 py-0.5 rounded text-xs font-mono">
+                        {children}
+                      </code>
+                    );
+                  }
+                  
+                  return (
+                    <pre className="bg-background border border-border rounded p-3 my-2 overflow-x-auto">
+                      <code className="text-xs font-mono text-foreground">
+                        {String(children).replace(/\n$/, "")}
+                      </code>
+                    </pre>
+                  );
+                },
                 ul,
                 ol,
               }}
