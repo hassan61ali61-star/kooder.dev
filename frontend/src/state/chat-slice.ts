@@ -327,7 +327,7 @@ export const chatSlice = createSlice({
       const messageIndex = state.messages.findIndex(
         (msg: ChatMessage) => msg.eventID?.toString() === messageId
       );
-      
+
       if (messageIndex !== -1) {
         (state.messages[messageIndex] as ChatMessage).apiValuesStatus = status;
         if (values !== undefined) {
