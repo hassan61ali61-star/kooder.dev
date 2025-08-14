@@ -154,7 +154,7 @@ export const chatSlice = createSlice({
       if (!HANDLED_ACTIONS.includes(observationID)) {
         return;
       }
-      const translationID = `OBSERVATION_MESSAGE$${observationID.toUpperCase()}`;
+      const translationID = `OBSERVATION_MESSAGE${observationID.toUpperCase()}`;
       const causeID = observation.payload.cause;
       const causeMessage = state.messages.find(
         (message) => message.eventID === causeID,
@@ -162,8 +162,22 @@ export const chatSlice = createSlice({
       if (!causeMessage) {
         return;
       }
+      
+      // Ensure extras includes the path for observation translations
+      let observationWithPath = observation.payload;
+      if (observationID === "read" || observationID === "write" || observationID === "edit") {
+        // For file operations, ensure the path is available in extras
+        if (!observationWithPath.extras) {
+          observationWithPath.extras = {};
+        }
+        // Get the path from the action if not already in extras
+        if (!observationWithPath.extras.path && causeMessage.action?.payload?.args?.path) {
+          observationWithPath.extras.path = causeMessage.action.payload.args.path;
+        }
+      }
+      
       causeMessage.translationID = translationID;
-      causeMessage.observation = { payload: observation.payload, type: 'observation' };
+      causeMessage.observation = { payload: observationWithPath, type: 'observation' };
       
       // Set success property based on observation type
       if (observationID === "run") {

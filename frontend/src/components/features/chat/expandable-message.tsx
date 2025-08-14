@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { PayloadAction } from "@reduxjs/toolkit";
 import { OpenHandsAction } from "#/types/core/actions";
 import { OpenHandsObservation } from "#/types/core/observations";
@@ -44,7 +44,7 @@ export function ExpandableMessage({
   const { data: config } = useConfig();
   const { t, i18n } = useTranslation();
   const [showDetails, setShowDetails] = useState(true);
-  const [headline, setHeadline] = useState("");
+  const [headline, setHeadline] = useState<React.ReactNode>("");
   const [details, setDetails] = useState(message);
   const [translationId, setTranslationId] = useState<string | undefined>(id);
   const [translationParams, setTranslationParams] = useState<
@@ -95,14 +95,18 @@ export function ExpandableMessage({
 
   useEffect(() => {
     if (translationId && i18n.exists(translationId)) {
-      const translatedHeadline = t(translationId, {
-        ...translationParams,
-        components: {
-          bold: <strong />,
-          path: <PathComponent />,
-          cmd: <MonoComponent />,
-        },
-      });
+      // Use Trans component for proper interpolation
+      const translatedHeadline = (
+        <Trans
+          i18nKey={translationId}
+          values={translationParams}
+          components={{
+            bold: <strong />,
+            path: <PathComponent />,
+            cmd: <MonoComponent />,
+          }}
+        />
+      );
       setHeadline(translatedHeadline);
       setDetails(message);
       setShowDetails(false);
@@ -111,7 +115,7 @@ export function ExpandableMessage({
       setDetails(message);
       setShowDetails(true);
     }
-  }, [translationId, translationParams, message, i18n.language, t]);
+  }, [translationId, translationParams, message, i18n.language]);
 
   const statusIconClasses = "h-3 w-3 flex-shrink-0";
   const isError = type === "error";
@@ -181,12 +185,12 @@ export function ExpandableMessage({
               )}
             </button>
           )}
-          <h3 className={cn(
+          <div className={cn(
             "text-xs font-medium truncate",
             isError ? "text-destructive" : "text-card-foreground"
           )}>
             {headline || trimText(details.split('\n')[0], 40)}
-          </h3>
+          </div>
         </div>
         
         <div className="flex items-center gap-1 flex-shrink-0">
