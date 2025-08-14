@@ -42,7 +42,7 @@ export const Messages: React.FC<MessagesProps> = React.memo(
   ({ messages, isAwaitingUserConfirmation, onPlanConfirm, onPlanReject, onAPIValuesSubmit }) => {
     
     return (
-      <div className="flex flex-col gap-2 w-full">
+      <>
         {messages.map((message, index) => {
           const shouldShowConfirmationButtons =
             messages.length - 1 === index &&
@@ -52,7 +52,7 @@ export const Messages: React.FC<MessagesProps> = React.memo(
           // Handle Plan Messages FIRST (check for planData)
           if (message.planData) {
             return (
-              <div key={message.eventID?.toString() || `plan-${index}`} className="w-full">
+              <div key={message.eventID?.toString() || `plan-${index}`}>
                 <PlanMessage
                   phases={message.planData.phases}
                   initialPlanStatus={message.planStatus}
@@ -69,7 +69,7 @@ export const Messages: React.FC<MessagesProps> = React.memo(
           // Handle API Values Messages SECOND (check for apiValuesData)
           if (message.apiValuesData) {
             return (
-              <div key={message.eventID?.toString() || `api-values-${index}`} className="w-full">
+              <div key={message.eventID?.toString() || `api-values-${index}`}>
                 <APIValuesMessage
                   instructions={message.apiValuesData.instructions}
                   requiredValues={message.apiValuesData.requiredValues}
@@ -86,7 +86,7 @@ export const Messages: React.FC<MessagesProps> = React.memo(
           // Handle Error/Action Messages THIRD
           if (message.type === "error" || message.type === "action") {
             return (
-              <div key={message.eventID?.toString() || `action-${index}`} className="w-full">
+              <div key={message.eventID?.toString() || `action-${index}`}>
                 <ExpandableMessage
                   type={message.type}
                   id={message.translationID}
@@ -114,7 +114,7 @@ export const Messages: React.FC<MessagesProps> = React.memo(
             </ChatMessage>
           );
         })}
-      </div>
+      </>
     );
   }
 );
