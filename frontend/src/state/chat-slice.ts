@@ -107,18 +107,19 @@ export const chatSlice = createSlice({
       if (!HANDLED_ACTIONS.includes(actionID)) {
         return;
       }
-      const translationID = `ACTION_MESSAGE$${actionID.toUpperCase()}`;
+      const translationID = `ACTION_MESSAGE${actionID.toUpperCase()}`;
       let text = "";
       if (actionID === "run") {
         text = `Command:\n\`${action.payload.args.command}\``;
       } else if (actionID === "run_ipython") {
         text = `\`\`\`\n${action.payload.args.code}\n\`\`\``;
       } else if (actionID === "write") {
-        let { content } = action.payload.args;
+        const args = action.payload.args as any;
+        let content = args.content || "";
         if (content.length > MAX_CONTENT_LENGTH) {
           content = `${content.slice(0, MAX_CONTENT_LENGTH)}...`;
         }
-        text = `${action.payload.args.path}\n${content}`;
+        text = `${args.path || ""}\n${content}`;
       } else if (actionID === "browse") {
         text = `Browsing ${action.payload.args.url}`;
       } else if (actionID === "browse_interactive") {
@@ -327,7 +328,7 @@ export const chatSlice = createSlice({
       const messageIndex = state.messages.findIndex(
         (msg: ChatMessage) => msg.eventID?.toString() === messageId
       );
-
+      
       if (messageIndex !== -1) {
         (state.messages[messageIndex] as ChatMessage).apiValuesStatus = status;
         if (values !== undefined) {
