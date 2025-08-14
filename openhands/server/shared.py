@@ -180,6 +180,7 @@ config.llms["qwen_model"] = qwen_model
 config.llms["gpt_5"] = gpt_5
 config.llms["gpt_5_mini"] = gpt_5_mini
 config.llms["gpt_5_nano"] = gpt_5_nano
+config.llms["conversation_title_llm"] = conversation_title_llm
 
 # Configure agent configs to use specific LLMs
 agent2_config = AgentConfig(
