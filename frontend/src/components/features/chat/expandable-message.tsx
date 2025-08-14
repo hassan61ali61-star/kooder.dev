@@ -177,51 +177,26 @@ export function ExpandableMessage({
               components={{
                 code: ({ children, className, ...props }) => {
                   const match = /language-(\w+)/.exec(className || "");
-                  const codeContent = String(children).replace(/\n$/, "");
-                  
-                  // Check if this is a fenced code block (has language identifier)
-                  if (match) {
+                  if (!match) {
+                    const isMultiline = String(children).includes("\n");
+                    if (isMultiline) {
+                      return (
+                        <div className="bg-background-subtle border border-border rounded p-2 my-1 font-mono text-[11px] text-foreground overflow-x-auto">
+                          <code>{String(children).replace(/\n$/, "")}</code>
+                        </div>
+                      );
+                    }
                     return (
-                      <div className="bg-background-subtle border border-border rounded p-2 my-1 overflow-x-auto">
-                        <pre className="font-mono text-[11px] text-foreground">
-                          <code>{codeContent}</code>
-                        </pre>
-                      </div>
-                    );
-                  }
-                  
-                  // Check if content has multiple lines (even without language identifier)
-                  const isMultiline = codeContent.includes("\n");
-                  if (isMultiline) {
-                    return (
-                      <div className="bg-background-subtle border border-border rounded p-2 my-1 overflow-x-auto">
-                        <pre className="font-mono text-[11px] text-foreground whitespace-pre">
-                          <code>{codeContent}</code>
-                        </pre>
-                      </div>
-                    );
-                  }
-                  
-                  // Single line inline code
-                  return (
-                    <code className="bg-secondary text-secondary-foreground px-1 py-0.5 rounded text-[11px] font-mono">
-                      {children}
-                    </code>
-                  );
-                },
-                pre: ({ children, ...props }) => {
-                  // For pre blocks, preserve formatting
-                  return (
-                    <div className="bg-background-subtle border border-border rounded p-2 my-1 overflow-x-auto">
-                      <pre className="font-mono text-[11px] text-foreground whitespace-pre">
+                      <code className="bg-secondary text-secondary-foreground px-1 py-0.5 rounded text-[11px] font-mono">
                         {children}
-                      </pre>
+                      </code>
+                    );
+                  }
+                  return (
+                    <div className="bg-background-subtle border border-border rounded p-2 my-1 font-mono text-[11px] text-foreground overflow-x-auto">
+                      <code>{String(children).replace(/\n$/, "")}</code>
                     </div>
                   );
-                },
-                p: ({ children, ...props }) => {
-                  // For paragraphs, preserve line breaks
-                  return <p className="whitespace-pre-wrap break-words my-1">{children}</p>;
                 },
                 ul,
                 ol,
