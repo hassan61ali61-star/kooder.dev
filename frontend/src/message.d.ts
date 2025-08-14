@@ -1,7 +1,3 @@
-import { PayloadAction } from "@reduxjs/toolkit";
-import { OpenHandsObservation } from "#/types/core/observations";
-import { OpenHandsAction } from "#/types/core/actions";
-
 export type Message = {
   sender: "user" | "assistant";
   content: string;
@@ -32,6 +28,6 @@ export type Message = {
   apiValues?: Record<string, string>;
   
   // Action/Observation payloads for translation
-  observation?: PayloadAction<OpenHandsObservation>;
-  action?: PayloadAction<OpenHandsAction>;
+  observation?: any;
+  action?: any;
 };

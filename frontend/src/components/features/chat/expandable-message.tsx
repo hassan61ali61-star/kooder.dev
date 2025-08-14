@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useTranslation, Trans } from "react-i18next";
+import { PayloadAction } from "@reduxjs/toolkit";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Link } from "react-router";
@@ -13,6 +14,8 @@ import { cn } from "#/utils/utils";
 import { useConfig } from "#/hooks/query/use-config";
 import { MonoComponent } from "./mono-component";
 import { PathComponent } from "./path-component";
+import { OpenHandsObservation } from "#/types/core/observations";
+import { OpenHandsAction } from "#/types/core/actions";
 
 interface ExpandableMessageProps {
   id?: string;
