@@ -58,6 +58,7 @@ export function ExpandableMessage({
     let processedObservation = observation;
     let processedAction = action;
 
+    // Process action for trimming and ensuring required fields
     if (action && action.payload.action === "run") {
       const trimmedCommand = trimText(action.payload.args.command, 80);
       processedAction = {
@@ -72,18 +73,49 @@ export function ExpandableMessage({
       };
     }
 
-    if (observation && observation.payload.observation === "run") {
-      const trimmedCommand = trimText(observation.payload.extras.command, 80);
-      processedObservation = {
-        ...observation,
-        payload: {
-          ...observation.payload,
-          extras: {
-            ...observation.payload.extras,
-            command: trimmedCommand,
+    // Process observation for trimming and ensuring required fields
+    if (observation) {
+      let updatedObservation = { ...observation };
+      
+      // For run observations, trim the command
+      if (observation.payload.observation === "run") {
+        const trimmedCommand = trimText(observation.payload.extras.command, 80);
+        updatedObservation = {
+          ...observation,
+          payload: {
+            ...observation.payload,
+            extras: {
+              ...observation.payload.extras,
+              command: trimmedCommand,
+            },
           },
-        },
-      };
+        };
+      }
+      
+      // For file operations, ensure path is in extras for translation
+      const obsType = observation.payload.observation;
+      if (obsType === "read" || obsType === "write" || obsType === "edit") {
+        // Try to get path from the action if not in observation extras
+        let path = (observation.payload.extras as any)?.path;
+        if (!path && action?.payload?.args) {
+          path = (action.payload.args as any).path;
+        }
+        
+        if (path) {
+          updatedObservation = {
+            ...updatedObservation,
+            payload: {
+              ...updatedObservation.payload,
+              extras: {
+                ...(updatedObservation.payload.extras || {}),
+                path,
+              } as any,
+            },
+          };
+        }
+      }
+      
+      processedObservation = updatedObservation;
     }
 
     setTranslationId(id);
