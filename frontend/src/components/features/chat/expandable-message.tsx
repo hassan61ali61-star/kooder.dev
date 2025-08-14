@@ -1,8 +1,5 @@
 import { useState, useEffect } from "react";
-import { Trans, useTranslation } from "react-i18next";
-import { PayloadAction } from "@reduxjs/toolkit";
-import { OpenHandsAction } from "#/types/core/actions";
-import { OpenHandsObservation } from "#/types/core/observations";
+import { useTranslation, Trans } from "react-i18next";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Link } from "react-router";
@@ -14,15 +11,8 @@ import CheckCircle from "#/icons/check-circle-solid.svg?react";
 import XCircle from "#/icons/x-circle-solid.svg?react";
 import { cn } from "#/utils/utils";
 import { useConfig } from "#/hooks/query/use-config";
-import { PathComponent } from "./path-component";
 import { MonoComponent } from "./mono-component";
-
-const trimText = (text: string, maxLength: number): string => {
-  if (!text) return "";
-  return text.length > maxLength 
-    ? `${text.substring(0, maxLength)}...`
-    : text;
-};
+import { PathComponent } from "./path-component";
 
 interface ExpandableMessageProps {
   id?: string;
@@ -43,113 +33,28 @@ export function ExpandableMessage({
 }: ExpandableMessageProps) {
   const { data: config } = useConfig();
   const { t, i18n } = useTranslation();
-  const [showDetails, setShowDetails] = useState(true);
-  const [headline, setHeadline] = useState<React.ReactNode>("");
+  const [showDetails, setShowDetails] = useState(false);
+  const [headline, setHeadline] = useState("");
   const [details, setDetails] = useState(message);
   const [translationId, setTranslationId] = useState<string | undefined>(id);
-  const [translationParams, setTranslationParams] = useState<
-    Record<string, unknown>
-  >({
-    observation: observation?.payload,
-    action: action?.payload,
+  const [translationParams, setTranslationParams] = useState<Record<string, unknown>>({
+    observation: observation,
+    action: action,
   });
 
   useEffect(() => {
-    let processedObservation = observation;
-    let processedAction = action;
-
-    // Process action for trimming and ensuring required fields
-    if (action && action.payload.action === "run") {
-      const trimmedCommand = trimText(action.payload.args.command, 80);
-      processedAction = {
-        ...action,
-        payload: {
-          ...action.payload,
-          args: {
-            ...action.payload.args,
-            command: trimmedCommand,
-          },
-        },
-      };
-    }
-
-    // Process observation for trimming and ensuring required fields
-    if (observation) {
-      let updatedObservation = { ...observation };
-      
-      // For run observations, trim the command
-      if (observation.payload.observation === "run") {
-        const trimmedCommand = trimText(observation.payload.extras.command, 80);
-        updatedObservation = {
-          ...observation,
-          payload: {
-            ...observation.payload,
-            extras: {
-              ...observation.payload.extras,
-              command: trimmedCommand,
-            },
-          },
-        };
-      }
-      
-      // For file operations, ensure path is in extras for translation
-      const obsType = observation.payload.observation;
-      if (obsType === "read" || obsType === "write" || obsType === "edit") {
-        // Try to get path from the action if not in observation extras
-        let path = (observation.payload.extras as any)?.path;
-        if (!path && action?.payload?.args) {
-          path = (action.payload.args as any).path;
-        }
-        
-        if (path) {
-          updatedObservation = {
-            ...updatedObservation,
-            payload: {
-              ...updatedObservation.payload,
-              extras: {
-                ...(updatedObservation.payload.extras || {}),
-                path,
-              } as any,
-            },
-          };
-        }
-      }
-      
-      processedObservation = updatedObservation;
-    }
-
-    setTranslationId(id);
-    setTranslationParams({
-      observation: processedObservation?.payload,
-      action: processedAction?.payload,
-    });
-  }, [id, observation, action, i18n.language]);
-
-  useEffect(() => {
-    if (translationId && i18n.exists(translationId)) {
-      // Use Trans component for proper interpolation
-      const translatedHeadline = (
-        <Trans
-          i18nKey={translationId}
-          values={translationParams}
-          components={{
-            bold: <strong />,
-            path: <PathComponent />,
-            cmd: <MonoComponent />,
-          }}
-        />
-      );
-      setHeadline(translatedHeadline);
+    if (id && i18n.exists(id)) {
+      setTranslationId(id);
+      setTranslationParams({
+        observation: observation,
+        action: action,
+      });
       setDetails(message);
       setShowDetails(false);
-    } else {
-      setHeadline("");
-      setDetails(message);
-      setShowDetails(true);
     }
-  }, [translationId, translationParams, message, i18n.language]);
+  }, [id, message, i18n.language, observation, action]);
 
-  const statusIconClasses = "h-3 w-3 flex-shrink-0";
+  const statusIconClasses = "h-4 w-4 ml-2 inline";
   const isError = type === "error";
   const isAction = type === "action";
 
@@ -185,111 +90,112 @@ export function ExpandableMessage({
   }
 
   return (
-    <div className="ml-10 max-w-lg bg-card border border-border rounded-md overflow-hidden my-2">
-      <div className={cn(
-        "flex items-center justify-between px-2 py-1.5 border-b border-border",
-        isError ? "bg-destructive/10" : "bg-muted/30"
-      )}>
-        <div className="flex items-center gap-1.5 flex-1 min-w-0">
-          {headline && (
-            <button
-              type="button"
-              onClick={() => setShowDetails(!showDetails)}
-              className={cn(
-                "p-0.5 hover:bg-muted rounded transition-colors flex-shrink-0",
-                isError && "hover:bg-destructive/20"
-              )}
-            >
-              {showDetails ? (
-                <ArrowUp
-                  className={cn(
-                    "h-3 w-3",
-                    isError ? "fill-destructive" : "fill-muted-foreground"
-                  )}
-                />
-              ) : (
-                <ArrowDown
-                  className={cn(
-                    "h-3 w-3",
-                    isError ? "fill-destructive" : "fill-muted-foreground"
-                  )}
-                />
-              )}
-            </button>
+    <div className="flex flex-row justify-between items-center">
+      <div className="flex-shrink-0">
+        <span
+          className={cn(
+            "text-sm overflow-auto",
+            isError && "text-sm overflow-auto",
           )}
-          <div className={cn(
-            "text-xs font-medium truncate",
-            isError ? "text-destructive" : "text-card-foreground"
-          )}>
-            {headline || trimText(details.split('\n')[0], 40)}
-          </div>
-        </div>
-        
-        <div className="flex items-center gap-1 flex-shrink-0">
-          {isAction && (
-            <span className={cn(
-              "px-1.5 py-0.5 text-[10px] rounded font-medium",
-              isError ? "bg-destructive/20 text-destructive" : "bg-accent text-accent-foreground"
-            )}>
-              Action
-            </span>
-          )}
-          {isAction && success !== undefined && (
+        >
+          {(headline && (
             <>
-              {success ? (
-                <CheckCircle
-                  data-testid="status-icon"
-                  className={cn(statusIconClasses, "fill-green-500")}
-                />
-              ) : (
-                <XCircle
-                  data-testid="status-icon"
-                  className={cn(statusIconClasses, "fill-destructive")}
-                />
-              )}
+              <button
+                type="button"
+                onClick={() => setShowDetails(!showDetails)}
+                className="cursor-pointer text-left"
+              >
+                {showDetails ? (
+                  <ArrowUp
+                    className={cn(
+                      "h-4 w-4 ml-2 inline",
+                      isError ? "fill-danger" : "fill-neutral-300",
+                    )}
+                  />
+                ) : (
+                  <ArrowDown
+                    className={cn(
+                      "h-4 w-4 ml-2 inline",
+                      isError ? "fill-danger" : "fill-neutral-300",
+                    )}
+                  />
+                )}
+              </button>
             </>
+          )) || (
+            <>{headline && (<>&gt;</>
+          )}</>
           )}
-        </div>
-      </div>
-
-      {(!headline || showDetails) && (
-        <div className="px-2 py-2">
-          <div className="text-xs text-muted-foreground overflow-auto">
-            <Markdown
+          {translationId && i18n.exists(translationId) ? (
+            <Trans
+              i18nKey={translationId}
+              values={translationParams}
               components={{
-                code: ({ children, className, ...props }) => {
-                  const match = /language-(\w+)/.exec(className || "");
-                  if (!match) {
-                    const isMultiline = String(children).includes("\n");
-                    if (isMultiline) {
-                      return (
-                        <div className="bg-background-subtle border border-border rounded p-2 my-1 font-mono text-[11px] text-foreground overflow-x-auto">
-                          <code>{String(children).replace(/\n$/, "")}</code>
-                        </div>
-                      );
-                    }
-                    return (
-                      <code className="bg-secondary text-secondary-foreground px-1 py-0.5 rounded text-[11px] font-mono">
-                        {children}
-                      </code>
-                    );
-                  }
-                  return (
-                    <div className="bg-background-subtle border border-border rounded p-2 my-1 font-mono text-[11px] text-foreground overflow-x-auto">
-                      <code>{String(children).replace(/\n$/, "")}</code>
-                    </div>
-                  );
-                },
-                ul,
-                ol,
+                bold: <strong />,
+                path: <PathComponent />,
+                cmd: <MonoComponent />,
               }}
-              remarkPlugins={[remarkGfm]}
-            >
-              {details}
-            </Markdown>
-          </div>
+            />
+          ) : (
+            message
+          )}
+        </span>
+        {type === "action" && success !== undefined && (
+          <span className="flex-shrink-0">
+            {success ? (
+              <CheckCircle
+                data-testid="status-icon"
+                className={cn(
+                  statusIconClasses,
+                  "fill-neutral-300",
+                )}
+              />
+            ) : (
+              <XCircle
+                data-testid="status-icon"
+                className={cn(
+                  statusIconClasses,
+                  isError ? "fill-danger" : "fill-neutral-300",
+                )}
+              />
+            )}
+          </span>
+        )}
+      </div>
+      {((!headline || showDetails) && (
+        <div className="text-sm overflow-auto">
+          <Markdown
+            components={{
+              code,
+              ul,
+              ol,
+            }}
+            remarkPlugins={[remarkGfm]}
+          >
+            {message}
+          </Markdown>
         </div>
-      )}
+      )) || <button
+        type="button"
+        onClick={() => setShowDetails(!showDetails)}
+        className="cursor-pointer text-left"
+      >
+        {showDetails ? (
+          <ArrowUp
+            className={cn(
+              "h-4 w-4 ml-2 inline",
+              type === "error" ? "fill-danger" : "fill-neutral-300",
+            )}
+          />
+        ) : (
+          <ArrowDown
+            className={cn(
+              "h-4 w-4 ml-2 inline",
+              type === "error" ? "fill-danger" : "fill-neutral-300",
+            )}
+          />
+        )}
+      </button>}
     </div>
   );
 }

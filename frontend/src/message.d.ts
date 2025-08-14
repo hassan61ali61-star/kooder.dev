@@ -1,3 +1,7 @@
+import { PayloadAction } from "@reduxjs/toolkit";
+import { OpenHandsObservation } from "#/types/core/observations";
+import { OpenHandsAction } from "#/types/core/actions";
+
 export type Message = {
   sender: "user" | "assistant";
   content: string;
@@ -19,7 +23,15 @@ export type Message = {
   planStatus?: 'pending' | 'confirmed' | 'rejected' | 'feedback';
   planFeedback?: string;
   
-  // NEW: Add observation and action fields
-  observation?: any;
-  action?: any;
+  // API Values fields
+  apiValuesData?: {
+    instructions: string;
+    requiredValues: string[];
+  };
+  apiValuesStatus?: 'pending' | 'submitted';
+  apiValues?: Record<string, string>;
+  
+  // Action/Observation payloads for translation
+  observation?: PayloadAction<OpenHandsObservation>;
+  action?: PayloadAction<OpenHandsAction>;
 };

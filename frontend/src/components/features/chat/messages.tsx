@@ -49,7 +49,7 @@ export const Messages: React.FC<MessagesProps> = React.memo(
             message.sender === "assistant" &&
             isAwaitingUserConfirmation;
 
-          // Handle Plan Messages FIRST
+          // Handle Plan Messages FIRST (check for planData)
           if (message.planData) {
             return (
               <div key={message.eventID?.toString() || `plan-${index}`}>
@@ -66,7 +66,7 @@ export const Messages: React.FC<MessagesProps> = React.memo(
             );
           }
 
-          // Handle API Values Messages SECOND
+          // Handle API Values Messages SECOND (check for apiValuesData)
           if (message.apiValuesData) {
             return (
               <div key={message.eventID?.toString() || `api-values-${index}`}>
@@ -100,7 +100,7 @@ export const Messages: React.FC<MessagesProps> = React.memo(
             );
           }
 
-          // Handle Regular Chat Messages LAST
+          // Handle Regular Chat Messages LAST (default case)
           return (
             <ChatMessage
               key={message.timestamp || `chat-${index}`}
@@ -122,6 +122,7 @@ export const Messages: React.FC<MessagesProps> = React.memo(
 Messages.displayName = "Messages";
 
 export const shouldDisableChatInput = (messages: ExtendedMessage[]): boolean => {
+  // ONLY block for pending plans, NOT for API values
   return messages.some(msg => 
     msg.planData && isPlanUiPending(msg.planStatus)
   );

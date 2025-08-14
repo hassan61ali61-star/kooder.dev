@@ -38,10 +38,12 @@ function getRiskText(risk: ActionSecurityRisk) {
   }
 }
 
+// Ensure Message type can hold planStatus, planFeedback, and API values properties
 interface ChatMessage extends Message {
   planStatus?: 'pending' | 'confirmed' | 'rejected' | 'feedback';
   planFeedback?: string;
   planData?: { phases: Array<{ phase_title: string; phase_details: string }> };
+  // NEW: Add API values properties
   apiValuesStatus?: 'pending' | 'submitted';
   apiValues?: Record<string, string>;
   apiValuesData?: { instructions: string; requiredValues: string[] };
@@ -51,6 +53,13 @@ interface ChatMessage extends Message {
 
 const initialState: SliceState = {
   messages: [],
+};
+
+const trimText = (text: string, maxLength: number): string => {
+  if (text.length > maxLength) {
+    return `${text.substring(0, maxLength)}...`;
+  }
+  return text;
 };
 
 export const chatSlice = createSlice({
@@ -107,24 +116,28 @@ export const chatSlice = createSlice({
       if (!HANDLED_ACTIONS.includes(actionID)) {
         return;
       }
-      const translationID = `ACTION_MESSAGE${actionID.toUpperCase()}`;
+      const translationID = `ACTION_MESSAGE$${actionID.toUpperCase()}`;
       let text = "";
+      
       if (actionID === "run") {
-        text = `Command:\n\`${action.payload.args.command}\``;
+        const trimmedCommand = trimText(action.payload.args.command, 80);
+        text = `\`${trimmedCommand}\``;
       } else if (actionID === "run_ipython") {
-        text = `\`\`\`\n${action.payload.args.code}\n\`\`\``;
+        text = `\`\`\`\n${trimText(action.payload.args.code, MAX_CONTENT_LENGTH)}\n\`\`\``;
       } else if (actionID === "write") {
-        const args = action.payload.args as any;
-        let content = args.content || "";
-        if (content.length > MAX_CONTENT_LENGTH) {
-          content = `${content.slice(0, MAX_CONTENT_LENGTH)}...`;
-        }
-        text = `${args.path || ""}\n${content}`;
+        let { content } = action.payload.args;
+        content = trimText(content, MAX_CONTENT_LENGTH);
+        text = `${action.payload.args.path}\n${content}`;
+      } else if (actionID === "read") {
+        text = action.payload.args.path;
+      } else if (actionID === "edit") {
+        text = action.payload.args.path;
       } else if (actionID === "browse") {
         text = `Browsing ${action.payload.args.url}`;
       } else if (actionID === "browse_interactive") {
         text = `**Action:**\n\n\`\`\`python\n${action.payload.args.browser_actions}\n\`\`\``;
       }
+      
       if (actionID === "run" || actionID === "run_ipython") {
         if (
           action.payload.args.confirmation_state === "awaiting_confirmation"
@@ -134,6 +147,7 @@ export const chatSlice = createSlice({
       } else if (actionID === "think") {
         text = action.payload.args.thought;
       }
+      
       const message: ChatMessage = {
         type: "action",
         sender: "assistant",
@@ -142,7 +156,7 @@ export const chatSlice = createSlice({
         content: text,
         imageUrls: [],
         timestamp: new Date().toISOString(),
-        action: { payload: action.payload, type: 'action' },
+        action: action,
       };
       state.messages.push(message);
     },
@@ -155,7 +169,7 @@ export const chatSlice = createSlice({
       if (!HANDLED_ACTIONS.includes(observationID)) {
         return;
       }
-      const translationID = `OBSERVATION_MESSAGE${observationID.toUpperCase()}`;
+      const translationID = `OBSERVATION_MESSAGE$${observationID.toUpperCase()}`;
       const causeID = observation.payload.cause;
       const causeMessage = state.messages.find(
         (message) => message.eventID === causeID,
@@ -163,22 +177,8 @@ export const chatSlice = createSlice({
       if (!causeMessage) {
         return;
       }
-      
-      // Ensure extras includes the path for observation translations
-      let observationWithPath = observation.payload;
-      if (observationID === "read" || observationID === "write" || observationID === "edit") {
-        // For file operations, ensure the path is available in extras
-        if (!observationWithPath.extras) {
-          observationWithPath.extras = {};
-        }
-        // Get the path from the action if not already in extras
-        if (!observationWithPath.extras.path && causeMessage.action?.payload?.args?.path) {
-          observationWithPath.extras.path = causeMessage.action.payload.args.path;
-        }
-      }
-      
       causeMessage.translationID = translationID;
-      causeMessage.observation = { payload: observationWithPath, type: 'observation' };
+      causeMessage.observation = observation;
       
       // Set success property based on observation type
       if (observationID === "run") {
@@ -199,35 +199,35 @@ export const chatSlice = createSlice({
             observation.payload.content.length > 0 &&
             !observation.payload.content.toLowerCase().includes("error:");
         }
+      } else if (observationID === "write") {
+        causeMessage.success = observation.payload.content === "";
       }
 
       if (observationID === "run" || observationID === "run_ipython") {
         let { content } = observation.payload;
-        if (content.length > MAX_CONTENT_LENGTH) {
-          content = `${content.slice(0, MAX_CONTENT_LENGTH)}...`;
-        }
-        content = `${
-          causeMessage.content
-        }\n\nOutput:\n\`\`\`\n${content.trim() || "[Command finished execution with no output]"}\n\`\`\``;
-        causeMessage.content = content;
+        content = trimText(content, MAX_CONTENT_LENGTH);
+        causeMessage.content = content.trim() || "[Command finished execution with no output]";
       } else if (observationID === "read") {
-        causeMessage.content = `\`\`\`\n${observation.payload.content}\n\`\`\``;
+        causeMessage.content = trimText(observation.payload.content, MAX_CONTENT_LENGTH);
       } else if (observationID === "edit") {
         if (causeMessage.success) {
-          causeMessage.content = `\`\`\`diff\n${observation.payload.extras.diff}\n\`\`\``;
+          causeMessage.content = observation.payload.extras.diff 
+            ? trimText(observation.payload.extras.diff, MAX_CONTENT_LENGTH)
+            : "[Edit completed successfully]";
         } else {
           causeMessage.content = observation.payload.content;
         }
+      } else if (observationID === "write") {
+        causeMessage.content = causeMessage.success 
+          ? "[File written successfully]"
+          : observation.payload.content;
       } else if (observationID === "browse") {
         let content = `**URL:** ${observation.payload.extras.url}\n`;
         if (observation.payload.extras.error) {
           content += `\n\n**Error:**\n${observation.payload.extras.error}\n`;
         }
         content += `\n\n**Output:**\n${observation.payload.content}`;
-        if (content.length > MAX_CONTENT_LENGTH) {
-          content = `${content.slice(0, MAX_CONTENT_LENGTH)}...(truncated)`;
-        }
-        causeMessage.content = content;
+        causeMessage.content = trimText(content, MAX_CONTENT_LENGTH);
       }
     },
 
