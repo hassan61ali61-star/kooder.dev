@@ -1,12 +1,13 @@
+// frontend/src/components/features/sidebar/sidebar.tsx
+
 import React from "react";
-import { FaListUl, FaChevronLeft, FaChevronRight, FaPlus } from "react-icons/fa";
+import { FaListUl, FaPlus } from "react-icons/fa";
 import { useDispatch } from "react-redux";
 import posthog from "posthog-js";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "#/context/auth-context";
 import { UserActions } from "./user-actions";
 import { KooderLogoButton } from "#/components/shared/buttons/kooder-logo-button";
-import { ExitProjectButton } from "#/components/shared/buttons/exit-project-button";
 import { SettingsButton } from "#/components/shared/buttons/settings-button";
 import { useSettings } from "#/hooks/query/use-settings";
 import { ConversationPanel } from "../conversation-panel/conversation-panel";
@@ -18,7 +19,12 @@ import { useConfig } from "#/hooks/query/use-config";
 import { cn } from "#/utils/utils";
 import { displayErrorToast } from "#/utils/custom-toast-handlers";
 
-export function Sidebar() {
+interface SidebarProps {
+  isExpanded?: boolean;
+  onToggle?: () => void;
+}
+
+export function Sidebar({ isExpanded = false, onToggle }: SidebarProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const dispatch = useDispatch();
@@ -31,9 +37,6 @@ export function Sidebar() {
     isError: settingsIsError,
     isFetching: isFetchingSettings,
   } = useSettings();
-
-  // Sidebar state management
-  const [isExpanded, setIsExpanded] = React.useState(false);
 
   const handleEndSession = () => {
     dispatch(setCurrentAgentState(AgentState.LOADING));
@@ -48,10 +51,6 @@ export function Sidebar() {
       console.error("Logout failed:", error);
       displayErrorToast("Logout failed. Please try again.");
     }
-  };
-
-  const toggleSidebar = () => {
-    setIsExpanded(prev => !prev);
   };
 
   const handleNewProject = () => {
@@ -70,7 +69,7 @@ export function Sidebar() {
   return (
     <aside 
       className={cn(
-        "h-full flex flex-col bg-background border border-border rounded-lg transition-all duration-300 ease-in-out relative",
+        "h-full flex flex-col bg-background border border-border rounded-lg transition-all duration-300 ease-in-out relative m-2 mr-0",
         sidebarWidth
       )}
       style={{
@@ -83,27 +82,19 @@ export function Sidebar() {
       <div className="flex flex-col p-2 gap-3 border-b border-border">
         {/* Logo / Home */}
         <div className={cn(
-          "flex items-center rounded-md transition-colors group",
+          "flex items-center rounded-md transition-colors group cursor-pointer",
           isExpanded ? "px-2 py-2 hover:bg-muted justify-between" : "justify-center py-3"
-        )}>
+        )}
+        onClick={() => navigate("/")}
+        >
           <div className="flex items-center">
-            <KooderLogoButton onClick={() => navigate("/")} />
+            <KooderLogoButton />
             {isExpanded && (
               <span className="ml-2 text-sm font-medium text-muted-foreground group-hover:text-foreground">
                 Home
               </span>
             )}
           </div>
-          
-          {isExpanded && (
-            <button
-              onClick={toggleSidebar}
-              className="p-1 hover:bg-muted rounded transition-colors"
-              aria-label="Collapse sidebar"
-            >
-              <FaChevronLeft className="w-3 h-3 text-muted-foreground" />
-            </button>
-          )}
         </div>
       </div>
 
@@ -112,15 +103,13 @@ export function Sidebar() {
         {/* Navigation Section */}
         <div className="p-2">
           <nav className="space-y-1">
-            {/* New Project - renamed from Exit Project */}
+            {/* New Project */}
             {isExpanded ? (
               <button 
                 onClick={handleEndSession}
                 className="flex items-center gap-2.5 px-3 py-2.5 bg-background hover:bg-muted border border-border hover:border-neutral-500 rounded-lg text-sm font-medium text-neutral-200 hover:text-foreground shadow-sm transition-all duration-200 w-full"
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M12 5V19M5 12H19" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
+                <FaPlus className="w-4 h-4" />
                 <span>New Project</span>
               </button>
             ) : (
@@ -131,20 +120,18 @@ export function Sidebar() {
                   onClick={handleEndSession}
                   className="p-2 hover:bg-muted bg-background border border-border rounded-md transition-colors"
                 >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-neutral-200">
-                    <path d="M12 5V19M5 12H19" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                  </svg>
+                  <FaPlus className="w-4 h-4 text-neutral-200" />
                 </TooltipButton>
               </div>
             )}
 
-            {/* Conversations Icon - for collapsed state */}
+            {/* Conversations Icon - for collapsed state only */}
             {!isExpanded && (
               <div className="flex justify-center py-2">
                 <TooltipButton
-                  tooltip="Conversations"
-                  ariaLabel="Conversations"
-                  onClick={() => setIsExpanded(true)}
+                  tooltip="View Conversations"
+                  ariaLabel="View Conversations"
+                  onClick={onToggle}
                 >
                   <FaListUl className="w-4 h-4 text-muted-foreground hover:text-foreground" />
                 </TooltipButton>
@@ -210,31 +197,6 @@ export function Sidebar() {
           )}
         </div>
       </div>
-
-      {/* Collapse Button - Bottom when collapsed */}
-      {!isExpanded && (
-        <div className="absolute bottom-2 right-2">
-          <button
-            onClick={toggleSidebar}
-            className="p-1 hover:bg-muted rounded transition-colors"
-            aria-label="Expand sidebar"
-          >
-            <FaChevronRight className="w-3 h-3 text-muted-foreground" />
-          </button>
-        </div>
-      )}
-
-      {/* Resize Handle */}
-      <button 
-        className="absolute inset-y-0 right-[-4px] z-30 w-[4px] transition-all after:absolute after:-inset-x-1.5 after:inset-y-0 after:opacity-20 hover:bg-muted resize-handle"
-        style={{ cursor: 'col-resize' }}
-        aria-label="Resize Sidebar"
-        tabIndex={-1}
-        onMouseDown={(e) => {
-          e.preventDefault();
-          toggleSidebar();
-        }}
-      />
     </aside>
   );
 }

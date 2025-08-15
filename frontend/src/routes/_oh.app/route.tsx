@@ -1,4 +1,5 @@
-/// Path: frontend/src/routes/_oh.app/route.tsx
+// frontend/src/routes/_oh.app/route.tsx
+
 import { useDisclosure } from "@heroui/react";
 import React from "react";
 import { Outlet, useNavigate } from "react-router";
@@ -10,7 +11,6 @@ import {
   ConversationProvider,
   useConversation,
 } from "#/context/conversation-context";
-import { Controls } from "#/components/features/controls/controls";
 import { clearMessages, addUserMessage } from "#/state/chat-slice";
 import { clearTerminal } from "#/state/command-slice";
 import { useEffectOnce } from "#/hooks/use-effect-once";
@@ -36,6 +36,7 @@ import { displayErrorToast } from "#/utils/custom-toast-handlers";
 import { useAuth } from "#/context/auth-context"; // Import the auth context
 import { useUserConversation } from '#/hooks/query/use-user-conversation';
 import { Workspace } from '#/components/features/workspace/Workspace';
+import { Sidebar } from '#/components/features/sidebar/sidebar';
 
 function AppContent() {
   useConversationConfig();
@@ -56,6 +57,9 @@ function AppContent() {
   const { user, isLoading: isAuthLoading } = useAuth();
 
   const [width, setWidth] = React.useState(window.innerWidth);
+  
+  // Add state for sidebar expansion
+  const [isSidebarExpanded, setIsSidebarExpanded] = React.useState(false);
 
   const secrets = React.useMemo(
     // secrets to filter go here
@@ -127,11 +131,19 @@ function AppContent() {
     onOpenChange: onSecurityModalOpenChange,
   } = useDisclosure();
 
+  // Toggle sidebar function
+  const toggleSidebar = () => {
+    setIsSidebarExpanded(prev => !prev);
+  };
+
   function renderMain() {
     if (width <= 640) {
       return (
         <div className="h-full w-full">
-          <ChatInterface />
+          <ChatInterface 
+            onToggleSidebar={toggleSidebar}
+            isSidebarExpanded={isSidebarExpanded}
+          />
         </div>
       );
     }
@@ -143,7 +155,12 @@ function AppContent() {
           initialSize={width * 0.35}
           firstClassName="h-full"
           secondClassName="h-full"
-          firstChild={<ChatInterface />}
+          firstChild={
+            <ChatInterface 
+              onToggleSidebar={toggleSidebar}
+              isSidebarExpanded={isSidebarExpanded}
+            />
+          }
           secondChild={<Workspace Terminal={Terminal} secrets={secrets} />}
         />
       </div>
@@ -165,8 +182,15 @@ function AppContent() {
   return (
     <WsClientProvider conversationId={conversationId} userId={user.id}>
       <EventHandler>
-        <div data-testid="app-route" className="absolute inset-0 bg-black flex flex-col">
-          <div className="flex-1 min-h-0">{renderMain()}</div>
+        <div data-testid="app-route" className="absolute inset-0 bg-black flex">
+          {/* Pass sidebar state and toggle function */}
+          <Sidebar 
+            isExpanded={isSidebarExpanded}
+            onToggle={toggleSidebar}
+          />
+          <div className="flex-1 min-h-0 p-2 pl-0">
+            {renderMain()}
+          </div>
         </div>
       </EventHandler>
     </WsClientProvider>
