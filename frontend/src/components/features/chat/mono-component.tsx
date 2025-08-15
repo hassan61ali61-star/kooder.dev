@@ -21,7 +21,7 @@ function MonoComponent(props: { children?: ReactNode }) {
   };
 
   const wrapInStyledSpan = (content: ReactNode) => (
-    <span className="font-mono bg-white/10 px-1.5 py-0.5 rounded text-[11px]">
+    <span className="font-mono bg-muted/50 px-1.5 py-0.5 rounded text-[11px]">
       {content}
     </span>
   );

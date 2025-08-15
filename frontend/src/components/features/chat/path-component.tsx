@@ -40,7 +40,7 @@ function PathComponent(props: { children?: ReactNode }) {
       const filename = extractFilename(decodedPath);
       return (
         <span 
-          className="font-mono bg-white/10 px-1.5 py-0.5 rounded text-[11px]" 
+          className="font-mono bg-muted/50 px-1.5 py-0.5 rounded text-[11px]" 
           title={decodedPath}
         >
           {filename}
@@ -50,7 +50,7 @@ function PathComponent(props: { children?: ReactNode }) {
       // Just log the error without any message to avoid localization issues
       EventLogger.error(String(e));
       return (
-        <span className="font-mono bg-white/10 px-1.5 py-0.5 rounded text-[11px]">
+        <span className="font-mono bg-muted/50 px-1.5 py-0.5 rounded text-[11px]">
           {path}
         </span>
       );
@@ -69,7 +69,7 @@ function PathComponent(props: { children?: ReactNode }) {
     return <strong>{processPath(children)}</strong>;
   }
 
-  return <strong className="font-mono bg-white/10 px-1.5 py-0.5 rounded text-[11px]">{children}</strong>;
+  return <strong className="font-mono bg-muted/50 px-1.5 py-0.5 rounded text-[11px]">{children}</strong>;
 }
 
 export { PathComponent };
