@@ -34,7 +34,7 @@ export function Controls() {
           variant="header"
           showOptions={true}
           title={conversation?.title ?? "Untitled"}
-          lastUpdatedAt={conversation?.updated_at ?? conversation?.created_at ?? ""}
+          lastUpdatedAt={conversation?.created_at ?? ""}
           createdAt={conversation?.created_at ?? ""}
           selectedRepository={selectedRepository}
           status={conversation?.status}
