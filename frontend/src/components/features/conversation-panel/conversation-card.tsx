@@ -194,13 +194,15 @@ export function ConversationCard({
                 }) : ''}
             </span>
             
-            {/* Dropdown Arrow - minimal spacing */}
-            <FaChevronDown 
-              className={cn(
-                "w-3 h-3 text-muted-foreground transition-transform flex-shrink-0 ml-0.5",
-                dropdownOpen && "rotate-180"
-              )}
-            />
+            {/* Dropdown Arrow - with proper click area */}
+            <div className="flex items-center pl-1">
+              <FaChevronDown 
+                className={cn(
+                  "w-3 h-3 text-muted-foreground transition-transform",
+                  dropdownOpen && "rotate-180"
+                )}
+              />
+            </div>
           </button>
 
           {/* Dropdown Content */}

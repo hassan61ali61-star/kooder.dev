@@ -16,7 +16,7 @@ export function Controls() {
   useAutoTitle();
 
   return (
-    <div className="bg-[#141414] border-b border-border px-4 py-3 flex items-center justify-between w-full">
+    <div className="bg-[#141414] border-b border-border px-4 py-2 flex items-center justify-between w-full">
       {/* Left Section - Agent Controls */}
       <div className="flex items-center gap-2">
         <AgentControlBar />
