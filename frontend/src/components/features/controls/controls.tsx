@@ -42,7 +42,6 @@ export function Controls({ setSecurityOpen, showSecurityLock }: ControlsProps) {
           selectedRepository={conversation?.selected_repository ?? null}
           status={conversation?.status}
           conversationId={conversation?.conversation_id}
-          className="bg-transparent border-0 shadow-none"
         />
       </div>
     </div>
