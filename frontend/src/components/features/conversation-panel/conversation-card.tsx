@@ -213,12 +213,6 @@ export function ConversationCard({
                 
                 <div className="space-y-2 mb-4">
                   <div className="flex justify-between text-xs">
-                    <span className="text-muted-foreground">Status:</span>
-                    <span className="text-[#00e7c1]">
-                      {status || "Active"}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-xs">
                     <span className="text-muted-foreground">Created:</span>
                     <span className="text-gray-300">
                       {createdAt ? 
@@ -231,7 +225,7 @@ export function ConversationCard({
                 <div className="flex flex-wrap gap-2">
                   {onChangeTitle && (
                     <button 
-                      className="px-3 py-1.5 bg-[#222] hover:bg-[#333] border border-[#444] rounded-md text-xs text-gray-300 transition-colors"
+                      className="px-3 py-1.5 bg-[#222] hover:bg-[#333] border border-[#444] rounded-md text-xs text-gray-100 hover:text-white transition-colors"
                       onClick={handleEdit}
                     >
                       Edit Title
@@ -239,14 +233,14 @@ export function ConversationCard({
                   )}
                   {conversationId && (
                     <button 
-                      className="px-3 py-1.5 bg-[#222] hover:bg-[#333] border border-[#444] rounded-md text-xs text-gray-300 transition-colors"
+                      className="px-3 py-1.5 bg-[#222] hover:bg-[#333] border border-[#444] rounded-md text-xs text-gray-100 hover:text-white transition-colors"
                       onClick={handleDownloadViaVSCode}
                     >
                       VS Code
                     </button>
                   )}
                   <button 
-                    className="px-3 py-1.5 bg-[#222] hover:bg-[#333] border border-[#444] rounded-md text-xs text-gray-300 transition-colors"
+                    className="px-3 py-1.5 bg-[#222] hover:bg-[#333] border border-[#444] rounded-md text-xs text-gray-100 hover:text-white transition-colors"
                     onClick={handleDisplayCost}
                   >
                     View Cost
@@ -268,26 +262,84 @@ export function ConversationCard({
         <BaseModal
           isOpen={metricsModalVisible}
           onOpenChange={setMetricsModalVisible}
-          title="Metrics Information"
+          title=""
           testID="metrics-modal"
         >
-          <div className="space-y-2">
-            {metrics?.cost !== null && (
-              <p>Total Cost: ${metrics.cost.toFixed(4)}</p>
-            )}
-            {metrics?.usage !== null && (
-              <>
-                <p>Tokens Used:</p>
-                <ul className="list-inside space-y-1 ml-2">
-                  <li>- Input: {metrics.usage.prompt_tokens}</li>
-                  <li>- Output: {metrics.usage.completion_tokens}</li>
-                  <li>- Total: {metrics.usage.total_tokens}</li>
-                </ul>
-              </>
-            )}
-            {!metrics?.cost && !metrics?.usage && (
-              <p className="text-neutral-400">No metrics data available</p>
-            )}
+          <div className="relative">
+            {/* Modal Header */}
+            <h3 className="text-lg font-semibold text-white mb-4">Conversation Metrics</h3>
+            
+            {/* Metrics Content */}
+            <div className="space-y-4">
+              {/* Total Cost Section */}
+              <div className="space-y-2">
+                <div className="flex justify-between items-center">
+                  <span className="text-sm text-gray-400">Total Cost</span>
+                  <span className="text-lg font-semibold text-white">
+                    ${metrics?.cost ? metrics.cost.toFixed(4) : '0.0000'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Token Usage Section */}
+              {metrics?.usage && (
+                <>
+                  <div className="border-t border-[#333] pt-4">
+                    <p className="text-sm text-gray-400 mb-3">Token Usage</p>
+                    
+                    <div className="space-y-2">
+                      <div className="flex justify-between items-center">
+                        <span className="text-sm text-gray-500 pl-2">- Input:</span>
+                        <span className="text-sm text-gray-200">
+                          {metrics.usage.prompt_tokens.toLocaleString()}
+                        </span>
+                      </div>
+                      
+                      <div className="flex justify-between items-center">
+                        <span className="text-sm text-gray-500 pl-2">- Output:</span>
+                        <span className="text-sm text-gray-200">
+                          {metrics.usage.completion_tokens.toLocaleString()}
+                        </span>
+                      </div>
+                      
+                      <div className="flex justify-between items-center pt-2 border-t border-[#2a2a2a]">
+                        <span className="text-sm text-gray-400 pl-2">- Total:</span>
+                        <span className="text-sm font-semibold text-white">
+                          {metrics.usage.total_tokens.toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Context Window Usage (if available) */}
+                  {metrics.usage.total_tokens > 0 && (
+                    <div className="border-t border-[#333] pt-4">
+                      <p className="text-sm text-gray-400 mb-2">Context Window</p>
+                      <div className="relative w-full h-2 bg-[#1a1a1a] rounded-full overflow-hidden">
+                        <div 
+                          className="absolute left-0 top-0 h-full bg-[#00e7c1] rounded-full transition-all"
+                          style={{ 
+                            width: `${Math.min((metrics.usage.total_tokens / 200000) * 100, 100)}%` 
+                          }}
+                        />
+                      </div>
+                      <p className="text-xs text-gray-500 mt-1">
+                        {metrics.usage.total_tokens.toLocaleString()} / 200,000 
+                        ({((metrics.usage.total_tokens / 200000) * 100).toFixed(2)}% used)
+                      </p>
+                    </div>
+                  )}
+                </>
+              )}
+
+              {/* No data message */}
+              {!metrics?.cost && !metrics?.usage && (
+                <div className="text-center py-8">
+                  <p className="text-gray-400">No metrics data available yet</p>
+                  <p className="text-xs text-gray-500 mt-1">Metrics will appear once the conversation generates costs</p>
+                </div>
+              )}
+            </div>
           </div>
         </BaseModal>
       </>
