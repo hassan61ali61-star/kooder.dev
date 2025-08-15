@@ -32,7 +32,6 @@ export function Controls() {
       <div className="flex items-center">
         <ConversationCard
           variant="header"
-          showOptions={true}
           title={conversation?.title ?? "Untitled"}
           lastUpdatedAt={conversation?.created_at ?? ""}
           createdAt={conversation?.created_at ?? ""}

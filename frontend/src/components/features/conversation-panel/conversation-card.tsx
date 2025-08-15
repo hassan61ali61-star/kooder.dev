@@ -50,7 +50,6 @@ export function ConversationCard({
   const [contextMenuVisible, setContextMenuVisible] = React.useState(false);
   const [titleMode, setTitleMode] = React.useState<"view" | "edit">("view");
   const [metricsModalVisible, setMetricsModalVisible] = React.useState(false);
-  const [dropdownOpen, setDropdownOpen] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
 
   // Subscribe to metrics data from Redux store
@@ -87,7 +86,6 @@ export function ConversationCard({
     event.stopPropagation();
     onDelete?.();
     setContextMenuVisible(false);
-    setDropdownOpen(false);
   };
 
   const handleEdit = (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -95,7 +93,6 @@ export function ConversationCard({
     event.stopPropagation();
     setTitleMode("edit");
     setContextMenuVisible(false);
-    setDropdownOpen(false);
   };
 
   const handleDownloadViaVSCode = async (
@@ -123,14 +120,12 @@ export function ConversationCard({
     }
 
     setContextMenuVisible(false);
-    setDropdownOpen(false);
   };
 
   const handleDisplayCost = (event: React.MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
     setMetricsModalVisible(true);
     setContextMenuVisible(false);
-    setDropdownOpen(false);
   };
 
   React.useEffect(() => {
@@ -138,20 +133,6 @@ export function ConversationCard({
       inputRef.current?.focus();
     }
   }, [titleMode]);
-
-  React.useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      const target = event.target as HTMLElement;
-      if (!target.closest('.conversation-dropdown-container')) {
-        setDropdownOpen(false);
-      }
-    };
-
-    if (variant === "header") {
-      document.addEventListener('click', handleClickOutside);
-      return () => document.removeEventListener('click', handleClickOutside);
-    }
-  }, [variant]);
 
   const hasContextMenu = !!(onDelete || onChangeTitle || showOptions);
   const timeBetweenUpdateAndCreation = createdAt
@@ -163,140 +144,33 @@ export function ConversationCard({
 
   // Header variant - for the chat interface header
   if (variant === "header") {
+    // Truncate title if too long
+    const displayTitle = title.length > 30 ? title.substring(0, 30) + '...' : title;
+    
     return (
-      <>
-        <div className="conversation-dropdown-container relative">
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              setDropdownOpen(!dropdownOpen);
-            }}
-            className={cn(
-              "flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all",
-              "bg-[#1a1a1a] border border-[#333] hover:bg-[#222] hover:border-[#444]",
-              "text-sm"
-            )}
-          >
-            {/* Status Indicator */}
-            <ConversationStateIndicator status={status} />
-            
-            {/* Conversation Title */}
-            <span className="font-medium text-white">
-              {title}
-            </span>
-            
-            {/* Created Time */}
-            <span className="text-xs text-muted-foreground">
-              Created {createdAt ? 
-                new Date(createdAt).toLocaleTimeString([], { 
-                  hour: '2-digit', 
-                  minute: '2-digit' 
-                }) : 'recently'}
-            </span>
-            
-            {/* Dropdown Arrow */}
-            <FaChevronDown 
-              className={cn(
-                "w-3 h-3 text-muted-foreground transition-transform",
-                dropdownOpen && "rotate-180"
-              )}
-            />
-          </button>
-
-          {/* Dropdown Content */}
-          {dropdownOpen && showOptions && (
-            <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 w-80 bg-[#1a1a1a] border border-[#333] rounded-lg shadow-xl z-50 overflow-hidden">
-              <div className="p-4">
-                <h4 className="text-sm font-semibold text-[#00e7c1] mb-3">Conversation Details</h4>
-                
-                <div className="space-y-2 mb-4">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-muted-foreground">Status:</span>
-                    <span className="text-[#00e7c1]">
-                      {status || "Active"}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-xs">
-                    <span className="text-muted-foreground">Created:</span>
-                    <span className="text-gray-300">
-                      {createdAt ? 
-                        new Date(createdAt).toLocaleString() : 
-                        'Unknown'}
-                    </span>
-                  </div>
-                  {selectedRepository && (
-                    <div className="flex justify-between text-xs">
-                      <span className="text-muted-foreground">Repository:</span>
-                      <span className="text-gray-300 truncate ml-2">
-                        {selectedRepository}
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  {onChangeTitle && (
-                    <button 
-                      className="px-3 py-1.5 bg-[#222] hover:bg-[#333] border border-[#444] rounded-md text-xs text-gray-300 transition-colors"
-                      onClick={handleEdit}
-                    >
-                      Edit Title
-                    </button>
-                  )}
-                  {conversationId && (
-                    <button 
-                      className="px-3 py-1.5 bg-[#222] hover:bg-[#333] border border-[#444] rounded-md text-xs text-gray-300 transition-colors"
-                      onClick={handleDownloadViaVSCode}
-                    >
-                      VS Code
-                    </button>
-                  )}
-                  <button 
-                    className="px-3 py-1.5 bg-[#222] hover:bg-[#333] border border-[#444] rounded-md text-xs text-gray-300 transition-colors"
-                    onClick={handleDisplayCost}
-                  >
-                    View Cost
-                  </button>
-                  {onDelete && (
-                    <button 
-                      className="px-3 py-1.5 bg-[#222] hover:bg-red-900/20 border border-[#444] hover:border-red-800 rounded-md text-xs text-red-400 transition-colors"
-                      onClick={handleDelete}
-                    >
-                      Delete
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        <BaseModal
-          isOpen={metricsModalVisible}
-          onOpenChange={setMetricsModalVisible}
-          title="Metrics Information"
-          testID="metrics-modal"
-        >
-          <div className="space-y-2">
-            {metrics?.cost !== null && (
-              <p>Total Cost: ${metrics.cost.toFixed(4)}</p>
-            )}
-            {metrics?.usage !== null && (
-              <>
-                <p>Tokens Used:</p>
-                <ul className="list-inside space-y-1 ml-2">
-                  <li>- Input: {metrics.usage.prompt_tokens}</li>
-                  <li>- Output: {metrics.usage.completion_tokens}</li>
-                  <li>- Total: {metrics.usage.total_tokens}</li>
-                </ul>
-              </>
-            )}
-            {!metrics?.cost && !metrics?.usage && (
-              <p className="text-neutral-400">No metrics data available</p>
-            )}
-          </div>
-        </BaseModal>
-      </>
+      <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1a1a1a] border border-[#333] text-sm">
+        {/* Status Indicator */}
+        <ConversationStateIndicator status={status} />
+        
+        {/* Conversation Title - with max width and truncation */}
+        <span className="font-medium text-white max-w-[200px] truncate">
+          {displayTitle}
+        </span>
+        
+        {/* Created Time */}
+        <span className="text-xs text-muted-foreground whitespace-nowrap">
+          Created {createdAt ? 
+            new Date(createdAt).toLocaleTimeString([], { 
+              hour: '2-digit', 
+              minute: '2-digit' 
+            }) : 'recently'}
+        </span>
+        
+        {/* Dropdown Arrow with reduced padding */}
+        <FaChevronDown 
+          className="w-3 h-3 text-muted-foreground ml-0.5"
+        />
+      </div>
     );
   }
 
