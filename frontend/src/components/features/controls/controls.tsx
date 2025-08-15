@@ -30,7 +30,7 @@ export function Controls({ setSecurityOpen, showSecurityLock }: ControlsProps) {
         {showSecurityLock && (
           <SecurityLock onClick={() => setSecurityOpen(true)} />
         )}
-      </div> */}
+      </div>*/}
 
       {/* ConversationCard styled for chat interface context */}
       <div className="bg-muted/50 rounded-lg p-2 border border-border/50">
