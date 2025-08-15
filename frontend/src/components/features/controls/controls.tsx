@@ -2,21 +2,16 @@
 
 import { useParams } from "react-router";
 import React from "react";
-import { useSelector } from "react-redux";
 import { AgentControlBar } from "./agent-control-bar";
 import { AgentStatusBar } from "./agent-status-bar";
 import { useUserConversation } from "#/hooks/query/use-user-conversation";
 import { ConversationCard } from "../conversation-panel/conversation-card";
 import { useAutoTitle } from "#/hooks/use-auto-title";
-import { RootState } from "#/store";
 
 export function Controls() {
   const params = useParams();
   const { data: conversation } = useUserConversation(
     params.conversationId ?? null,
-  );
-  const { selectedRepository } = useSelector(
-    (state: RootState) => state.initialQuery,
   );
   useAutoTitle();
 
@@ -32,10 +27,11 @@ export function Controls() {
       <div className="flex items-center">
         <ConversationCard
           variant="header"
+          showOptions={true}
           title={conversation?.title ?? "Untitled"}
           lastUpdatedAt={conversation?.created_at ?? ""}
           createdAt={conversation?.created_at ?? ""}
-          selectedRepository={selectedRepository}
+          selectedRepository={null}
           status={conversation?.status}
           conversationId={conversation?.conversation_id}
         />
