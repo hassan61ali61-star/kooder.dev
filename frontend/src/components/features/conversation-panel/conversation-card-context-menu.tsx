@@ -56,12 +56,8 @@ export function ConversationCardContextMenu({
         "right-0 absolute z-50",
         finalPosition === "top" ? "bottom-full mb-1" : "top-full mt-1",
         "bg-background border border-border rounded-md shadow-lg",
-        "min-w-[160px]"
+        "min-w-[160px] backdrop-blur-md"
       )}
-      style={{
-        backgroundColor: 'hsl(var(--background))',
-        backdropFilter: 'blur(8px)',
-      }}
     >
       {onDelete && (
         <ContextMenuListItem testId="delete-button" onClick={onDelete}>
