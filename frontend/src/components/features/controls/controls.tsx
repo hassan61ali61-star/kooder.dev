@@ -22,24 +22,24 @@ export function Controls({ setSecurityOpen, showSecurityLock }: ControlsProps) {
   useAutoTitle();
 
   return (
-    <div className="w-full px-2 pb-2">
+    <div className="flex justify-start">
       {/* Commented out but preserved for future use */}
-      {/* <div className="flex items-center gap-2 mb-2">
+      {/* <div className="flex items-center gap-2">
         <AgentControlBar />
         <AgentStatusBar />
         {showSecurityLock && (
           <SecurityLock onClick={() => setSecurityOpen(true)} />
         )}
-      </div>*/}
+      </div> */}
 
-      {/* ConversationCard styled for chat interface context */}
-      <div className="bg-muted/50 rounded-lg p-2 border border-border/50">
+      {/* Compact ConversationCard aligned to the left */}
+      <div className="max-w-xs">
         <ConversationCard
           variant="compact"
-          showOptions
-          title={conversation?.title ?? "New Conversation"}
+          showOptions={false}
+          title={conversation?.title ?? "Untitled"}
           lastUpdatedAt={conversation?.created_at ?? ""}
-          selectedRepository={conversation?.selected_repository ?? null}
+          selectedRepository={null}
           status={conversation?.status}
           conversationId={conversation?.conversation_id}
         />

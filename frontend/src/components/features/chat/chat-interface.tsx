@@ -243,13 +243,15 @@ export function ChatInterface() {
             placeholder={hasPendingPlan ? "Please approve or reject the plan above to continue..." : undefined}
           />
         </div>
-        
-        {/* Controls component with ConversationCard */}
-        <Controls />
-        
         <p className="text-center text-xs text-muted-foreground py-1">
           Kooder may make mistakes. Please use with discretion.
         </p>
+
+        {/* Controls component with ConversationCard - compact and left-aligned */}
+        <div className="mt-1">
+          <Controls />
+        </div>
+        
       </div>
 
       <FeedbackModal
