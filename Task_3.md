@@ -1,463 +1,58 @@
-Do you see the design of the component that show the conversation option like delete, Edit or Display cost,etc. Do you see the background is visible and it became bad and you will notic when I click on the firt conversation(that you will see it in the first picture) the conversation option component or code seems to be invisble and it under the above part of the sidebare. You need to fix its postion to not see this and fix the background visible.
-I'll give you some files to see which files that needs adjustments to adjust it if  you didn't get the file tell me.
-frontend\src\components\features\sidebar\sidebar.tsx:-
+I'll give you pictures to show you the hider/controls component of the chat-interface 
+
+First, you will see the buttons text-color not white until i hover but I don't want that I want it be what not only when I hover, because its invisible.
+Second, The third picture for the component/result that I got when I click on view cost you will see the comoponent has transparancy and there is now background for the component, And I want you to ensure why this component now show me everythtin gand only show me the Total cost as the picture show you what is missing, The last thing you have to ensure you have the files that related to view cost or not.
+
+# Files:-
+## frontend\src\components\features\controls\controls.tsx:-
 '''
-import React from "react";
-import { FaListUl, FaChevronLeft, FaChevronRight, FaPlus } from "react-icons/fa";
-import { useDispatch } from "react-redux";
-import posthog from "posthog-js";
-import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import { useAuth } from "#/context/auth-context";
-import { UserActions } from "./user-actions";
-import { KooderLogoButton } from "#/components/shared/buttons/kooder-logo-button";
-import { ExitProjectButton } from "#/components/shared/buttons/exit-project-button";
-import { SettingsButton } from "#/components/shared/buttons/settings-button";
-import { useSettings } from "#/hooks/query/use-settings";
-import { ConversationPanel } from "../conversation-panel/conversation-panel";
-import { useEndSession } from "#/hooks/use-end-session";
-import { setCurrentAgentState } from "#/state/agent-slice";
-import { AgentState } from "#/types/agent-state";
-import { TooltipButton } from "#/components/shared/buttons/tooltip-button";
-import { useConfig } from "#/hooks/query/use-config";
-import { cn } from "#/utils/utils";
-import { displayErrorToast } from "#/utils/custom-toast-handlers";
+// frontend/src/components/features/controls/controls.tsx
 
-export function Sidebar() {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const dispatch = useDispatch();
-  const endSession = useEndSession();
-  const { user, signOut, isLoading: isAuthLoading } = useAuth();
-  const { data: config } = useConfig();
-  const {
-    data: settings,
-    error: settingsError,
-    isError: settingsIsError,
-    isFetching: isFetchingSettings,
-  } = useSettings();
+import { useParams } from "react-router";
+// import { AgentControlBar } from "./agent-control-bar";
+import { AgentStatusBar } from "./agent-status-bar";
+import { useUserConversation } from "#/hooks/query/use-user-conversation";
+import { ConversationCard } from "../conversation-panel/conversation-card";
+import { useAutoTitle } from "#/hooks/use-auto-title";
 
-  // Sidebar state management
-  const [isExpanded, setIsExpanded] = React.useState(false);
-
-  const handleEndSession = () => {
-    dispatch(setCurrentAgentState(AgentState.LOADING));
-    endSession();
-  };
-
-  const handleLogout = async () => {
-    try {
-      await signOut();
-      posthog.reset();
-    } catch (error) {
-      console.error("Logout failed:", error);
-      displayErrorToast("Logout failed. Please try again.");
-    }
-  };
-
-  const toggleSidebar = () => {
-    setIsExpanded(prev => !prev);
-  };
-
-  const handleNewProject = () => {
-    navigate("/chat");
-  };
-
-  if (isAuthLoading || !user) {
-    return null;
-  }
-
-  const userAvatarUrl = user.user_metadata?.avatar_url;
-  const userName = user.user_metadata?.full_name || user.user_metadata?.name || user.email;
-
-  const sidebarWidth = isExpanded ? "w-[240px]" : "w-[68px]";
-
-  return (
-    <aside 
-      className={cn(
-        "h-full flex flex-col bg-background border border-border rounded-lg transition-all duration-300 ease-in-out relative",
-        sidebarWidth
-      )}
-      style={{
-        transitionProperty: "width",
-        transitionDuration: "300ms",
-        transitionTimingFunction: "cubic-bezier(0.31, 0.1, 0.08, 0.96)"
-      }}
-    >
-      {/* Logo/Header Section - Top */}
-      <div className="flex flex-col p-2 gap-3 border-b border-border">
-        {/* Logo / Home */}
-        <div className={cn(
-          "flex items-center rounded-md transition-colors group",
-          isExpanded ? "px-2 py-2 hover:bg-muted justify-between" : "justify-center py-3"
-        )}>
-          <div className="flex items-center">
-            <KooderLogoButton onClick={() => navigate("/")} />
-            {isExpanded && (
-              <span className="ml-2 text-sm font-medium text-muted-foreground group-hover:text-foreground">
-                Home
-              </span>
-            )}
-          </div>
-          
-          {isExpanded && (
-            <button
-              onClick={toggleSidebar}
-              className="p-1 hover:bg-muted rounded transition-colors"
-              aria-label="Collapse sidebar"
-            >
-              <FaChevronLeft className="w-3 h-3 text-muted-foreground" />
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Main Content Area - Middle */}
-      <div className="flex-1 flex flex-col overflow-hidden">
-        {/* Navigation Section */}
-        <div className="p-2">
-          <nav className="space-y-1">
-            {/* New Project - renamed from Exit Project */}
-            {isExpanded ? (
-              <button 
-                onClick={handleEndSession}
-                className="flex items-center gap-2.5 px-3 py-2.5 bg-background hover:bg-muted border border-border hover:border-neutral-500 rounded-lg text-sm font-medium text-neutral-200 hover:text-foreground shadow-sm transition-all duration-200 w-full"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M12 5V19M5 12H19" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-                <span>New Project</span>
-              </button>
-            ) : (
-              <div className="flex justify-center py-2">
-                <TooltipButton
-                  tooltip="New Project"
-                  ariaLabel="New Project"
-                  onClick={handleEndSession}
-                  className="p-2 hover:bg-muted bg-background border border-border rounded-md transition-colors"
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-neutral-200">
-                    <path d="M12 5V19M5 12H19" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                  </svg>
-                </TooltipButton>
-              </div>
-            )}
-
-            {/* Conversations Icon - for collapsed state */}
-            {!isExpanded && (
-              <div className="flex justify-center py-2">
-                <TooltipButton
-                  tooltip="Conversations"
-                  ariaLabel="Conversations"
-                  onClick={() => setIsExpanded(true)}
-                >
-                  <FaListUl className="w-4 h-4 text-muted-foreground hover:text-foreground" />
-                </TooltipButton>
-              </div>
-            )}
-
-            {/* Settings */}
-            <NavLink
-              to="/settings"
-              className={({ isActive }) => cn(
-                "flex items-center rounded-md transition-colors group",
-                isExpanded ? "px-2 py-2 hover:bg-muted" : "justify-center py-2",
-                isActive && "bg-muted",
-                isActive ? "text-foreground" : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <SettingsButton />
-              {isExpanded && (
-                <span className="ml-2 text-sm font-normal">Settings</span>
-              )}
-            </NavLink>
-          </nav>
-        </div>
-
-        {/* Conversations Section - Always show when expanded */}
-        {isExpanded && (
-          <div className="flex-1 border-t border-border pt-3 overflow-hidden">
-            <div className="flex items-center justify-between mb-2 px-4">
-              <h2 className="text-xs font-medium text-muted-foreground">Conversations</h2>
-            </div>
-            <div className="flex-1 overflow-hidden px-2">
-              <ConversationPanel 
-                onClose={() => {}} 
-                embedded={true}
-              />
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* User Section - Bottom */}
-      <div className="border-t border-border p-2">
-        <div className={cn(
-          "flex items-center",
-          isExpanded ? "gap-3 px-2 py-2" : "justify-center py-2"
-        )}>
-          <UserActions
-            user={user ? { avatar_url: userAvatarUrl, name: userName } : undefined}
-            onLogout={handleLogout}
-            isLoading={isAuthLoading}
-          />
-          {isExpanded && (
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <div className="bg-background-subtle text-xs px-1.5 py-0.5 rounded-full border-none">
-                  Free
-                </div>
-              </div>
-              <div className="text-sm font-medium text-foreground truncate">
-                {userName}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Collapse Button - Bottom when collapsed */}
-      {!isExpanded && (
-        <div className="absolute bottom-2 right-2">
-          <button
-            onClick={toggleSidebar}
-            className="p-1 hover:bg-muted rounded transition-colors"
-            aria-label="Expand sidebar"
-          >
-            <FaChevronRight className="w-3 h-3 text-muted-foreground" />
-          </button>
-        </div>
-      )}
-
-      {/* Resize Handle */}
-      <button 
-        className="absolute inset-y-0 right-[-4px] z-30 w-[4px] transition-all after:absolute after:-inset-x-1.5 after:inset-y-0 after:opacity-20 hover:bg-muted resize-handle"
-        style={{ cursor: 'col-resize' }}
-        aria-label="Resize Sidebar"
-        tabIndex={-1}
-        onMouseDown={(e) => {
-          e.preventDefault();
-          toggleSidebar();
-        }}
-      />
-    </aside>
+export function Controls() {
+  const params = useParams();
+  const { data: conversation } = useUserConversation(
+    params.conversationId ?? null,
   );
-}
-'''
-frontend\src\components\features\conversation-panel\conversation-panel.tsx:-
-'''
-import React from "react";
-import { NavLink, useParams } from "react-router";
-import { useTranslation } from "react-i18next";
-import { I18nKey } from "#/i18n/declaration";
-import { ConversationCard } from "./conversation-card";
-import { useUserConversations } from "#/hooks/query/use-user-conversations";
-import { useDeleteConversation } from "#/hooks/mutation/use-delete-conversation";
-import { ConfirmDeleteModal } from "./confirm-delete-modal";
-import { LoadingSpinner } from "#/components/shared/loading-spinner";
-import { useUpdateConversation } from "#/hooks/mutation/use-update-conversation";
-import { useEndSession } from "#/hooks/use-end-session";
-import { ExitConversationModal } from "./exit-conversation-modal";
-import { cn } from "#/utils/utils";
+  useAutoTitle();
 
-interface ConversationPanelProps {
-  onClose: () => void;
-  embedded?: boolean; // New prop to handle embedded vs overlay mode
-}
-
-export function ConversationPanel({ onClose, embedded = false }: ConversationPanelProps) {
-  const { t } = useTranslation();
-  const { conversationId: cid } = useParams();
-  const endSession = useEndSession();
-
-  const [confirmDeleteModalVisible, setConfirmDeleteModalVisible] = React.useState(false);
-  const [confirmExitConversationModalVisible, setConfirmExitConversationModalVisible] = React.useState(false);
-  const [selectedConversationId, setSelectedConversationId] = React.useState<string | null>(null);
-
-  const { data: conversations, isFetching, error } = useUserConversations();
-  const { mutate: deleteConversation } = useDeleteConversation();
-  const { mutate: updateConversation } = useUpdateConversation();
-
-  const handleDeleteProject = (conversationId: string) => {
-    setConfirmDeleteModalVisible(true);
-    setSelectedConversationId(conversationId);
-  };
-
-  const handleConfirmDelete = () => {
-    if (selectedConversationId) {
-      deleteConversation(
-        { conversationId: selectedConversationId },
-        {
-          onSuccess: () => {
-            if (cid === selectedConversationId) {
-              endSession();
-            }
-          },
-        },
-      );
-    }
-  };
-
-  const handleChangeTitle = (conversationId: string, oldTitle: string, newTitle: string) => {
-    if (oldTitle !== newTitle)
-      updateConversation({
-        id: conversationId,
-        conversation: { title: newTitle },
-      });
-  };
-
-  // Embedded version (for within sidebar)
-  if (embedded) {
-    return (
-      <div className="h-full flex flex-col overflow-hidden">
-        <div className="flex-1 overflow-y-auto custom-scrollbar">
-          {isFetching && (
-            <div className="flex justify-center items-center py-8">
-              <LoadingSpinner size="small" />
-            </div>
-          )}
-          
-          {error && (
-            <div className="flex flex-col items-center justify-center py-8 px-2">
-              <p className="text-danger text-sm text-center">{error.message}</p>
-            </div>
-          )}
-          
-          {conversations?.length === 0 && !isFetching && (
-            <div className="flex flex-col items-center justify-center py-8 px-2">
-              <p className="text-gray-400 text-sm text-center">
-                {t(I18nKey.CONVERSATION$NO_CONVERSATIONS)}
-              </p>
-            </div>
-          )}
-          
-          {conversations?.map((project) => (
-            <NavLink
-              key={project.conversation_id}
-              to={`/conversations/${project.conversation_id}`}
-              onClick={onClose}
-              className="block"
-            >
-              {({ isActive }) => (
-                <div className={cn(
-                  "px-2 py-1 transition-colors hover:bg-muted rounded-md mx-1 mb-0.5",
-                  isActive && "bg-muted"
-                )}>
-                  <ConversationCard
-                    isActive={isActive}
-                    onDelete={() => handleDeleteProject(project.conversation_id)}
-                    onChangeTitle={(title) =>
-                      handleChangeTitle(project.conversation_id, project.title, title)
-                    }
-                    title={project.title}
-                    selectedRepository={project.selected_repository}
-                    lastUpdatedAt={project.last_updated_at}
-                    createdAt={project.created_at}
-                    status={project.status}
-                    conversationId={project.conversation_id}
-                    variant="sidebar"
-                    showOptions={true}
-                  />
-                </div>
-              )}
-            </NavLink>
-          ))}
-        </div>
-
-        {/* Modals */}
-        {confirmDeleteModalVisible && (
-          <ConfirmDeleteModal
-            onConfirm={() => {
-              handleConfirmDelete();
-              setConfirmDeleteModalVisible(false);
-            }}
-            onCancel={() => setConfirmDeleteModalVisible(false)}
-          />
-        )}
-
-        {confirmExitConversationModalVisible && (
-          <ExitConversationModal
-            onConfirm={() => {
-              endSession();
-              onClose();
-            }}
-            onClose={() => setConfirmExitConversationModalVisible(false)}
-          />
-        )}
-      </div>
-    );
-  }
-
-  // Original overlay version (for backward compatibility)
   return (
-    <div
-      data-testid="conversation-panel"
-      className="w-[350px] h-full border border-neutral-700 bg-base-secondary rounded-xl overflow-y-auto absolute"
-    >
-      {isFetching && (
-        <div className="w-full h-full absolute flex justify-center items-center">
-          <LoadingSpinner size="small" />
-        </div>
-      )}
-      {error && (
-        <div className="flex flex-col items-center justify-center h-full">
-          <p className="text-danger">{error.message}</p>
-        </div>
-      )}
-      {conversations?.length === 0 && (
-        <div className="flex flex-col items-center justify-center h-full">
-          <p className="text-neutral-400">
-            {t(I18nKey.CONVERSATION$NO_CONVERSATIONS)}
-          </p>
-        </div>
-      )}
-      {conversations?.map((project) => (
-        <NavLink
-          key={project.conversation_id}
-          to={`/conversations/${project.conversation_id}`}
-          onClick={onClose}
-        >
-          {({ isActive }) => (
-            <ConversationCard
-              isActive={isActive}
-              onDelete={() => handleDeleteProject(project.conversation_id)}
-              onChangeTitle={(title) =>
-                handleChangeTitle(project.conversation_id, project.title, title)
-              }
-              title={project.title}
-              selectedRepository={project.selected_repository}
-              lastUpdatedAt={project.last_updated_at}
-              createdAt={project.created_at}
-              status={project.status}
-              conversationId={project.conversation_id}
-            />
-          )}
-        </NavLink>
-      ))}
+    <div className="bg-[#141414] border-b border-border px-4 py-2 flex items-center justify-between w-full">
+      {/* Left Section - Agent Controls */}
+      <div className="flex items-center gap-2">
+        {/* <AgentControlBar /> */}
+        <AgentStatusBar />
+      </div>
 
-      {confirmDeleteModalVisible && (
-        <ConfirmDeleteModal
-          onConfirm={() => {
-            handleConfirmDelete();
-            setConfirmDeleteModalVisible(false);
-          }}
-          onCancel={() => setConfirmDeleteModalVisible(false)}
+      {/* Center Section - ConversationCard with header variant */}
+      <div className="flex items-center">
+        <ConversationCard
+          variant="header"
+          showOptions={true}
+          title={conversation?.title ?? "Untitled"}
+          lastUpdatedAt={conversation?.created_at ?? ""}
+          createdAt={conversation?.created_at ?? ""}
+          selectedRepository={null}
+          status={conversation?.status}
+          conversationId={conversation?.conversation_id}
         />
-      )}
+      </div>
 
-      {confirmExitConversationModalVisible && (
-        <ExitConversationModal
-          onConfirm={() => {
-            endSession();
-            onClose();
-          }}
-          onClose={() => setConfirmExitConversationModalVisible(false)}
-        />
-      )}
+      {/* Right Section - Empty for balance */}
+      <div className="flex items-center gap-2">
+        {/* Empty div to maintain layout balance */}
+      </div>
     </div>
   );
 }
 '''
-frontend\src\components\features\conversation-panel\conversation-card.tsx:-
+## frontend\src\components\features\conversation-panel\conversation-card.tsx:-
 '''
 import React from "react";
 import { useSelector } from "react-redux";
@@ -473,6 +68,7 @@ import { ConversationCardContextMenu } from "./conversation-card-context-menu";
 import { cn } from "#/utils/utils";
 import { BaseModal } from "../../shared/modals/base-modal/base-modal";
 import { RootState } from "#/store";
+import { FaChevronDown } from 'react-icons/fa';
 
 interface ConversationCardProps {
   onClick?: () => void;
@@ -485,7 +81,7 @@ interface ConversationCardProps {
   lastUpdatedAt: string; // ISO 8601
   createdAt?: string; // ISO 8601
   status?: ProjectStatus;
-  variant?: "compact" | "default" | "sidebar";
+  variant?: "compact" | "default" | "sidebar" | "header";
   conversationId?: string; // Optional conversation ID for VS Code URL
 }
 
@@ -510,6 +106,7 @@ export function ConversationCard({
   const [contextMenuVisible, setContextMenuVisible] = React.useState(false);
   const [titleMode, setTitleMode] = React.useState<"view" | "edit">("view");
   const [metricsModalVisible, setMetricsModalVisible] = React.useState(false);
+  const [dropdownOpen, setDropdownOpen] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
 
   // Subscribe to metrics data from Redux store
@@ -546,6 +143,7 @@ export function ConversationCard({
     event.stopPropagation();
     onDelete?.();
     setContextMenuVisible(false);
+    setDropdownOpen(false);
   };
 
   const handleEdit = (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -553,6 +151,7 @@ export function ConversationCard({
     event.stopPropagation();
     setTitleMode("edit");
     setContextMenuVisible(false);
+    setDropdownOpen(false);
   };
 
   const handleDownloadViaVSCode = async (
@@ -580,11 +179,14 @@ export function ConversationCard({
     }
 
     setContextMenuVisible(false);
+    setDropdownOpen(false);
   };
 
   const handleDisplayCost = (event: React.MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
     setMetricsModalVisible(true);
+    setContextMenuVisible(false);
+    setDropdownOpen(false);
   };
 
   React.useEffect(() => {
@@ -592,6 +194,20 @@ export function ConversationCard({
       inputRef.current?.focus();
     }
   }, [titleMode]);
+
+  React.useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as HTMLElement;
+      if (!target.closest('.conversation-dropdown-container')) {
+        setDropdownOpen(false);
+      }
+    };
+
+    if (variant === "header") {
+      document.addEventListener('click', handleClickOutside);
+      return () => document.removeEventListener('click', handleClickOutside);
+    }
+  }, [variant]);
 
   const hasContextMenu = !!(onDelete || onChangeTitle || showOptions);
   const timeBetweenUpdateAndCreation = createdAt
@@ -601,6 +217,133 @@ export function ConversationCard({
     createdAt &&
     timeBetweenUpdateAndCreation > MAX_TIME_BETWEEN_CREATION_AND_UPDATE;
 
+  // Header variant - for the chat interface header
+  if (variant === "header") {
+    return (
+      <>
+        <div className="conversation-dropdown-container relative">
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              setDropdownOpen(!dropdownOpen);
+            }}
+            className={cn(
+              "flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all",
+              "bg-[#1a1a1a] border border-[#333] hover:bg-[#222] hover:border-[#444]",
+              "text-sm max-w-md"
+            )}
+          >
+            {/* Status Indicator */}
+            <ConversationStateIndicator status={status} />
+            
+            {/* Conversation Title - with truncation */}
+            <span className="font-medium text-white truncate max-w-[200px]">
+              {title}
+            </span>
+            
+            {/* Time only - no "Created" text */}
+            <span className="text-xs text-muted-foreground whitespace-nowrap">
+              {createdAt ? 
+                new Date(createdAt).toLocaleTimeString([], { 
+                  hour: '2-digit', 
+                  minute: '2-digit' 
+                }) : ''}
+            </span>
+            
+            {/* Dropdown Arrow - with proper click area */}
+            <div className="flex items-center pl-1">
+              <FaChevronDown 
+                className={cn(
+                  "w-3 h-3 text-muted-foreground transition-transform",
+                  dropdownOpen && "rotate-180"
+                )}
+              />
+            </div>
+          </button>
+
+          {/* Dropdown Content */}
+          {dropdownOpen && showOptions && (
+            <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 w-80 bg-[#1a1a1a] border border-[#333] rounded-lg shadow-xl z-50 overflow-hidden">
+              <div className="p-4">
+                <h4 className="text-sm font-semibold text-[#00e7c1] mb-3">Conversation Details</h4>
+                
+                <div className="space-y-2 mb-4">
+                  <div className="flex justify-between text-xs">
+                    <span className="text-muted-foreground">Created:</span>
+                    <span className="text-gray-300">
+                      {createdAt ? 
+                        new Date(createdAt).toLocaleString() : 
+                        'Unknown'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {onChangeTitle && (
+                    <button 
+                      className="px-3 py-1.5 bg-[#222] hover:bg-[#333] border border-[#444] rounded-md text-xs text-gray-200 hover:text-white transition-colors"
+                      onClick={handleEdit}
+                    >
+                      Edit Title
+                    </button>
+                  )}
+                  {conversationId && (
+                    <button 
+                      className="px-3 py-1.5 bg-[#222] hover:bg-[#333] border border-[#444] rounded-md text-xs text-gray-200 hover:text-white transition-colors"
+                      onClick={handleDownloadViaVSCode}
+                    >
+                      VS Code
+                    </button>
+                  )}
+                  <button 
+                    className="px-3 py-1.5 bg-[#222] hover:bg-[#333] border border-[#444] rounded-md text-xs text-gray-200 hover:text-white transition-colors"
+                    onClick={handleDisplayCost}
+                  >
+                    View Cost
+                  </button>
+                  {onDelete && (
+                    <button 
+                      className="px-3 py-1.5 bg-[#222] hover:bg-red-900/20 border border-[#444] hover:border-red-800 rounded-md text-xs text-red-400 transition-colors"
+                      onClick={handleDelete}
+                    >
+                      Delete
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <BaseModal
+          isOpen={metricsModalVisible}
+          onOpenChange={setMetricsModalVisible}
+          title="Metrics Information"
+          testID="metrics-modal"
+        >
+          <div className="space-y-2">
+            {metrics?.cost !== null && (
+              <p>Total Cost: ${metrics.cost.toFixed(4)}</p>
+            )}
+            {metrics?.usage !== null && (
+              <>
+                <p>Tokens Used:</p>
+                <ul className="list-inside space-y-1 ml-2">
+                  <li>- Input: {metrics.usage.prompt_tokens}</li>
+                  <li>- Output: {metrics.usage.completion_tokens}</li>
+                  <li>- Total: {metrics.usage.total_tokens}</li>
+                </ul>
+              </>
+            )}
+            {!metrics?.cost && !metrics?.usage && (
+              <p className="text-neutral-400">No metrics data available</p>
+            )}
+          </div>
+        </BaseModal>
+      </>
+    );
+  }
+
   // Sidebar variant - very compact design
   if (variant === "sidebar") {
     return (
@@ -608,7 +351,10 @@ export function ConversationCard({
         <div
           data-testid="conversation-card"
           onClick={onClick}
-          className="w-full py-2 cursor-pointer"
+          className={cn(
+            "w-full py-2 cursor-pointer relative",
+            contextMenuVisible && "z-50"
+          )}
         >
           <div className="flex items-center justify-between w-full">
             <div className="flex items-center gap-2 flex-1 min-w-0 overflow-hidden mr-2">
@@ -624,7 +370,7 @@ export function ConversationCard({
                   onKeyUp={handleKeyUp}
                   type="text"
                   defaultValue={title}
-                  className="text-xs leading-4 font-medium bg-transparent w-full"
+                  className="text-xs leading-4 font-medium bg-transparent w-full outline-none"
                 />
               )}
               {titleMode === "view" && (
@@ -641,7 +387,7 @@ export function ConversationCard({
             <div className="flex items-center">
               <ConversationStateIndicator status={status} />
               {hasContextMenu && (
-                <div className="pl-1">
+                <div className="pl-1 relative">
                   <EllipsisButton
                     onClick={(event) => {
                       event.preventDefault();
@@ -649,24 +395,22 @@ export function ConversationCard({
                       setContextMenuVisible((prev) => !prev);
                     }}
                   />
+                  {contextMenuVisible && (
+                    <ConversationCardContextMenu
+                      onClose={() => setContextMenuVisible(false)}
+                      onDelete={onDelete && handleDelete}
+                      onEdit={onChangeTitle && handleEdit}
+                      onDownloadViaVSCode={
+                        conversationId && showOptions
+                          ? handleDownloadViaVSCode
+                          : undefined
+                      }
+                      onDisplayCost={showOptions ? handleDisplayCost : undefined}
+                      position="auto"
+                    />
+                  )}
                 </div>
               )}
-              <div className="relative">
-                {contextMenuVisible && (
-                  <ConversationCardContextMenu
-                    onClose={() => setContextMenuVisible(false)}
-                    onDelete={onDelete && handleDelete}
-                    onEdit={onChangeTitle && handleEdit}
-                    onDownloadViaVSCode={
-                      conversationId && showOptions
-                        ? handleDownloadViaVSCode
-                        : undefined
-                    }
-                    onDisplayCost={showOptions ? handleDisplayCost : undefined}
-                    position="top"
-                  />
-                )}
-              </div>
             </div>
           </div>
 
@@ -722,9 +466,10 @@ export function ConversationCard({
         data-testid="conversation-card"
         onClick={onClick}
         className={cn(
-          "h-[100px] w-full px-[18px] py-4 border-b border-neutral-600 cursor-pointer",
+          "h-[100px] w-full px-[18px] py-4 border-b border-neutral-600 cursor-pointer relative",
           variant === "compact" &&
             "h-auto w-fit rounded-xl border border-[#525252]",
+          contextMenuVisible && "z-50"
         )}
       >
         <div className="flex items-center justify-between w-full">
@@ -741,7 +486,7 @@ export function ConversationCard({
                 onKeyUp={handleKeyUp}
                 type="text"
                 defaultValue={title}
-                className="text-sm leading-6 font-semibold bg-transparent w-full"
+                className="text-sm leading-6 font-semibold bg-transparent w-full outline-none"
               />
             )}
             {titleMode === "view" && (
@@ -758,7 +503,7 @@ export function ConversationCard({
           <div className="flex items-center">
             <ConversationStateIndicator status={status} />
             {hasContextMenu && (
-              <div className="pl-2">
+              <div className="pl-2 relative">
                 <EllipsisButton
                   onClick={(event) => {
                     event.preventDefault();
@@ -766,24 +511,22 @@ export function ConversationCard({
                     setContextMenuVisible((prev) => !prev);
                   }}
                 />
+                {contextMenuVisible && (
+                  <ConversationCardContextMenu
+                    onClose={() => setContextMenuVisible(false)}
+                    onDelete={onDelete && handleDelete}
+                    onEdit={onChangeTitle && handleEdit}
+                    onDownloadViaVSCode={
+                      conversationId && showOptions
+                        ? handleDownloadViaVSCode
+                        : undefined
+                    }
+                    onDisplayCost={showOptions ? handleDisplayCost : undefined}
+                    position={variant === "compact" ? "top" : "auto"}
+                  />
+                )}
               </div>
             )}
-            <div className="relative">
-              {contextMenuVisible && (
-                <ConversationCardContextMenu
-                  onClose={() => setContextMenuVisible(false)}
-                  onDelete={onDelete && handleDelete}
-                  onEdit={onChangeTitle && handleEdit}
-                  onDownloadViaVSCode={
-                    conversationId && showOptions
-                      ? handleDownloadViaVSCode
-                      : undefined
-                  }
-                  onDisplayCost={showOptions ? handleDisplayCost : undefined}
-                  position={variant === "compact" ? "top" : "bottom"}
-                />
-              )}
-            </div>
           </div>
         </div>
 
@@ -839,8 +582,9 @@ export function ConversationCard({
   );
 }
 '''
-frontend\src\components\features\conversation-panel\conversation-card-context-menu.tsx:-
+## frontend\src\components\features\conversation-panel\conversation-card-context-menu.tsx:-
 '''
+import React, { useEffect, useRef, useState } from "react";
 import { useClickOutsideElement } from "#/hooks/use-click-outside-element";
 import { cn } from "#/utils/utils";
 import { ContextMenu } from "../context-menu/context-menu";
@@ -852,7 +596,7 @@ interface ConversationCardContextMenuProps {
   onEdit?: (event: React.MouseEvent<HTMLButtonElement>) => void;
   onDisplayCost?: (event: React.MouseEvent<HTMLButtonElement>) => void;
   onDownloadViaVSCode?: (event: React.MouseEvent<HTMLButtonElement>) => void;
-  position?: "top" | "bottom";
+  position?: "top" | "bottom" | "auto";
 }
 
 export function ConversationCardContextMenu({
@@ -861,18 +605,44 @@ export function ConversationCardContextMenu({
   onEdit,
   onDisplayCost,
   onDownloadViaVSCode,
-  position = "bottom",
+  position = "auto",
 }: ConversationCardContextMenuProps) {
   const ref = useClickOutsideElement<HTMLUListElement>(onClose);
+  const [actualPosition, setActualPosition] = useState<"top" | "bottom">("bottom");
+
+  useEffect(() => {
+    if (position === "auto" && ref.current) {
+      const rect = ref.current.getBoundingClientRect();
+      const parentRect = ref.current.offsetParent?.getBoundingClientRect();
+      
+      if (parentRect) {
+        // Check if menu would overflow at the bottom
+        const wouldOverflowBottom = rect.bottom > parentRect.bottom;
+        // Check if there's enough space at the top
+        const hasSpaceTop = rect.top - rect.height > parentRect.top;
+        
+        if (wouldOverflowBottom && hasSpaceTop) {
+          setActualPosition("top");
+        } else {
+          setActualPosition("bottom");
+        }
+      }
+    } else if (position !== "auto") {
+      setActualPosition(position);
+    }
+  }, [position, ref]);
+
+  const finalPosition = position === "auto" ? actualPosition : position;
 
   return (
     <ContextMenu
       ref={ref}
       testId="context-menu"
       className={cn(
-        "right-0 absolute mt-3",
-        position === "top" && "bottom-full",
-        position === "bottom" && "top-full",
+        "right-0 absolute z-50",
+        finalPosition === "top" ? "bottom-full mb-1" : "top-full mt-1",
+        "bg-background border border-border rounded-md shadow-lg",
+        "min-w-[160px] backdrop-blur-md"
       )}
     >
       {onDelete && (
@@ -904,11 +674,8 @@ export function ConversationCardContextMenu({
     </ContextMenu>
   );
 }
-
 '''
-
-I'll give you my styles files to enusre and don't do anything will cause problem in other part of the componet systle and review what you did and update the needed file.
-frontend\src\tailwind.css:-
+## frontend\src\tailwind.css:-
 '''
 @tailwind base;
 @tailwind components;
@@ -1264,78 +1031,155 @@ code {
 .dark .sidebar {
   scrollbar-color: rgba(var(--alpha-400)) transparent;
 }
-'''
 
-frontend\src\index.css:-
-'''
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/* Add these styles to your tailwind.css file */
 
-@layer base {
-  body {
-    @apply bg-muted text-foreground;
-    font-family: "Geist Sans", sans-serif;
+/* Context Menu Specific Styles */
+.context-menu {
+  @apply bg-background border border-border rounded-md shadow-lg;
+  @apply min-w-[160px] py-1;
+  @apply z-50;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  background-color: hsl(var(--background) / 0.95);
+}
+
+.context-menu-item {
+  @apply px-3 py-2 text-sm cursor-pointer transition-colors;
+  @apply hover:bg-muted text-foreground;
+  @apply flex items-center gap-2;
+}
+
+.context-menu-item:hover {
+  @apply bg-muted;
+}
+
+/* Ensure proper stacking context for conversation cards */
+.conversation-card-wrapper {
+  position: relative;
+  z-index: 1;
+}
+
+.conversation-card-wrapper:has(.context-menu) {
+  z-index: 10;
+}
+
+/* Fix overflow for sidebar conversations */
+.sidebar-conversations {
+  overflow-y: auto;
+  overflow-x: visible;
+  position: relative;
+}
+
+/* Ensure dropdown menus can overflow the container */
+.sidebar-conversations .conversation-card {
+  position: relative;
+}
+
+.sidebar-conversations .context-menu {
+  position: absolute;
+  z-index: 9999;
+}
+
+/* Add these styles to your frontend/src/tailwind.css file */
+
+/* Enhanced Header Styles */
+.conversation-dropdown-container {
+  position: relative;
+  z-index: 50;
+}
+
+.conversation-dropdown-container button {
+  min-width: 200px;
+}
+
+/* Smooth animations for dropdown */
+@keyframes dropdownFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
-/* Custom scrollbar to match V0 design */
-.custom-scrollbar::-webkit-scrollbar {
-  width: 8px;
+.conversation-dropdown-container > div {
+  animation: dropdownFadeIn 0.2s ease-out;
 }
 
-.custom-scrollbar::-webkit-scrollbar-track {
+/* Enhanced hover states */
+.conversation-dropdown-container button:hover {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+/* Status indicator animation */
+@keyframes statusPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.animate-pulse {
+  animation: statusPulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* Sidebar transition enhancements */
+.sidebar-transition {
+  transition-property: width, padding;
+  transition-duration: 300ms;
+  transition-timing-function: cubic-bezier(0.31, 0.1, 0.08, 0.96);
+  will-change: width;
+}
+
+/* Header gradient for better visual hierarchy */
+.chat-header-gradient {
+  background: linear-gradient(180deg, #141414 0%, #0f0f0f 100%);
+}
+
+/* Dropdown shadow enhancement */
+.dropdown-shadow {
+  box-shadow: 
+    0 20px 25px -5px rgba(0, 0, 0, 0.3),
+    0 10px 10px -5px rgba(0, 0, 0, 0.04),
+    0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+
+/* Button hover animations */
+.header-action-btn {
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.header-action-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+}
+
+/* Conversation card button active state */
+.conversation-card-btn:active {
+  transform: scale(0.98);
+}
+
+/* Custom scrollbar for dropdown content */
+.dropdown-content::-webkit-scrollbar {
+  width: 4px;
+}
+
+.dropdown-content::-webkit-scrollbar-track {
   background: transparent;
 }
 
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background-color: hsl(var(--border));
-  border-radius: 10px;
-  background-clip: content-box;
-  border: 3px solid transparent;
+.dropdown-content::-webkit-scrollbar-thumb {
+  background-color: #333;
+  border-radius: 2px;
 }
 
-.custom-scrollbar {
-  scrollbar-width: thin;
-  scrollbar-color: hsl(var(--border)) transparent;
+.dropdown-content::-webkit-scrollbar-thumb:hover {
+  background-color: #444;
 }
 
-code {
-  font-family: "Geist Mono", Menlo, Monaco, Consolas, "Courier New", monospace;
-}
-
-.markdown-body code {
-  padding: 0.2em 0.4em;
-  margin: 0;
-  font-size: 85%;
-  white-space: break-spaces;
-  background-color: hsl(var(--secondary));
-  border-radius: 4px;
-  color: hsl(var(--secondary-foreground));
-  border: 1px solid hsl(var(--border));
-  letter-spacing: -0.2px;
-}
-
-.markdown-body pre code {
-  padding: 0;
-  background-color: inherit;
-}
-
-.markdown-body {
-  white-space: pre-wrap; /* Handles line breaks */
-}
-
-.markdown-body th {
-  text-align: left;
-}
-
-.markdown-body td {
-  padding: 0.1rem 1rem;
-}
-
-/* Fast smooth scrolling for chat interface */
-.fast-smooth-scroll {
-  scroll-behavior: smooth;
-  scroll-timeline: 100ms;
-}
 '''

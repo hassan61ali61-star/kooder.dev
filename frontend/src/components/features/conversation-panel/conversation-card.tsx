@@ -225,7 +225,7 @@ export function ConversationCard({
                 <div className="flex flex-wrap gap-2">
                   {onChangeTitle && (
                     <button 
-                      className="px-3 py-1.5 bg-[#222] hover:bg-[#333] border border-[#444] rounded-md text-xs text-gray-200 hover:text-white transition-colors"
+                      className="px-3 py-1.5 bg-[#222] hover:bg-[#333] border border-[#444] rounded-md text-xs text-white hover:text-[#00e7c1] transition-colors"
                       onClick={handleEdit}
                     >
                       Edit Title
@@ -233,21 +233,21 @@ export function ConversationCard({
                   )}
                   {conversationId && (
                     <button 
-                      className="px-3 py-1.5 bg-[#222] hover:bg-[#333] border border-[#444] rounded-md text-xs text-gray-200 hover:text-white transition-colors"
+                      className="px-3 py-1.5 bg-[#222] hover:bg-[#333] border border-[#444] rounded-md text-xs text-white hover:text-[#00e7c1] transition-colors"
                       onClick={handleDownloadViaVSCode}
                     >
                       VS Code
                     </button>
                   )}
                   <button 
-                    className="px-3 py-1.5 bg-[#222] hover:bg-[#333] border border-[#444] rounded-md text-xs text-gray-200 hover:text-white transition-colors"
+                    className="px-3 py-1.5 bg-[#222] hover:bg-[#333] border border-[#444] rounded-md text-xs text-white hover:text-[#00e7c1] transition-colors"
                     onClick={handleDisplayCost}
                   >
                     View Cost
                   </button>
                   {onDelete && (
                     <button 
-                      className="px-3 py-1.5 bg-[#222] hover:bg-red-900/20 border border-[#444] hover:border-red-800 rounded-md text-xs text-red-400 transition-colors"
+                      className="px-3 py-1.5 bg-[#222] hover:bg-red-900/20 border border-[#444] hover:border-red-800 rounded-md text-xs text-red-400 hover:text-red-500 transition-colors"
                       onClick={handleDelete}
                     >
                       Delete
@@ -264,23 +264,50 @@ export function ConversationCard({
           onOpenChange={setMetricsModalVisible}
           title="Metrics Information"
           testID="metrics-modal"
+          contentClassName="max-w-[30rem] p-[40px] !bg-[#1a1a1a] !border !border-[#333]"
+          bodyClassName="px-0 py-[20px]"
         >
-          <div className="space-y-2">
-            {metrics?.cost !== null && (
-              <p>Total Cost: ${metrics.cost.toFixed(4)}</p>
-            )}
-            {metrics?.usage !== null && (
-              <>
-                <p>Tokens Used:</p>
-                <ul className="list-inside space-y-1 ml-2">
-                  <li>- Input: {metrics.usage.prompt_tokens}</li>
-                  <li>- Output: {metrics.usage.completion_tokens}</li>
-                  <li>- Total: {metrics.usage.total_tokens}</li>
-                </ul>
-              </>
-            )}
+          <div className="space-y-3 text-white">
+            {metrics?.cost !== undefined && metrics?.cost !== null ? (
+              <div className="border-b border-[#333] pb-3">
+                <p className="text-sm text-gray-400 mb-1">Total Cost</p>
+                <p className="text-xl font-semibold text-[#00e7c1]">
+                  ${metrics.cost.toFixed(4)}
+                </p>
+              </div>
+            ) : null}
+            
+            {metrics?.usage ? (
+              <div className="space-y-2">
+                <p className="text-sm font-semibold text-gray-300">Tokens Used:</p>
+                <div className="grid grid-cols-3 gap-4 bg-[#222] p-3 rounded-md">
+                  <div>
+                    <p className="text-xs text-gray-400">Input</p>
+                    <p className="text-sm font-mono text-white">
+                      {metrics.usage.prompt_tokens?.toLocaleString() || 0}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-400">Output</p>
+                    <p className="text-sm font-mono text-white">
+                      {metrics.usage.completion_tokens?.toLocaleString() || 0}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-400">Total</p>
+                    <p className="text-sm font-mono text-[#00e7c1]">
+                      {metrics.usage.total_tokens?.toLocaleString() || 0}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+            
             {!metrics?.cost && !metrics?.usage && (
-              <p className="text-neutral-400">No metrics data available</p>
+              <div className="text-center py-4">
+                <p className="text-gray-400 text-sm">No metrics data available yet</p>
+                <p className="text-gray-500 text-xs mt-1">Metrics will appear after the conversation generates some activity</p>
+              </div>
             )}
           </div>
         </BaseModal>
@@ -379,23 +406,50 @@ export function ConversationCard({
           onOpenChange={setMetricsModalVisible}
           title="Metrics Information"
           testID="metrics-modal"
+          contentClassName="max-w-[30rem] p-[40px] !bg-[#1a1a1a] !border !border-[#333]"
+          bodyClassName="px-0 py-[20px]"
         >
-          <div className="space-y-2">
-            {metrics?.cost !== null && (
-              <p>Total Cost: ${metrics.cost.toFixed(4)}</p>
-            )}
-            {metrics?.usage !== null && (
-              <>
-                <p>Tokens Used:</p>
-                <ul className="list-inside space-y-1 ml-2">
-                  <li>- Input: {metrics.usage.prompt_tokens}</li>
-                  <li>- Output: {metrics.usage.completion_tokens}</li>
-                  <li>- Total: {metrics.usage.total_tokens}</li>
-                </ul>
-              </>
-            )}
+          <div className="space-y-3 text-white">
+            {metrics?.cost !== undefined && metrics?.cost !== null ? (
+              <div className="border-b border-[#333] pb-3">
+                <p className="text-sm text-gray-400 mb-1">Total Cost</p>
+                <p className="text-xl font-semibold text-[#00e7c1]">
+                  ${metrics.cost.toFixed(4)}
+                </p>
+              </div>
+            ) : null}
+            
+            {metrics?.usage ? (
+              <div className="space-y-2">
+                <p className="text-sm font-semibold text-gray-300">Tokens Used:</p>
+                <div className="grid grid-cols-3 gap-4 bg-[#222] p-3 rounded-md">
+                  <div>
+                    <p className="text-xs text-gray-400">Input</p>
+                    <p className="text-sm font-mono text-white">
+                      {metrics.usage.prompt_tokens?.toLocaleString() || 0}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-400">Output</p>
+                    <p className="text-sm font-mono text-white">
+                      {metrics.usage.completion_tokens?.toLocaleString() || 0}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-400">Total</p>
+                    <p className="text-sm font-mono text-[#00e7c1]">
+                      {metrics.usage.total_tokens?.toLocaleString() || 0}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+            
             {!metrics?.cost && !metrics?.usage && (
-              <p className="text-neutral-400">No metrics data available</p>
+              <div className="text-center py-4">
+                <p className="text-gray-400 text-sm">No metrics data available yet</p>
+                <p className="text-gray-500 text-xs mt-1">Metrics will appear after the conversation generates some activity</p>
+              </div>
             )}
           </div>
         </BaseModal>
@@ -502,23 +556,50 @@ export function ConversationCard({
         onOpenChange={setMetricsModalVisible}
         title="Metrics Information"
         testID="metrics-modal"
+        contentClassName="max-w-[30rem] p-[40px] !bg-[#1a1a1a] !border !border-[#333]"
+        bodyClassName="px-0 py-[20px]"
       >
-        <div className="space-y-2">
-          {metrics?.cost !== null && (
-            <p>Total Cost: ${metrics.cost.toFixed(4)}</p>
-          )}
-          {metrics?.usage !== null && (
-            <>
-              <p>Tokens Used:</p>
-              <ul className="list-inside space-y-1 ml-2">
-                <li>- Input: {metrics.usage.prompt_tokens}</li>
-                <li>- Output: {metrics.usage.completion_tokens}</li>
-                <li>- Total: {metrics.usage.total_tokens}</li>
-              </ul>
-            </>
-          )}
+        <div className="space-y-3 text-white">
+          {metrics?.cost !== undefined && metrics?.cost !== null ? (
+            <div className="border-b border-[#333] pb-3">
+              <p className="text-sm text-gray-400 mb-1">Total Cost</p>
+              <p className="text-xl font-semibold text-[#00e7c1]">
+                ${metrics.cost.toFixed(4)}
+              </p>
+            </div>
+          ) : null}
+          
+          {metrics?.usage ? (
+            <div className="space-y-2">
+              <p className="text-sm font-semibold text-gray-300">Tokens Used:</p>
+              <div className="grid grid-cols-3 gap-4 bg-[#222] p-3 rounded-md">
+                <div>
+                  <p className="text-xs text-gray-400">Input</p>
+                  <p className="text-sm font-mono text-white">
+                    {metrics.usage.prompt_tokens?.toLocaleString() || 0}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-400">Output</p>
+                  <p className="text-sm font-mono text-white">
+                    {metrics.usage.completion_tokens?.toLocaleString() || 0}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-400">Total</p>
+                  <p className="text-sm font-mono text-[#00e7c1]">
+                    {metrics.usage.total_tokens?.toLocaleString() || 0}
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : null}
+          
           {!metrics?.cost && !metrics?.usage && (
-            <p className="text-neutral-400">No metrics data available</p>
+            <div className="text-center py-4">
+              <p className="text-gray-400 text-sm">No metrics data available yet</p>
+              <p className="text-gray-500 text-xs mt-1">Metrics will appear after the conversation generates some activity</p>
+            </div>
           )}
         </div>
       </BaseModal>

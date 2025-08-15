@@ -502,3 +502,135 @@ code {
 .dropdown-content::-webkit-scrollbar-thumb:hover {
   background-color: #444;
 }
+
+/* Add these styles to your tailwind.css file */
+
+/* Define bg-base-secondary if not already defined */
+.bg-base-secondary {
+  background-color: #1a1a1a !important;
+}
+
+/* HeroUI Modal Override for Dark Theme */
+[data-testid="metrics-modal"] {
+  --hero-ui-modal-bg: #1a1a1a;
+  --hero-ui-modal-border: #333;
+}
+
+/* Ensure important styles override HeroUI defaults */
+[data-testid="metrics-modal"] > div {
+  background-color: #1a1a1a !important;
+  border: 1px solid #333 !important;
+  color: white !important;
+}
+
+/* Metrics display styling */
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+  background-color: #222;
+  padding: 0.75rem;
+  border-radius: 0.375rem;
+}
+
+.metrics-item {
+  text-align: center;
+}
+
+.metrics-label {
+  font-size: 0.75rem;
+  color: #9ca3af;
+  margin-bottom: 0.25rem;
+}
+
+.metrics-value {
+  font-size: 0.875rem;
+  font-family: monospace;
+  color: white;
+  font-weight: 500;
+}
+
+.metrics-value-accent {
+  color: #00e7c1;
+}
+
+/* Button hover effects in dropdown */
+.dropdown-action-btn {
+  transition: all 0.2s ease;
+}
+
+.dropdown-action-btn:hover {
+  transform: translateX(2px);
+}
+
+/* Animation classes for modal */
+@keyframes fade-in-0 {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes zoom-in-95 {
+  from {
+    transform: scale(0.95);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.animate-in {
+  animation-duration: 200ms;
+  animation-fill-mode: both;
+}
+
+.fade-in-0 {
+  animation-name: fade-in-0;
+}
+
+.zoom-in-95 {
+  animation-name: zoom-in-95;
+}
+
+/* Metrics display styling */
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+  background-color: #222;
+  padding: 0.75rem;
+  border-radius: 0.375rem;
+}
+
+.metrics-item {
+  text-align: center;
+}
+
+.metrics-label {
+  font-size: 0.75rem;
+  color: #9ca3af;
+  margin-bottom: 0.25rem;
+}
+
+.metrics-value {
+  font-size: 0.875rem;
+  font-family: monospace;
+  color: white;
+  font-weight: 500;
+}
+
+.metrics-value-accent {
+  color: #00e7c1;
+}
+
+/* Button hover effects in dropdown */
+.dropdown-action-btn {
+  transition: all 0.2s ease;
+}
+
+.dropdown-action-btn:hover {
+  transform: translateX(2px);
+}
