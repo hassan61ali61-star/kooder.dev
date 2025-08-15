@@ -82,13 +82,11 @@ export function Sidebar({ isExpanded = false, onToggle }: SidebarProps) {
       <div className="flex flex-col p-2 gap-3 border-b border-border">
         {/* Logo / Home */}
         <div className={cn(
-          "flex items-center rounded-md transition-colors group cursor-pointer",
+          "flex items-center rounded-md transition-colors group",
           isExpanded ? "px-2 py-2 hover:bg-muted justify-between" : "justify-center py-3"
-        )}
-        onClick={() => navigate("/")}
-        >
+        )}>
           <div className="flex items-center">
-            <KooderLogoButton />
+            <KooderLogoButton onClick={() => navigate("/")} />
             {isExpanded && (
               <span className="ml-2 text-sm font-medium text-muted-foreground group-hover:text-foreground">
                 Home
