@@ -22,13 +22,12 @@ export function ConversationCardContextMenu({
   position = "auto",
 }: ConversationCardContextMenuProps) {
   const ref = useClickOutsideElement<HTMLUListElement>(onClose);
-  const menuRef = useRef<HTMLUListElement>(null);
   const [actualPosition, setActualPosition] = useState<"top" | "bottom">("bottom");
 
   useEffect(() => {
-    if (position === "auto" && menuRef.current) {
-      const rect = menuRef.current.getBoundingClientRect();
-      const parentRect = menuRef.current.offsetParent?.getBoundingClientRect();
+    if (position === "auto" && ref.current) {
+      const rect = ref.current.getBoundingClientRect();
+      const parentRect = ref.current.offsetParent?.getBoundingClientRect();
       
       if (parentRect) {
         // Check if menu would overflow at the bottom
@@ -45,23 +44,13 @@ export function ConversationCardContextMenu({
     } else if (position !== "auto") {
       setActualPosition(position);
     }
-  }, [position]);
+  }, [position, ref]);
 
   const finalPosition = position === "auto" ? actualPosition : position;
 
   return (
     <ContextMenu
-      ref={(el) => {
-        // Handle both refs
-        if (typeof ref === 'function') {
-          ref(el);
-        } else if (ref) {
-          ref.current = el;
-        }
-        if (menuRef) {
-          menuRef.current = el;
-        }
-      }}
+      ref={ref}
       testId="context-menu"
       className={cn(
         "right-0 absolute z-50",
