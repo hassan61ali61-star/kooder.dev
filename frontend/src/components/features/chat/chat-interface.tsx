@@ -1,4 +1,4 @@
-// frontend/src/components/features/chat/chat-interface.tsx - Final updates:
+// frontend/src/components/features/chat/chat-interface.tsx
 
 import { useDispatch, useSelector } from "react-redux";
 import React from "react";
@@ -8,7 +8,7 @@ import { convertImageToBase64 } from "#/utils/convert-image-to-base-64";
 import { TrajectoryActions } from "../trajectory/trajectory-actions";
 import { createChatMessage } from "#/services/chat-service";
 import { InteractiveChatBox } from "./interactive-chat-box";
-import { addUserMessage, updatePlanStatus, updateAPIValuesStatus } from "#/state/chat-slice"; // NEW: Add updateAPIValuesStatus
+import { addUserMessage, updatePlanStatus, updateAPIValuesStatus } from "#/state/chat-slice";
 import { RootState } from "#/store";
 import { AgentState } from "#/types/agent-state";
 import { generateAgentStateChangeEvent } from "#/services/agent-state-service";
@@ -22,7 +22,8 @@ import { LoadingSpinner } from "#/components/shared/loading-spinner";
 import { useGetTrajectory } from "#/hooks/mutation/use-get-trajectory";
 import { downloadTrajectory } from "#/utils/download-trajectory";
 import { displayErrorToast } from "#/utils/custom-toast-handlers";
-import { shouldDisableChatInput } from "./messages"; // ADD: import for shouldDisableChatInput
+import { shouldDisableChatInput } from "./messages";
+import { Controls } from "../controls/controls"; // Import Controls component
 
 function getEntryPoint(
   hasRepository: boolean | null,
@@ -98,7 +99,7 @@ export function ChatInterface() {
     });
   };
 
-  // NEW: Add API values handling function
+  // Add API values handling function
   const handleAPIValuesSubmit = (messageId: string, values: Record<string, string>) => {
     dispatch(updateAPIValuesStatus({ messageId, status: 'submitted', values }));
     send({
@@ -200,7 +201,7 @@ export function ChatInterface() {
             }
             onPlanConfirm={handlePlanConfirm}
             onPlanReject={handlePlanReject}
-            onAPIValuesSubmit={handleAPIValuesSubmit} // NEW: Add API values handler
+            onAPIValuesSubmit={handleAPIValuesSubmit}
           />
         )}
 
@@ -239,9 +240,13 @@ export function ChatInterface() {
             mode={curAgentState === AgentState.RUNNING ? "stop" : "submit"}
             value={messageToSend ?? undefined}
             onChange={setMessageToSend}
-            placeholder={hasPendingPlan ? "Please approve or reject the plan above to continue..." : undefined} // Only mentions plans now
+            placeholder={hasPendingPlan ? "Please approve or reject the plan above to continue..." : undefined}
           />
         </div>
+        
+        {/* Controls component with ConversationCard */}
+        <Controls />
+        
         <p className="text-center text-xs text-muted-foreground py-1">
           Kooder may make mistakes. Please use with discretion.
         </p>
