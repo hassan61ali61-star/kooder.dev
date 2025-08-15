@@ -352,3 +352,52 @@ code {
 .dark .sidebar {
   scrollbar-color: rgba(var(--alpha-400)) transparent;
 }
+
+/* Add these styles to your tailwind.css file */
+
+/* Context Menu Specific Styles */
+.context-menu {
+  @apply bg-background border border-border rounded-md shadow-lg;
+  @apply min-w-[160px] py-1;
+  @apply z-50;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  background-color: hsl(var(--background) / 0.95);
+}
+
+.context-menu-item {
+  @apply px-3 py-2 text-sm cursor-pointer transition-colors;
+  @apply hover:bg-muted text-foreground;
+  @apply flex items-center gap-2;
+}
+
+.context-menu-item:hover {
+  @apply bg-muted;
+}
+
+/* Ensure proper stacking context for conversation cards */
+.conversation-card-wrapper {
+  position: relative;
+  z-index: 1;
+}
+
+.conversation-card-wrapper:has(.context-menu) {
+  z-index: 10;
+}
+
+/* Fix overflow for sidebar conversations */
+.sidebar-conversations {
+  overflow-y: auto;
+  overflow-x: visible;
+  position: relative;
+}
+
+/* Ensure dropdown menus can overflow the container */
+.sidebar-conversations .conversation-card {
+  position: relative;
+}
+
+.sidebar-conversations .context-menu {
+  position: absolute;
+  z-index: 9999;
+}

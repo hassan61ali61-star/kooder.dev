@@ -124,6 +124,7 @@ export function ConversationCard({
   const handleDisplayCost = (event: React.MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
     setMetricsModalVisible(true);
+    setContextMenuVisible(false);
   };
 
   React.useEffect(() => {
@@ -147,7 +148,10 @@ export function ConversationCard({
         <div
           data-testid="conversation-card"
           onClick={onClick}
-          className="w-full py-2 cursor-pointer"
+          className={cn(
+            "w-full py-2 cursor-pointer relative",
+            contextMenuVisible && "z-50"
+          )}
         >
           <div className="flex items-center justify-between w-full">
             <div className="flex items-center gap-2 flex-1 min-w-0 overflow-hidden mr-2">
@@ -163,7 +167,7 @@ export function ConversationCard({
                   onKeyUp={handleKeyUp}
                   type="text"
                   defaultValue={title}
-                  className="text-xs leading-4 font-medium bg-transparent w-full"
+                  className="text-xs leading-4 font-medium bg-transparent w-full outline-none"
                 />
               )}
               {titleMode === "view" && (
@@ -180,7 +184,7 @@ export function ConversationCard({
             <div className="flex items-center">
               <ConversationStateIndicator status={status} />
               {hasContextMenu && (
-                <div className="pl-1">
+                <div className="pl-1 relative">
                   <EllipsisButton
                     onClick={(event) => {
                       event.preventDefault();
@@ -188,24 +192,22 @@ export function ConversationCard({
                       setContextMenuVisible((prev) => !prev);
                     }}
                   />
+                  {contextMenuVisible && (
+                    <ConversationCardContextMenu
+                      onClose={() => setContextMenuVisible(false)}
+                      onDelete={onDelete && handleDelete}
+                      onEdit={onChangeTitle && handleEdit}
+                      onDownloadViaVSCode={
+                        conversationId && showOptions
+                          ? handleDownloadViaVSCode
+                          : undefined
+                      }
+                      onDisplayCost={showOptions ? handleDisplayCost : undefined}
+                      position="auto"
+                    />
+                  )}
                 </div>
               )}
-              <div className="relative">
-                {contextMenuVisible && (
-                  <ConversationCardContextMenu
-                    onClose={() => setContextMenuVisible(false)}
-                    onDelete={onDelete && handleDelete}
-                    onEdit={onChangeTitle && handleEdit}
-                    onDownloadViaVSCode={
-                      conversationId && showOptions
-                        ? handleDownloadViaVSCode
-                        : undefined
-                    }
-                    onDisplayCost={showOptions ? handleDisplayCost : undefined}
-                    position="top"
-                  />
-                )}
-              </div>
             </div>
           </div>
 
@@ -261,9 +263,10 @@ export function ConversationCard({
         data-testid="conversation-card"
         onClick={onClick}
         className={cn(
-          "h-[100px] w-full px-[18px] py-4 border-b border-neutral-600 cursor-pointer",
+          "h-[100px] w-full px-[18px] py-4 border-b border-neutral-600 cursor-pointer relative",
           variant === "compact" &&
             "h-auto w-fit rounded-xl border border-[#525252]",
+          contextMenuVisible && "z-50"
         )}
       >
         <div className="flex items-center justify-between w-full">
@@ -280,7 +283,7 @@ export function ConversationCard({
                 onKeyUp={handleKeyUp}
                 type="text"
                 defaultValue={title}
-                className="text-sm leading-6 font-semibold bg-transparent w-full"
+                className="text-sm leading-6 font-semibold bg-transparent w-full outline-none"
               />
             )}
             {titleMode === "view" && (
@@ -297,7 +300,7 @@ export function ConversationCard({
           <div className="flex items-center">
             <ConversationStateIndicator status={status} />
             {hasContextMenu && (
-              <div className="pl-2">
+              <div className="pl-2 relative">
                 <EllipsisButton
                   onClick={(event) => {
                     event.preventDefault();
@@ -305,24 +308,22 @@ export function ConversationCard({
                     setContextMenuVisible((prev) => !prev);
                   }}
                 />
+                {contextMenuVisible && (
+                  <ConversationCardContextMenu
+                    onClose={() => setContextMenuVisible(false)}
+                    onDelete={onDelete && handleDelete}
+                    onEdit={onChangeTitle && handleEdit}
+                    onDownloadViaVSCode={
+                      conversationId && showOptions
+                        ? handleDownloadViaVSCode
+                        : undefined
+                    }
+                    onDisplayCost={showOptions ? handleDisplayCost : undefined}
+                    position={variant === "compact" ? "top" : "auto"}
+                  />
+                )}
               </div>
             )}
-            <div className="relative">
-              {contextMenuVisible && (
-                <ConversationCardContextMenu
-                  onClose={() => setContextMenuVisible(false)}
-                  onDelete={onDelete && handleDelete}
-                  onEdit={onChangeTitle && handleEdit}
-                  onDownloadViaVSCode={
-                    conversationId && showOptions
-                      ? handleDownloadViaVSCode
-                      : undefined
-                  }
-                  onDisplayCost={showOptions ? handleDisplayCost : undefined}
-                  position={variant === "compact" ? "top" : "bottom"}
-                />
-              )}
-            </div>
           </div>
         </div>
 
