@@ -19,7 +19,7 @@ export function Controls() {
     <div className="bg-[#141414] border-b border-border px-4 py-2 flex items-center justify-between w-full">
       {/* Left Section - Agent Controls */}
       <div className="flex items-center gap-2">
-        <AgentControlBar />
+        {/* <AgentControlBar /> */}
         <AgentStatusBar />
       </div>
 
