@@ -2,9 +2,9 @@
 
 import { useParams } from "react-router";
 import React from "react";
-// import { AgentControlBar } from "./agent-control-bar";
-// import { AgentStatusBar } from "./agent-status-bar";
-// import { SecurityLock } from "./security-lock";
+import { AgentControlBar } from "./agent-control-bar";
+import { AgentStatusBar } from "./agent-status-bar";
+import { SecurityLock } from "./security-lock";
 import { useUserConversation } from "#/hooks/query/use-user-conversation";
 import { ConversationCard } from "../conversation-panel/conversation-card";
 import { useAutoTitle } from "#/hooks/use-auto-title";
@@ -24,13 +24,13 @@ export function Controls({ setSecurityOpen, showSecurityLock }: ControlsProps) {
   return (
     <div className="flex justify-start">
       {/* Commented out but preserved for future use */}
-      {/* <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2">
         <AgentControlBar />
         <AgentStatusBar />
         {showSecurityLock && (
           <SecurityLock onClick={() => setSecurityOpen(true)} />
         )}
-      </div> */}
+      </div>
 
       {/* Compact ConversationCard aligned to the left */}
       <div className="max-w-xs">
