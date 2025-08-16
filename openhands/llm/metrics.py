@@ -1,6 +1,7 @@
 import time
 
 from pydantic import BaseModel, Field
+from openhands.core.logger import openhands_logger as logger
 
 
 class Cost(BaseModel):
@@ -44,14 +45,16 @@ class Metrics:
     We track:
       - accumulated_cost and costs
       - A list of ResponseLatency
-      - A list of TokenUsage (one per call).
+      - A list of TokenUsage (one per call)
+      - Agent identification for multi-agent systems
     """
 
-    def __init__(self, model_name: str = 'default') -> None:
+    def __init__(self, model_name: str = 'default', agent_name: str = '') -> None:
         self._accumulated_cost: float = 0.0
         self._costs: list[Cost] = []
         self._response_latencies: list[ResponseLatency] = []
         self.model_name = model_name
+        self.agent_name = agent_name
         self._token_usages: list[TokenUsage] = []
         self._accumulated_token_usage: TokenUsage = TokenUsage(
             model=model_name,
@@ -61,6 +64,9 @@ class Metrics:
             cache_write_tokens=0,
             response_id='',
         )
+        
+        # Debug logging
+        logger.info(f"🔍Debug agent_metrics: Created Metrics instance for agent: {agent_name}, model: {model_name}")
 
     @property
     def accumulated_cost(self) -> float:
@@ -153,7 +159,9 @@ class Metrics:
         )
 
     def merge(self, other: 'Metrics') -> None:
-        """Merge 'other' metrics into this one."""
+        """Merge 'other' metrics into this one, preserving agent information."""
+        logger.info(f"🔍Debug agent_metrics: Merging metrics from {other.agent_name} into {self.agent_name}")
+        
         self._accumulated_cost += other.accumulated_cost
         self._costs += other._costs
         # use the property so older picked objects that lack the field won't crash
@@ -164,10 +172,14 @@ class Metrics:
         self._accumulated_token_usage = (
             self.accumulated_token_usage + other.accumulated_token_usage
         )
+        
+        # Keep the original agent_name (don't overwrite with merged agent)
+        # But log what was merged
+        logger.info(f"🔍Debug agent_metrics: After merge - agent: {self.agent_name}, total cost: ${self._accumulated_cost:.4f}")
 
     def get(self) -> dict:
-        """Return the metrics in a dictionary."""
-        return {
+        """Return the metrics in a dictionary with agent information."""
+        result = {
             'accumulated_cost': self._accumulated_cost,
             'accumulated_token_usage': self.accumulated_token_usage.model_dump(),
             'costs': [cost.model_dump() for cost in self._costs],
@@ -175,7 +187,14 @@ class Metrics:
                 latency.model_dump() for latency in self._response_latencies
             ],
             'token_usages': [usage.model_dump() for usage in self._token_usages],
+            'model_name': self.model_name,
+            'agent_name': self.agent_name,
         }
+        
+        # Debug logging
+        logger.info(f"🔍Debug agent_metrics: Metrics.get() returning data for agent: {self.agent_name}, cost: ${self._accumulated_cost:.4f}")
+        
+        return result
 
     def reset(self) -> None:
         self._accumulated_cost = 0.0
@@ -201,4 +220,4 @@ class Metrics:
         return logs
 
     def __repr__(self) -> str:
-        return f'Metrics({self.get()}'
+        return f'Metrics(agent={self.agent_name}, model={self.model_name}, cost=${self._accumulated_cost:.4f}, {self.get()})'

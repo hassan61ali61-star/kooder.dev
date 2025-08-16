@@ -1397,6 +1397,9 @@ class AgentController:
     # This is for the original AgentDelegateAction (sub-tasking within the same controller context conceptually)
 
     async def start_delegate(self, action: AgentDelegateAction) -> None:
+        logger.info(f"🔍Debug agent_metrics: Starting delegate for agent: {action.agent}")
+        logger.info(f"🔍Debug agent_metrics: Delegate role: {action.role}")
+        logger.info(f"🔍Debug agent_metrics: Parent agent: {self.agent.name}")
         logger.info(
             f'Controller {self.id} ({self.agent.name}) starting SUB-delegate for agent type: {action.agent} with model: {action.model}'
         )
@@ -1513,6 +1516,12 @@ class AgentController:
                 other_agent_streams=self.other_agent_streams,
             )
             self.delegate_controller.parent_controller = self  # Link back to parent
+            
+            # After creating the delegate controller
+            logger.info(f"🔍Debug agent_metrics: Created delegate controller with agent: "
+                       f"{self.delegate_controller.agent.name}")
+            logger.info(f"🔍Debug agent_metrics: Delegate controller ID: "
+                       f"{self.delegate_controller.id}")
             logger.info(
                 f'Controller {self.id} successfully created sub-delegate controller: '
                 f'{self.delegate_controller.id} for agent {delegate_agent_instance.name} '
@@ -1708,6 +1717,9 @@ class AgentController:
             self._pending_action = action_from_agent
 
         if not isinstance(action_from_agent, NullAction):
+            logger.info(f"🔍Debug agent_metrics: _step creating action for agent: {self.agent.name}")
+            logger.info(f"🔍Debug agent_metrics: Action type: {type(action_from_agent).__name__}")
+            
             if (
                 hasattr(action_from_agent, 'confirmation_state')
                 and action_from_agent.confirmation_state
@@ -1717,6 +1729,15 @@ class AgentController:
 
             # Create and log metrics for frontend display
             self._prepare_metrics_for_frontend(action_from_agent)
+            
+            # Debug: Verify metrics were attached
+            if hasattr(action_from_agent, 'llm_metrics'):
+                logger.info(f"🔍Debug agent_metrics: Action has llm_metrics attached")
+                if hasattr(action_from_agent.llm_metrics, 'agent_name'):
+                    logger.info(f"🔍Debug agent_metrics: llm_metrics.agent_name: "
+                               f"{action_from_agent.llm_metrics.agent_name}")
+            else:
+                logger.warning(f"🔍Debug agent_metrics: No llm_metrics attached to action!")
 
             # Add detailed logging before adding to event stream
             logger.info(f"🔍plan_debugging: About to add {type(action_from_agent).__name__} to event stream")
@@ -1953,36 +1974,68 @@ class AgentController:
         return self._stuck_detector.is_stuck(self.headless_mode)
 
     def _prepare_metrics_for_frontend(self, action: Action) -> None:
-        """Create metrics for frontend display with agent identification.
+        """Create metrics for frontend display with agent identification and debugging.
         
         Args:
             action: The action to attach metrics to
         """
+        # Debug: Log agent information
+        logger.info(f"🔍Debug agent_metrics: Preparing metrics for agent: {self.agent.name}")
+        logger.info(f"🔍Debug agent_metrics: Agent class: {self.agent.__class__.__name__}")
+        logger.info(f"🔍Debug agent_metrics: Action type: {type(action).__name__}")
+        logger.info(f"🔍Debug agent_metrics: Controller ID: {self.id}")
+        
+        # Create metrics object
         metrics = Metrics(model_name=self.agent.llm.metrics.model_name)
         metrics.accumulated_cost = self.agent.llm.metrics.accumulated_cost
         
-        # Add agent identification
-        metrics.agent_name = self.agent.name  # Add agent name to metrics
+        # Debug: Log cost information
+        logger.info(f"🔍Debug agent_metrics: Accumulated cost for {self.agent.name}: ${metrics.accumulated_cost:.4f}")
+        
+        # Try to get agent name from multiple sources
+        agent_name = None
+        
+        # Method 1: From agent.name
+        if hasattr(self.agent, 'name'):
+            agent_name = self.agent.name
+            logger.info(f"🔍Debug agent_metrics: Got agent name from agent.name: {agent_name}")
+        
+        # Method 2: From agent class name
+        if not agent_name:
+            agent_name = self.agent.__class__.__name__
+            logger.info(f"🔍Debug agent_metrics: Got agent name from class: {agent_name}")
+        
+        # Method 3: From controller ID
+        if not agent_name and hasattr(self, 'id'):
+            # Extract agent name from controller ID (e.g., "session123-ExecutorAgent")
+            parts = self.id.split('-')
+            if len(parts) > 1:
+                agent_name = parts[-1]
+                logger.info(f"🔍Debug agent_metrics: Got agent name from controller ID: {agent_name}")
+        
+        # Add agent name to metrics
+        if hasattr(metrics, 'agent_name'):
+            metrics.agent_name = agent_name
+        else:
+            # If Metrics class doesn't have agent_name, add it dynamically
+            setattr(metrics, 'agent_name', agent_name)
+        
+        logger.info(f"🔍Debug agent_metrics: Final agent_name set in metrics: {agent_name}")
         
         # Include token usage details
         if self.agent.llm.metrics.token_usages:
             latest_usage = self.agent.llm.metrics.token_usages[-1]
             
-            # Create enhanced token usage with agent info
-            enhanced_usage = TokenUsage(
-                model=latest_usage.model or self.agent.llm.config.model,
+            logger.info(f"🔍Debug agent_metrics: Token usage for {agent_name} - "
+                       f"prompt: {latest_usage.prompt_tokens}, "
+                       f"completion: {latest_usage.completion_tokens}")
+            
+            metrics.add_token_usage(
                 prompt_tokens=latest_usage.prompt_tokens,
                 completion_tokens=latest_usage.completion_tokens,
                 cache_read_tokens=latest_usage.cache_read_tokens,
                 cache_write_tokens=latest_usage.cache_write_tokens,
                 response_id=latest_usage.response_id,
-            )
-            metrics.add_token_usage(
-                prompt_tokens=enhanced_usage.prompt_tokens,
-                completion_tokens=enhanced_usage.completion_tokens,
-                cache_read_tokens=enhanced_usage.cache_read_tokens,
-                cache_write_tokens=enhanced_usage.cache_write_tokens,
-                response_id=enhanced_usage.response_id,
             )
         
         # Attach enhanced metrics to action
@@ -1990,17 +2043,25 @@ class AgentController:
         
         # Also add agent name directly to action for easier frontend processing
         if not hasattr(action, 'agent_name'):
-            action.agent_name = self.agent.name
+            setattr(action, 'agent_name', agent_name)
         
-        # Log the metrics with agent identification
+        # Debug: Log what's being attached to the action
+        logger.info(f"🔍Debug agent_metrics: Attached to action - "
+                   f"agent_name: {getattr(action, 'agent_name', 'NOT SET')}, "
+                   f"llm_metrics.agent_name: {getattr(metrics, 'agent_name', 'NOT SET')}")
+        
+        # Log the complete metrics that will be sent
+        logger.info(f"🔍Debug agent_metrics: Complete metrics for {agent_name}: {metrics.get()}")
+        
+        # Original logging
         log_usage = metrics.token_usages[-1] if metrics.token_usages else None
         self.log(
-            'debug',
-            f'[{self.agent.name}] Action metrics - cost: ${metrics.accumulated_cost:.4f}, '
+            'info',  # Changed from debug to info for visibility
+            f'[{agent_name}] Action metrics - cost: ${metrics.accumulated_cost:.4f}, '
             f'model: {metrics.model_name}, tokens (p/c/cr/cw): '
             f'{log_usage.prompt_tokens if log_usage else 0}/{log_usage.completion_tokens if log_usage else 0}/'
             f'{log_usage.cache_read_tokens if log_usage else 0}/{log_usage.cache_write_tokens if log_usage else 0}',
-            extra={'msg_type': 'METRICS', 'agent': self.agent.name},
+            extra={'msg_type': 'METRICS', 'agent': agent_name},
         )
 
     def _log_controller_state(self, context: str = ""):
