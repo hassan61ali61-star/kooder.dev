@@ -14,7 +14,11 @@ import { appendSecurityAnalyzerInput } from "#/state/security-analyzer-slice";
 import { setCode, setActiveFilepath } from "#/state/code-slice";
 import { appendJupyterInput } from "#/state/jupyter-slice";
 import { setCurStatusMessage } from "#/state/status-slice";
-import { setMetrics } from "#/state/metrics-slice";
+import {
+  setMetrics,
+  updateAgentMetrics,
+  setActiveAgent,
+} from "#/state/metrics-slice";
 import { appStarted, appStopped } from "#/state/preview-slice";
 import store from "#/store";
 import ActionType from "#/types/action-type";

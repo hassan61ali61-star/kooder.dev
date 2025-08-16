@@ -1,3 +1,6 @@
+// frontend/src/types/message.tsx
+// Update the ActionMessage interface to include agent tracking fields
+
 export interface ActionMessage {
   id: number;
 
@@ -15,8 +18,11 @@ export interface ActionMessage {
 
   // The timestamp of the message
   timestamp: string;
+  
+  // Agent identification (optional)
+  agent_name?: string;
 
-  // LLM metrics information
+  // Enhanced LLM metrics information
   llm_metrics?: {
     accumulated_cost: number;
     accumulated_token_usage: {
@@ -25,6 +31,9 @@ export interface ActionMessage {
       cache_read_tokens: number;
       cache_write_tokens: number;
     };
+    // Extended fields for multi-agent support
+    agent_name?: string;
+    model_name?: string;
   };
 
   // Tool call metadata
@@ -38,6 +47,7 @@ export interface ActionMessage {
     };
   };
 }
+
 export interface ObservationMessage {
   // The type of observation
   observation: string;
@@ -59,6 +69,9 @@ export interface ObservationMessage {
 
   // The timestamp of the message
   timestamp: string;
+  
+  // Agent identification (optional)
+  agent_name?: string;
 }
 
 export interface StatusMessage {

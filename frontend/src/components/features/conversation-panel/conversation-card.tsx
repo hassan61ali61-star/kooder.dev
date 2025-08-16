@@ -461,7 +461,6 @@ export function ConversationCard({
       <EnhancedMetricsModal
         isOpen={metricsModalVisible}
         onClose={() => setMetricsModalVisible(false)}
-        metrics={metrics}
       />
     </>
   );
