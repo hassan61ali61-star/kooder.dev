@@ -1953,38 +1953,54 @@ class AgentController:
         return self._stuck_detector.is_stuck(self.headless_mode)
 
     def _prepare_metrics_for_frontend(self, action: Action) -> None:
-        """Create a minimal metrics object for frontend display and log it.
-
-        To avoid performance issues with long conversations, we only keep:
-        - accumulated_cost: The current total cost
-        - latest token_usage: Token statistics from the most recent API call
-
+        """Create metrics for frontend display with agent identification.
+        
         Args:
             action: The action to attach metrics to
         """
         metrics = Metrics(model_name=self.agent.llm.metrics.model_name)
         metrics.accumulated_cost = self.agent.llm.metrics.accumulated_cost
+        
+        # Add agent identification
+        metrics.agent_name = self.agent.name  # Add agent name to metrics
+        
+        # Include token usage details
         if self.agent.llm.metrics.token_usages:
             latest_usage = self.agent.llm.metrics.token_usages[-1]
-            metrics.add_token_usage(
+            
+            # Create enhanced token usage with agent info
+            enhanced_usage = TokenUsage(
+                model=latest_usage.model or self.agent.llm.config.model,
                 prompt_tokens=latest_usage.prompt_tokens,
                 completion_tokens=latest_usage.completion_tokens,
                 cache_read_tokens=latest_usage.cache_read_tokens,
                 cache_write_tokens=latest_usage.cache_write_tokens,
                 response_id=latest_usage.response_id,
             )
+            metrics.add_token_usage(
+                prompt_tokens=enhanced_usage.prompt_tokens,
+                completion_tokens=enhanced_usage.completion_tokens,
+                cache_read_tokens=enhanced_usage.cache_read_tokens,
+                cache_write_tokens=enhanced_usage.cache_write_tokens,
+                response_id=enhanced_usage.response_id,
+            )
+        
+        # Attach enhanced metrics to action
         action.llm_metrics = metrics
-
-        # Log the metrics information for frontend display
-        log_usage: TokenUsage | None = (
-            metrics.token_usages[-1] if metrics.token_usages else None
-        )
+        
+        # Also add agent name directly to action for easier frontend processing
+        if not hasattr(action, 'agent_name'):
+            action.agent_name = self.agent.name
+        
+        # Log the metrics with agent identification
+        log_usage = metrics.token_usages[-1] if metrics.token_usages else None
         self.log(
             'debug',
-            f'Action metrics - cost: {metrics.accumulated_cost}, tokens (p/c/cr/cw): '
+            f'[{self.agent.name}] Action metrics - cost: ${metrics.accumulated_cost:.4f}, '
+            f'model: {metrics.model_name}, tokens (p/c/cr/cw): '
             f'{log_usage.prompt_tokens if log_usage else 0}/{log_usage.completion_tokens if log_usage else 0}/'
             f'{log_usage.cache_read_tokens if log_usage else 0}/{log_usage.cache_write_tokens if log_usage else 0}',
-            extra={'msg_type': 'METRICS'},
+            extra={'msg_type': 'METRICS', 'agent': self.agent.name},
         )
 
     def _log_controller_state(self, context: str = ""):

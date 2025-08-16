@@ -13,6 +13,7 @@ import { cn } from "#/utils/utils";
 import { BaseModal } from "../../shared/modals/base-modal/base-modal";
 import { RootState } from "#/store";
 import { FaChevronDown } from 'react-icons/fa';
+import { EnhancedMetricsModal } from '../metrics/EnhancedMetricsModal';
 
 interface ConversationCardProps {
   onClick?: () => void;
@@ -243,7 +244,7 @@ export function ConversationCard({
                     className="px-3 py-1.5 bg-[#222] hover:bg-[#333] border border-[#444] rounded-md text-xs text-white hover:text-[#00e7c1] transition-colors"
                     onClick={handleDisplayCost}
                   >
-                    View Cost
+                    View Metrics
                   </button>
                   {onDelete && (
                     <button 
@@ -259,81 +260,11 @@ export function ConversationCard({
           )}
         </div>
 
-        <BaseModal
+        <EnhancedMetricsModal
           isOpen={metricsModalVisible}
-          onOpenChange={setMetricsModalVisible}
-          title="Metrics Information"
-          testID="metrics-modal"
-          contentClassName="max-w-[30rem] p-[40px] !bg-[#1a1a1a] !border !border-[#333]"
-          bodyClassName="px-0 py-[20px]"
-        >
-          <div className="space-y-4">
-            {(metrics?.cost !== null || metrics?.usage !== null) && (
-              <div className="rounded-md p-3">
-                <div className="grid gap-3">
-                  {metrics?.cost !== null && (
-                    <div className="flex justify-between items-center border-b border-neutral-700 pb-2">
-                      <span className="text-lg font-semibold">
-                        Total Cost (USD):
-                      </span>
-                      <span className="font-semibold">
-                        ${metrics.cost.toFixed(4)}
-                      </span>
-                    </div>
-                  )}
-                  
-                  {metrics?.usage !== null && (
-                    <>
-                      <div className="flex justify-between items-center pb-2">
-                        <span>Total Input Tokens:</span>
-                        <span className="font-semibold">
-                          {metrics.usage.prompt_tokens.toLocaleString()}
-                        </span>
-                      </div>
-                      
-                      <div className="grid grid-cols-2 gap-2 pl-4 text-sm">
-                        <span className="text-neutral-400">Cache Hit:</span>
-                        <span className="text-right">
-                          {metrics.usage.cache_read_tokens.toLocaleString()}
-                        </span>
-                      </div>
-                      
-                      <div className="grid grid-cols-2 gap-2 pl-4 text-sm">
-                        <span className="text-neutral-400">Cache Write:</span>
-                        <span className="text-right">
-                          {metrics.usage.cache_write_tokens.toLocaleString()}
-                        </span>
-                      </div>
-                      
-                      <div className="flex justify-between items-center border-b border-neutral-700 pb-2">
-                        <span>Total Output Tokens:</span>
-                        <span className="font-semibold">
-                          {metrics.usage.completion_tokens.toLocaleString()}
-                        </span>
-                      </div>
-                      
-                      <div className="flex justify-between items-center pt-1">
-                        <span className="font-semibold">Total Tokens:</span>
-                        <span className="font-bold">
-                          {(
-                            metrics.usage.prompt_tokens +
-                            metrics.usage.completion_tokens
-                          ).toLocaleString()}
-                        </span>
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-            )}
-            
-            {!metrics?.cost && !metrics?.usage && (
-              <div className="rounded-md p-4 text-center">
-                <p className="text-neutral-400">No metrics data available</p>
-              </div>
-            )}
-          </div>
-        </BaseModal>
+          onClose={() => setMetricsModalVisible(false)}
+          metrics={metrics}
+        />
       </>
     );
   }
@@ -424,81 +355,11 @@ export function ConversationCard({
           </div>
         </div>
 
-        <BaseModal
+        <EnhancedMetricsModal
           isOpen={metricsModalVisible}
-          onOpenChange={setMetricsModalVisible}
-          title="Metrics Information"
-          testID="metrics-modal"
-          contentClassName="max-w-[30rem] p-[40px] !bg-[#1a1a1a] !border !border-[#333]"
-          bodyClassName="px-0 py-[20px]"
-        >
-          <div className="space-y-4">
-            {(metrics?.cost !== null || metrics?.usage !== null) && (
-              <div className="rounded-md p-3">
-                <div className="grid gap-3">
-                  {metrics?.cost !== null && (
-                    <div className="flex justify-between items-center border-b border-neutral-700 pb-2">
-                      <span className="text-lg font-semibold">
-                        Total Cost (USD):
-                      </span>
-                      <span className="font-semibold">
-                        ${metrics.cost.toFixed(4)}
-                      </span>
-                    </div>
-                  )}
-                  
-                  {metrics?.usage !== null && (
-                    <>
-                      <div className="flex justify-between items-center pb-2">
-                        <span>Total Input Tokens:</span>
-                        <span className="font-semibold">
-                          {metrics.usage.prompt_tokens.toLocaleString()}
-                        </span>
-                      </div>
-                      
-                      <div className="grid grid-cols-2 gap-2 pl-4 text-sm">
-                        <span className="text-neutral-400">Cache Hit:</span>
-                        <span className="text-right">
-                          {metrics.usage.cache_read_tokens.toLocaleString()}
-                        </span>
-                      </div>
-                      
-                      <div className="grid grid-cols-2 gap-2 pl-4 text-sm">
-                        <span className="text-neutral-400">Cache Write:</span>
-                        <span className="text-right">
-                          {metrics.usage.cache_write_tokens.toLocaleString()}
-                        </span>
-                      </div>
-                      
-                      <div className="flex justify-between items-center border-b border-neutral-700 pb-2">
-                        <span>Total Output Tokens:</span>
-                        <span className="font-semibold">
-                          {metrics.usage.completion_tokens.toLocaleString()}
-                        </span>
-                      </div>
-                      
-                      <div className="flex justify-between items-center pt-1">
-                        <span className="font-semibold">Total Tokens:</span>
-                        <span className="font-bold">
-                          {(
-                            metrics.usage.prompt_tokens +
-                            metrics.usage.completion_tokens
-                          ).toLocaleString()}
-                        </span>
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-            )}
-            
-            {!metrics?.cost && !metrics?.usage && (
-              <div className="rounded-md p-4 text-center">
-                <p className="text-neutral-400">No metrics data available</p>
-              </div>
-            )}
-          </div>
-        </BaseModal>
+          onClose={() => setMetricsModalVisible(false)}
+          metrics={metrics}
+        />
       </>
     );
   }
@@ -597,81 +458,11 @@ export function ConversationCard({
         </div>
       </div>
 
-      <BaseModal
+      <EnhancedMetricsModal
         isOpen={metricsModalVisible}
-        onOpenChange={setMetricsModalVisible}
-        title="Metrics Information"
-        testID="metrics-modal"
-        contentClassName="max-w-[30rem] p-[40px] !bg-[#1a1a1a] !border !border-[#333]"
-        bodyClassName="px-0 py-[20px]"
-      >
-        <div className="space-y-4">
-          {(metrics?.cost !== null || metrics?.usage !== null) && (
-            <div className="rounded-md p-3">
-              <div className="grid gap-3">
-                {metrics?.cost !== null && (
-                  <div className="flex justify-between items-center border-b border-neutral-700 pb-2">
-                    <span className="text-lg font-semibold">
-                      Total Cost (USD):
-                    </span>
-                    <span className="font-semibold">
-                      ${metrics.cost.toFixed(4)}
-                    </span>
-                  </div>
-                )}
-                
-                {metrics?.usage !== null && (
-                  <>
-                    <div className="flex justify-between items-center pb-2">
-                      <span>Total Input Tokens:</span>
-                      <span className="font-semibold">
-                        {metrics.usage.prompt_tokens.toLocaleString()}
-                      </span>
-                    </div>
-                    
-                    <div className="grid grid-cols-2 gap-2 pl-4 text-sm">
-                      <span className="text-neutral-400">Cache Hit:</span>
-                      <span className="text-right">
-                        {metrics.usage.cache_read_tokens.toLocaleString()}
-                      </span>
-                    </div>
-                    
-                    <div className="grid grid-cols-2 gap-2 pl-4 text-sm">
-                      <span className="text-neutral-400">Cache Write:</span>
-                      <span className="text-right">
-                        {metrics.usage.cache_write_tokens.toLocaleString()}
-                      </span>
-                    </div>
-                    
-                    <div className="flex justify-between items-center border-b border-neutral-700 pb-2">
-                      <span>Total Output Tokens:</span>
-                      <span className="font-semibold">
-                        {metrics.usage.completion_tokens.toLocaleString()}
-                      </span>
-                    </div>
-                    
-                    <div className="flex justify-between items-center pt-1">
-                      <span className="font-semibold">Total Tokens:</span>
-                      <span className="font-bold">
-                        {(
-                          metrics.usage.prompt_tokens +
-                          metrics.usage.completion_tokens
-                        ).toLocaleString()}
-                      </span>
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-          )}
-          
-          {!metrics?.cost && !metrics?.usage && (
-            <div className="rounded-md p-4 text-center">
-              <p className="text-neutral-400">No metrics data available</p>
-            </div>
-          )}
-        </div>
-      </BaseModal>
+        onClose={() => setMetricsModalVisible(false)}
+        metrics={metrics}
+      />
     </>
   );
 }

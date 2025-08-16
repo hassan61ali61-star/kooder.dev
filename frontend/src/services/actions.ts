@@ -227,28 +227,83 @@ export function handleActionMessage(message: ActionMessage) {
     return;
   }
 
+  // Enhanced metrics handling with agent tracking
   if (message.llm_metrics) {
-    const metrics = {
-      cost: message.llm_metrics?.accumulated_cost ?? null,
-      usage: message.llm_metrics?.accumulated_token_usage ?? null,
+    const llmMetrics = message.llm_metrics;
+    
+    // Extract agent name from multiple possible sources
+    const agentName = 
+      llmMetrics.agent_name ||  // Direct from metrics
+      (message as any).agent_name ||  // From action message
+      message.source === 'agent' ? 'KooderAgent' : undefined;  // Default fallback
+    
+    const modelName = llmMetrics.model_name || 'unknown';
+    
+    // Prepare metrics payload
+    const metricsPayload = {
+      cost: llmMetrics.accumulated_cost ?? null,
+      usage: llmMetrics.accumulated_token_usage ?? null,
+      agent_name: agentName,
+      model_name: modelName,
     };
-    store.dispatch(setMetrics(metrics));
+    
+    // Dispatch to Redux store
+    store.dispatch(setMetrics(metricsPayload));
+    
+    // If we have detailed agent info, also update agent-specific metrics
+    if (agentName && llmMetrics.accumulated_cost !== null) {
+      store.dispatch(updateAgentMetrics({
+        agent_name: agentName,
+        model_name: modelName,
+        cost: llmMetrics.accumulated_cost,
+        usage: llmMetrics.accumulated_token_usage || {
+          prompt_tokens: 0,
+          completion_tokens: 0,
+          cache_read_tokens: 0,
+          cache_write_tokens: 0,
+        },
+      }));
+    }
+  }
+  
+  // Also check for metrics in tool_call_metadata (backwards compatibility)
+  if (message.tool_call_metadata?.model_response?.usage) {
+    const usage = message.tool_call_metadata.model_response.usage;
+    const agentName = (message as any).agent_name || 'KooderAgent';
+    
+    store.dispatch(setMetrics({
+      cost: null,  // Cost might not be available here
+      usage: {
+        prompt_tokens: usage.prompt_tokens || 0,
+        completion_tokens: usage.completion_tokens || 0,
+        cache_read_tokens: 0,
+        cache_write_tokens: 0,
+      },
+      agent_name: agentName,
+      model_name: 'unknown',
+    }));
   }
 
+  // Track which agent is currently active
+  if (message.source === "agent") {
+    const agentName = (message as any).agent_name || 
+                     message.action?.includes('Delegate') ? 'ExecutorAgent' : 'KooderAgent';
+    store.dispatch(setActiveAgent(agentName));
+    
+    if (message.args && message.args.thought) {
+      store.dispatch(addAssistantMessage(message.args.thought));
+    }
+    // @ts-expect-error TODO: fix type conversion if needed for addAssistantAction
+    store.dispatch(addAssistantAction(message));
+  }
+
+  // Rest of the existing action handling...
   if (message.action === ActionType.RUN) {
     store.dispatch(appendInput(message.args.command));
   }
 
   if ("args" in message && "security_risk" in message.args) {
     store.dispatch(appendSecurityAnalyzerInput(message));
-  }
-
-  if (message.source === "agent") {
-    if (message.args && message.args.thought) {
-      store.dispatch(addAssistantMessage(message.args.thought));
-    }
-    // @ts-expect-error TODO: fix type conversion if needed for addAssistantAction
-    store.dispatch(addAssistantAction(message));
   }
 
   if (message.action in messageActions) {
