@@ -222,55 +222,19 @@ const messageActions = {
   },
 };
 
-// frontend/src/services/actions.ts
-// Update the handleActionMessage function to properly extract token usage data
-
 export function handleActionMessage(message: ActionMessage) {
   if (message.args?.hidden) {
     return;
   }
 
-  // UPDATED METRICS EXTRACTION LOGIC
-  if (
-    message.llm_metrics ||
-    message.tool_call_metadata?.model_response?.usage
-  ) {
-    let usage = null;
-    
-    // First, check if token_usages exists in llm_metrics
-    if (message.llm_metrics?.token_usages && message.llm_metrics.token_usages.length > 0) {
-      // Aggregate all token usages if there are multiple
-      const aggregatedUsage = message.llm_metrics.token_usages.reduce(
-        (acc, curr) => {
-          const promptTokens = acc.prompt_tokens + (curr.prompt_tokens || 0);
-          const completionTokens = acc.completion_tokens + (curr.completion_tokens || 0);
-          // Calculate total if not provided by backend
-          const totalTokens = acc.total_tokens + (curr.total_tokens || (curr.prompt_tokens || 0) + (curr.completion_tokens || 0));
-          
-          return {
-            prompt_tokens: promptTokens,
-            completion_tokens: completionTokens,
-            total_tokens: totalTokens,
-          };
-        },
-        { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 }
-      );
-      usage = aggregatedUsage;
-    } 
-    // Fallback to the old location for backward compatibility
-    else if (message.tool_call_metadata?.model_response?.usage) {
-      usage = message.tool_call_metadata.model_response.usage;
-    }
-
+  if (message.llm_metrics) {
     const metrics = {
       cost: message.llm_metrics?.accumulated_cost ?? null,
-      usage: usage,
+      usage: message.llm_metrics?.accumulated_token_usage ?? null,
     };
-    
     store.dispatch(setMetrics(metrics));
   }
 
-  // Rest of the function remains the same...
   if (message.action === ActionType.RUN) {
     store.dispatch(appendInput(message.args.command));
   }

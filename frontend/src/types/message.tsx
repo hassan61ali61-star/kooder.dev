@@ -1,6 +1,3 @@
-// frontend/src/types/message.tsx
-// Complete file with all interfaces
-
 export interface ActionMessage {
   id: number;
 
@@ -19,18 +16,18 @@ export interface ActionMessage {
   // The timestamp of the message
   timestamp: string;
 
-  // LLM metrics information - UPDATED STRUCTURE
+  // LLM metrics information
   llm_metrics?: {
     accumulated_cost: number;
-    token_usages?: Array<{
+    accumulated_token_usage: {
       prompt_tokens: number;
       completion_tokens: number;
-      total_tokens: number;
-      model?: string;  // Optional: in case you track different models
-    }>;
+      cache_read_tokens: number;
+      cache_write_tokens: number;
+    };
   };
 
-  // Tool call metadata (keeping for backward compatibility if needed)
+  // Tool call metadata
   tool_call_metadata?: {
     model_response?: {
       usage: {
@@ -41,7 +38,6 @@ export interface ActionMessage {
     };
   };
 }
-
 export interface ObservationMessage {
   // The type of observation
   observation: string;

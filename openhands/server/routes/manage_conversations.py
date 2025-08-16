@@ -243,12 +243,7 @@ async def new_conversation(request: Request, data: InitSessionRequest):
             content={'status': 'ok', 'conversation_id': conversation_id}
         )
     except MissingSettingsError as e:
-        error_time_ms = round((time.time() - start_time) * 1000)
-        error_details = {
-            "error_type": "MissingSettingsError",
-            "error_message": str(e)
-        }
-        
+
         return JSONResponse(
             content={
                 'status': 'error',

@@ -1,4 +1,946 @@
+Now, I have a point that I need your help in it, now my system support many agents and sometimes everyagent has its own llm, how can I handle this like how do I show the user the modesl cost because I think now it only show kooderagent model/main model, dig deeper into my files and if you need more help ask me to align and think in this point.
+
+I want you to list all files that needs adjustments, backend files and frontend files and then start to see what neeeds to be adjusted.
+
+
+# Frontend Files (Need Modification):
+1. frontend/src/services/actions.ts:-
+'''
+// frontend/src/services/actions.ts:
+import {
+  addAssistantMessage,
+  addAssistantAction,
+  addUserMessage,
+  addErrorMessage,
+  addPlanMessage,
+  updatePlanStatus,
+  addAPIValuesMessage,      // NEW: Add this import
+  updateAPIValuesStatus,    // NEW: Add this import
+} from "#/state/chat-slice";
+import { trackError } from "#/utils/error-handler";
+import { appendSecurityAnalyzerInput } from "#/state/security-analyzer-slice";
+import { setCode, setActiveFilepath } from "#/state/code-slice";
+import { appendJupyterInput } from "#/state/jupyter-slice";
+import { setCurStatusMessage } from "#/state/status-slice";
+import { setMetrics } from "#/state/metrics-slice";
+import { appStarted, appStopped } from "#/state/preview-slice";
+import store from "#/store";
+import ActionType from "#/types/action-type";
+import {
+  ActionMessage,
+  ObservationMessage,
+  StatusMessage,
+} from "#/types/message";
+import { handleObservationMessage } from "./observations";
+import { appendInput } from "#/state/command-slice";
+
+// Define a type for Plan Status, consistent with chat-slice and PlanMessage component
+type PlanStatusType = 'pending' | 'confirmed' | 'rejected' | 'feedback';
+
+// NEW: Define type for API Values Status
+type APIValuesStatusType = 'pending' | 'submitted';
+
+const messageActions = {
+  [ActionType.BROWSE]: (message: ActionMessage) => {
+    if (!message.args.thought && message.message) {
+      store.dispatch(addAssistantMessage(message.message));
+    }
+  },
+  [ActionType.BROWSE_INTERACTIVE]: (message: ActionMessage) => {
+    if (!message.args.thought && message.message) {
+      store.dispatch(addAssistantMessage(message.message));
+    }
+  },
+  [ActionType.WRITE]: (message: ActionMessage) => {
+    const { path, content } = message.args;
+    store.dispatch(setActiveFilepath(path));
+    store.dispatch(setCode(content));
+  },
+  [ActionType.MESSAGE]: (message: ActionMessage) => {
+    if (message.source === "user") {
+      store.dispatch(
+        addUserMessage({
+          content: message.args.content,
+          imageUrls:
+            typeof message.args.image_urls === "string"
+              ? [message.args.image_urls]
+              : message.args.image_urls,
+          timestamp: message.timestamp,
+          pending: false,
+        }),
+      );
+    } else {
+      store.dispatch(addAssistantMessage(message.args.content));
+    }
+  },
+  [ActionType.RUN_IPYTHON]: (message: ActionMessage) => {
+    if (message.args.confirmation_state !== "rejected") {
+      store.dispatch(appendJupyterInput(message.args.code));
+    }
+  },
+  [ActionType.FINISH]: (message: ActionMessage) => {
+    store.dispatch(addAssistantMessage(message.args.final_thought));
+    let successPrediction = "";
+    if (message.args.task_completed === "partial") {
+      successPrediction =
+        "I believe that the task was **completed partially**.";
+    } else if (message.args.task_completed === "false") {
+      successPrediction = "I believe that the task was **not completed**.";
+    } else if (message.args.task_completed === "true") {
+      successPrediction =
+        "I believe that the task was **completed successfully**.";
+    }
+    if (successPrediction) {
+      if (message.args.final_thought) {
+        store.dispatch(addAssistantMessage(`\n${successPrediction}`));
+      } else {
+        store.dispatch(addAssistantMessage(successPrediction));
+      }
+    }
+  },
+  [ActionType.PLAN]: (message: ActionMessage) => {
+    if (message.args?.phases && Array.isArray(message.args.phases)) {
+      store.dispatch(addPlanMessage({
+        phases: message.args.phases,
+        timestamp: message.timestamp,
+        eventID: message.id,
+        planStatus: message.args.planStatus as PlanStatusType | undefined,
+        planFeedback: message.args.planFeedback as string | undefined,
+      }));
+    } else {
+      console.warn('Plan data not in expected format, creating fallback for PLAN action message:', message);
+      let phases = [];
+      if (typeof message.args === 'string') {
+        try {
+          const parsed = JSON.parse(message.args);
+          phases = parsed.phases || [];
+        } catch (e) {
+          console.error('Failed to parse args as JSON:', e);
+        }
+      }
+      if (phases.length === 0) {
+        phases = [{
+          phase_title: "Plan Received",
+          phase_details: message.message || message.args?.content || "Plan details not available"
+        }];
+      }
+      store.dispatch(addPlanMessage({
+        phases: phases,
+        timestamp: message.timestamp,
+        eventID: message.id,
+        planStatus: message.args?.planStatus as PlanStatusType | undefined,
+        planFeedback: message.args?.planFeedback as string | undefined,
+      }));
+    }
+  },
+  // Handler for PlanResponseAction
+  [ActionType.PLAN_RESPONSE]: (message: ActionMessage) => {
+    const { message_id, response_type, feedback } = message.args;
+
+    // Validate and cast response_type to PlanStatusType
+    let status: PlanStatusType;
+    if (response_type === 'confirmed') {
+      status = 'confirmed';
+    } else if (response_type === 'rejected') {
+      status = 'rejected';
+    } else {
+      console.warn(`Received PlanResponseAction with unexpected response_type: ${response_type}`);
+      return;
+    }
+
+    if (typeof message_id === 'string') {
+      store.dispatch(updatePlanStatus({
+        messageId: message_id,
+        status: status,
+        feedback: typeof feedback === 'string' ? feedback : undefined,
+      }));
+    } else {
+      console.warn('PlanResponseAction received without a valid message_id in args.');
+    }
+  },
+  // NEW: Handler for API Values Request
+  [ActionType.API_VALUES_REQUEST]: (message: ActionMessage) => {
+    if (message.args?.instructions && message.args?.required_values && Array.isArray(message.args.required_values)) {
+      store.dispatch(addAPIValuesMessage({
+        instructions: message.args.instructions,
+        requiredValues: message.args.required_values,
+        timestamp: message.timestamp,
+        eventID: message.id,
+        apiValuesStatus: message.args.apiValuesStatus as APIValuesStatusType | undefined,
+        apiValues: (message.args.apiValues && typeof message.args.apiValues === 'object') 
+          ? message.args.apiValues as Record<string, string> 
+          : undefined,
+      }));
+    } else {
+      console.warn('API Values Request data not in expected format:', message);
+      // Create fallback
+      store.dispatch(addAPIValuesMessage({
+        instructions: typeof message.args?.instructions === 'string' ? message.args.instructions : "API configuration required",
+        requiredValues: Array.isArray(message.args?.required_values) ? message.args.required_values : [],
+        timestamp: message.timestamp,
+        eventID: message.id,
+        apiValuesStatus: message.args?.apiValuesStatus as APIValuesStatusType | undefined,
+        apiValues: undefined,
+      }));
+    }
+  },
+
+  // NEW: Handler for API Values Response
+  [ActionType.API_VALUES_RESPONSE]: (message: ActionMessage) => {
+    const { message_id, values } = message.args;
+
+    if (typeof message_id === 'string' && values && typeof values === 'object' && !Array.isArray(values)) {
+      store.dispatch(updateAPIValuesStatus({
+        messageId: message_id,
+        status: 'submitted',
+        values: values as Record<string, string>,
+      }));
+    } else {
+      console.warn('APIValuesResponseAction received without valid data:', message.args);
+    }
+  },
+  // Handler for AppIsRunning action with auto-navigation
+  [ActionType.APP_IS_RUNNING]: (message: ActionMessage) => {
+    const { app_is_running, port } = message.args;
+    
+    if (typeof app_is_running !== 'boolean') {
+      console.warn('AppIsRunning action received with invalid app_is_running value:', app_is_running);
+      return;
+    }
+
+    if (app_is_running) {
+      // App started
+      if (typeof port === 'number' && port > 0) {
+        // Dispatch with autoNavigate flag set to true for new apps
+        store.dispatch(appStarted({ port, autoNavigate: true }));
+        store.dispatch(addAssistantMessage(`Application started on port ${port}. Switching to preview tab to show the running application.`));
+      } else {
+        console.warn('AppIsRunning action for app start received without valid port:', port);
+      }
+    } else {
+      // App stopped
+      if (typeof port === 'number' && port > 0) {
+        store.dispatch(appStopped({ port }));
+        store.dispatch(addAssistantMessage(`Application on port ${port} has been stopped.`));
+      } else {
+        // If no port specified for stop, we could clear all apps, but that might be too aggressive
+        console.warn('AppIsRunning action for app stop received without valid port:', port);
+      }
+    }
+  },
+};
+
+export function handleActionMessage(message: ActionMessage) {
+  if (message.args?.hidden) {
+    return;
+  }
+
+  if (message.llm_metrics) {
+    const metrics = {
+      cost: message.llm_metrics?.accumulated_cost ?? null,
+      usage: message.llm_metrics?.accumulated_token_usage ?? null,
+    };
+    store.dispatch(setMetrics(metrics));
+  }
+
+  if (message.action === ActionType.RUN) {
+    store.dispatch(appendInput(message.args.command));
+  }
+
+  if ("args" in message && "security_risk" in message.args) {
+    store.dispatch(appendSecurityAnalyzerInput(message));
+  }
+
+  if (message.source === "agent") {
+    if (message.args && message.args.thought) {
+      store.dispatch(addAssistantMessage(message.args.thought));
+    }
+    // @ts-expect-error TODO: fix type conversion if needed for addAssistantAction
+    store.dispatch(addAssistantAction(message));
+  }
+
+  if (message.action in messageActions) {
+    const actionFn =
+      messageActions[message.action as keyof typeof messageActions];
+    actionFn(message);
+  }
+}
+
+export function handleStatusMessage(message: StatusMessage) {
+  if (message.type === "info") {
+    store.dispatch(
+      setCurStatusMessage({
+        ...message,
+      }),
+    );
+  } else if (message.type === "error") {
+    trackError({
+      message: message.message,
+      source: "chat",
+      metadata: { msgId: message.id },
+    });
+    store.dispatch(
+      addErrorMessage({
+        ...message,
+      }),
+    );
+  }
+}
+
+export function handleAssistantMessage(message: Record<string, unknown>) {
+  if (typeof message !== 'object' || message === null) {
+    const errorMsg = "Invalid message format received";
+    trackError({ message: errorMsg, source: "chat", metadata: { raw_message: message } });
+    store.dispatch(addErrorMessage({ message: errorMsg }));
+    return;
+  }
+
+  if ('action' in message && typeof message.action === 'string') { // Check if action is a string
+    handleActionMessage(message as unknown as ActionMessage);
+  } else if ('observation' in message && message.observation) {
+    handleObservationMessage(message as unknown as ObservationMessage);
+  } else if ('status_update' in message && message.status_update) {
+    handleStatusMessage(message as unknown as StatusMessage);
+  } else if ('plan_response' in message && message.plan_response) { // This handles direct backend updates on plan status
+    const planResponse = message as any;
+    store.dispatch(updatePlanStatus({
+      messageId: planResponse.messageId,
+      status: planResponse.status as PlanStatusType, // Cast status
+      feedback: planResponse.feedback,
+    }));
+  } else if ('api_values_response' in message && message.api_values_response) { // NEW: Handle direct backend updates on API values status
+    const apiValuesResponse = message as any;
+    if (apiValuesResponse.messageId && apiValuesResponse.status) {
+      store.dispatch(updateAPIValuesStatus({
+        messageId: apiValuesResponse.messageId,
+        status: apiValuesResponse.status as APIValuesStatusType,
+        values: (apiValuesResponse.values && typeof apiValuesResponse.values === 'object' && !Array.isArray(apiValuesResponse.values))
+          ? apiValuesResponse.values as Record<string, string>
+          : undefined,
+      }));
+    }
+  } else {
+    const errorMsg = "Unknown message type received";
+    trackError({
+      message: errorMsg,
+      source: "chat",
+      metadata: { raw_message: message },
+    });
+    store.dispatch(
+      addErrorMessage({
+        message: errorMsg,
+      }),
+    );
+  }
+}
+'''
+2. frontend/src/types/message.tsx:-
+'''
+export interface ActionMessage {
+  id: number;
+
+  // Either 'agent' or 'user'
+  source: "agent" | "user";
+
+  // The action to be taken
+  action: string;
+
+  // The arguments for the action
+  args: Record<string, string>;
+
+  // A friendly message that can be put in the chat log
+  message: string;
+
+  // The timestamp of the message
+  timestamp: string;
+
+  // LLM metrics information
+  llm_metrics?: {
+    accumulated_cost: number;
+    accumulated_token_usage: {
+      prompt_tokens: number;
+      completion_tokens: number;
+      cache_read_tokens: number;
+      cache_write_tokens: number;
+    };
+  };
+
+  // Tool call metadata
+  tool_call_metadata?: {
+    model_response?: {
+      usage: {
+        prompt_tokens: number;
+        completion_tokens: number;
+        total_tokens: number;
+      };
+    };
+  };
+}
+export interface ObservationMessage {
+  // The type of observation
+  observation: string;
+
+  id: number;
+  cause: number;
+
+  // The observed data
+  content: string;
+
+  extras: {
+    metadata: Record<string, unknown>;
+    error_id: string;
+    [key: string]: string | Record<string, unknown>;
+  };
+
+  // A friendly message that can be put in the chat log
+  message: string;
+
+  // The timestamp of the message
+  timestamp: string;
+}
+
+export interface StatusMessage {
+  status_update: true;
+  type: string;
+  id?: string;
+  message: string;
+}
+
+'''
+3. frontend/src/state/metrics-slice.ts:-
+'''
+import { createSlice, PayloadAction } from "@reduxjs/toolkit";
+
+interface MetricsState {
+  cost: number | null;
+  usage: {
+    prompt_tokens: number;
+    completion_tokens: number;
+    cache_read_tokens: number;
+    cache_write_tokens: number;
+  } | null;
+}
+
+const initialState: MetricsState = {
+  cost: null,
+  usage: null,
+};
+
+const metricsSlice = createSlice({
+  name: "metrics",
+  initialState,
+  reducers: {
+    setMetrics: (state, action: PayloadAction<MetricsState>) => {
+      state.cost = action.payload.cost;
+      state.usage = action.payload.usage;
+    },
+  },
+});
+
+export const { setMetrics } = metricsSlice.actions;
+export default metricsSlice.reducer;
+
+'''
+4. frontend/src/components/features/conversation-panel/conversation-card.tsx:-
+'''
+import React from "react";
+import { useSelector } from "react-redux";
+import posthog from "posthog-js";
+import { formatTimeDelta } from "#/utils/format-time-delta";
+import { ConversationRepoLink } from "./conversation-repo-link";
+import {
+  ProjectStatus,
+  ConversationStateIndicator,
+} from "./conversation-state-indicator";
+import { EllipsisButton } from "./ellipsis-button";
+import { ConversationCardContextMenu } from "./conversation-card-context-menu";
+import { cn } from "#/utils/utils";
+import { BaseModal } from "../../shared/modals/base-modal/base-modal";
+import { RootState } from "#/store";
+import { FaChevronDown } from 'react-icons/fa';
+
+interface ConversationCardProps {
+  onClick?: () => void;
+  onDelete?: () => void;
+  onChangeTitle?: (title: string) => void;
+  showOptions?: boolean;
+  isActive?: boolean;
+  title: string;
+  selectedRepository: string | null;
+  lastUpdatedAt: string; // ISO 8601
+  createdAt?: string; // ISO 8601
+  status?: ProjectStatus;
+  variant?: "compact" | "default" | "sidebar" | "header";
+  conversationId?: string; // Optional conversation ID for VS Code URL
+}
+
+const MAX_TIME_BETWEEN_CREATION_AND_UPDATE = 1000 * 60 * 30; // 30 minutes
+
+export function ConversationCard({
+  onClick,
+  onDelete,
+  onChangeTitle,
+  showOptions,
+  isActive,
+  title,
+  selectedRepository,
+  // lastUpdatedAt is kept in props for backward compatibility
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  lastUpdatedAt,
+  createdAt,
+  status = "STOPPED",
+  variant = "default",
+  conversationId,
+}: ConversationCardProps) {
+  const [contextMenuVisible, setContextMenuVisible] = React.useState(false);
+  const [titleMode, setTitleMode] = React.useState<"view" | "edit">("view");
+  const [metricsModalVisible, setMetricsModalVisible] = React.useState(false);
+  const [dropdownOpen, setDropdownOpen] = React.useState(false);
+  const inputRef = React.useRef<HTMLInputElement>(null);
+
+  // Subscribe to metrics data from Redux store
+  const metrics = useSelector((state: RootState) => state.metrics);
+
+  const handleBlur = () => {
+    if (inputRef.current?.value) {
+      const trimmed = inputRef.current.value.trim();
+      onChangeTitle?.(trimmed);
+      inputRef.current!.value = trimmed;
+    } else {
+      // reset the value if it's empty
+      inputRef.current!.value = title;
+    }
+
+    setTitleMode("view");
+  };
+
+  const handleKeyUp = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter") {
+      event.currentTarget.blur();
+    }
+  };
+
+  const handleInputClick = (event: React.MouseEvent<HTMLInputElement>) => {
+    if (titleMode === "edit") {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+
+  const handleDelete = (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    onDelete?.();
+    setContextMenuVisible(false);
+    setDropdownOpen(false);
+  };
+
+  const handleEdit = (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setTitleMode("edit");
+    setContextMenuVisible(false);
+    setDropdownOpen(false);
+  };
+
+  const handleDownloadViaVSCode = async (
+    event: React.MouseEvent<HTMLButtonElement>,
+  ) => {
+    event.preventDefault();
+    event.stopPropagation();
+    posthog.capture("download_via_vscode_button_clicked");
+
+    // Fetch the VS Code URL from the API
+    if (conversationId) {
+      try {
+        const response = await fetch(
+          `/api/conversations/${conversationId}/vscode-url`,
+        );
+        const data = await response.json();
+
+        if (data.vscode_url) {
+          window.open(data.vscode_url, "_blank");
+        }
+        // VS Code URL not available
+      } catch (error) {
+        // Failed to fetch VS Code URL
+      }
+    }
+
+    setContextMenuVisible(false);
+    setDropdownOpen(false);
+  };
+
+  const handleDisplayCost = (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    setMetricsModalVisible(true);
+    setContextMenuVisible(false);
+    setDropdownOpen(false);
+  };
+
+  React.useEffect(() => {
+    if (titleMode === "edit") {
+      inputRef.current?.focus();
+    }
+  }, [titleMode]);
+
+  React.useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as HTMLElement;
+      if (!target.closest('.conversation-dropdown-container')) {
+        setDropdownOpen(false);
+      }
+    };
+
+    if (variant === "header") {
+      document.addEventListener('click', handleClickOutside);
+      return () => document.removeEventListener('click', handleClickOutside);
+    }
+  }, [variant]);
+
+  const hasContextMenu = !!(onDelete || onChangeTitle || showOptions);
+  const timeBetweenUpdateAndCreation = createdAt
+    ? new Date(lastUpdatedAt).getTime() - new Date(createdAt).getTime()
+    : 0;
+  const showUpdateTime =
+    createdAt &&
+    timeBetweenUpdateAndCreation > MAX_TIME_BETWEEN_CREATION_AND_UPDATE;
+
+  // Header variant - for the chat interface header
+  if (variant === "header") {
+    return (
+      <>
+        <div className="conversation-dropdown-container relative">
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              setDropdownOpen(!dropdownOpen);
+            }}
+            className={cn(
+              "flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all",
+              "bg-[#1a1a1a] border border-[#333] hover:bg-[#222] hover:border-[#444]",
+              "text-sm max-w-md"
+            )}
+          >
+            {/* Status Indicator */}
+            <ConversationStateIndicator status={status} />
+            
+            {/* Conversation Title - with truncation */}
+            <span className="font-medium text-white truncate max-w-[200px]">
+              {title}
+            </span>
+            
+            {/* Time only - no "Created" text */}
+            <span className="text-xs text-muted-foreground whitespace-nowrap">
+              {createdAt ? 
+                new Date(createdAt).toLocaleTimeString([], { 
+                  hour: '2-digit', 
+                  minute: '2-digit' 
+                }) : ''}
+            </span>
+            
+            {/* Dropdown Arrow - with proper click area */}
+            <div className="flex items-center pl-1">
+              <FaChevronDown 
+                className={cn(
+                  "w-3 h-3 text-muted-foreground transition-transform",
+                  dropdownOpen && "rotate-180"
+                )}
+              />
+            </div>
+          </button>
+
+          {/* Dropdown Content */}
+          {dropdownOpen && showOptions && (
+            <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 w-80 bg-[#1a1a1a] border border-[#333] rounded-lg shadow-xl z-50 overflow-hidden">
+              <div className="p-4">
+                <h4 className="text-sm font-semibold text-[#00e7c1] mb-3">Conversation Details</h4>
+                
+                <div className="space-y-2 mb-4">
+                  <div className="flex justify-between text-xs">
+                    <span className="text-muted-foreground">Created:</span>
+                    <span className="text-gray-300">
+                      {createdAt ? 
+                        new Date(createdAt).toLocaleString() : 
+                        'Unknown'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {onChangeTitle && (
+                    <button 
+                      className="px-3 py-1.5 bg-[#222] hover:bg-[#333] border border-[#444] rounded-md text-xs text-white hover:text-[#00e7c1] transition-colors"
+                      onClick={handleEdit}
+                    >
+                      Edit Title
+                    </button>
+                  )}
+                  {conversationId && (
+                    <button 
+                      className="px-3 py-1.5 bg-[#222] hover:bg-[#333] border border-[#444] rounded-md text-xs text-white hover:text-[#00e7c1] transition-colors"
+                      onClick={handleDownloadViaVSCode}
+                    >
+                      VS Code
+                    </button>
+                  )}
+                  <button 
+                    className="px-3 py-1.5 bg-[#222] hover:bg-[#333] border border-[#444] rounded-md text-xs text-white hover:text-[#00e7c1] transition-colors"
+                    onClick={handleDisplayCost}
+                  >
+                    View Cost
+                  </button>
+                  {onDelete && (
+                    <button 
+                      className="px-3 py-1.5 bg-[#222] hover:bg-red-900/20 border border-[#444] hover:border-red-800 rounded-md text-xs text-red-400 hover:text-red-500 transition-colors"
+                      onClick={handleDelete}
+                    >
+                      Delete
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
+
+        <BaseModal
+          isOpen={metricsModalVisible}
+          onOpenChange={setMetricsModalVisible}
+          title="Metrics Information"
+          testID="metrics-modal"
+          contentClassName="max-w-[30rem] p-[40px] !bg-[#1a1a1a] !border !border-[#333]"
+          bodyClassName="px-0 py-[20px]"
+        >
+          <div className="space-y-4">
+            {(metrics?.cost !== null || metrics?.usage !== null) && (
+              <div className="rounded-md p-3">
+                <div className="grid gap-3">
+                  {metrics?.cost !== null && (
+                    <div className="flex justify-between items-center border-b border-neutral-700 pb-2">
+                      <span className="text-lg font-semibold">
+                        Total Cost (USD):
+                      </span>
+                      <span className="font-semibold">
+                        ${metrics.cost.toFixed(4)}
+                      </span>
+                    </div>
+                  )}
+                  
+                  {metrics?.usage !== null && (
+                    <>
+                      <div className="flex justify-between items-center pb-2">
+                        <span>Total Input Tokens:</span>
+                        <span className="font-semibold">
+                          {metrics.usage.prompt_tokens.toLocaleString()}
+                        </span>
+                      </div>
+                      
+                      <div className="grid grid-cols-2 gap-2 pl-4 text-sm">
+                        <span className="text-neutral-400">Cache Hit:</span>
+                        <span className="text-right">
+                          {metrics.usage.cache_read_tokens.toLocaleString()}
+                        </span>
+                      </div>
+                      
+                      <div className="grid grid-cols-2 gap-2 pl-4 text-sm">
+                        <span className="text-neutral-400">Cache Write:</span>
+                        <span className="text-right">
+                          {metrics.usage.cache_write_tokens.toLocaleString()}
+                        </span>
+                      </div>
+                      
+                      <div className="flex justify-between items-center border-b border-neutral-700 pb-2">
+                        <span>Total Output Tokens:</span>
+                        <span className="font-semibold">
+                          {metrics.usage.completion_tokens.toLocaleString()}
+                        </span>
+                      </div>
+                      
+                      <div className="flex justify-between items-center pt-1">
+                        <span className="font-semibold">Total Tokens:</span>
+                        <span className="font-bold">
+                          {(
+                            metrics.usage.prompt_tokens +
+                            metrics.usage.completion_tokens
+                          ).toLocaleString()}
+                        </span>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+            
+            {!metrics?.cost && !metrics?.usage && (
+              <div className="rounded-md p-4 text-center">
+                <p className="text-neutral-400">No metrics data available</p>
+              </div>
+            )}
+          </div>
+        </BaseModal>
+      </>
+    );
+  }
+
+  // Sidebar variant - very compact design
+  if (variant === "sidebar") {
+    return (
+      <>
+        <div
+          data-testid="conversation-card"
+          onClick={onClick}
+          className={cn(
+            "w-full py-2 cursor-pointer relative",
+            contextMenuVisible && "z-50"
+          )}
+        >
+          <div className="flex items-center justify-between w-full">
+            <div className="flex items-center gap-2 flex-1 min-w-0 overflow-hidden mr-2">
+              {isActive && (
+                <span className="w-1.5 h-1.5 bg-blue-500 rounded-full flex-shrink-0" />
+              )}
+              {titleMode === "edit" && (
+                <input
+                  ref={inputRef}
+                  data-testid="conversation-card-title"
+                  onClick={handleInputClick}
+                  onBlur={handleBlur}
+                  onKeyUp={handleKeyUp}
+                  type="text"
+                  defaultValue={title}
+                  className="text-xs leading-4 font-medium bg-transparent w-full outline-none"
+                />
+              )}
+              {titleMode === "view" && (
+                <p
+                  data-testid="conversation-card-title"
+                  className="text-xs leading-4 font-medium bg-transparent truncate overflow-hidden"
+                  title={title}
+                >
+                  {title}
+                </p>
+              )}
+            </div>
+
+            <div className="flex items-center">
+              <ConversationStateIndicator status={status} />
+              {hasContextMenu && (
+                <div className="pl-1 relative">
+                  <EllipsisButton
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      setContextMenuVisible((prev) => !prev);
+                    }}
+                  />
+                  {contextMenuVisible && (
+                    <ConversationCardContextMenu
+                      onClose={() => setContextMenuVisible(false)}
+                      onDelete={onDelete && handleDelete}
+                      onEdit={onChangeTitle && handleEdit}
+                      onDownloadViaVSCode={
+                        conversationId && showOptions
+                          ? handleDownloadViaVSCode
+                          : undefined
+                      }
+                      onDisplayCost={showOptions ? handleDisplayCost : undefined}
+                      position="auto"
+                    />
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-1">
+            <p className="text-[10px] text-neutral-400">
+              <span>Created </span>
+              <time>
+                {formatTimeDelta(new Date(createdAt || lastUpdatedAt))} ago
+              </time>
+              {showUpdateTime && (
+                <>
+                  <span>, updated </span>
+                  <time>{formatTimeDelta(new Date(lastUpdatedAt))} ago</time>
+                </>
+              )}
+            </p>
+          </div>
+        </div>
+
+        <BaseModal
+          isOpen={metricsModalVisible}
+          onOpenChange={setMetricsModalVisible}
+          title="Metrics Information"
+          testID="metrics-modal"
+          contentClassName="max-w-[30rem] p-[40px] !bg-[#1a1a1a] !border !border-[#333]"
+          bodyClassName="px-0 py-[20px]"
+        >
+          <div className="space-y-4">
+            {(metrics?.cost !== null || metrics?.usage !== null) && (
+              <div className="rounded-md p-3">
+                <div className="grid gap-3">
+                  {metrics?.cost !== null && (
+                    <div className="flex justify-between items-center border-b border-neutral-700 pb-2">
+                      <span className="text-lg font-semibold">
+                        Total Cost (USD):
+                      </span>
+                      <span className="font-semibold">
+                        ${metrics.cost.toFixed(4)}
+                      </span>
+                    </div>
+                  )}
+                  
+                  {metrics?.usage !== null && (
+                    <>
+                      <div className="flex justify-between items-center pb-2">
+                        <span>Total Input Tokens:</span>
+                        <span className="font-semibold">
+                          {metrics.usage.prompt_tokens.toLocaleString()}
+                        </span>
+                      </div>
+                      
+                      <div className="grid grid-cols-2 gap-2 pl-4 text-sm">
+                        <span className="text-neutral-400">Cache Hit:</span>
+                        <span className="text-right">
+                          {metrics.usage.cache_read_tokens.toLocaleString()}
+                        </span>
+                      </div>
+                      
+                      <div className="grid grid-cols-2 gap-2 pl-4 text-sm">
+                        <span className="text-neutral-400">Cache Write:</span>
+                        <span className="text-right">
+                          {metrics.usage.cache_write_tokens.toLocaleString()}
+                        </span>
+                      </div>
+                      
+                      <div className="flex justify-between items-center border-b border-neutral-700 pb-2">
+                        <span>Total Output Tokens:</span>
+                        <span className="font-semibold">
+                          {metrics.usage.completion_tokens.toLocaleString()}
+                        </span>
+                      </div>
+                      
+                      <div className="flex justify-between items-center pt-1">
+                        <span className="font-semibold">Total Tokens:</span>
+                        <span className="font-bold">
+                          {(
+                            metrics.usage.prompt_tokens +
+                            metrics.usage.completion_tokens
+                          ).toLocaleString()}
+                        </span>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+            
+            {!metrics?.cost && !metrics?.usage && (
+              <div className="rounded-md p-4 text-center">
+                <p className="text-neutral-400">No metrics data available</p>
+              </div>
             )}
           </div>
         </BaseModal>
@@ -108,46 +1050,69 @@
         contentClassName="max-w-[30rem] p-[40px] !bg-[#1a1a1a] !border !border-[#333]"
         bodyClassName="px-0 py-[20px]"
       >
-        <div className="space-y-3 text-white">
-          {metrics?.cost !== undefined && metrics?.cost !== null ? (
-            <div className="border-b border-[#333] pb-3">
-              <p className="text-sm text-gray-400 mb-1">Total Cost</p>
-              <p className="text-xl font-semibold text-[#00e7c1]">
-                ${metrics.cost.toFixed(4)}
-              </p>
-            </div>
-          ) : null}
-          
-          {metrics?.usage ? (
-            <div className="space-y-2">
-              <p className="text-sm font-semibold text-gray-300">Tokens Used:</p>
-              <div className="grid grid-cols-3 gap-4 bg-[#222] p-3 rounded-md">
-                <div>
-                  <p className="text-xs text-gray-400">Input</p>
-                  <p className="text-sm font-mono text-white">
-                    {metrics.usage.prompt_tokens?.toLocaleString() || 0}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-400">Output</p>
-                  <p className="text-sm font-mono text-white">
-                    {metrics.usage.completion_tokens?.toLocaleString() || 0}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-400">Total</p>
-                  <p className="text-sm font-mono text-[#00e7c1]">
-                    {metrics.usage.total_tokens?.toLocaleString() || 0}
-                  </p>
-                </div>
+        <div className="space-y-4">
+          {(metrics?.cost !== null || metrics?.usage !== null) && (
+            <div className="rounded-md p-3">
+              <div className="grid gap-3">
+                {metrics?.cost !== null && (
+                  <div className="flex justify-between items-center border-b border-neutral-700 pb-2">
+                    <span className="text-lg font-semibold">
+                      Total Cost (USD):
+                    </span>
+                    <span className="font-semibold">
+                      ${metrics.cost.toFixed(4)}
+                    </span>
+                  </div>
+                )}
+                
+                {metrics?.usage !== null && (
+                  <>
+                    <div className="flex justify-between items-center pb-2">
+                      <span>Total Input Tokens:</span>
+                      <span className="font-semibold">
+                        {metrics.usage.prompt_tokens.toLocaleString()}
+                      </span>
+                    </div>
+                    
+                    <div className="grid grid-cols-2 gap-2 pl-4 text-sm">
+                      <span className="text-neutral-400">Cache Hit:</span>
+                      <span className="text-right">
+                        {metrics.usage.cache_read_tokens.toLocaleString()}
+                      </span>
+                    </div>
+                    
+                    <div className="grid grid-cols-2 gap-2 pl-4 text-sm">
+                      <span className="text-neutral-400">Cache Write:</span>
+                      <span className="text-right">
+                        {metrics.usage.cache_write_tokens.toLocaleString()}
+                      </span>
+                    </div>
+                    
+                    <div className="flex justify-between items-center border-b border-neutral-700 pb-2">
+                      <span>Total Output Tokens:</span>
+                      <span className="font-semibold">
+                        {metrics.usage.completion_tokens.toLocaleString()}
+                      </span>
+                    </div>
+                    
+                    <div className="flex justify-between items-center pt-1">
+                      <span className="font-semibold">Total Tokens:</span>
+                      <span className="font-bold">
+                        {(
+                          metrics.usage.prompt_tokens +
+                          metrics.usage.completion_tokens
+                        ).toLocaleString()}
+                      </span>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
-          ) : null}
+          )}
           
           {!metrics?.cost && !metrics?.usage && (
-            <div className="text-center py-4">
-              <p className="text-gray-400 text-sm">No metrics data available yet</p>
-              <p className="text-gray-500 text-xs mt-1">Metrics will appear after the conversation generates some activity</p>
+            <div className="rounded-md p-4 text-center">
+              <p className="text-neutral-400">No metrics data available</p>
             </div>
           )}
         </div>
@@ -156,619 +1121,7 @@
   );
 }
 '''
-5. frontend/src/api/open-hands.ts:-
-'''
-/* FILE STATUS: UPDATED
- * Path: frontend/src/api/open-hands.ts
- * Action: ADD AGENT CONFIGURATION METHODS
- * Changes: [Added agent configuration API methods]
- */
-import {
-  SaveFileSuccessResponse,
-  FileUploadSuccessResponse,
-  Feedback,
-  FeedbackResponse,
-  ErrorResponse,
-  GetConfigResponse,
-  GetVSCodeUrlResponse,
-  Conversation,
-  ResultSet,
-  GetTrajectoryResponse,
-  GitHubRepository,
-  SuggestedTask,
-} from "./open-hands.types";
-import { openHands } from "./open-hands-axios";
-import { ApiSettings, PostApiSettings } from "#/types/settings";
-import {
-  GetMultiAgentConfigResponse,
-  PostMultiAgentConfig,
-} from "#/types/agent-config";
 
-class OpenHands {
-  // === Options ===
-  static async getModels(): Promise<string[]> {
-    const { data } = await openHands.get<string[]>("/api/options/models");
-    return data;
-  }
-
-  static async getAgents(): Promise<string[]> {
-    const { data } = await openHands.get<string[]>("/api/options/agents");
-    return data;
-  }
-
-  static async getSecurityAnalyzers(): Promise<string[]> {
-    const { data } = await openHands.get<string[]>(
-      "/api/options/security-analyzers",
-    );
-    return data;
-  }
-
-  static async getConfig(): Promise<GetConfigResponse> {
-    const { data } = await openHands.get<GetConfigResponse>(
-      "/api/options/config",
-    );
-    return data;
-  }
-
-  // === Conversation Files ===
-  static async getFiles(
-    conversationId: string,
-    path?: string,
-  ): Promise<string[]> {
-    const url = `/api/conversations/${conversationId}/list-files`;
-    const { data } = await openHands.get<string[]>(url, { params: { path } });
-    return data;
-  }
-
-  static async getFile(conversationId: string, path: string): Promise<string> {
-    const url = `/api/conversations/${conversationId}/select-file`;
-    const { data } = await openHands.get<{ code: string }>(url, {
-      params: { file: path },
-    });
-    return data.code;
-  }
-
-  static async saveFile(
-    conversationId: string,
-    path: string,
-    content: string,
-  ): Promise<SaveFileSuccessResponse> {
-    const url = `/api/conversations/${conversationId}/save-file`;
-    const { data } = await openHands.post<
-      SaveFileSuccessResponse | ErrorResponse
-    >(url, { filePath: path, content });
-    if ("error" in data) throw new Error(data.error);
-    return data;
-  }
-
-  static async uploadFiles(
-    conversationId: string,
-    files: File[],
-  ): Promise<FileUploadSuccessResponse> {
-    const url = `/api/conversations/${conversationId}/upload-files`;
-    const formData = new FormData();
-    files.forEach((file) => formData.append("files", file));
-    const { data } = await openHands.post<
-      FileUploadSuccessResponse | ErrorResponse
-    >(url, formData);
-    if ("error" in data) throw new Error(data.error);
-    return data;
-  }
-
-  // === Feedback ===
-  static async submitFeedback(
-    conversationId: string,
-    feedback: Feedback,
-  ): Promise<FeedbackResponse> {
-    const url = `/api/conversations/${conversationId}/submit-feedback`;
-    const { data } = await openHands.post<FeedbackResponse>(url, feedback);
-    return data;
-  }
-
-  // === Workspace / Runtime ===
-  static async getWorkspaceZip(conversationId: string): Promise<Blob> {
-    const url = `/api/conversations/${conversationId}/zip-directory`;
-    const response = await openHands.get(url, { responseType: "blob" });
-    return response.data;
-  }
-
-  static async getVSCodeUrl(
-    conversationId: string,
-  ): Promise<GetVSCodeUrlResponse> {
-    const { data } = await openHands.get<GetVSCodeUrlResponse>(
-      `/api/conversations/${conversationId}/vscode-url`,
-    );
-    return data;
-  }
-
-  static async getRuntimeId(
-    conversationId: string,
-  ): Promise<{ runtime_id: string }> {
-    const { data } = await openHands.get<{ runtime_id: string }>(
-      `/api/conversations/${conversationId}/config`,
-    );
-    return data;
-  }
-
-  static async getTrajectory(
-    conversationId: string,
-  ): Promise<GetTrajectoryResponse> {
-    const { data } = await openHands.get<GetTrajectoryResponse>(
-      `/api/conversations/${conversationId}/trajectory`,
-    );
-    return data;
-  }
-
-  // === Conversation Management ===
-  static async getUserConversations(): Promise<Conversation[]> {
-    const { data } = await openHands.get<ResultSet<Conversation>>(
-      "/api/conversations?limit=9",
-    );
-    return data.results;
-  }
-
-  static async deleteUserConversation(conversationId: string): Promise<void> {
-    await openHands.delete(`/api/conversations/${conversationId}`);
-  }
-
-  static async updateUserConversation(
-    conversationId: string,
-    conversation: Partial<Omit<Conversation, "conversation_id">>,
-  ): Promise<void> {
-    await openHands.patch(`/api/conversations/${conversationId}`, conversation);
-  }
-
-  static async createConversation(
-    selectedRepository?: string,
-    initialUserMsg?: string,
-    imageUrls?: string[],
-    replayJson?: string,
-  ): Promise<Conversation> {
-    const body = {
-      selected_repository: selectedRepository,
-      selected_branch: undefined,
-      initial_user_msg: initialUserMsg,
-      image_urls: imageUrls,
-      replay_json: replayJson,
-    };
-    const { data } = await openHands.post<Conversation>(
-      "/api/conversations",
-      body,
-    );
-    return data;
-  }
-
-  static async getConversation(
-    conversationId: string,
-  ): Promise<Conversation | null> {
-    const { data } = await openHands.get<Conversation | null>(
-      `/api/conversations/${conversationId}`,
-    );
-    return data;
-  }
-
-  // === Settings ===
-  static async getSettings(): Promise<ApiSettings> {
-    const { data } = await openHands.get<ApiSettings>("/api/settings");
-    return data;
-  }
-
-  static async saveSettings(
-    settings: Partial<PostApiSettings>,
-  ): Promise<boolean> {
-    const response = await openHands.post("/api/settings", settings);
-    return response.status === 200;
-  }
-
-  // === Agent Configuration ===
-  static async getAgentConfig(): Promise<GetMultiAgentConfigResponse> {
-    const { data } =
-      await openHands.get<GetMultiAgentConfigResponse>("/api/agent-config");
-    return data;
-  }
-
-  static async updateAgentConfig(config: PostMultiAgentConfig): Promise<void> {
-    await openHands.post("/api/agent-config", config);
-  }
-
-  static async validateAgentConfig(): Promise<{
-    valid: boolean;
-    missing_api_keys: string[];
-    providers_status: Record<
-      string,
-      {
-        required: boolean;
-        configured: boolean;
-        agents_affected: string[];
-      }
-    >;
-    configuration_mode: string;
-    message: string;
-  }> {
-    const { data } = await openHands.get("/api/agent-config/validate");
-    return data;
-  }
-
-  static async getAgentMetadata(): Promise<{
-    agents: string[];
-    metadata: Record<string, any>;
-  }> {
-    const { data } = await openHands.get<{
-      agents: string[];
-      metadata: Record<string, any>;
-    }>("/api/agent-metadata");
-    return data;
-  }
-
-  // === Prompt Enhancement ===
-  static async enhancePrompt(message: string): Promise<Response> {
-    const response = await fetch("/api/enhance-prompt", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ message }),
-    });
-
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-
-    return response;
-  }
-
-  // === Billing ===
-  static async createCheckoutSession(amount: number): Promise<string> {
-    const { data } = await openHands.post(
-      "/api/billing/create-checkout-session",
-      { amount },
-    );
-    return data.redirect_url;
-  }
-
-  static async createBillingSessionResponse(): Promise<string> {
-    const { data } = await openHands.post(
-      "/api/billing/create-customer-setup-session",
-    );
-    return data.redirect_url;
-  }
-
-  static async getBalance(): Promise<string> {
-    const { data } = await openHands.get<{ credits: string }>(
-      "/api/billing/credits",
-    );
-    return data.credits;
-  }
-
-  // === GitHub API ===
-  static async getGitHubUserInstallationIds(): Promise<number[]> {
-    const response = await openHands.get<number[]>("/api/github/installations");
-    return response.data;
-  }
-
-  static async searchGitHubRepositories(
-    query: string,
-    per_page = 5,
-  ): Promise<GitHubRepository[]> {
-    const response = await openHands.get<GitHubRepository[]>(
-      "/api/github/search/repositories",
-      {
-        params: { query, per_page },
-      },
-    );
-    return response.data;
-  }
-
-  static async getGitHubRepositories(
-    page = 1,
-    per_page = 10,
-    sort = "pushed",
-    installation_id?: number,
-  ): Promise<GitHubRepository[]> {
-    const response = await openHands.get<GitHubRepository[]>(
-      "/api/github/repositories",
-      {
-        params: { page, per_page, sort, installation_id },
-      },
-    );
-    return response.data;
-  }
-
-  static async getSuggestedGitHubTasks(): Promise<SuggestedTask[]> {
-    const response = await openHands.get<SuggestedTask[]>(
-      "/api/github/suggested-tasks",
-    );
-    return response.data;
-  }
-}
-
-export default OpenHands;
-
-'''
-6. frontend/src/context/ws-client-provider.tsx:-
-'''
-/* eslint-disable @typescript-eslint/no-explicit-any */
-/* eslint-disable prefer-template */
-/* eslint-disable object-shorthand */
-/* eslint-disable consistent-return */
-/* eslint-disable no-console */
-// Path: frontend/src/context/ws-client-provider.tsx
-import React from "react";
-import { io, Socket } from "socket.io-client";
-import EventLogger from "#/utils/event-logger";
-import { handleAssistantMessage } from "#/services/actions";
-import { showChatError } from "#/utils/error-handler";
-import { useRate } from "#/hooks/use-rate";
-import { OpenHandsParsedEvent } from "#/types/core";
-import {
-  AssistantMessageAction,
-  UserMessageAction,
-} from "#/types/core/actions";
-
-// Type guards for event handling
-const isOpenHandsEvent = (event: unknown): event is OpenHandsParsedEvent =>
-  typeof event === "object" &&
-  event !== null &&
-  "id" in event &&
-  "source" in event &&
-  "message" in event &&
-  "timestamp" in event;
-
-const isUserMessage = (
-  event: OpenHandsParsedEvent,
-): event is UserMessageAction =>
-  "source" in event &&
-  "type" in event &&
-  event.source === "user" &&
-  event.type === "message";
-
-const isAssistantMessage = (
-  event: OpenHandsParsedEvent,
-): event is AssistantMessageAction =>
-  "source" in event &&
-  "type" in event &&
-  event.source === "agent" &&
-  event.type === "message";
-
-const isMessageAction = (
-  event: OpenHandsParsedEvent,
-): event is UserMessageAction | AssistantMessageAction =>
-  isUserMessage(event) || isAssistantMessage(event);
-
-export enum WsClientProviderStatus {
-  CONNECTING,
-  CONNECTED,
-  DISCONNECTED,
-}
-
-interface UseWsClient {
-  status: WsClientProviderStatus;
-  isLoadingMessages: boolean;
-  events: Record<string, unknown>[];
-  send: (event: Record<string, unknown>) => void;
-}
-
-const WsClientContext = React.createContext<UseWsClient>({
-  status: WsClientProviderStatus.DISCONNECTED,
-  isLoadingMessages: true,
-  events: [],
-  send: () => {
-    throw new Error("not connected");
-  },
-});
-
-interface ErrorArg {
-  message?: string;
-  data?: ErrorArgData | unknown;
-}
-
-interface ErrorArgData {
-  msg_id: string;
-}
-
-export function updateStatusWhenErrorMessagePresent(data: ErrorArg | unknown) {
-  const isObject = (val: unknown): val is object =>
-    !!val && typeof val === "object";
-  const isString = (val: unknown): val is string => typeof val === "string";
-  if (isObject(data) && "message" in data && isString(data.message)) {
-    if (data.message === "websocket error" || data.message === "timeout") {
-      return;
-    }
-    let msgId: string | undefined;
-    let metadata: Record<string, unknown> = {};
-
-    if ("data" in data && isObject(data.data)) {
-      if ("msg_id" in data.data && isString(data.data.msg_id)) {
-        msgId = data.data.msg_id;
-      }
-      metadata = data.data as Record<string, unknown>;
-    }
-
-    showChatError({
-      message: data.message,
-      source: "websocket",
-      metadata,
-      msgId,
-    });
-  }
-}
-
-interface WsClientProviderProps {
-  conversationId: string;
-  userId?: string; // Add userId prop
-}
-
-export function WsClientProvider({
-  conversationId,
-  userId,
-  children,
-}: React.PropsWithChildren<WsClientProviderProps>) {
-  const sioRef = React.useRef<Socket | null>(null);
-  const [status, setStatus] = React.useState(
-    WsClientProviderStatus.DISCONNECTED,
-  );
-  const [events, setEvents] = React.useState<Record<string, unknown>[]>([]);
-  const lastEventRef = React.useRef<Record<string, unknown> | null>(null);
-  const messageRateHandler = useRate({ threshold: 250 });
-
-  function send(event: Record<string, unknown>) {
-    if (!sioRef.current) {
-      EventLogger.error("WebSocket is not connected.");
-      return;
-    }
-
-    // Log the event being sent for debugging
-    if (event.type === "api_values_response") {
-      console.info("WS: Sending API values response:", event);
-    } else if (event.type === "plan_response") {
-      console.info("WS: Sending plan response:", event);
-    }
-
-    sioRef.current.emit("oh_user_action", event);
-  }
-
-  function handleConnect() {
-    console.info("WebSocket connected successfully.");
-    setStatus(WsClientProviderStatus.CONNECTED);
-  }
-
-  function handleMessage(event: Record<string, unknown>) {
-    if (isOpenHandsEvent(event) && isMessageAction(event)) {
-      messageRateHandler.record(new Date().getTime());
-    }
-    setEvents((prevEvents) => [...prevEvents, event]);
-    if (
-      typeof event.id === "number" ||
-      (typeof event.id === "string" && !Number.isNaN(parseInt(event.id, 10)))
-    ) {
-      lastEventRef.current = event;
-    }
-
-    handleAssistantMessage(event);
-  }
-
-  function handleDisconnect(reason: string) {
-    console.warn(`WebSocket disconnected. Reason: ${reason}`);
-    setStatus(WsClientProviderStatus.DISCONNECTED);
-    const sio = sioRef.current;
-    if (!sio) {
-      return;
-    }
-    if (lastEventRef.current?.id) {
-      sio.io.opts.query = sio.io.opts.query || {};
-      sio.io.opts.query.latest_event_id = lastEventRef.current.id;
-    }
-  }
-
-  function handleError(error: unknown) {
-    console.error("WebSocket connection error:", error);
-    console.error(
-      "WS: Connection URL:",
-      window.location.protocol + "//" + window.location.host,
-    );
-    console.error("WS: Origin:", window.location.origin);
-    setStatus(WsClientProviderStatus.DISCONNECTED);
-    updateStatusWhenErrorMessagePresent(error);
-  }
-
-  // Reset last event when conversation changes
-  React.useEffect(() => {
-    lastEventRef.current = null;
-  }, [conversationId]);
-
-  // WebSocket connection effect
-  React.useEffect(() => {
-    if (!conversationId) {
-      console.warn("WS: No conversation ID provided, cannot connect.");
-      return;
-    }
-
-    // Check if userId is available - if not, log a warning
-    if (!userId) {
-      console.warn("WS: No user ID provided, connection may fail.");
-    } else {
-      console.info(
-        `WS: Setting up WebSocket connection for user ${userId} and conversation ${conversationId}`,
-      );
-    }
-
-    setStatus(WsClientProviderStatus.CONNECTING);
-
-    const lastEvent = lastEventRef.current;
-    const query: Record<string, any> = {
-      latest_event_id: lastEvent?.id ?? -1,
-      conversation_id: conversationId,
-    };
-
-    // Add user_id to query parameters if available
-    if (userId) {
-      query.user_id = userId;
-    }
-
-    const baseUrl = window.location.protocol + "//" + window.location.host;
-    console.info(`WS: Connecting to ${baseUrl} with query:`, query);
-
-    // Disconnect previous socket if exists
-    if (sioRef.current) {
-      console.info("WS: Disconnecting previous socket instance.");
-      sioRef.current.disconnect();
-    }
-
-    // Create new Socket.IO instance
-    const newSio = io(baseUrl, {
-      transports: ["websocket"],
-      path: "/socket.io",
-      query: query,
-      reconnection: true,
-      reconnectionAttempts: 5,
-      reconnectionDelay: 1000,
-      timeout: 20000,
-    });
-
-    // Attach event listeners
-    newSio.on("connect", handleConnect);
-    newSio.on("oh_event", handleMessage);
-    newSio.on("connect_error", handleError);
-    newSio.on("disconnect", handleDisconnect);
-
-    sioRef.current = newSio;
-
-    return () => {
-      // Clean up on unmount or when dependencies change
-      if (newSio) {
-        newSio.off("connect", handleConnect);
-        newSio.off("oh_event", handleMessage);
-        newSio.off("connect_error", handleError);
-        newSio.off("disconnect", handleDisconnect);
-
-        newSio.disconnect();
-      }
-      sioRef.current = null;
-    };
-  }, [conversationId, userId]); // Add userId to dependency array
-
-  const value = React.useMemo<UseWsClient>(
-    () => ({
-      status,
-      isLoadingMessages: messageRateHandler.isUnderThreshold,
-      events,
-      send,
-    }),
-    [status, messageRateHandler.isUnderThreshold, events],
-  );
-
-  return (
-    <WsClientContext.Provider value={value}>
-      {children}
-    </WsClientContext.Provider>
-  );
-}
-
-export function useWsClient() {
-  const context = React.useContext(WsClientContext);
-  return context;
-}
-'''
 
 
 # Backend Files (To Understand Data Structure):
@@ -3111,6 +3464,11 @@ def event_from_dict(data: dict[str, Any]) -> 'Event':
                     metrics.token_usages = [
                         TokenUsage(**usage) for usage in value.get('token_usages', [])
                     ]
+                    # Set accumulated token usage if available
+                    if 'accumulated_token_usage' in value:
+                        metrics._accumulated_token_usage = TokenUsage(
+                            **value.get('accumulated_token_usage', {})
+                        )
                 value = metrics
             setattr(evt, '_' + key, value)
     return evt
@@ -3202,548 +3560,4 @@ def truncate_content(content: str | None, max_chars: int | None = None) -> str:
         + content[-half:]
     )
 
-'''
-4. openhands/events/action/action.py:-
-'''
-from dataclasses import dataclass
-from enum import Enum
-from typing import ClassVar
-
-from openhands.events.event import Event
-
-
-class ActionConfirmationStatus(str, Enum):
-    CONFIRMED = 'confirmed'
-    REJECTED = 'rejected'
-    AWAITING_CONFIRMATION = 'awaiting_confirmation'
-
-
-class ActionSecurityRisk(int, Enum):
-    UNKNOWN = -1
-    LOW = 0
-    MEDIUM = 1
-    HIGH = 2
-
-
-@dataclass
-class Action(Event):
-    runnable: ClassVar[bool] = False
-
-'''
-5. openhands/server/session/session.py:-
-'''
-import asyncio
-import time
-from copy import deepcopy
-from logging import LoggerAdapter
-
-import socketio
-
-from openhands.controller.agent import Agent
-from openhands.core.config import AppConfig, LLMConfig
-from openhands.core.config.condenser_config import (
-    BrowserOutputCondenserConfig,
-    CondenserPipelineConfig,
-    ConversationWindowCondenserConfig,
-    LLMSummarizingCondenserConfig,
-)
-from openhands.core.logger import OpenHandsLoggerAdapter
-from openhands.core.schema import AgentState
-from openhands.events.action import MessageAction, NullAction
-from openhands.events.event import Event, EventSource
-from openhands.events.observation import (
-    AgentStateChangedObservation,
-    CmdOutputObservation,
-    NullObservation,
-)
-from openhands.events.observation.error import ErrorObservation
-from openhands.events.serialization import event_from_dict, event_to_dict
-from openhands.events.stream import EventStreamSubscriber, EventStream
-from openhands.llm.llm import LLM
-from openhands.server.session.agent_session import AgentSession
-from openhands.server.session.conversation_init_data import ConversationInitData
-from openhands.server.settings import Settings
-from openhands.storage.files import FileStore
-from openhands.core.logger import openhands_logger as logger
-from openhands.events.action.api_values import APIValuesResponseAction
-from openhands.events.action.plan import PlanResponseAction
-from openhands.server.llm_factory import LLMFactory
-
-ROOM_KEY = 'room:{sid}'
-
-
-class Session:
-    sid: str
-    sio: socketio.AsyncServer | None
-    last_active_ts: int = 0
-    is_alive: bool = True
-    agent_session: AgentSession
-    loop: asyncio.AbstractEventLoop
-    config: AppConfig
-    file_store: FileStore
-    user_id: str | None
-    logger: LoggerAdapter
-
-    def __init__(
-        self,
-        sid: str,
-        config: AppConfig,
-        file_store: FileStore,
-        sio: socketio.AsyncServer | None,
-        user_id: str | None,
-    ):
-        logger.info(
-            f"🔍plan_debugging: Session.__init__ called. "
-            f"SID: {sid}, User ID: {user_id}"
-        )
-        self.sid = sid
-        self.sio = sio
-        self.last_active_ts = int(time.time())
-        self.file_store = file_store
-        self.logger = OpenHandsLoggerAdapter(extra={'session_id': sid, 'user_id': user_id or 'global'})
-        self.agent_session = AgentSession(
-            sid,
-            user_id,
-            file_store,
-            status_callback=self.queue_status_message,
-        )
-        logger.info(
-            f"🔍plan_debugging: Created AgentSession for SID {sid}"
-        )
-        self.agent_session.server_session = self      #  ← NEW line
-        # Session subscribes to the primary agent's (Planner) event stream for UI updates
-        # agent_session.event_stream is an alias for agent_session.planner_event_stream
-        self.agent_session.event_stream.subscribe(
-            EventStreamSubscriber.SERVER, self.on_event, f"{EventStreamSubscriber.SERVER.value}-KooderAgent"
-        )
-        # Executor is created lazily – its stream is still None at this point.
-        # We subscribe later, inside AgentSession.ensure_executor().
-        if self.agent_session.executor_event_stream is not None:
-            self.agent_session.executor_event_stream.subscribe(
-                EventStreamSubscriber.SERVER,
-                self.on_event,
-                f"{EventStreamSubscriber.SERVER.value}-ExecutorAgent",
-            )
-
-        # Copying this means that when we update variables they are not applied to the shared global configuration!
-        self.config = deepcopy(config)
-        self.loop = asyncio.get_event_loop()
-        self.user_id = user_id
-
-    async def close(self):
-        logger.info(
-            f"🔍plan_debugging: Session.close() called. "
-            f"SID: {self.sid}, is_alive: {self.is_alive}"
-        )
-        self.logger.warning(f"==> Session.close() called for sid={self.sid}")
-        self.logger.info(f"Closing server session {self.sid}")
-        if self.sio:
-            try:
-                await self.sio.emit(
-                    'oh_event',
-                    event_to_dict(
-                        AgentStateChangedObservation('', AgentState.STOPPED.value, '')
-                    ),
-                    to=ROOM_KEY.format(sid=self.sid),
-                )
-            except Exception as e:
-                self.logger.error(
-                    f"Error emitting STOPPED event during session close for {self.sid}: {e}",
-                    exc_info=True,
-                )
-
-        self.is_alive = False
-        await self.agent_session.close()
-        self.logger.info(f"Server session {self.sid} closed successfully.")
-
-    async def initialize_agent(
-        self, settings: Settings, initial_message: MessageAction | None
-    ):
-        logger.info(
-            f"🔍plan_debugging: Session.initialize_agent called. "
-            f"SID: {self.sid}, Has initial message: {initial_message is not None}"
-        )
-
-        # Add tracking for multiple initializations
-        if not hasattr(self, '_initialize_count'):
-            self._initialize_count = 0
-        self._initialize_count += 1
-
-        if self._initialize_count > 1:
-            logger.error(
-                f"🔍plan_debugging: WARNING! initialize_agent called {self._initialize_count} times "
-                f"for session {self.sid}. This could cause issues!"
-            )
-        
-        # Add event to the primary (Planner) agent's stream
-        self.agent_session.planner_event_stream.add_event(
-            AgentStateChangedObservation('', AgentState.LOADING, ''),
-            EventSource.ENVIRONMENT,
-        )
-        
-        # Configure settings
-        self.config.security.confirmation_mode = (
-            self.config.security.confirmation_mode
-            if settings.confirmation_mode is None
-            else settings.confirmation_mode
-        )
-        self.config.security.security_analyzer = (
-            settings.security_analyzer or self.config.security.security_analyzer
-        )
-        self.config.sandbox.base_container_image = (
-            settings.sandbox_base_container_image
-            or self.config.sandbox.base_container_image
-        )
-        self.config.sandbox.runtime_container_image = (
-            settings.sandbox_runtime_container_image
-            if settings.sandbox_base_container_image
-            or settings.sandbox_runtime_container_image
-            else self.config.sandbox.runtime_container_image
-        )
-        max_iterations = settings.max_iterations or self.config.max_iterations
-
-        # ========== NEW SECTION: Dynamic LLM Configuration ==========
-        # Get appropriate LLM configurations based on user type
-        try:
-            # Force user config can be controlled via environment variable for testing
-            import os
-            force_user_config = os.getenv('FORCE_USER_LLM_CONFIG', 'false').lower() == 'true'
-            
-            # Get LLM configurations from factory
-            llm_configs = await LLMFactory.get_llm_configs_for_session(
-                user_id=self.user_id,
-                config=self.config,
-                force_user_config=force_user_config
-            )
-            
-            logger.info(
-                f"Loaded LLM configurations for user {self.user_id}: "
-                f"agents={list(llm_configs.keys())}"
-            )
-            
-        except Exception as e:
-            logger.error(f"Failed to load LLM configurations: {e}", exc_info=True)
-            # Fallback to default configuration
-            default_llm_config = self.config.get_llm_config()
-            llm_configs = {
-                "KooderAgent": default_llm_config,
-                "ExecutorAgent": default_llm_config,
-                "Designer": default_llm_config,
-                "General_Executor": default_llm_config,
-            }
-        
-        # Create LLM instances from configurations
-        planner_llm = LLM(
-            config=llm_configs.get("KooderAgent", self.config.get_llm_config()),
-            retry_listener=self._notify_on_llm_retry,
-        )
-        
-        executor_llm = LLM(
-            config=llm_configs.get("ExecutorAgent", self.config.get_llm_config()),
-            retry_listener=self._notify_on_llm_retry,
-        )
-        
-        # Store additional LLM configs for other agents (Designer, General_Executor)
-        # These will be used when delegating to these agents
-        self.config.llms["Designer"] = llm_configs.get("Designer", self.config.get_llm_config())
-        self.config.llms["General_Executor"] = llm_configs.get("General_Executor", self.config.get_llm_config())
-        
-        # ========== END NEW SECTION ==========
-        
-        # Agent configurations (rest remains the same)
-        planner_agent_config = self.config.get_agent_config("KooderAgent")
-        executor_agent_config = self.config.get_agent_config("ExecutorAgent")
-
-        # Default condenser chains three condensers together:
-            # 1. a conversation window condenser that handles explicit
-            # condensation requests,
-            # 2. a condenser that limits the total size of browser observations,
-            # and
-            # 3. a condenser that limits the size of the view given to the LLM.
-            # The order matters: with the browser output first, the summarizer
-            # will only see the most recent browser output, which should keep
-            # the summarization cost down.
-        planner_condenser_config = CondenserPipelineConfig(
-                condensers=[
-                    ConversationWindowCondenserConfig(),
-                    # BrowserOutputCondenserConfig(attention_window=2),
-                    LLMSummarizingCondenserConfig(            
-            llm_config=planner_llm.config, keep_first=4, max_size=80
-                    ),
-                ]
-            )
-        executor_condenser_config = CondenserPipelineConfig(
-                condensers=[
-                    ConversationWindowCondenserConfig(),
-                    # BrowserOutputCondenserConfig(attention_window=2),
-                    LLMSummarizingCondenserConfig(            
-            llm_config=executor_llm.config, keep_first=3, max_size=80
-                    ),
-                ]
-            )
-        self.logger.info(f'Enabled two condensers: {executor_condenser_config} and {planner_condenser_config}')
-        planner_agent_config.condenser = planner_condenser_config
-        executor_agent_config.condenser = executor_condenser_config
-
-        # Instantiate Agents
-        try:
-            planner_agent_instance = Agent.get_cls("KooderAgent")(planner_llm, planner_agent_config)
-            executor_agent_instance = Agent.get_cls("ExecutorAgent")(executor_llm, executor_agent_config)
-        except Exception as e:
-            self.logger.error(f"Failed to instantiate agents: {e}", exc_info=True)
-            await self.send_error(f"Failed to create agents: {e.__class__.__name__}")
-            return
-
-        # Handle git provider tokens
-        git_provider_tokens = None
-        selected_repository = None
-        selected_branch = None
-        if isinstance(settings, ConversationInitData):
-            git_provider_tokens = settings.git_provider_tokens
-            selected_repository = settings.selected_repository
-            selected_branch = settings.selected_branch
-
-        logger.info(
-            f"🔍plan_debugging: About to call agent_session.start for SID {self.sid}"
-        )
-        
-        try:
-            # ========== MODIFIED: Pass LLM configs to agent session ==========
-            # Create agent_to_llm_config mapping for all agents
-            agent_to_llm_config = {}
-            for agent_name, llm_config in llm_configs.items():
-                agent_to_llm_config[agent_name] = llm_config
-            
-            await self.agent_session.start(
-                runtime_name=self.config.runtime,
-                config=self.config,
-                planner_agent=planner_agent_instance,
-                executor_agent=executor_agent_instance,
-                max_iterations=max_iterations,
-                max_budget_per_task=self.config.max_budget_per_task,
-                agent_to_llm_config=agent_to_llm_config,  # Pass the dynamic configs
-                agent_configs=self.config.get_agent_configs(),
-                git_provider_tokens=git_provider_tokens,
-                selected_repository=selected_repository,
-                selected_branch=selected_branch,
-                initial_message=initial_message,
-            )
-            # ========== END MODIFIED ==========
-            
-            logger.info(
-                f"🔍plan_debugging: agent_session.start completed successfully for SID {self.sid}"
-            )
-        except Exception as e:
-            logger.error(
-                f"🔍plan_debugging: agent_session.start failed for SID {self.sid}. "
-                f"Error: {e.__class__.__name__}: {str(e)}"
-            )
-            self.logger.exception(f'Error creating agent_session: {e}')
-            err_class = e.__class__.__name__
-            await self.send_error(f'Failed to create agent session: {err_class}')
-            return
-
-    def _notify_on_llm_retry(self, retries: int, max_retries: int) -> None:
-        msg_id = 'STATUS$LLM_RETRY'
-        self.queue_status_message(
-            'info', msg_id, f'Retrying LLM request, {retries} / {max_retries}'
-        )
-
-    # This on_event is tied to the stream it's subscribed to (Planner's by default)
-    def on_event(self, event: Event, originating_stream: EventStream):
-        logger.debug(
-            f"🔍plan_debugging: Session.on_event called. "
-            f"SID: {self.sid}, Event type: {type(event).__name__}, "
-            f"Event ID: {event.id}"
-        )
-        # Log which stream this event came from if needed for debugging server-side logic
-        # logger.debug(f"Server received event from agent: {originating_stream.agent_name}, event_id: {event.id}, type: {type(event).__name__}")
-
-        # Ensure _on_event is called within the correct loop if Session has its own
-        # or if the callback is from a different thread's loop.
-        # Using create_task on self.loop which should be the main asyncio loop for the Session.
-        if self.loop and not self.loop.is_closed():
-            self.loop.create_task(self._on_event(event, originating_stream))
-        else:
-            logger.error("Session event loop is not available or closed. Cannot process event.")
-
-    # Modified to accept originating_stream for context, though primarily forwards to client
-    async def _on_event(self, event: Event, originating_stream: EventStream):
-        if isinstance(event, NullAction) or isinstance(event, NullObservation):
-            return
-
-        # Standard event forwarding to client
-        # UI might need enhancement to understand events from different agents if not already handled
-        # For now, all AGENT/USER/ENV events are generically passed.
-        event_dict_to_send = event_to_dict(event)
-        if isinstance(event, NullAction):
-            return
-        if isinstance(event, NullObservation):
-            return
-        # If the event source is ENVIRONMENT and it's a CmdOutput or AgentStateChanged, UI expects AGENT source
-        if event.source == EventSource.ENVIRONMENT and isinstance(event, (CmdOutputObservation, AgentStateChangedObservation)):
-            event_dict_to_send['source'] = EventSource.AGENT.value # Ensure value for serialization
-        # ErrorObservations are also presented as if from AGENT to UI
-        elif isinstance(event, ErrorObservation):
-            event_dict_to_send['source'] = EventSource.AGENT.value
-
-        # If source isn't already a string value, convert it
-        if 'source' in event_dict_to_send and isinstance(event_dict_to_send['source'], EventSource):
-             event_dict_to_send['source'] = event_dict_to_send['source'].value
-
-        await self.send(event_dict_to_send)
-
-        if (
-            isinstance(event, AgentStateChangedObservation)
-            and event.agent_state == AgentState.ERROR
-        ):
-            self.logger.info(
-                f'Agent status error on stream {originating_stream.agent_name or "unknown"}',
-                extra={'signal': 'agent_status_error'}
-            )
-
-    def _verify_session_internals(self, context: str):
-        """Debug method to verify session internal state"""
-        logger.info(
-            f"🔍plan_debugging: VERIFY SESSION INTERNALS at {context} - "
-            f"SID: {self.sid}, is_alive: {self.is_alive}, "
-            f"Initialize count: {getattr(self, '_initialize_count', 0)}, "
-            f"Agent session exists: {self.agent_session is not None}"
-        )
-
-    def _get_active_inter_agent_delegate_stream(self) -> EventStream | None:
-        """
-        Check if there's an active inter-agent delegation (DelegateToExistingAgentAction).
-        Returns the delegate's stream if active, None otherwise.
-        """
-        # Check if Planner is waiting on Executor
-        planner = self.agent_session.planner_controller
-        if planner and getattr(planner, '_waiting_on_delegate', False):
-            # Executor should be handling the task
-            if self.agent_session.executor_event_stream:
-                return self.agent_session.executor_event_stream
-        
-        # Check if Executor is actively working on a delegated task
-        executor = self.agent_session.executor_controller
-        if executor and executor.state:
-            if executor.state.delegated_by_agent_name == "KooderAgent":
-                return self.agent_session.executor_event_stream
-        
-        return None
-
-    def _determine_target_event_stream(self) -> EventStream:
-        """
-        Determine which event stream should receive user events.
-        """
-        # Check for active inter-agent delegation
-        delegate_stream = self._get_active_inter_agent_delegate_stream()
-        if delegate_stream:
-            logger.info(f"🔍 event_routing: Routing to delegate: {delegate_stream.agent_name}")
-            return delegate_stream
-        
-        # Default to planner stream
-        logger.info("🔍 event_routing: Routing to planner (default)")
-        return self.agent_session.planner_event_stream
-
-    def _get_controller_for_stream(self, stream: EventStream):
-        """Get the controller associated with a given event stream."""
-        if stream == self.agent_session.planner_event_stream:
-            return self.agent_session.planner_controller
-        elif stream == self.agent_session.executor_event_stream:
-            return self.agent_session.executor_controller
-        return None
-
-    async def dispatch(self, data: dict):
-        """Route user messages to the appropriate agent stream."""
-        logger.info(f"🔍 Session.dispatch: type={data.get('type', 'unknown')}")
-        
-        # Determine target stream ONCE at the beginning
-        target_stream = self._determine_target_event_stream()
-        
-        # Handle special message types
-        if data.get("type") == "api_values_response":
-            api_values_resp = APIValuesResponseAction(
-                message_id=str(data.get("messageId")),
-                values=data.get("values", {})
-            )
-            target_stream.add_event(api_values_resp, EventSource.USER)
-            return
-        
-        if data.get("type") == "plan_response":
-            plan_resp = PlanResponseAction(
-                message_id=str(data.get("messageId")),
-                response_type=data.get("response"),
-                feedback=data.get("feedback", "")
-            )
-            target_stream.add_event(plan_resp, EventSource.USER)
-            return
-        
-        # Parse regular events
-        event = event_from_dict(data.copy())
-        
-        # Validate images if needed
-        if isinstance(event, MessageAction) and event.image_urls:
-            controller = self._get_controller_for_stream(target_stream)
-            if controller:
-                if controller.agent.llm.config.disable_vision:
-                    await self.send_error('Support for images is disabled for this model.')
-                    return
-                if not controller.agent.llm.vision_is_active():
-                    await self.send_error('Model does not support image upload.')
-                    return
-            else:
-                await self.send_error('Agent controller not ready.')
-                return
-        
-        # Route to target stream
-        target_stream.add_event(event, EventSource.USER)
-        logger.info(f"🔍 event_routing: Routed to {target_stream.agent_name}")
-
-    async def send(self, data: dict[str, object]):
-        if asyncio.get_running_loop() != self.loop:
-            if self.loop and not self.loop.is_closed():
-                 self.loop.create_task(self._send(data))
-            return
-        await self._send(data)
-
-    async def _send(self, data: dict[str, object]) -> bool:
-        try:
-            if not self.is_alive: return False
-            if self.sio:
-                await self.sio.emit('oh_event', data, to=ROOM_KEY.format(sid=self.sid))
-            await asyncio.sleep(0.001)
-            self.last_active_ts = int(time.time())
-            return True
-        except RuntimeError as e:
-            self.logger.error(f'Error sending data to websocket for {self.sid}: {str(e)}')
-            self.is_alive = False
-            return False
-
-    async def send_error(self, message: str):
-        await self.send({'error': True, 'message': message})
-
-    async def _send_status_message(self, msg_type: str, id_str: str, message: str):
-        if msg_type == 'error':
-            # This status message might relate to a specific agent.
-            # For now, it sets the primary (Planner) controller to ERROR state.
-            # This might need refinement if Executor errors should be handled differently at session level.
-            primary_controller = self.agent_session.planner_controller
-            if primary_controller is not None and not self.agent_session.is_closed():
-                # Check if controller itself is closed if it has such a method, or rely on agent_session.is_closed()
-                await primary_controller.set_agent_state_to(AgentState.ERROR)
-            self.logger.info(
-                'Agent status error (primary controller)',
-                extra={'signal': 'agent_status_error'},
-            )
-        await self.send(
-            {'status_update': True, 'type': msg_type, 'id': id_str, 'message': message}
-        )
-
-    def queue_status_message(self, msg_type: str, id_str: str, message: str):
-        if self.loop and not self.loop.is_closed():
-            asyncio.run_coroutine_threadsafe(
-                self._send_status_message(msg_type, id_str, message), self.loop
-            )
-        else:
-            logger.error("Session event loop not available for queue_status_message.")
 '''

@@ -267,46 +267,69 @@ export function ConversationCard({
           contentClassName="max-w-[30rem] p-[40px] !bg-[#1a1a1a] !border !border-[#333]"
           bodyClassName="px-0 py-[20px]"
         >
-          <div className="space-y-3 text-white">
-            {metrics?.cost !== undefined && metrics?.cost !== null ? (
-              <div className="border-b border-[#333] pb-3">
-                <p className="text-sm text-gray-400 mb-1">Total Cost</p>
-                <p className="text-xl font-semibold text-[#00e7c1]">
-                  ${metrics.cost.toFixed(4)}
-                </p>
-              </div>
-            ) : null}
-            
-            {metrics?.usage ? (
-              <div className="space-y-2">
-                <p className="text-sm font-semibold text-gray-300">Tokens Used:</p>
-                <div className="grid grid-cols-3 gap-4 bg-[#222] p-3 rounded-md">
-                  <div>
-                    <p className="text-xs text-gray-400">Input</p>
-                    <p className="text-sm font-mono text-white">
-                      {metrics.usage.prompt_tokens?.toLocaleString() || 0}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-gray-400">Output</p>
-                    <p className="text-sm font-mono text-white">
-                      {metrics.usage.completion_tokens?.toLocaleString() || 0}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-gray-400">Total</p>
-                    <p className="text-sm font-mono text-[#00e7c1]">
-                      {metrics.usage.total_tokens?.toLocaleString() || 0}
-                    </p>
-                  </div>
+          <div className="space-y-4">
+            {(metrics?.cost !== null || metrics?.usage !== null) && (
+              <div className="rounded-md p-3">
+                <div className="grid gap-3">
+                  {metrics?.cost !== null && (
+                    <div className="flex justify-between items-center border-b border-neutral-700 pb-2">
+                      <span className="text-lg font-semibold">
+                        Total Cost (USD):
+                      </span>
+                      <span className="font-semibold">
+                        ${metrics.cost.toFixed(4)}
+                      </span>
+                    </div>
+                  )}
+                  
+                  {metrics?.usage !== null && (
+                    <>
+                      <div className="flex justify-between items-center pb-2">
+                        <span>Total Input Tokens:</span>
+                        <span className="font-semibold">
+                          {metrics.usage.prompt_tokens.toLocaleString()}
+                        </span>
+                      </div>
+                      
+                      <div className="grid grid-cols-2 gap-2 pl-4 text-sm">
+                        <span className="text-neutral-400">Cache Hit:</span>
+                        <span className="text-right">
+                          {metrics.usage.cache_read_tokens.toLocaleString()}
+                        </span>
+                      </div>
+                      
+                      <div className="grid grid-cols-2 gap-2 pl-4 text-sm">
+                        <span className="text-neutral-400">Cache Write:</span>
+                        <span className="text-right">
+                          {metrics.usage.cache_write_tokens.toLocaleString()}
+                        </span>
+                      </div>
+                      
+                      <div className="flex justify-between items-center border-b border-neutral-700 pb-2">
+                        <span>Total Output Tokens:</span>
+                        <span className="font-semibold">
+                          {metrics.usage.completion_tokens.toLocaleString()}
+                        </span>
+                      </div>
+                      
+                      <div className="flex justify-between items-center pt-1">
+                        <span className="font-semibold">Total Tokens:</span>
+                        <span className="font-bold">
+                          {(
+                            metrics.usage.prompt_tokens +
+                            metrics.usage.completion_tokens
+                          ).toLocaleString()}
+                        </span>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
-            ) : null}
+            )}
             
             {!metrics?.cost && !metrics?.usage && (
-              <div className="text-center py-4">
-                <p className="text-gray-400 text-sm">No metrics data available yet</p>
-                <p className="text-gray-500 text-xs mt-1">Metrics will appear after the conversation generates some activity</p>
+              <div className="rounded-md p-4 text-center">
+                <p className="text-neutral-400">No metrics data available</p>
               </div>
             )}
           </div>
@@ -409,46 +432,69 @@ export function ConversationCard({
           contentClassName="max-w-[30rem] p-[40px] !bg-[#1a1a1a] !border !border-[#333]"
           bodyClassName="px-0 py-[20px]"
         >
-          <div className="space-y-3 text-white">
-            {metrics?.cost !== undefined && metrics?.cost !== null ? (
-              <div className="border-b border-[#333] pb-3">
-                <p className="text-sm text-gray-400 mb-1">Total Cost</p>
-                <p className="text-xl font-semibold text-[#00e7c1]">
-                  ${metrics.cost.toFixed(4)}
-                </p>
-              </div>
-            ) : null}
-            
-            {metrics?.usage ? (
-              <div className="space-y-2">
-                <p className="text-sm font-semibold text-gray-300">Tokens Used:</p>
-                <div className="grid grid-cols-3 gap-4 bg-[#222] p-3 rounded-md">
-                  <div>
-                    <p className="text-xs text-gray-400">Input</p>
-                    <p className="text-sm font-mono text-white">
-                      {metrics.usage.prompt_tokens?.toLocaleString() || 0}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-gray-400">Output</p>
-                    <p className="text-sm font-mono text-white">
-                      {metrics.usage.completion_tokens?.toLocaleString() || 0}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-gray-400">Total</p>
-                    <p className="text-sm font-mono text-[#00e7c1]">
-                      {metrics.usage.total_tokens?.toLocaleString() || 0}
-                    </p>
-                  </div>
+          <div className="space-y-4">
+            {(metrics?.cost !== null || metrics?.usage !== null) && (
+              <div className="rounded-md p-3">
+                <div className="grid gap-3">
+                  {metrics?.cost !== null && (
+                    <div className="flex justify-between items-center border-b border-neutral-700 pb-2">
+                      <span className="text-lg font-semibold">
+                        Total Cost (USD):
+                      </span>
+                      <span className="font-semibold">
+                        ${metrics.cost.toFixed(4)}
+                      </span>
+                    </div>
+                  )}
+                  
+                  {metrics?.usage !== null && (
+                    <>
+                      <div className="flex justify-between items-center pb-2">
+                        <span>Total Input Tokens:</span>
+                        <span className="font-semibold">
+                          {metrics.usage.prompt_tokens.toLocaleString()}
+                        </span>
+                      </div>
+                      
+                      <div className="grid grid-cols-2 gap-2 pl-4 text-sm">
+                        <span className="text-neutral-400">Cache Hit:</span>
+                        <span className="text-right">
+                          {metrics.usage.cache_read_tokens.toLocaleString()}
+                        </span>
+                      </div>
+                      
+                      <div className="grid grid-cols-2 gap-2 pl-4 text-sm">
+                        <span className="text-neutral-400">Cache Write:</span>
+                        <span className="text-right">
+                          {metrics.usage.cache_write_tokens.toLocaleString()}
+                        </span>
+                      </div>
+                      
+                      <div className="flex justify-between items-center border-b border-neutral-700 pb-2">
+                        <span>Total Output Tokens:</span>
+                        <span className="font-semibold">
+                          {metrics.usage.completion_tokens.toLocaleString()}
+                        </span>
+                      </div>
+                      
+                      <div className="flex justify-between items-center pt-1">
+                        <span className="font-semibold">Total Tokens:</span>
+                        <span className="font-bold">
+                          {(
+                            metrics.usage.prompt_tokens +
+                            metrics.usage.completion_tokens
+                          ).toLocaleString()}
+                        </span>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
-            ) : null}
+            )}
             
             {!metrics?.cost && !metrics?.usage && (
-              <div className="text-center py-4">
-                <p className="text-gray-400 text-sm">No metrics data available yet</p>
-                <p className="text-gray-500 text-xs mt-1">Metrics will appear after the conversation generates some activity</p>
+              <div className="rounded-md p-4 text-center">
+                <p className="text-neutral-400">No metrics data available</p>
               </div>
             )}
           </div>
@@ -559,46 +605,69 @@ export function ConversationCard({
         contentClassName="max-w-[30rem] p-[40px] !bg-[#1a1a1a] !border !border-[#333]"
         bodyClassName="px-0 py-[20px]"
       >
-        <div className="space-y-3 text-white">
-          {metrics?.cost !== undefined && metrics?.cost !== null ? (
-            <div className="border-b border-[#333] pb-3">
-              <p className="text-sm text-gray-400 mb-1">Total Cost</p>
-              <p className="text-xl font-semibold text-[#00e7c1]">
-                ${metrics.cost.toFixed(4)}
-              </p>
-            </div>
-          ) : null}
-          
-          {metrics?.usage ? (
-            <div className="space-y-2">
-              <p className="text-sm font-semibold text-gray-300">Tokens Used:</p>
-              <div className="grid grid-cols-3 gap-4 bg-[#222] p-3 rounded-md">
-                <div>
-                  <p className="text-xs text-gray-400">Input</p>
-                  <p className="text-sm font-mono text-white">
-                    {metrics.usage.prompt_tokens?.toLocaleString() || 0}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-400">Output</p>
-                  <p className="text-sm font-mono text-white">
-                    {metrics.usage.completion_tokens?.toLocaleString() || 0}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-400">Total</p>
-                  <p className="text-sm font-mono text-[#00e7c1]">
-                    {metrics.usage.total_tokens?.toLocaleString() || 0}
-                  </p>
-                </div>
+        <div className="space-y-4">
+          {(metrics?.cost !== null || metrics?.usage !== null) && (
+            <div className="rounded-md p-3">
+              <div className="grid gap-3">
+                {metrics?.cost !== null && (
+                  <div className="flex justify-between items-center border-b border-neutral-700 pb-2">
+                    <span className="text-lg font-semibold">
+                      Total Cost (USD):
+                    </span>
+                    <span className="font-semibold">
+                      ${metrics.cost.toFixed(4)}
+                    </span>
+                  </div>
+                )}
+                
+                {metrics?.usage !== null && (
+                  <>
+                    <div className="flex justify-between items-center pb-2">
+                      <span>Total Input Tokens:</span>
+                      <span className="font-semibold">
+                        {metrics.usage.prompt_tokens.toLocaleString()}
+                      </span>
+                    </div>
+                    
+                    <div className="grid grid-cols-2 gap-2 pl-4 text-sm">
+                      <span className="text-neutral-400">Cache Hit:</span>
+                      <span className="text-right">
+                        {metrics.usage.cache_read_tokens.toLocaleString()}
+                      </span>
+                    </div>
+                    
+                    <div className="grid grid-cols-2 gap-2 pl-4 text-sm">
+                      <span className="text-neutral-400">Cache Write:</span>
+                      <span className="text-right">
+                        {metrics.usage.cache_write_tokens.toLocaleString()}
+                      </span>
+                    </div>
+                    
+                    <div className="flex justify-between items-center border-b border-neutral-700 pb-2">
+                      <span>Total Output Tokens:</span>
+                      <span className="font-semibold">
+                        {metrics.usage.completion_tokens.toLocaleString()}
+                      </span>
+                    </div>
+                    
+                    <div className="flex justify-between items-center pt-1">
+                      <span className="font-semibold">Total Tokens:</span>
+                      <span className="font-bold">
+                        {(
+                          metrics.usage.prompt_tokens +
+                          metrics.usage.completion_tokens
+                        ).toLocaleString()}
+                      </span>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
-          ) : null}
+          )}
           
           {!metrics?.cost && !metrics?.usage && (
-            <div className="text-center py-4">
-              <p className="text-gray-400 text-sm">No metrics data available yet</p>
-              <p className="text-gray-500 text-xs mt-1">Metrics will appear after the conversation generates some activity</p>
+            <div className="rounded-md p-4 text-center">
+              <p className="text-neutral-400">No metrics data available</p>
             </div>
           )}
         </div>
