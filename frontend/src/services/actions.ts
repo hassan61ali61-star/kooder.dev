@@ -236,12 +236,35 @@ export function handleActionMessage(message: ActionMessage) {
     const llmMetrics = message.llm_metrics;
     
     // Extract agent name from multiple possible sources
-    const agentName = 
-      llmMetrics.agent_name ||  // Direct from metrics
-      (message as any).agent_name ||  // From action message
-      message.source === 'agent' ? 'KooderAgent' : undefined;  // Default fallback
+    // FIX: Properly check for agent_name and don't default to KooderAgent too early
+    let agentName = llmMetrics.agent_name;  // First try metrics
+    
+    if (!agentName) {
+      agentName = (message as any).agent_name;  // Then try message level
+    }
+    
+    if (!agentName && message.source === 'agent') {
+      // Only default to KooderAgent if we really have no agent info
+      // Check the action type to infer the agent
+      if (message.action === 'delegate' || message.action === 'agent_delegate') {
+        // This might be from a delegate agent, don't default yet
+        agentName = undefined;
+      } else {
+        // Default to KooderAgent for regular agent actions without agent_name
+        agentName = 'KooderAgent';
+      }
+    }
     
     const modelName = llmMetrics.model_name || 'unknown';
+    
+    // Debug logging to trace the issue
+    console.log("🔍Debug agent_metrics: Processing metrics", {
+      agent_name_from_metrics: llmMetrics.agent_name,
+      agent_name_from_message: (message as any).agent_name,
+      final_agent_name: agentName,
+      cost: llmMetrics.accumulated_cost,
+      action: message.action,
+    });
     
     // Prepare metrics payload
     const metricsPayload = {
@@ -267,13 +290,24 @@ export function handleActionMessage(message: ActionMessage) {
           cache_write_tokens: 0,
         },
       }));
+      
+      console.log(`🔍Debug agent_metrics: Updated metrics for agent ${agentName} with cost ${llmMetrics.accumulated_cost}`);
     }
   }
   
   // Also check for metrics in tool_call_metadata (backwards compatibility)
   if (message.tool_call_metadata?.model_response?.usage) {
     const usage = message.tool_call_metadata.model_response.usage;
-    const agentName = (message as any).agent_name || 'KooderAgent';
+    // Try to extract agent name from the action or metadata
+    let agentName = (message as any).agent_name;
+    
+    if (!agentName && message.tool_call_metadata?.llm_metrics?.agent_name) {
+      agentName = message.tool_call_metadata.llm_metrics.agent_name;
+    }
+    
+    if (!agentName) {
+      agentName = 'KooderAgent';  // Final fallback
+    }
     
     store.dispatch(setMetrics({
       cost: null,  // Cost might not be available here
@@ -290,8 +324,19 @@ export function handleActionMessage(message: ActionMessage) {
 
   // Track which agent is currently active
   if (message.source === "agent") {
-    const agentName = (message as any).agent_name || 
-                     message.action?.includes('Delegate') ? 'ExecutorAgent' : 'KooderAgent';
+    // Try to get agent name from metrics or message
+    let agentName = message.llm_metrics?.agent_name || 
+                    (message as any).agent_name;
+    
+    if (!agentName) {
+      // Infer from action type
+      if (message.action?.includes('Delegate')) {
+        agentName = 'ExecutorAgent';
+      } else {
+        agentName = 'KooderAgent';
+      }
+    }
+    
     store.dispatch(setActiveAgent(agentName));
     
     if (message.args && message.args.thought) {

@@ -123,6 +123,14 @@ def event_to_dict(event: 'Event') -> dict:
         d['args'] = props
         if event.timeout is not None:
             d['timeout'] = event.timeout
+        
+        # FIX: Include agent_name at the top level if it exists
+        if hasattr(event, 'agent_name') and event.agent_name:
+            d['agent_name'] = event.agent_name
+            # Also ensure it's not duplicated in args
+            if 'agent_name' in d['args']:
+                d['args'].pop('agent_name', None)
+                
     elif 'observation' in d:
         d['content'] = props.pop('content', '')
 
@@ -137,6 +145,10 @@ def event_to_dict(event: 'Event') -> dict:
         # Include success field for CmdOutputObservation
         if hasattr(event, 'success'):
             d['success'] = event.success
+            
+        # FIX: Include agent_name at the top level for observations too
+        if hasattr(event, 'agent_name') and event.agent_name:
+            d['agent_name'] = event.agent_name
     else:
         raise ValueError('Event must be either action or observation')
     return d
