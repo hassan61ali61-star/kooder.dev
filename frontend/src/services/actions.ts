@@ -222,6 +222,9 @@ const messageActions = {
   },
 };
 
+// frontend/src/services/actions.ts
+// Update the handleActionMessage function to properly extract token usage data
+
 export function handleActionMessage(message: ActionMessage) {
   if (message.args?.hidden) {
     return;
@@ -238,11 +241,18 @@ export function handleActionMessage(message: ActionMessage) {
     if (message.llm_metrics?.token_usages && message.llm_metrics.token_usages.length > 0) {
       // Aggregate all token usages if there are multiple
       const aggregatedUsage = message.llm_metrics.token_usages.reduce(
-        (acc, curr) => ({
-          prompt_tokens: acc.prompt_tokens + (curr.prompt_tokens || 0),
-          completion_tokens: acc.completion_tokens + (curr.completion_tokens || 0),
-          total_tokens: acc.total_tokens + (curr.total_tokens || 0),
-        }),
+        (acc, curr) => {
+          const promptTokens = acc.prompt_tokens + (curr.prompt_tokens || 0);
+          const completionTokens = acc.completion_tokens + (curr.completion_tokens || 0);
+          // Calculate total if not provided by backend
+          const totalTokens = acc.total_tokens + (curr.total_tokens || (curr.prompt_tokens || 0) + (curr.completion_tokens || 0));
+          
+          return {
+            prompt_tokens: promptTokens,
+            completion_tokens: completionTokens,
+            total_tokens: totalTokens,
+          };
+        },
         { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 }
       );
       usage = aggregatedUsage;
