@@ -10,7 +10,6 @@ import {
 import { EllipsisButton } from "./ellipsis-button";
 import { ConversationCardContextMenu } from "./conversation-card-context-menu";
 import { cn } from "#/utils/utils";
-import { BaseModal } from "../../shared/modals/base-modal/base-modal";
 import { RootState } from "#/store";
 import { FaChevronDown } from 'react-icons/fa';
 import { EnhancedMetricsModal } from '../metrics/EnhancedMetricsModal';
@@ -53,9 +52,6 @@ export function ConversationCard({
   const [metricsModalVisible, setMetricsModalVisible] = React.useState(false);
   const [dropdownOpen, setDropdownOpen] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
-
-  // Subscribe to metrics data from Redux store
-  const metrics = useSelector((state: RootState) => state.metrics);
 
   const handleBlur = () => {
     if (inputRef.current?.value) {
@@ -263,7 +259,6 @@ export function ConversationCard({
         <EnhancedMetricsModal
           isOpen={metricsModalVisible}
           onClose={() => setMetricsModalVisible(false)}
-          metrics={metrics}
         />
       </>
     );
@@ -358,7 +353,6 @@ export function ConversationCard({
         <EnhancedMetricsModal
           isOpen={metricsModalVisible}
           onClose={() => setMetricsModalVisible(false)}
-          metrics={metrics}
         />
       </>
     );
