@@ -2027,14 +2027,7 @@ class AgentController:
         logger.info(f"🔍Debug agent_metrics: Action type: {type(action).__name__}")
         logger.info(f"🔍Debug agent_metrics: Controller ID: {self.id}")
         
-        # Create metrics object
-        metrics = Metrics(model_name=self.agent.llm.metrics.model_name)
-        metrics.accumulated_cost = self.agent.llm.metrics.accumulated_cost
-        
-        # Debug: Log cost information
-        logger.info(f"🔍Debug agent_metrics: Accumulated cost for {self.agent.name}: ${metrics.accumulated_cost:.4f}")
-        
-        # Try to get agent name from multiple sources
+        # Get agent name first
         agent_name = None
         
         # Method 1: From agent.name
@@ -2055,22 +2048,27 @@ class AgentController:
                 agent_name = parts[-1]
                 logger.info(f"🔍Debug agent_metrics: Got agent name from controller ID: {agent_name}")
         
-        # Add agent name to metrics
-        if hasattr(metrics, 'agent_name'):
-            metrics.agent_name = agent_name
-        else:
-            # If Metrics class doesn't have agent_name, add it dynamically
-            setattr(metrics, 'agent_name', agent_name)
+        # Default fallback
+        if not agent_name:
+            agent_name = 'UnknownAgent'
         
-        logger.info(f"🔍Debug agent_metrics: Final agent_name set in metrics: {agent_name}")
+        # FIX: Pass agent_name to the Metrics constructor
+        metrics = Metrics(
+            model_name=self.agent.llm.metrics.model_name,
+            agent_name=agent_name  # <-- THIS IS THE KEY FIX
+        )
+        metrics.accumulated_cost = self.agent.llm.metrics.accumulated_cost
+        
+        # Debug: Log cost information
+        logger.info(f"🔍Debug agent_metrics: Accumulated cost for {agent_name}: ${metrics.accumulated_cost:.4f}")
         
         # Include token usage details
         if self.agent.llm.metrics.token_usages:
             latest_usage = self.agent.llm.metrics.token_usages[-1]
             
             logger.info(f"🔍Debug agent_metrics: Token usage for {agent_name} - "
-                       f"prompt: {latest_usage.prompt_tokens}, "
-                       f"completion: {latest_usage.completion_tokens}")
+                    f"prompt: {latest_usage.prompt_tokens}, "
+                    f"completion: {latest_usage.completion_tokens}")
             
             metrics.add_token_usage(
                 prompt_tokens=latest_usage.prompt_tokens,
@@ -2089,8 +2087,8 @@ class AgentController:
         
         # Debug: Log what's being attached to the action
         logger.info(f"🔍Debug agent_metrics: Attached to action - "
-                   f"agent_name: {getattr(action, 'agent_name', 'NOT SET')}, "
-                   f"llm_metrics.agent_name: {getattr(metrics, 'agent_name', 'NOT SET')}")
+                f"agent_name: {getattr(action, 'agent_name', 'NOT SET')}, "
+                f"llm_metrics.agent_name: {getattr(metrics, 'agent_name', 'NOT SET')}")
         
         # Log the complete metrics that will be sent
         logger.info(f"🔍Debug agent_metrics: Complete metrics for {agent_name}: {metrics.get()}")
