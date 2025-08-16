@@ -226,6 +226,8 @@ const messageActions = {
   },
 };
 
+// In handleActionMessage function, replace the metrics handling section with:
+
 export function handleActionMessage(message: ActionMessage) {
   if (message.args?.hidden) {
     return;
@@ -301,10 +303,7 @@ export function handleActionMessage(message: ActionMessage) {
     // Try to extract agent name from the action or metadata
     let agentName = (message as any).agent_name;
     
-    if (!agentName && message.tool_call_metadata?.llm_metrics?.agent_name) {
-      agentName = message.tool_call_metadata.llm_metrics.agent_name;
-    }
-    
+    // tool_call_metadata doesn't have llm_metrics, check message level
     if (!agentName) {
       agentName = 'KooderAgent';  // Final fallback
     }
