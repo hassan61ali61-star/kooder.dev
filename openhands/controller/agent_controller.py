@@ -1488,7 +1488,11 @@ class AgentController:
 
             # CRITICAL FIX: Create SEPARATE metrics for the delegate agent
             # Don't share the parent's metrics object
-            delegate_metrics = Metrics(model_name=llm.config.model)
+            delegate_metrics = Metrics(
+                model_name=llm.config.model,
+                agent_name=delegate_agent_instance.name or action.agent  # Pass agent name here!
+            )
+            logger.info(f"🔍Debug agent_metrics: Created separate metrics for delegate {delegate_agent_instance.name}")
             # Add agent name to metrics
             if hasattr(delegate_metrics, 'agent_name'):
                 delegate_metrics.agent_name = delegate_agent_instance.name or action.agent
