@@ -1494,11 +1494,6 @@ class AgentController:
             )
             logger.info(f"🔍Debug agent_metrics: Created separate metrics for delegate {delegate_agent_instance.name}")
             # Add agent name to metrics
-            if hasattr(delegate_metrics, 'agent_name'):
-                delegate_metrics.agent_name = delegate_agent_instance.name or action.agent
-            else:
-                setattr(delegate_metrics, 'agent_name', delegate_agent_instance.name or action.agent)
-            logger.info(f"🔍Debug agent_metrics: Created separate metrics for delegate {delegate_agent_instance.name}")
             
             # Sub-delegate state with its own metrics
             delegate_state = State(
