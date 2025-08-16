@@ -1486,7 +1486,17 @@ class AgentController:
             else:
                 delegate_agent_instance = agent_cls(**delegate_agent_instance_args)
 
-            # Sub-delegate state
+            # CRITICAL FIX: Create SEPARATE metrics for the delegate agent
+            # Don't share the parent's metrics object
+            delegate_metrics = Metrics(model_name=llm.config.model)
+            # Add agent name to metrics
+            if hasattr(delegate_metrics, 'agent_name'):
+                delegate_metrics.agent_name = delegate_agent_instance.name or action.agent
+            else:
+                setattr(delegate_metrics, 'agent_name', delegate_agent_instance.name or action.agent)
+            logger.info(f"🔍Debug agent_metrics: Created separate metrics for delegate {delegate_agent_instance.name}")
+            
+            # Sub-delegate state with its own metrics
             delegate_state = State(
                 session_id=self.id,  # Sub-delegate shares session_id concept for state file
                 agent_name=delegate_agent_instance.name,  # Set agent name for sub-delegate's state
@@ -1495,7 +1505,7 @@ class AgentController:
                 iteration=self.state.iteration,  # Global iteration continues
                 max_iterations=self.state.max_iterations,
                 delegate_level=self.state.delegate_level + 1,
-                metrics=self.state.metrics,  # Shared global metrics
+                metrics=delegate_metrics,  # FIXED: Use separate metrics, not shared
                 # Sub-delegate starts from the current tip of the PARENT'S stream
                 start_id=self.event_stream.get_latest_event_id() + 1,
             )
@@ -1519,7 +1529,7 @@ class AgentController:
             
             # After creating the delegate controller
             logger.info(f"🔍Debug agent_metrics: Created delegate controller with agent: "
-                       f"{self.delegate_controller.agent.name}")
+                       f"{self.delegate_controller.agent.name}, separate metrics tracking enabled")
             logger.info(f"🔍Debug agent_metrics: Delegate controller ID: "
                        f"{self.delegate_controller.id}")
             logger.info(
@@ -1555,40 +1565,72 @@ class AgentController:
             else 'UnknownSubDelegate'
         )
         delegate_final_state = self.delegate_controller.get_agent_state()
+        
         logger.info(
-            f'Controller {self.id} ({self.agent.name}) ending sub-delegate ({delegate_agent_name}) with state: {delegate_final_state}'
+            f"🔍Debug agent_metrics: Ending delegate {delegate_agent_name}, "
+            f"merging metrics back to parent {self.agent.name}"
         )
-        # sync iteration counter
+        
+        # Sync iteration counter
         self.state.iteration = self.delegate_controller.state.iteration
-        # graceful close of delegate controller
+        
+        # IMPORTANT: Merge delegate's metrics into parent's metrics
+        if self.delegate_controller.state and self.delegate_controller.state.metrics:
+            delegate_metrics = self.delegate_controller.state.metrics
+            logger.info(
+                f"🔍Debug agent_metrics: Delegate {delegate_agent_name} accumulated cost: "
+                f"${delegate_metrics.accumulated_cost:.4f}"
+            )
+            
+            # DON'T merge into parent - keep them separate for tracking
+            # Each agent's costs should be tracked independently
+            # The parent controller will report its own costs
+            # The delegate controller already reported its costs via llm_metrics
+            
+            # Optional: You could store delegate metrics somewhere for aggregation
+            # For example, add to a list of sub-agent metrics
+            if not hasattr(self.state, 'sub_agent_metrics'):
+                self.state.sub_agent_metrics = {}
+            self.state.sub_agent_metrics[delegate_agent_name] = {
+                'cost': delegate_metrics.accumulated_cost,
+                'model': delegate_metrics.model_name,
+                'token_usage': delegate_metrics.accumulated_token_usage.model_dump() if delegate_metrics.accumulated_token_usage else None
+            }
+            
+            logger.info(
+                f"🔍Debug agent_metrics: Stored delegate metrics separately. "
+                f"Parent {self.agent.name} cost: ${self.state.metrics.accumulated_cost:.4f}, "
+                f"Delegate {delegate_agent_name} cost: ${delegate_metrics.accumulated_cost:.4f}"
+            )
+        
+        # Graceful close of delegate controller
         try:
-            await self.delegate_controller.close(
-                set_stop_state=False
-            )  # Don't let delegate set its own final STOPPED state, parent controls flow
+            await self.delegate_controller.close(set_stop_state=False)
         except Exception as e:
             logger.error(f'Error closing sub-delegate: {e}')
 
         obs_content = f'Sub-delegate {delegate_agent_name} finished.'
         delegate_outputs = {}
-        if self.delegate_controller.state:  # Check if state exists
+        if self.delegate_controller.state:
             delegate_outputs = self.delegate_controller.state.outputs or {}
             if delegate_outputs:
                 obs_content += f' Outputs: {delegate_outputs}'
 
-        # Observation goes to the parent's (this controller's) stream
+        # Observation goes to the parent's stream
         obs = AgentDelegateObservation(outputs=delegate_outputs, content=obs_content)
         obs._cause = (
             self.delegate_controller.state.history[-1].id
             if self.delegate_controller.state.history
             else None
-        )  # Link to last action of delegate
+        )
 
-        # Reset sub-delegate refs *before* processing the observation that might trigger a new step
+        # Reset sub-delegate refs before processing the observation
         self.delegate_controller = None
-        # Parent controller processes the observation from the sub-delegate
         await self._on_event(obs, self.event_stream)
+        
         logger.info(
-            f'Controller {self.id} ({self.agent.name}) processed sub-delegate completion. Parent can resume.'
+            f"🔍Debug agent_metrics: Delegate {delegate_agent_name} ended. "
+            f"Metrics tracked separately for multi-agent visibility."
         )
 
     async def _step(self) -> None:

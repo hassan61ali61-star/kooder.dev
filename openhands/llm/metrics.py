@@ -41,7 +41,7 @@ class TokenUsage(BaseModel):
 
 
 class Metrics:
-    """Metrics class can record various metrics during running and evaluation.
+    """Metrics class with proper agent tracking for multi-agent systems.
     We track:
       - accumulated_cost and costs
       - A list of ResponseLatency
@@ -64,9 +64,11 @@ class Metrics:
             cache_write_tokens=0,
             response_id='',
         )
-        
+
         # Debug logging
-        logger.info(f"🔍Debug agent_metrics: Created Metrics instance for agent: {agent_name}, model: {model_name}")
+        logger.info(
+            f"🔍Debug agent_metrics: Created Metrics instance for agent: {agent_name}, model: {model_name}"
+        )
 
     @property
     def accumulated_cost(self) -> float:
@@ -159,12 +161,18 @@ class Metrics:
         )
 
     def merge(self, other: 'Metrics') -> None:
-        """Merge 'other' metrics into this one, preserving agent information."""
-        logger.info(f"🔍Debug agent_metrics: Merging metrics from {other.agent_name} into {self.agent_name}")
-        
+        """Merge 'other' metrics into this one, handling missing agent_name gracefully."""
+        # Handle cases where agent_name might not exist (for older Metrics objects)
+        other_agent_name = getattr(other, 'agent_name', 'unknown')
+        self_agent_name = getattr(self, 'agent_name', 'unknown')
+
+        logger.info(
+            f"🔍Debug agent_metrics: Merging metrics from {other_agent_name} into {self_agent_name}"
+        )
+
         self._accumulated_cost += other.accumulated_cost
         self._costs += other._costs
-        # use the property so older picked objects that lack the field won't crash
+        # use the property so older pickled objects that lack the field won't crash
         self.token_usages += other.token_usages
         self.response_latencies += other.response_latencies
 
@@ -172,10 +180,14 @@ class Metrics:
         self._accumulated_token_usage = (
             self.accumulated_token_usage + other.accumulated_token_usage
         )
-        
-        # Keep the original agent_name (don't overwrite with merged agent)
-        # But log what was merged
-        logger.info(f"🔍Debug agent_metrics: After merge - agent: {self.agent_name}, total cost: ${self._accumulated_cost:.4f}")
+
+        # If this object doesn't have agent_name, add it
+        if not hasattr(self, 'agent_name'):
+            self.agent_name = ''
+
+        logger.info(
+            f"🔍Debug agent_metrics: After merge - agent: {self_agent_name}, total cost: ${self._accumulated_cost:.4f}"
+        )
 
     def get(self) -> dict:
         """Return the metrics in a dictionary with agent information."""
@@ -190,10 +202,12 @@ class Metrics:
             'model_name': self.model_name,
             'agent_name': self.agent_name,
         }
-        
+
         # Debug logging
-        logger.info(f"🔍Debug agent_metrics: Metrics.get() returning data for agent: {self.agent_name}, cost: ${self._accumulated_cost:.4f}")
-        
+        logger.info(
+            f"🔍Debug agent_metrics: Metrics.get() returning data for agent: {self.agent_name}, cost: ${self._accumulated_cost:.4f}"
+        )
+
         return result
 
     def reset(self) -> None:
