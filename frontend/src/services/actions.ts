@@ -227,17 +227,40 @@ export function handleActionMessage(message: ActionMessage) {
     return;
   }
 
+  // UPDATED METRICS EXTRACTION LOGIC
   if (
     message.llm_metrics ||
     message.tool_call_metadata?.model_response?.usage
   ) {
+    let usage = null;
+    
+    // First, check if token_usages exists in llm_metrics
+    if (message.llm_metrics?.token_usages && message.llm_metrics.token_usages.length > 0) {
+      // Aggregate all token usages if there are multiple
+      const aggregatedUsage = message.llm_metrics.token_usages.reduce(
+        (acc, curr) => ({
+          prompt_tokens: acc.prompt_tokens + (curr.prompt_tokens || 0),
+          completion_tokens: acc.completion_tokens + (curr.completion_tokens || 0),
+          total_tokens: acc.total_tokens + (curr.total_tokens || 0),
+        }),
+        { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 }
+      );
+      usage = aggregatedUsage;
+    } 
+    // Fallback to the old location for backward compatibility
+    else if (message.tool_call_metadata?.model_response?.usage) {
+      usage = message.tool_call_metadata.model_response.usage;
+    }
+
     const metrics = {
       cost: message.llm_metrics?.accumulated_cost ?? null,
-      usage: message.tool_call_metadata?.model_response?.usage ?? null,
+      usage: usage,
     };
+    
     store.dispatch(setMetrics(metrics));
   }
 
+  // Rest of the function remains the same...
   if (message.action === ActionType.RUN) {
     store.dispatch(appendInput(message.args.command));
   }

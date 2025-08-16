@@ -259,12 +259,6 @@ async def new_conversation(request: Request, data: InitSessionRequest):
         )
 
     except LLMAuthenticationError as e:
-        error_time_ms = round((time.time() - start_time) * 1000)
-        error_details = {
-            "error_type": "LLMAuthenticationError",
-            "error_message": str(e)
-        }
-        
         return JSONResponse(
             content={
                 'status': 'error',
@@ -274,13 +268,6 @@ async def new_conversation(request: Request, data: InitSessionRequest):
             status_code=status.HTTP_400_BAD_REQUEST,
         )
     except Exception as e:
-        error_time_ms = round((time.time() - start_time) * 1000)
-        error_details = {
-            "error_type": type(e).__name__,
-            "error_message": str(e),
-            "traceback": traceback.format_exc()
-        }
-        
         return JSONResponse(
             content={
                 'status': 'error',
