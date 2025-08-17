@@ -21,6 +21,10 @@ export type Settings = {
   USER_CONSENTS_TO_ANALYTICS: boolean | null;
   // REMOVE: PROVIDER_TOKENS field (obsolete)
   IS_NEW_USER?: boolean;
+  MCP_CONFIG: {
+    sse_servers: [],
+    stdio_servers: [],
+  },
 };
 
 export const LATEST_SETTINGS_VERSION = 5;
@@ -40,6 +44,10 @@ export const DEFAULT_SETTINGS: Settings = {
   USER_CONSENTS_TO_ANALYTICS: null, // Default to null to trigger consent modal
   // REMOVE: PROVIDER_TOKENS: { github: "", gitlab: "" },
   IS_NEW_USER: true, // Keep IS_NEW_USER if needed
+  MCP_CONFIG: {
+    sse_servers: [],
+    stdio_servers: [],
+  },
 };
 
 /**

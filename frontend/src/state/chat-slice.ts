@@ -22,6 +22,8 @@ const HANDLED_ACTIONS: OpenHandsEventType[] = [
   "browse",
   "browse_interactive",
   "edit",
+  "call_tool_mcp",
+  "mcp",
 ];
 
 function getRiskText(risk: ActionSecurityRisk) {
@@ -118,7 +120,7 @@ export const chatSlice = createSlice({
       }
       const translationID = `ACTION_MESSAGE$${actionID.toUpperCase()}`;
       let text = "";
-      
+
       if (actionID === "run") {
         const trimmedCommand = trimText(action.payload.args.command, 80);
         text = `\`${trimmedCommand}\``;
@@ -137,8 +139,17 @@ export const chatSlice = createSlice({
         text = `Browsing ${action.payload.args.url}`;
       } else if (actionID === "browse_interactive") {
         text = `**Action:**\n\n\`\`\`python\n${action.payload.args.browser_actions}\n\`\`\``;
+      } else if (actionID === "call_tool_mcp") {
+        // Format MCP action with name and arguments
+        const name = action.payload.args.name || "";
+        const args = action.payload.args.arguments || {};
+        text = `**MCP Tool Call:** ${name}\n\n`;
+        // Include thought if available
+        if (action.payload.args.thought) {
+          text += `\n\n**Thought:**\n${action.payload.args.thought}`;
+        }
+        text += `\n\n**Arguments:**\n\`\`\`json\n${JSON.stringify(args, null, 2)}\n\`\`\``;
       }
-      
       if (actionID === "run" || actionID === "run_ipython") {
         if (
           action.payload.args.confirmation_state === "awaiting_confirmation"
@@ -246,6 +257,19 @@ export const chatSlice = createSlice({
           content = `\`\`\`\n${observation.payload.content}\n\`\`\``;
         }
         causeMessage.content = trimText(content, MAX_CONTENT_LENGTH);
+      } else if (observationID === "mcp") {
+        // For MCP observations, we want to show the content as formatted output
+        // similar to how run/run_ipython actions are handled
+        let { content } = observation.payload;
+        if (content.length > MAX_CONTENT_LENGTH) {
+          content = `${content.slice(0, MAX_CONTENT_LENGTH)}...`;
+        }
+        content = `${causeMessage.content}\n\n**Output:**\n\`\`\`\n${content.trim() || "[MCP Tool finished execution with no output]"}\n\`\`\``;
+        causeMessage.content = content; // Observation content includes the action
+        // Set success based on whether there's an error message
+        causeMessage.success = !observation.payload.content
+          .toLowerCase()
+          .includes("error:");
       }
     },
 

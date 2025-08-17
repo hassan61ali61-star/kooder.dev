@@ -2,11 +2,13 @@
 // Updated with "Agent Configuration" tab name
 
 import { NavLink, Outlet } from "react-router";
+import { useTranslation } from "react-i18next";
 import SettingsIcon from "#/icons/settings.svg?react";
 import { cn } from "#/utils/utils";
 import { useConfig } from "#/hooks/query/use-config";
 
 function SettingsScreen() {
+  const { t } = useTranslation();
   const { data: config } = useConfig();
   const isSaas = config?.APP_MODE === "saas";
   const billingIsEnabled = config?.FEATURE_FLAGS.ENABLE_BILLING;
@@ -15,6 +17,7 @@ function SettingsScreen() {
   const navTabs = [
     { to: "/settings", text: "Account Settings", end: true },
     { to: "/settings/agent-config", text: "Agent Configuration", end: false }, // Changed text
+    { to: "/settings/mcp", text: t("SETTINGS$NAV_MCP") },
   ];
 
   // Add billing tab if enabled

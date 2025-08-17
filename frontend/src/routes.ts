@@ -20,6 +20,7 @@ export default [
     index("routes/_oh._index/route.tsx"),
     route("settings", "routes/settings.tsx", [
       index("routes/account-settings.tsx"),
+      route("mcp", "routes/mcp-settings.tsx"),
       route("billing", "routes/billing.tsx"),
       route("agent-config", "routes/agent-config.tsx"), // <-- NEW ROUTE for multi-agent configuration
     ]),

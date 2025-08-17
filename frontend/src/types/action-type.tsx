@@ -39,10 +39,13 @@ enum ActionType {
   // Changes the state of the agent, e.g. to paused or running
   CHANGE_AGENT_STATE = "change_agent_state",
 
+  // Interact with the MCP server.
+  MCP = "call_tool_mcp",
+
   // NEW: Plan proposal
   PLAN = "plan",
 
-  // NEW: Plan response  
+  // NEW: Plan response
   PLAN_RESPONSE = "plan_response",
 
   // NEW: API Values request

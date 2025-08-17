@@ -7,6 +7,25 @@
 
 export type Provider = "github" | "gitlab";
 
+
+export type MCPSSEServer = {
+  url: string;
+  api_key?: string;
+};
+
+export type MCPStdioServer = {
+  name: string;
+  command: string;
+  args?: string[];
+  env?: Record<string, string>;
+};
+
+export type MCPConfig = {
+  sse_servers: (string | MCPSSEServer)[];
+  stdio_servers: MCPStdioServer[];
+};
+
+
 // Frontend State Settings Type (No tokens)
 export type Settings = {
   LLM_MODEL: string;
@@ -21,6 +40,7 @@ export type Settings = {
   ENABLE_SOUND_NOTIFICATIONS: boolean;
   USER_CONSENTS_TO_ANALYTICS: boolean | null;
   IS_NEW_USER?: boolean;
+  MCP_CONFIG?: MCPConfig;
 };
 
 // Type matching the backend GET /api/settings response (No tokens)
@@ -37,6 +57,10 @@ export type ApiSettings = {
   enable_sound_notifications: boolean | null;
   user_consents_to_analytics: boolean | null;
   IS_NEW_USER?: boolean | null;
+  mcp_config?: {
+    sse_servers: (string | MCPSSEServer)[];
+    stdio_servers: MCPStdioServer[];
+  };
 };
 
 // Type matching the frontend POST /api/settings request body (No tokens)
@@ -54,6 +78,7 @@ export type PostSettings = Partial<{ // Use Partial - frontend might only send c
   ENABLE_DEFAULT_CONDENSER: boolean;
   ENABLE_SOUND_NOTIFICATIONS: boolean;
   USER_CONSENTS_TO_ANALYTICS: boolean | null;
+  mcp_config?: MCPConfig;
 }>;
 
 
@@ -72,4 +97,5 @@ export type PostApiSettings = Partial<{ // Use Partial
   enable_default_condenser: boolean;
   enable_sound_notifications: boolean;
   user_consents_to_analytics: boolean | null;
+  mcp_config?: MCPConfig;
 }>;

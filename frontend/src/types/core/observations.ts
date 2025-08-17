@@ -109,6 +109,13 @@ export interface AgentThinkObservation
   };
 }
 
+export interface MCPObservation extends OpenHandsObservationEvent<"mcp"> {
+  source: "agent";
+  extras: {
+    // Add any specific fields for MCP observations
+  };
+}
+
 export type OpenHandsObservation =
   | AgentStateChangeObservation
   | AgentThinkObservation
@@ -120,4 +127,5 @@ export type OpenHandsObservation =
   | WriteObservation
   | ReadObservation
   | EditObservation
-  | ErrorObservation;
+  | ErrorObservation
+  | MCPObservation;

@@ -31,6 +31,9 @@ enum ObservationType {
 
   // A no-op observation
   NULL = "null",
+
+  // A MCP tool call observation
+  MCP = "mcp",
 }
 
 export default ObservationType;

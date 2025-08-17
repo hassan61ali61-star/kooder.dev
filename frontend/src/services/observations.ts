@@ -51,6 +51,7 @@ export function handleObservationMessage(message: ObservationMessage) {
     case ObservationType.EDIT:
     case ObservationType.THINK:
     case ObservationType.NULL:
+    case ObservationType.MCP:
       break; // We don't display the default message for these observations
     default:
       store.dispatch(addAssistantMessage(message.message));
@@ -228,6 +229,14 @@ export function handleObservationMessage(message: ObservationMessage) {
             extras: {
               error_id: message.extras.error_id,
             },
+          }),
+        );
+        break;
+      case "mcp":
+        store.dispatch(
+          addAssistantObservation({
+            ...baseObservation,
+            observation: "mcp" as const,
           }),
         );
         break;
