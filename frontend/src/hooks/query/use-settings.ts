@@ -5,7 +5,7 @@
 /* FILE STATUS: COMPLETE
  * Path: frontend/src/hooks/query/use-settings.ts
  * Action: REPLACE
- * Changes: [Enhanced auth detection, Added detailed logging, Fixed settings mapping]
+ * Changes: [Fixed MCP_CONFIG mapping to handle undefined from API]
  */
 import { useQuery } from "@tanstack/react-query";
 import React from "react";
@@ -35,7 +35,8 @@ const mapApiSettingsToFrontend = (apiSettings: ApiSettings): Settings => {
     ENABLE_DEFAULT_CONDENSER: apiSettings.enable_default_condenser ?? DEFAULT_SETTINGS.ENABLE_DEFAULT_CONDENSER,
     ENABLE_SOUND_NOTIFICATIONS: apiSettings.enable_sound_notifications ?? DEFAULT_SETTINGS.ENABLE_SOUND_NOTIFICATIONS,
     USER_CONSENTS_TO_ANALYTICS: apiSettings.user_consents_to_analytics, // Keep null if that's the API value
-    MCP_CONFIG: apiSettings.mcp_config,
+    // FIX: Handle undefined mcp_config from API by providing default
+    MCP_CONFIG: apiSettings.mcp_config ?? DEFAULT_SETTINGS.MCP_CONFIG,
     // CHANGE: Map IS_NEW_USER, defaulting to false if null/undefined
     IS_NEW_USER: apiSettings.IS_NEW_USER ?? false, // Default to false if missing
   };
@@ -89,7 +90,7 @@ export const useSettings = () => {
   const queryEnabled = !isAuthLoading && isAuthenticated;
   // console.log(`[useSettings] Query enabled state: ${queryEnabled} (AuthLoading: ${isAuthLoading}, Authenticated: ${isAuthenticated})`);
 
-  const query = useQuery<Settings | null, Error>({
+  const query = useQuery({
     queryKey: ['settings'], // Query key should usually be stable, doesn't need user ID if auth token handles it
     queryFn: getSettingsQueryFn,
     // Only fetch settings if auth is resolved and user is authenticated

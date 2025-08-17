@@ -11,7 +11,6 @@ import {
   displayErrorToast,
   displaySuccessToast,
 } from "#/utils/custom-toast-handlers";
-import { retrieveAxiosErrorMessage } from "#/utils/retrieve-axios-error-message";
 
 function MCPSettingsScreen() {
   const { t } = useTranslation();
@@ -32,7 +31,8 @@ function MCPSettingsScreen() {
     if (!settings) return;
 
     saveSettings(
-      { MCP_CONFIG: mcpConfig },
+      // FIX: Use lowercase 'mcp_config' to match PostSettings type
+      { mcp_config: mcpConfig },
       {
         onSuccess: () => {
           displaySuccessToast(t(I18nKey.SETTINGS$SAVED));
@@ -44,8 +44,9 @@ function MCPSettingsScreen() {
           setIsDirty(false);
         },
         onError: (error) => {
-          const errorMessage = retrieveAxiosErrorMessage(error);
-          displayErrorToast(errorMessage || t(I18nKey.ERROR$GENERIC));
+          // FIX: Handle generic Error type, convert message directly
+          const errorMessage = error?.message || t(I18nKey.ERROR$GENERIC);
+          displayErrorToast(errorMessage);
         },
       },
     );
