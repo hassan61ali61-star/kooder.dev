@@ -35,7 +35,7 @@ const mapApiSettingsToFrontend = (apiSettings: ApiSettings): Settings => {
     ENABLE_DEFAULT_CONDENSER: apiSettings.enable_default_condenser ?? DEFAULT_SETTINGS.ENABLE_DEFAULT_CONDENSER,
     ENABLE_SOUND_NOTIFICATIONS: apiSettings.enable_sound_notifications ?? DEFAULT_SETTINGS.ENABLE_SOUND_NOTIFICATIONS,
     USER_CONSENTS_TO_ANALYTICS: apiSettings.user_consents_to_analytics, // Keep null if that's the API value
-    MCP_CONFIG: apiSettings.mcp_config ?? { sse_servers: [], stdio_servers: [] },
+    MCP_CONFIG: apiSettings.mcp_config,
     // CHANGE: Map IS_NEW_USER, defaulting to false if null/undefined
     IS_NEW_USER: apiSettings.IS_NEW_USER ?? false, // Default to false if missing
   };
