@@ -794,6 +794,21 @@
       "tr": "Yükleniyor...",
       "de": "Wird geladen..."
   },
+  "SETTINGS$SAVED": {
+      "en": "Settings saved",
+      "ja": "設定が保存されました",
+      "zh-CN": "设置已保存",
+      "zh-TW": "設置已保存",
+      "ko-KR": "설정이 저장되었습니다",
+      "no": "Innstillinger lagret",
+      "it": "Impostazioni salvate",
+      "pt": "Configurações salvas",
+      "es": "Configuración guardada",
+      "ar": "تم حفظ الإعدادات",
+      "fr": "Paramètres enregistrés",
+      "tr": "Ayarlar kaydedildi",
+      "de": "Einstellungen gespeichert"
+  },
   "SETTINGS$SAVING": {
       "en": "Saving...",
       "ja": "保存中...",
