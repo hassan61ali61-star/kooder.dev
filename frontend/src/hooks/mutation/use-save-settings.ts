@@ -55,10 +55,11 @@ export const useSaveSettings = () => {
   return useMutation<void, Error, Partial<PostSettings>>({
     mutationFn: async (settings: Partial<PostSettings>) => {
       // Track MCP configuration changes with posthog
-      // Note: PostSettings uses lowercase 'mcp_config'
+      // Note: PostSettings uses lowercase 'mcp_config', Settings uses uppercase 'MCP_CONFIG'
+      // Compare the actual config objects (both are MCPConfig type so compatible)
       if (
         settings.mcp_config &&
-        currentSettings?.MCP_CONFIG !== settings.mcp_config
+        JSON.stringify(currentSettings?.MCP_CONFIG) !== JSON.stringify(settings.mcp_config)
       ) {
         const hasMcpConfig = !!settings.mcp_config;
         const sseServersCount = settings.mcp_config?.sse_servers?.length || 0;

@@ -2,8 +2,11 @@
 /* FILE STATUS: COMPLETE
  * Path: frontend/src/services/settings.ts
  * Action: REPLACE
- * Changes: [Added 'export' keyword to Settings type]
+ * Changes: [Fixed MCP_CONFIG array types in DEFAULT_SETTINGS]
  */
+
+// Import the MCPSSEServer and MCPStdioServer types
+import { MCPSSEServer, MCPStdioServer } from '#/types/settings';
 
 // CHANGE: Add 'export' before the type definition
 export type Settings = {
@@ -22,8 +25,8 @@ export type Settings = {
   // REMOVE: PROVIDER_TOKENS field (obsolete)
   IS_NEW_USER?: boolean;
   MCP_CONFIG: {
-    sse_servers: [],
-    stdio_servers: [],
+    sse_servers: (string | MCPSSEServer)[];
+    stdio_servers: MCPStdioServer[];
   },
 };
 
@@ -45,8 +48,9 @@ export const DEFAULT_SETTINGS: Settings = {
   // REMOVE: PROVIDER_TOKENS: { github: "", gitlab: "" },
   IS_NEW_USER: true, // Keep IS_NEW_USER if needed
   MCP_CONFIG: {
-    sse_servers: [],
-    stdio_servers: [],
+    // FIX: Explicitly type the arrays to avoid tuple interpretation
+    sse_servers: [] as (string | MCPSSEServer)[],
+    stdio_servers: [] as MCPStdioServer[],
   },
 };
 
