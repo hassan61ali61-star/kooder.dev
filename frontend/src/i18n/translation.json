@@ -809,6 +809,21 @@
       "tr": "Kayıt yapılıyor...",
       "de": "Speichern..."
   },
+  "SETTINGS$SAVE_CHANGES": {
+      "en": "Save Changes",
+      "ja": "変更を保存",
+      "zh-CN": "保存更改",
+      "zh-TW": "儲存變更",
+      "ko-KR": "변경 사항 저장",
+      "no": "Lagre endringer",
+      "it": "Salva modifiche",
+      "pt": "Salvar alterações",
+      "es": "Guardar cambios",
+      "ar": "حفظ التغييرات",
+      "fr": "Enregistrer les modifications",
+      "tr": "Değişiklikleri Kaydet",
+      "de": "Änderungen speichern"
+  },
   "FILE_SERVICE$INVALID_FILE_PATH": {
     "en": "Invalid file path. Please check the file name and try again.",
     "zh-CN": "文件路径无效。请检查文件名并重试。",
