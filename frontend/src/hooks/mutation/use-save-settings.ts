@@ -4,7 +4,7 @@
 /* FILE STATUS: COMPLETE
  * Path: frontend/src/hooks/mutation/use-save-settings.ts
  * Action: REPLACE
- * Changes: [Added MCP configuration tracking with posthog]
+ * Changes: [Fixed MCP_CONFIG comparison and tracking]
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import posthog from "posthog-js";
@@ -35,7 +35,7 @@ const mapFrontendToApi = (frontendSettings: Partial<PostSettings>): Partial<Post
         enable_default_condenser: frontendSettings.ENABLE_DEFAULT_CONDENSER,
         enable_sound_notifications: frontendSettings.ENABLE_SOUND_NOTIFICATIONS,
         user_consents_to_analytics: frontendSettings.USER_CONSENTS_TO_ANALYTICS,
-        mcp_config: frontendSettings.MCP_CONFIG,
+        mcp_config: frontendSettings.mcp_config, // Note: PostSettings uses lowercase
     };
 
     // Clean undefined values from the API payload
@@ -55,8 +55,8 @@ export const useSaveSettings = () => {
   return useMutation<void, Error, Partial<PostSettings>>({
     mutationFn: async (settings: Partial<PostSettings>) => {
       // Track MCP configuration changes with posthog
-      // Note: PostSettings uses lowercase 'mcp_config', Settings uses uppercase 'MCP_CONFIG'
-      // Compare the actual config objects (both are MCPConfig type so compatible)
+      // Note: currentSettings has MCP_CONFIG (uppercase), settings has mcp_config (lowercase)
+      // Compare using JSON.stringify since both are MCPConfig objects
       if (
         settings.mcp_config &&
         JSON.stringify(currentSettings?.MCP_CONFIG) !== JSON.stringify(settings.mcp_config)

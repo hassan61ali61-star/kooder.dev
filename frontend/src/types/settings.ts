@@ -1,12 +1,11 @@
 /* eslint-disable prettier/prettier */
 /* FILE STATUS: COMPLETE
  * Path: frontend/src/types/settings.ts
- * Action: REPLACE
- * Changes: [Made REMOTE_RUNTIME_RESOURCE_FACTOR optional/nullable in PostSettings]
+ * Action: VERIFY/UPDATE
+ * Changes: [Ensure PostSettings uses lowercase mcp_config]
  */
 
 export type Provider = "github" | "gitlab";
-
 
 export type MCPSSEServer = {
   url: string;
@@ -25,7 +24,6 @@ export type MCPConfig = {
   stdio_servers: MCPStdioServer[];
 };
 
-
 // Frontend State Settings Type (No tokens)
 export type Settings = {
   LLM_MODEL: string;
@@ -40,7 +38,7 @@ export type Settings = {
   ENABLE_SOUND_NOTIFICATIONS: boolean;
   USER_CONSENTS_TO_ANALYTICS: boolean | null;
   IS_NEW_USER?: boolean;
-  MCP_CONFIG?: MCPConfig;
+  MCP_CONFIG?: MCPConfig;  // UPPERCASE in Settings
 };
 
 // Type matching the backend GET /api/settings response (No tokens)
@@ -78,9 +76,8 @@ export type PostSettings = Partial<{ // Use Partial - frontend might only send c
   ENABLE_DEFAULT_CONDENSER: boolean;
   ENABLE_SOUND_NOTIFICATIONS: boolean;
   USER_CONSENTS_TO_ANALYTICS: boolean | null;
-  mcp_config?: MCPConfig;
+  mcp_config?: MCPConfig;  // LOWERCASE in PostSettings - this is what we send to save
 }>;
-
 
 // Type matching the backend POST /api/settings request body it expects (No tokens)
 // Should align closely with PostSettings, backend handles mapping if needed
