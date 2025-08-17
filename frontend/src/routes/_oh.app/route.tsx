@@ -1,24 +1,18 @@
 /// Path: frontend/src/routes/_oh.app/route.tsx
 import { useDisclosure } from "@heroui/react";
 import React from "react";
-import { Outlet, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { useDispatch, useSelector } from "react-redux";
-import { FaServer } from "react-icons/fa";
 import { useTranslation } from "react-i18next";
-import { I18nKey } from "#/i18n/declaration";
 import {
   ConversationProvider,
   useConversation,
 } from "#/context/conversation-context";
-import { Controls } from "#/components/features/controls/controls";
 import { clearMessages, addUserMessage } from "#/state/chat-slice";
 import { clearTerminal } from "#/state/command-slice";
 import { useEffectOnce } from "#/hooks/use-effect-once";
-import CodeIcon from "#/icons/code.svg?react";
-import GlobeIcon from "#/icons/globe.svg?react";
-import ListIcon from "#/icons/list-type-number.svg?react";
 import { clearJupyter } from "#/state/jupyter-slice";
-import { FilesProvider } from "#/context/files";
+import { clearMetrics } from "#/state/metrics-slice";
 import { ChatInterface } from "../../components/features/chat/chat-interface";
 import { WsClientProvider } from "#/context/ws-client-provider";
 import { EventHandler } from "./event-handler";
@@ -27,7 +21,6 @@ import {
   Orientation,
   ResizablePanel,
 } from "#/components/layout/resizable-panel";
-import Security from "#/components/shared/modals/security/security";
 import { useEndSession } from "#/hooks/use-end-session";
 import { useSettings } from "#/hooks/query/use-settings";
 import { clearFiles, clearInitialPrompt } from "#/state/initial-query-slice";
@@ -87,9 +80,13 @@ function AppContent() {
   }, [conversation, isFetched]);
 
   React.useEffect(() => {
+    console.log("🔍 Clearing state for new conversation:", conversationId);
+    
     dispatch(clearMessages());
     dispatch(clearTerminal());
     dispatch(clearJupyter());
+    dispatch(clearMetrics());
+    
     if (conversationId && (initialPrompt || files.length > 0)) {
       dispatch(
         addUserMessage({
@@ -102,12 +99,15 @@ function AppContent() {
       dispatch(clearInitialPrompt());
       dispatch(clearFiles());
     }
-  }, [conversationId]);
+  }, [conversationId, dispatch, initialPrompt, files]);
 
   useEffectOnce(() => {
+    console.log("🔍 Initial mount - clearing all state");
+    
     dispatch(clearMessages());
     dispatch(clearTerminal());
     dispatch(clearJupyter());
+    dispatch(clearMetrics());
   });
 
   function handleResize() {

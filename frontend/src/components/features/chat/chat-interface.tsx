@@ -8,7 +8,11 @@ import { convertImageToBase64 } from "#/utils/convert-image-to-base-64";
 import { TrajectoryActions } from "../trajectory/trajectory-actions";
 import { createChatMessage } from "#/services/chat-service";
 import { InteractiveChatBox } from "./interactive-chat-box";
-import { addUserMessage, updatePlanStatus, updateAPIValuesStatus } from "#/state/chat-slice";
+import {
+  addUserMessage,
+  updatePlanStatus,
+  updateAPIValuesStatus,
+} from "#/state/chat-slice";
 import { RootState } from "#/store";
 import { AgentState } from "#/types/agent-state";
 import { generateAgentStateChangeEvent } from "#/services/agent-state-service";
@@ -16,13 +20,12 @@ import { FeedbackModal } from "../feedback/feedback-modal";
 import { useScrollToBottom } from "#/hooks/use-scroll-to-bottom";
 import { TypingIndicator } from "./typing-indicator";
 import { useWsClient } from "#/context/ws-client-provider";
-import { Messages } from "./messages";
+import { Messages, shouldDisableChatInput } from "./messages";
 import { ActionSuggestions } from "./action-suggestions";
 import { LoadingSpinner } from "#/components/shared/loading-spinner";
 import { useGetTrajectory } from "#/hooks/mutation/use-get-trajectory";
 import { downloadTrajectory } from "#/utils/download-trajectory";
 import { displayErrorToast } from "#/utils/custom-toast-handlers";
-import { shouldDisableChatInput } from "./messages";
 import { Controls } from "../controls/controls";
 
 function getEntryPoint(
