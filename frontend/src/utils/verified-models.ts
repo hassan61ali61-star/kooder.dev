@@ -269,10 +269,10 @@ export const AGENT_MODEL_ALLOWLIST: Record<
     },
   },
   Executor: {
-    providers: ["anthropic", "moonshot"],
+    providers: ["anthropic", "openai", "moonshot"],
     modelsByProvider: {
+      openai: ["gpt-5"],
       anthropic: ["claude-sonnet-4-20250514", "claude-opus-4-1-20250805"],
-      // mistral: ["devstral-medium-2507", "devstral-small-2507"],
       moonshot: ["moonshot/kimi-k2-0711-preview", "moonshot/kimi-k2-instruct"],
     },
   },
