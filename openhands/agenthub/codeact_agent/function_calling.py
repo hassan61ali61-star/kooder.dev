@@ -49,7 +49,7 @@ from openhands.agenthub.codeact_agent.tools.condensation_request import (
 from openhands.events.event import FileEditSource, FileReadSource
 from openhands.events.tool import ToolCallMetadata
 from openhands.llm import LLM
-from openhands.mcp import MCPClientTool
+# from openhands.mcp import MCPClientTool
 
 
 def combine_thought(action: Action, thought: str) -> Action:
@@ -304,9 +304,9 @@ def get_tools(
         tools.append(LLMBasedFileEditTool)
     # if self.config.enable_condensation_request:
     #         tools.append(CondensationRequestTool)
-    if self.config.enable_plan_mode:
-            # In plan mode, we use the task_tracker tool for task management
-            tools.append(create_task_tracker_tool(use_short_tool_desc))
+    # if self.config.enable_plan_mode:
+    #         # In plan mode, we use the task_tracker tool for task management
+    #         tools.append(create_task_tracker_tool(use_short_tool_desc))
     else:
         tools.append(
             create_str_replace_editor_tool(
