@@ -10,7 +10,7 @@ from .running_apps import APP_Is_Running
 from .design import ForDesignAssistantTool
 from .design_review import ForDesignReviewer
 from .condensation_request import CondensationRequestTool
-
+from .task_tracker import create_task_tracker_tool
 
 __all__ = [
     'CmdRunTool',
@@ -26,4 +26,5 @@ __all__ = [
     'ForDesignReviewer',
     'Request_API_ValuesTool',
     'CondensationRequestTool',
+    'create_task_tracker_tool',
 ]

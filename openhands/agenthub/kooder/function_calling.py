@@ -30,7 +30,8 @@ from openhands.agenthub.kooder.tools import (
     ForDesignAssistantTool,
     ForDesignReviewer,
     Request_API_ValuesTool,
-    CondensationRequestTool
+    CondensationRequestTool,
+    create_task_tracker_tool
 )
 from openhands.core.exceptions import (
     FunctionCallNotExistsError,
@@ -49,7 +50,9 @@ from openhands.events.action import (
     AppIsRunning,
     PlanAction,
     APIValuesRequestAction,
+    TaskTrackingAction,
 )
+from openhands.llm.tool_names import TASK_TRACKER_TOOL_NAME
 from openhands.events.action.mcp import MCPAction
 from openhands.events.action.files import FileEditAction, FileReadAction
 from openhands.events.event import FileEditSource, FileReadSource
@@ -291,6 +294,24 @@ def response_to_actions(
                 action = CondensationRequestAction()
             
             # ================================================
+            # TaskTrackingAction
+            # ================================================
+            elif tool_call.function.name == TASK_TRACKER_TOOL_NAME:
+                if 'command' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "command" in tool call {tool_call.function.name}'
+                    )
+                if arguments['command'] == 'plan' and 'task_list' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "task_list" for "plan" command in tool call {tool_call.function.name}'
+                    )
+
+                action = TaskTrackingAction(
+                    command=arguments['command'],
+                    task_list=arguments.get('task_list', []),
+                )
+            
+            # ================================================
             # MCPAction (MCP)
             # ================================================
             elif mcp_tool_names and tool_call.function.name in mcp_tool_names:
@@ -347,5 +368,6 @@ def get_tools() -> list[ChatCompletionToolParam]:
         # LLMBasedFileEditTool,
         Create_str_replace_editor_tool,
         CmdRunTool,
+        create_task_tracker_tool(use_short_tool_desc=False),
     ]    
     return tools
