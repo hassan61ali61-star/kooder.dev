@@ -58,7 +58,7 @@ class KooderAgent(Agent):
         self.pending_actions: deque[Action] = deque()
         self.reset()
 
-        built_in_tools = kooder_function_calling.get_tools()
+        built_in_tools = kooder_function_calling.get_tools( llm=self.llm)
 
         self.prompt_manager = PromptManager(
             prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts'), use_microagent_info=True,

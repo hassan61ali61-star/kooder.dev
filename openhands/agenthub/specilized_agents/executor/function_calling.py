@@ -42,6 +42,7 @@ from openhands.events.action import (
     APIValuesRequestAction,
     MessageAction,
 )
+from openhands.llm import LLM
 from openhands.events.event import FileEditSource, FileReadSource
 from openhands.events.tool import ToolCallMetadata
 
@@ -241,7 +242,15 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
 
 
 
-def get_tools(role: str) -> list[ChatCompletionToolParam]:
+def get_tools(role: str, llm: LLM | None = None,) -> list[ChatCompletionToolParam]:
+    SIMPLIFIED_TOOL_DESCRIPTION_LLM_SUBSTRS = ['gpt-', 'o3', 'o1']
+
+    use_simplified_tool_desc = False
+    if llm is not None:
+        use_simplified_tool_desc = any(
+            model_substr in llm.config.model
+            for model_substr in SIMPLIFIED_TOOL_DESCRIPTION_LLM_SUBSTRS
+        )    
     tools = [
         CmdRunTool,
         # LLMBasedFileEditTool,

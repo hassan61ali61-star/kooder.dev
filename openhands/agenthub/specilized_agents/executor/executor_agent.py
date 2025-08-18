@@ -38,7 +38,7 @@ class ExecutorAgent(Agent):
         self.reset()
 
         # Retrieve the enabled tools
-        self.tools = executor_function_calling.get_tools(role=role)
+        self.tools = executor_function_calling.get_tools(role=role, llm=self.llm)
         # logger.info(
         #     f"TOOLS loaded for ExecutorAgent: {', '.join([tool.get('function').get('name') for tool in self.tools])}"
         # )

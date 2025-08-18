@@ -15,6 +15,7 @@ from litellm import ( # type: ignore
 from openhands.core.logger import openhands_logger as logger
 
 # Import the function-based context manager
+from openhands.llm import LLM
 from openhands.memory.context_manager import load_context_for_triggers
 
 from openhands.agenthub.kooder.tools import (
@@ -351,8 +352,16 @@ def response_to_actions(
     assert len(actions) >= 1
     return actions
 
-def get_tools() -> list[ChatCompletionToolParam]:
+def get_tools( llm: LLM | None = None, ) -> list[ChatCompletionToolParam]:
     """Return the list of tools available for the KooderAgent."""
+    SIMPLIFIED_TOOL_DESCRIPTION_LLM_SUBSTRS = ['gpt-', 'o3', 'o1']
+
+    use_simplified_tool_desc = False
+    if llm is not None:
+        use_simplified_tool_desc = any(
+            model_substr in llm.config.model
+            for model_substr in SIMPLIFIED_TOOL_DESCRIPTION_LLM_SUBSTRS
+        )
     tools = [
         ForMediaDescriberTool,
         ForDesignAssistantTool,
@@ -368,6 +377,6 @@ def get_tools() -> list[ChatCompletionToolParam]:
         # LLMBasedFileEditTool,
         Create_str_replace_editor_tool,
         CmdRunTool,
-        create_task_tracker_tool(use_short_tool_desc=False),
+        create_task_tracker_tool(use_short_description=False),
     ]    
     return tools
