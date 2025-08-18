@@ -139,7 +139,7 @@ def response_to_actions(
                 if arguments['role'] == 'General_Executor':
                     # General Executor uses AgentDelegateAction
                     action = AgentDelegateAction(
-                        agent='ExecutorAgent',
+                        agent='GeneralExecutorAgent',
                         inputs=arguments,
                         role='General_Executor',
                     )

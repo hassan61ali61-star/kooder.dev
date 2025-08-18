@@ -194,3 +194,13 @@ class ExecutorAgent(Agent):
             self.conversation_memory.apply_prompt_caching(messages)
 
         return messages
+    
+    def set_mcp_tools(self, mcp_tools: list[dict]) -> None:
+        """Sets the list of MCP tools for the agent.
+
+        Args:
+        - mcp_tools (list[dict]): The list of MCP tools.
+        """
+        logger.warning(
+            'ReadOnlyAgent does not support MCP tools. MCP tools will be ignored by the agent.'
+        )
