@@ -109,12 +109,28 @@ export interface AgentThinkObservation
   };
 }
 
+export interface TaskTrackingObservation
+  extends OpenHandsObservationEvent<"task_tracking"> {
+  source: "agent";
+  extras: {
+    command: string;
+    task_list: Array<{
+      id: string;
+      title: string;
+      status: "todo" | "in_progress" | "done";
+      notes?: string;
+    }>;
+  };
+}
+
 export interface MCPObservation extends OpenHandsObservationEvent<"mcp"> {
   source: "agent";
   extras: {
     // Add any specific fields for MCP observations
   };
 }
+
+
 
 export type OpenHandsObservation =
   | AgentStateChangeObservation
@@ -128,4 +144,5 @@ export type OpenHandsObservation =
   | ReadObservation
   | EditObservation
   | ErrorObservation
+  | TaskTrackingObservation
   | MCPObservation;

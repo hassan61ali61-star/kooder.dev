@@ -1,5 +1,5 @@
 # openhands/agenthub/kooder/kooder_agent.py
-
+import copy
 import os
 from collections import deque
 
@@ -52,19 +52,20 @@ class KooderAgent(Agent):
 
         Parameters:
         - llm (LLM): The llm to be used by this agent
+        - config (AgentConfig): The configuration for this agent
         """
         super().__init__(llm, config)
         self.pending_actions: deque[Action] = deque()
         self.reset()
 
-        # Retrieve the enabled tools
-        self.tools = kooder_function_calling.get_tools()
-        logger.debug(
-            f"TOOLS loaded for KooderAgent: {', '.join([tool.get('function').get('name') for tool in self.tools])}"
-        )
+        built_in_tools = kooder_function_calling.get_tools()
+
         self.prompt_manager = PromptManager(
             prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts'), use_microagent_info=True,
+            system_prompt_filename=self.config.system_prompt_filename,
         )
+
+        self.tools = built_in_tools
 
         # Create a ConversationMemory instance
         self.conversation_memory = ConversationMemory(self.config, self.prompt_manager)
@@ -72,6 +73,8 @@ class KooderAgent(Agent):
         self.condenser = Condenser.from_config(self.config.condenser)
         logger.debug(f'Using condenser: {type(self.condenser)}')
 
+        self.response_to_actions_fn = kooder_function_calling.response_to_actions
+        
     def reset(self) -> None:
         """Resets the Kooder Agent."""
         super().reset()
@@ -153,13 +156,34 @@ class KooderAgent(Agent):
                 'messages': self.llm.format_messages_for_llm(messages),
             }
             params['tools'] = self.tools
+            
+            # Special handling for Gemini model which doesn't support default fields
+            if self.llm.config.model == 'gemini-2.5-pro-preview-03-25':
+                logger.info(
+                    f'Removing the default fields from tools for {self.llm.config.model} '
+                    "since it doesn't support them and the request would crash."
+                )
+                # prevent mutation of input tools
+                params['tools'] = copy.deepcopy(params['tools'])
+                # Strip off default fields that cause errors with gemini-preview
+                for tool in params['tools']:
+                    if 'function' in tool and 'parameters' in tool['function']:
+                        if 'properties' in tool['function']['parameters']:
+                            for prop_name, prop in tool['function']['parameters'][
+                                'properties'
+                            ].items():
+                                if 'default' in prop:
+                                    del prop['default']
+            
             params['extra_body'] = {'metadata': current_state.to_llm_metadata(agent_name=self.name)}
             
             logger.info(f"🔍plan_debugging: Calling LLM with tools: {[t['function']['name'] for t in self.tools]}")
             response = self.llm.completion(**params)
             
             logger.info(f"🔍plan_debugging: LLM response received. Response ID: {response.id}")
-            actions = kooder_function_calling.response_to_actions(response)
+            actions = self.response_to_actions_fn(
+                response, mcp_tool_names=list(self.mcp_tools.keys())
+            )
             logger.info(f"🔍plan_debugging: LLM response parsed into {len(actions)} actions: {[type(a).__name__ for a in actions]}")
             
             # Log details of each action

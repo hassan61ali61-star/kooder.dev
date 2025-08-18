@@ -23,6 +23,8 @@ class AgentConfig(BaseModel):
     """
 
     llm_config: str | None = Field(default=None)
+    system_prompt_filename: str = Field(default='system_prompt.j2')
+    """Filename of the system prompt template file within the agent's prompt directory. Defaults to 'system_prompt.j2'."""
     codeact_enable_browsing: bool = Field(default=True)
     codeact_enable_llm_editor: bool = Field(default=True)
     codeact_enable_jupyter: bool = Field(default=True)
@@ -30,6 +32,8 @@ class AgentConfig(BaseModel):
     disabled_microagents: list[str] = Field(default_factory=list)
     enable_history_truncation: bool = Field(default=True)
     enable_som_visual_browsing: bool = Field(default=True)
+    enable_plan_mode: bool = Field(default=True)
+    """Whether to enable plan mode, which uses the long horizon system message and add the new tool - task_tracker - for planning, tracking and executing complex tasks."""
     enable_condensation_request: bool = Field(default=False)
     """Whether to enable condensation request tool"""
     condenser: CondenserConfig = Field(
@@ -38,6 +42,17 @@ class AgentConfig(BaseModel):
 
     model_config = {'extra': 'forbid'}
 
+    @property
+    def resolved_system_prompt_filename(self) -> str:
+        """
+        Returns the appropriate system prompt filename based on the agent configuration.
+        When enable_plan_mode is True, automatically uses the long horizon system prompt
+        unless a custom system_prompt_filename was explicitly set (not the default).
+        """
+        if self.enable_plan_mode and self.system_prompt_filename == 'system_prompt.j2':
+            return 'system_prompt_long_horizon.j2'
+        return self.system_prompt_filename
+    
     @classmethod
     def from_toml_section(cls, data: dict) -> dict[str, AgentConfig]:
         """Create a mapping of AgentConfig instances from a toml dictionary representing the [agent] section.

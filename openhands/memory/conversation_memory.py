@@ -19,9 +19,9 @@ from openhands.events.action import (
     FileReadAction,
     IPythonRunCellAction,
     MessageAction,
+    TaskTrackingAction,
 )
-# Add plan action imports
-
+from openhands.events.action.mcp import MCPAction
 from openhands.events.action.message import SystemMessageAction
 from openhands.events.action.plan import PlanAction, PlanResponseAction
 from openhands.events.action.api_values import APIValuesRequestAction, APIValuesResponseAction
@@ -35,6 +35,7 @@ from openhands.events.observation import (
     FileEditObservation,
     FileReadObservation,
     IPythonRunCellObservation,
+    TaskTrackingObservation,
     UserRejectObservation,
 )
 from openhands.events.observation.agent import (
@@ -42,6 +43,7 @@ from openhands.events.observation.agent import (
     RecallObservation,
 )
 from openhands.events.observation.error import ErrorObservation
+from openhands.events.observation.mcp import MCPObservation
 from openhands.events.observation.inter_agent import InterAgentDelegateObservation
 from openhands.events.observation.observation import Observation
 from openhands.events.serialization.event import truncate_content
@@ -299,6 +301,8 @@ class ConversationMemory:
                 FileReadAction,
                 BrowseInteractiveAction,
                 BrowseURLAction,
+                MCPAction,
+                TaskTrackingAction,
             ),
         ) or (isinstance(action, CmdRunAction) and action.source == "agent"):
             tool_metadata = action.tool_call_metadata
@@ -432,6 +436,10 @@ class ConversationMemory:
             else:
                 text = truncate_content(obs.to_agent_observation(), max_message_chars)
             message = Message(role='user', content=[TextContent(text=text)])
+        elif isinstance(obs, MCPObservation):
+            # logger.warning(f'MCPObservation: {obs}')
+            text = truncate_content(obs.content, max_message_chars)
+            message = Message(role='user', content=[TextContent(text=text)])
         elif isinstance(obs, IPythonRunCellObservation):
             text = obs.content
             # replace base64 images with a placeholder
@@ -518,6 +526,9 @@ class ConversationMemory:
             # IMPORTANT: role **assistant** (or tool) – NOT user
             message = Message(role="assistant", content=[TextContent(text=text)])
         elif isinstance(obs, AgentThinkObservation):
+            text = truncate_content(obs.content, max_message_chars)
+            message = Message(role='user', content=[TextContent(text=text)])
+        elif isinstance(obs, TaskTrackingObservation):
             text = truncate_content(obs.content, max_message_chars)
             message = Message(role='user', content=[TextContent(text=text)])
         elif isinstance(obs, ErrorObservation):

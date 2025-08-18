@@ -50,10 +50,13 @@ from openhands.events.action import (
     PlanAction,
     APIValuesRequestAction,
 )
+from openhands.events.action.mcp import McpAction
 from openhands.events.action.files import FileEditAction, FileReadAction
 from openhands.events.event import FileEditSource, FileReadSource
 from openhands.events.tool import ToolCallMetadata
 from openhands.core.schema import OT_Agent
+from openhands.mcp import MCPClientTool
+
 
 def combine_thought(action: Action, thought: str) -> Action:
     if not hasattr(action, 'thought'):
@@ -82,6 +85,7 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
         # Process each tool call to OpenHands action
         for i, tool_call in enumerate(assistant_msg.tool_calls):
             action: Action
+            logger.debug(f'Tool call in function_calling.py: {tool_call}')            
             try:
                 arguments = json.loads(tool_call.function.arguments)
             except json.decoder.JSONDecodeError as e:
@@ -284,6 +288,14 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
             elif tool_call.function.name == CondensationRequestTool['function']['name']:
                 action = CondensationRequestAction()
             
+            # ================================================
+            # McpAction (MCP)
+            # ================================================
+            elif tool_call.function.name.endswith(MCPClientTool.postfix()):
+                action = McpAction(
+                    name=tool_call.function.name.rstrip(MCPClientTool.postfix()),
+                    arguments=tool_call.function.arguments,
+                )
             else:
                 raise FunctionCallNotExistsError(
                     f'Tool {tool_call.function.name} is not registered. (arguments: {arguments}). Please check the tool name and retry with an existing tool.'

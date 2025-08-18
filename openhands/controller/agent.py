@@ -5,6 +5,8 @@ if TYPE_CHECKING:
     from openhands.controller.state.state import State
     from openhands.core.config import AgentConfig
     from openhands.events.action import Action
+from litellm import ChatCompletionToolParam
+
 from openhands.core.exceptions import (
     AgentAlreadyRegisteredError,
     AgentNotRegisteredError,
@@ -40,7 +42,8 @@ class Agent(ABC):
         self._complete = False
         self.prompt_manager: 'PromptManager' | None = None
         self.tools: list = []
-
+        self.mcp_tools: dict[str, ChatCompletionToolParam] = {}
+        
     def get_system_message(self) -> 'SystemMessageAction | None':
         """
         Returns a SystemMessageAction containing the system message and tools.
@@ -149,3 +152,26 @@ class Agent(ABC):
         if not bool(cls._registry):
             raise AgentNotRegisteredError()
         return list(cls._registry.keys())
+
+    def set_mcp_tools(self, mcp_tools: list[dict]) -> None:
+        """Sets the list of MCP tools for the agent.
+
+        Args:
+        - mcp_tools (list[dict]): The list of MCP tools.
+        """
+        self.mcp_tools = mcp_tools
+        logger.info(
+            f"Setting {len(mcp_tools)} MCP tools for agent {self.name}: {[tool['function']['name'] for tool in mcp_tools]}"
+        )
+        for tool in mcp_tools:
+            _tool = ChatCompletionToolParam(**tool)
+            if _tool['function']['name'] in self.mcp_tools:
+                logger.warning(
+                    f"Tool {_tool['function']['name']} already exists, skipping"
+                )
+                continue
+            self.mcp_tools[_tool['function']['name']] = _tool
+            self.tools.append(_tool)
+        logger.info(
+            f"Tools updated for agent {self.name}, total {len(self.tools)}: {[tool['function']['name'] for tool in self.tools]}"
+        )

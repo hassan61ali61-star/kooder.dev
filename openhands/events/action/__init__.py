@@ -8,6 +8,7 @@ from openhands.events.action.agent import (
     ChangeAgentStateAction,
     RecallAction,
     AppIsRunning,
+    TaskTrackingAction,
 )
 from openhands.events.action.browse import BrowseInteractiveAction, BrowseURLAction
 from openhands.events.action.commands import CmdRunAction, IPythonRunCellAction
@@ -17,6 +18,7 @@ from openhands.events.action.files import (
     FileReadAction,
     FileWriteAction,
 )
+from openhands.events.action.mcp import MCPAction
 from openhands.events.action.message import MessageAction, SystemMessageAction
 from openhands.events.action.inter_agent import DelegateToExistingAgentAction
 from openhands.events.action.plan import PlanAction, PlanResponseAction
@@ -42,9 +44,11 @@ __all__ = [
     'ActionConfirmationStatus',
     'AgentThinkAction',
     'RecallAction',
+    'MCPAction',
     'PlanAction',
     'PlanResponseAction',
     'AppIsRunning',
     'APIValuesRequestAction',
     'APIValuesResponseAction',
+    'TaskTrackingAction',
 ]

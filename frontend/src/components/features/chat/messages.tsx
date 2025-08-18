@@ -5,7 +5,9 @@ import { ConfirmationButtons } from "#/components/shared/buttons/confirmation-bu
 import { ImageCarousel } from "../images/image-carousel";
 import { ExpandableMessage } from "./expandable-message";
 import { PlanMessage, isPlanMessagePending as isPlanUiPending } from "./plan-message";
-import { APIValuesMessage, isAPIValuesMessagePending } from "./api-values-message";
+import { APIValuesMessage } from "./api-values-message";
+import { GenericEventMessage } from "./generic-event-message";
+import { TaskTrackingObservationContent } from "./task-tracking-observation-content";
 
 interface PlanData {
   phases: Array<{
@@ -19,6 +21,16 @@ interface APIValuesData {
   requiredValues: string[];
 }
 
+interface TaskTrackingData {
+  command: string;
+  task_list: Array<{
+    id: string;
+    title: string;
+    status: "todo" | "in_progress" | "done";
+    notes?: string;
+  }>;
+}
+
 interface ExtendedMessage extends Message {
   planData?: PlanData;
   planStatus?: 'pending' | 'confirmed' | 'rejected' | 'feedback';
@@ -26,8 +38,11 @@ interface ExtendedMessage extends Message {
   apiValuesData?: APIValuesData;
   apiValuesStatus?: 'pending' | 'submitted';
   apiValues?: Record<string, string>;
-  observation?: any;
-  action?: any;
+  observation?: string;
+  action?: string;
+  extras?: TaskTrackingData;
+  success?: boolean;
+  translationID?: string;
 }
 
 interface MessagesProps {
@@ -83,7 +98,27 @@ export const Messages: React.FC<MessagesProps> = React.memo(
             );
           }
 
-          // Handle Error/Action Messages THIRD
+          // Handle Task Tracking Observations THIRD (check for task_tracking observation)
+          if (message.observation === "task_tracking" && message.extras) {
+            const { command } = message.extras;
+            const title = command === "plan" 
+              ? "📋 Task Plan" 
+              : "📋 Task List";
+            
+            return (
+              <div key={message.eventID?.toString() || `task-tracking-${index}`}>
+                <GenericEventMessage
+                  title={title}
+                  details={<TaskTrackingObservationContent event={message as any} />}
+                  success={true}
+                  initiallyExpanded={command === "plan"} // Auto-expand when creating/updating plan
+                />
+                {shouldShowConfirmationButtons && <ConfirmationButtons />}
+              </div>
+            );
+          }
+
+          // Handle Error/Action Messages FOURTH
           if (message.type === "error" || message.type === "action") {
             return (
               <div key={message.eventID?.toString() || `action-${index}`}>

@@ -4,14 +4,13 @@
 /* FILE STATUS: COMPLETE
  * Path: frontend/src/hooks/mutation/use-save-settings.ts
  * Action: REPLACE
- * Changes: [Fixed MCP_CONFIG comparison and tracking]
+ * Changes: [Simplified MCP tracking without comparison]
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import posthog from "posthog-js";
 import OpenHands from '#/api/open-hands';
 // Import frontend type (uppercase keys) and API type (snake_case keys)
 import { PostSettings, PostApiSettings } from '#/types/settings';
-import { useSettings } from '../query/use-settings';
 
 // Helper function maps frontend structure to API structure
 const mapFrontendToApi = (frontendSettings: Partial<PostSettings>): Partial<PostApiSettings> => {
@@ -49,18 +48,12 @@ const mapFrontendToApi = (frontendSettings: Partial<PostSettings>): Partial<Post
 
 export const useSaveSettings = () => {
   const queryClient = useQueryClient();
-  const { data: currentSettings } = useSettings();
 
   // Expose a mutate function that accepts the frontend type (Partial<PostSettings>)
   return useMutation<void, Error, Partial<PostSettings>>({
     mutationFn: async (settings: Partial<PostSettings>) => {
-      // Track MCP configuration changes with posthog
-      // Note: currentSettings has MCP_CONFIG (uppercase), settings has mcp_config (lowercase)
-      // Compare using JSON.stringify since both are MCPConfig objects
-      if (
-        settings.mcp_config &&
-        JSON.stringify(currentSettings?.MCP_CONFIG) !== JSON.stringify(settings.mcp_config)
-      ) {
+      // Track MCP configuration changes with posthog (simplified - just track when MCP is being saved)
+      if (settings.mcp_config !== undefined) {
         const hasMcpConfig = !!settings.mcp_config;
         const sseServersCount = settings.mcp_config?.sse_servers?.length || 0;
         const stdioServersCount = settings.mcp_config?.stdio_servers?.length || 0;

@@ -21,10 +21,13 @@ from openhands.events.observation.files import (
     FileReadObservation,
     FileWriteObservation,
 )
+from openhands.events.observation.mcp import MCPObservation
 from openhands.events.observation.observation import Observation
 from openhands.events.observation.reject import UserRejectObservation
 from openhands.events.observation.success import SuccessObservation
 from openhands.events.observation.inter_agent import InterAgentDelegateObservation
+from openhands.events.observation.task_tracking import TaskTrackingObservation
+
 
 __all__ = [
     'Observation',
@@ -45,5 +48,7 @@ __all__ = [
     'AgentCondensationObservation',
     'RecallObservation',
     'RecallType',
+    'MCPObservation',
     'InterAgentDelegateObservation',
+    'TaskTrackingObservation',
 ]

@@ -14,6 +14,7 @@ export type OpenHandsEventType =
   | "finish"
   | "error"
   | "mcp"
+  | "task_tracking"
   | "call_tool_mcp";
 
 interface OpenHandsBaseEvent {

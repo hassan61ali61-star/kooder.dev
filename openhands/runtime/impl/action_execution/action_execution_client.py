@@ -1,3 +1,4 @@
+import asyncio
 import os
 import tempfile
 import threading
@@ -11,6 +12,7 @@ import httpx
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
 from openhands.core.config import AppConfig
+from openhands.core.config.mcp_config import MCPConfig, MCPSSEServerConfig
 from openhands.core.exceptions import (
     AgentRuntimeTimeoutError,
 )
@@ -29,6 +31,7 @@ from openhands.events.action import (
 )
 from openhands.events.action.action import Action
 from openhands.events.action.files import FileEditSource
+from openhands.events.action.mcp import MCPAction
 from openhands.events.observation import (
     AgentThinkObservation,
     ErrorObservation,
@@ -376,11 +379,13 @@ class ActionExecutionClient(Runtime):
             assert action.timeout is not None
 
             try:
-                # logger.info(f"🔍 RUNTIME_DEBUG: Sending HTTP request to action execution server")
+                execution_action_body: dict[str, Any] = {
+                    'action': event_to_dict(action),
+                }
                 response = self._send_action_server_request(
                     'POST',
                     f'{self._get_action_execution_server_host()}/execute_action',
-                    json={'action': event_to_dict(action)},
+                    json=execution_action_body,
                     # wait a few more seconds to get the timeout error from client side
                     timeout=action.timeout + 5,
                 )
@@ -427,6 +432,60 @@ class ActionExecutionClient(Runtime):
     def browse_interactive(self, action: BrowseInteractiveAction) -> Observation:
         logger.info(f"🔍 RUNTIME_DEBUG: browse_interactive called")
         return self.send_action_for_execution(action)
+
+    def get_updated_mcp_config(self) -> MCPConfig:
+        # Add the runtime as another MCP server
+        updated_mcp_config = self.config.mcp.model_copy()
+        # Send a request to the action execution server to updated MCP config
+        stdio_tools = [
+            server.model_dump(mode='json')
+            for server in updated_mcp_config.stdio_servers
+        ]
+        self.log('debug', f'Updating MCP server to: {stdio_tools}')
+        response = self._send_action_server_request(
+            'POST',
+            f'{self.action_execution_server_url}/update_mcp_server',
+            json=stdio_tools,
+            timeout=10,
+        )
+        if response.status_code != 200:
+            raise RuntimeError(f'Failed to update MCP server: {response.text}')
+
+        # No API key by default. Child runtime can override this when appropriate
+        updated_mcp_config.sse_servers.append(
+            MCPSSEServerConfig(
+                url=self.action_execution_server_url.rstrip('/') + '/sse', api_key=None
+            )
+        )
+        self.log(
+            'info',
+            f'Updated MCP config: {updated_mcp_config.sse_servers}',
+        )
+        return updated_mcp_config
+
+    async def call_tool_mcp(self, action: MCPAction) -> Observation:
+        # Import here to avoid circular imports
+        from openhands.mcp.utils import create_mcp_clients, call_tool_mcp as call_tool_mcp_handler
+        
+        # Get the updated MCP config
+        updated_mcp_config = self.get_updated_mcp_config()
+        self.log(
+            'debug',
+            f'Creating MCP clients with servers: {updated_mcp_config.sse_servers}',
+        )
+        
+        # Create clients for this specific operation
+        mcp_clients = await create_mcp_clients(updated_mcp_config.sse_servers)
+        
+        # Call the tool and return the result
+        # No need for try/finally since disconnect() is now just resetting state
+        result = await call_tool_mcp_handler(mcp_clients, action)
+        
+        # Reset client state (no active connections to worry about)
+        for client in mcp_clients:
+            await client.disconnect()
+            
+        return result
 
     def close(self) -> None:
         # Make sure we don't close the session multiple times

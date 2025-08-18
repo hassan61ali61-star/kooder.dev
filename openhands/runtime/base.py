@@ -19,7 +19,7 @@ from pydantic import SecretStr
 from openhands.core.config import AppConfig, SandboxConfig
 from openhands.core.exceptions import AgentRuntimeDisconnectedError
 from openhands.core.logger import openhands_logger as logger
-from openhands.events import EventSource, EventStream, EventStreamSubscriber
+from openhands.events import EventSource, EventStreamSubscriber
 from openhands.events.action import (
     Action,
     ActionConfirmationStatus,
@@ -30,7 +30,9 @@ from openhands.events.action import (
     FileReadAction,
     FileWriteAction,
     IPythonRunCellAction,
+    TaskTrackingAction,
 )
+from openhands.events.action.mcp import MCPAction
 from openhands.events.event import Event
 from openhands.events.observation import (
     AgentThinkObservation,
@@ -39,6 +41,7 @@ from openhands.events.observation import (
     FileReadObservation,
     NullObservation,
     Observation,
+    TaskTrackingObservation,
     UserRejectObservation,
 )
 from openhands.events.serialization.action import ACTION_TYPE_TO_CLASS
@@ -316,9 +319,10 @@ class Runtime(FileEditRuntimeMixin):
             await self._export_latest_git_provider_tokens(event, originating_stream)
             
             # logger.info(f"🔍 RUNTIME_DEBUG: About to call run_action for {event.action}")
-            observation: Observation = await call_sync_from_async(
-                self.run_action, event
-            )
+            if isinstance(event, MCPAction):
+                observation: Observation = await self.call_tool_mcp(event)
+            else:
+                observation = await call_sync_from_async(self.run_action, event)
             # logger.info(f"🔍 RUNTIME_DEBUG: run_action completed successfully, got observation type: {type(observation).__name__}")
             
         except Exception as e:
@@ -572,6 +576,46 @@ class Runtime(FileEditRuntimeMixin):
             # logger.info(f"🔍 RUNTIME_DEBUG: Action not runnable, returning appropriate observation")
             if isinstance(action, AgentThinkAction):
                 return AgentThinkObservation('Your thought has been logged.')
+            elif isinstance(action, TaskTrackingAction):
+                # If `command` is `plan`, write the serialized task list to the file TASKS.md under `.openhands/`
+                if action.command == 'plan':
+                    content = '# Task List\n\n'
+                    for i, task in enumerate(action.task_list, 1):
+                        status_icon = {
+                            'todo': '⏳',
+                            'in_progress': '🔄',
+                            'done': '✅',
+                        }.get(task.get('status', 'todo'), '⏳')
+                        content += f'{i}. {status_icon} {task.get("title", "")}\n{task.get("notes", "")}\n'
+                    write_obs = self.write(
+                        FileWriteAction(path='.openhands/TASKS.md', content=content)
+                    )
+                    if isinstance(write_obs, ErrorObservation):
+                        return ErrorObservation(
+                            f'Failed to write task list to .openhands/TASKS.md: {write_obs.content}'
+                        )
+
+                    return TaskTrackingObservation(
+                        content=f'Task list has been updated with {len(action.task_list)} items.',
+                        command=action.command,
+                        task_list=action.task_list,
+                    )
+                elif action.command == 'view':
+                    # If `command` is `view`, read the TASKS.md file and return its content
+                    read_obs = self.read(FileReadAction(path='.openhands/TASKS.md'))
+                    if isinstance(read_obs, FileReadObservation):
+                        return TaskTrackingObservation(
+                            content=read_obs.content,
+                            command=action.command,
+                            task_list=[],  # Empty for view command
+                        )
+                    else:
+                        return TaskTrackingObservation(  # Return observation if error occurs because file might not exist yet
+                            command=action.command,
+                            task_list=[],
+                            content=f'Failed to read the task list. Error: {read_obs.content}',
+                        )
+
             return NullObservation('')
             
         if (
@@ -666,7 +710,11 @@ class Runtime(FileEditRuntimeMixin):
     @abstractmethod
     def browse_interactive(self, action: BrowseInteractiveAction) -> Observation:
         pass
-
+    
+    @abstractmethod
+    async def call_tool_mcp(self, action: MCPAction) -> Observation:
+        pass
+    
     # ====================================================================
     # File operations
     # ====================================================================

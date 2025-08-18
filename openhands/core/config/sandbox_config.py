@@ -49,8 +49,8 @@ class SandboxConfig(BaseModel):
     base_container_image: str = Field(
         default='nikolaik/python-nodejs:python3.12-nodejs22'
     )
-    runtime_container_image: str | None = Field(default='ghcr.io/all-hands-ai/runtime:oh_v0.31.0_jm1jszilg0mbk0a2_lpm83d2e8n32b9od')
-    # runtime_container_image: str | None = Field(default=None)
+    # runtime_container_image: str | None = Field(default='ghcr.io/all-hands-ai/runtime:oh_v0.31.0_jm1jszilg0mbk0a2_lpm83d2e8n32b9od')
+    runtime_container_image: str | None = Field(default=None)
     user_id: int = Field(default=os.getuid() if hasattr(os, 'getuid') else 1000)
     timeout: int = Field(default=30)
     remote_runtime_init_timeout: int = Field(default=180)
@@ -79,7 +79,8 @@ class SandboxConfig(BaseModel):
     enable_gpu: bool = Field(default=False)
     docker_runtime_kwargs: dict | None = Field(default=None)
     selected_repo: str | None = Field(default=None)
-    
+    trusted_dirs: list[str] = Field(default_factory=list)
+
     cuda_visible_devices: str | None = Field(default=None)
     model_config = {'extra': 'forbid'}
 

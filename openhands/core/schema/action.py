@@ -42,6 +42,10 @@ class ActionType(str, Enum):
     """Interact with the browser instance.
     """
 
+    MCP = 'call_tool_mcp'
+    """Interact with the MCP server.
+    """
+    
     DELEGATE = 'delegate'
     """Delegates a task to another agent.
     """
@@ -106,3 +110,6 @@ class ActionType(str, Enum):
 
     CONDENSATION_REQUEST = 'condensation_request'
     """Request for condensation of a list of events."""
+    
+    TASK_TRACKING = 'task_tracking'
+    """Views or updates the task list for task management."""

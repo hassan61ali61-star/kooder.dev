@@ -25,6 +25,7 @@ from openhands.events.action import ChangeAgentStateAction, MessageAction
 from openhands.events.event import EventSource
 from openhands.events.stream import EventStream, EventStreamSubscriber
 from openhands.integrations.provider import PROVIDER_TOKEN_TYPE, ProviderHandler
+from openhands.mcp import add_mcp_tools_to_agent
 from openhands.memory.memory import Memory
 from openhands.microagent.microagent import BaseMicroAgent
 from openhands.runtime import DockerRuntime
@@ -302,6 +303,11 @@ class AgentSession:
                 '[Performance] Runtime initialization finished in %.3f seconds',
                 runtime_init_duration,
             )
+
+            # NOTE: this needs to happen before controller is created
+            # so MCP tools can be included into the SystemMessageAction
+            if self.runtime and runtime_connected:
+                await add_mcp_tools_to_agent(planner_agent, self.runtime, config.mcp)
 
             if runtime_connected and self.runtime:
                 # Memory creation timing

@@ -7,6 +7,7 @@ from openhands.agenthub import (  # noqa: E402
     browsing_agent,
     codeact_agent,
     dummy_agent,
+    readonly_agent,
     visualbrowsing_agent,
     kooder,
 )
@@ -21,7 +22,8 @@ __all__ = [
     'visualbrowsing_agent',
     'kooder',
     'codeseeker',
-    'docus_agent'
-    'executor'
-    'operator'
+    'docus_agent',
+    'executor',
+    'operator',
+    'readonly_agent',
 ]

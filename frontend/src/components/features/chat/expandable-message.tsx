@@ -14,8 +14,12 @@ import { cn } from "#/utils/utils";
 import { useConfig } from "#/hooks/query/use-config";
 import { MonoComponent } from "./mono-component";
 import { PathComponent } from "./path-component";
-import { OpenHandsObservation } from "#/types/core/observations";
+import {
+  OpenHandsObservation,
+  TaskTrackingObservation,
+} from "#/types/core/observations";
 import { OpenHandsAction } from "#/types/core/actions";
+import { isTaskTrackingObservation } from "#/types/core/guards";
 
 interface ExpandableMessageProps {
   id?: string;
