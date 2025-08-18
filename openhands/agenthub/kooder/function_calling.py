@@ -50,7 +50,7 @@ from openhands.events.action import (
     PlanAction,
     APIValuesRequestAction,
 )
-from openhands.events.action.mcp import McpAction
+from openhands.events.action.mcp import MCPAction
 from openhands.events.action.files import FileEditAction, FileReadAction
 from openhands.events.event import FileEditSource, FileReadSource
 from openhands.events.tool import ToolCallMetadata
@@ -289,10 +289,10 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                 action = CondensationRequestAction()
             
             # ================================================
-            # McpAction (MCP)
+            # MCPAction (MCP)
             # ================================================
             elif tool_call.function.name.endswith(MCPClientTool.postfix()):
-                action = McpAction(
+                action = MCPAction(
                     name=tool_call.function.name.rstrip(MCPClientTool.postfix()),
                     arguments=tool_call.function.arguments,
                 )
