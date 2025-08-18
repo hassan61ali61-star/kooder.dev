@@ -131,7 +131,6 @@ export interface MCPObservation extends OpenHandsObservationEvent<"mcp"> {
 }
 
 
-
 export type OpenHandsObservation =
   | AgentStateChangeObservation
   | AgentThinkObservation

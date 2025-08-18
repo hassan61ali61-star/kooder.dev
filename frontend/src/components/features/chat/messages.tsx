@@ -38,8 +38,17 @@ interface ExtendedMessage extends Message {
   apiValuesData?: APIValuesData;
   apiValuesStatus?: 'pending' | 'submitted';
   apiValues?: Record<string, string>;
-  observation?: string;
-  action?: string;
+  // Fix: observation and action should be structured objects for ExpandableMessage
+  observation?: {
+    payload: any;
+    type: string;
+  };
+  action?: {
+    payload: any;
+    type: string;
+  };
+  // For task tracking, we check observationType separately
+  observationType?: string;
   extras?: TaskTrackingData;
   success?: boolean;
   translationID?: string;
@@ -98,8 +107,9 @@ export const Messages: React.FC<MessagesProps> = React.memo(
             );
           }
 
-          // Handle Task Tracking Observations THIRD (check for task_tracking observation)
-          if (message.observation === "task_tracking" && message.extras) {
+          // Handle Task Tracking Observations THIRD
+          // Check using a separate field or the raw observation type
+          if ((message as any).observation === "task_tracking" && message.extras) {
             const { command } = message.extras;
             const title = command === "plan" 
               ? "📋 Task Plan" 
