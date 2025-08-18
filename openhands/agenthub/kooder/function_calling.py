@@ -67,7 +67,9 @@ def combine_thought(action: Action, thought: str) -> Action:
         action.thought = thought
     return action
 
-def response_to_actions(response: ModelResponse) -> list[Action]:
+def response_to_actions(
+    response: ModelResponse, mcp_tool_names: list[str] | None = None
+) -> list[Action]:
     actions: list[Action] = []
     assert len(response.choices) == 1, 'Only one choice is supported for now'
     choice = response.choices[0]
@@ -291,10 +293,10 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
             # ================================================
             # MCPAction (MCP)
             # ================================================
-            elif tool_call.function.name.endswith(MCPClientTool.postfix()):
+            elif mcp_tool_names and tool_call.function.name in mcp_tool_names:
                 action = MCPAction(
-                    name=tool_call.function.name.rstrip(MCPClientTool.postfix()),
-                    arguments=tool_call.function.arguments,
+                    name=tool_call.function.name,
+                    arguments=arguments,
                 )
             else:
                 raise FunctionCallNotExistsError(
