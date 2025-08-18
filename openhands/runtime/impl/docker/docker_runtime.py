@@ -124,6 +124,10 @@ class DockerRuntime(ActionExecutionClient):
     def _get_action_execution_server_host(self):
         return self.api_url
 
+    @property
+    def action_execution_server_url(self) -> str:
+        return self.api_url
+    
     async def connect(self):
         # self.send_status_message('STATUS$STARTING_RUNTIME')
         try:
