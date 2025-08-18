@@ -103,7 +103,8 @@ class Runtime(FileEditRuntimeMixin):
     attach_to_existing: bool
     status_callback: Callable | None
     event_streams: List["EventStreamType"]
-
+    _runtime_initialized: bool = False
+    
     def __init__(
         self,
         config: AppConfig,
@@ -171,6 +172,10 @@ class Runtime(FileEditRuntimeMixin):
         # TODO: remove once done debugging expired github token
         self.prev_token: SecretStr | None = None
 
+    @property
+    def runtime_initialized(self) -> bool:
+        return self._runtime_initialized
+    
     def setup_initial_env(self) -> None:
         if self.attach_to_existing:
             return
