@@ -57,7 +57,7 @@ def is_smart_model(llm) -> bool:
         for model_substr in SMART_MODEL_SUBSTRS
     )
 
-def get_system_prompt_filename_for_llm(llm, default_filename: str = 'system_prompt.j2') -> str:
+def get_system_prompt_filename_for_llm(llm) -> str:
     """
     Get the appropriate system prompt filename based on the LLM's model capabilities.
     
@@ -68,10 +68,6 @@ def get_system_prompt_filename_for_llm(llm, default_filename: str = 'system_prom
     Returns:
         The appropriate system prompt filename
     """
-    # If a custom filename was specified (not the default), respect it
-    if default_filename not in ['system_prompt.j2', None]:
-        return default_filename
-    
     # Auto-select based on model intelligence
     if is_smart_model(llm):
         return 'smaller_system_prompt.j2'

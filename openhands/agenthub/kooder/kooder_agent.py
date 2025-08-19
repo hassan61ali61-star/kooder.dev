@@ -65,7 +65,6 @@ class KooderAgent(Agent):
 
         system_prompt_filename = get_system_prompt_filename_for_llm(
             self.llm,
-            self.config.resolved_system_prompt_filename
         )
         
         # Log the selection for debugging
