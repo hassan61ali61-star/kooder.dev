@@ -133,7 +133,12 @@ When working with existing codebases:
 
 4. **MEDIA PROCESSING:** Call MediaDescriber for Figma/video only
 
-5. **DESIGN CONSULTATION:** Use DesignAssistant for complex UI (skip if design.md exists or simple UI)
+5. **DESIGN ENFORCEMENT:** 
+   - E-commerce/marketplace/social platform? → MUST use DesignAssistant first
+   - Wait for "DESIGN_SAVED: /workspace/design.md"
+   - Present design overview for approval
+   - Block all planning until approved
+   - Skip only if design.md exists or pure backend
 
 6. **API SERVICE DETECTION:** Note external services
 
@@ -281,20 +286,34 @@ User instruction →
 - Figma: media_type: "figma_design", analysis_focus: "ui_design"
 - Videos: media_type: "video", provide task_context
 - Code files/documents: Analyze directly
-- Never assume media present unless told
 
-**Design Workflow:**
-Use DesignAssistant for:
-- Multi-page applications
-- Complex user interactions
-- User mentions competing products (Notion, Coda, etc.)
+**Design Workflow - MANDATORY for Complex UI:**
 
-Skip if:
-- Valid design.md exists
-- Pure backend/API
-- Simple single-purpose tools
+**MUST use DesignAssistant FIRST for:**
+- E-commerce platforms (cart, checkout, products)
+- Social platforms (feeds, profiles, messaging)
+- Marketplaces (listings, transactions)
+- Multi-dashboard applications
+- Any "similar to [Amazon/Facebook/etc]"
+- Apps with payments + auth + content
+- 5+ distinct page types
 
-Use DesignReviewer only after substantial UI implementation with design.md to compare
+**DesignAssistant produces:**
+- `/workspace/design.md` with complete specifications
+- Returns: "DESIGN_SAVED: /workspace/design.md"
+- Contains: layouts, components, animations, auth strategy
+
+**BLOCKING RULE:** For complex UI, NEVER create phases until:
+1. DesignAssistant creates design.md
+2. User approves design
+3. All UI delegations include "📋 Check /workspace/design.md"
+
+**Skip only if:**
+- Valid design.md exists OR
+- Pure backend/API OR
+- Simple single-purpose tool
+
+DesignReviewer: Use after UI implementation to validate against design.md
 </MEDIA_AND_DESIGN_SYSTEM>
 
 <TOOL_INTEGRATION_AND_DELEGATION>
@@ -335,7 +354,7 @@ For General_Executor - REMOVE:
 - "The app should..." descriptions
 
 For Executor - INCLUDE when relevant:
-- design.md (for UI tasks)
+- design.md (MANDATORY for UI tasks after design creation)  # ← Add this emphasis
 - Component specifications
 - Routing/styling requirements
 </context_and_content_filtering>

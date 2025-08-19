@@ -26,8 +26,11 @@ from openhands.runtime.plugins import (
     AgentSkillsRequirement,
     PluginRequirement,
 )
-
-
+# Import the model utility functions
+from openhands.core.config.model_utils import (
+    get_system_prompt_filename_for_llm,
+    get_model_name_from_llm
+)
 class KooderAgent(Agent):
     VERSION = '1.0'
     """
@@ -60,9 +63,19 @@ class KooderAgent(Agent):
 
         built_in_tools = kooder_function_calling.get_tools( llm=self.llm)
 
+        system_prompt_filename = get_system_prompt_filename_for_llm(
+            self.llm,
+            self.config.resolved_system_prompt_filename
+        )
+        
+        # Log the selection for debugging
+        model_name = get_model_name_from_llm(self.llm) or 'unknown'
+        logger.info(f"Model '{model_name}' using system prompt: {system_prompt_filename}")
+        
         self.prompt_manager = PromptManager(
-            prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts'), use_microagent_info=True,
-            system_prompt_filename=self.config.system_prompt_filename,
+            prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts'),
+            use_microagent_info=True,
+            system_prompt_filename=system_prompt_filename,
         )
 
         self.tools = built_in_tools
