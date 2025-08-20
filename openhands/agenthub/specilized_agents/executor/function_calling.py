@@ -259,7 +259,7 @@ def get_tools(role: str, llm: LLM | None = None,) -> list[ChatCompletionToolPara
         CondensationRequestTool,
     ]
     if role != 'General_Executor':
-        tools.append(For_ExecutorTool)
+        # tools.append(For_ExecutorTool)
         tools.append(ReportToDelegator)
     else:
         tools.append(FinishTool)
