@@ -81,7 +81,7 @@ class State:
     # local iteration for the current subtask
     local_iteration: int = 0
     # max number of iterations for the current task
-    max_iterations: int = 100
+    max_iterations: int = 500
     confirmation_mode: bool = False
     history: list[Event] = field(default_factory=list)
     inputs: dict = field(default_factory=dict)
