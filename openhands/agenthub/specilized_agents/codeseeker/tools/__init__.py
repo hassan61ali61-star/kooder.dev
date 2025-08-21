@@ -1,9 +1,23 @@
-from .code_collector_tools import  ExecuteBashTool, StrReplaceEditorTool, ForDoucsTool,CodeSeekerTool,FinishTool 
+"""Tools for the ReadOnlyAgent.
 
-__all__ =[
-    ExecuteBashTool,
-    StrReplaceEditorTool,
-    ForDoucsTool,
-    CodeSeekerTool,
+This module defines the read-only tools for the ReadOnlyAgent.
+"""
+
+from .glob import GlobTool
+from .grep import GrepTool
+from .view import ViewTool
+from .finish import FinishTool
+__all__ = [
+    'ViewTool',
+    'GrepTool',
+    'GlobTool',
+    'FinishTool',
+]
+
+# Define the list of read-only tools
+READ_ONLY_TOOLS = [
+    ViewTool,
+    GrepTool,
+    GlobTool,
     FinishTool,
 ]

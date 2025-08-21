@@ -189,9 +189,19 @@ agent2_config = AgentConfig(
                 )
 agent3_config = AgentConfig(llm_config="openai_model")
 
+code_seeker_executor_config = AgentConfig(
+    llm_config= "openai_model",
+    system_prompt_filename='system_prompt.j2',
+    enable_prompt_extensions=False,
+    enable_history_truncation= True,
+)
 # Set these agent configs
 config.agents["KooderAgent"] = agent2_config
 config.agents["ExecutorAgent"] = agent2_config
+config.agents["GeneralExecutorAgent"] = agent2_config
+config.agents["CodeSeekerAgent"] = code_seeker_executor_config
+config.agents["Operator"] = code_seeker_executor_config
+
 
 file_store = get_file_store(config.file_store, config.file_store_path)
 

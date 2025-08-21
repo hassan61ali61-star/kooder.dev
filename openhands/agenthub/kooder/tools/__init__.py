@@ -1,5 +1,5 @@
 from .media import ForMediaDescriberTool
-from .for_code_retrival import ForCodeRetrivalTool
+from .for_code_discovery import CodebaseDiscoveryTool
 from .bash import CmdRunTool
 from .finish import FinishTool
 from .executor import Planner_For_ExecutorTool
@@ -19,8 +19,9 @@ __all__ = [
     'For_UserTool',
     'ForMediaDescriberTool',
     'ForCodeRetrivalTool',
-    'Create_str_replace_editor_tool',
+    'CodebaseDiscoveryTool',
     'LLMBasedFileEditTool',
+    'Create_str_replace_editor_tool',
     'APP_Is_Running',
     'ForDesignAssistantTool',
     'ForDesignReviewer',

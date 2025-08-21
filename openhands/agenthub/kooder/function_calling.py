@@ -20,7 +20,7 @@ from openhands.memory.context_manager import load_context_for_triggers
 
 from openhands.agenthub.kooder.tools import (
     ForMediaDescriberTool,
-    ForCodeRetrivalTool,
+    CodebaseDiscoveryTool,
     FinishTool,
     Planner_For_ExecutorTool,
     For_UserTool,
@@ -280,9 +280,9 @@ def response_to_actions(
                     )
 
             # ================================================
-            # CodeRetrieval Agent
+            # CodebaseDiscoveryTool
             # ================================================
-            elif tool_call.function.name == ForCodeRetrivalTool['function']['name']:
+            elif tool_call.function.name == CodebaseDiscoveryTool['function']['name']:
                 action = AgentDelegateAction(
                     agent='CodeSeekerAgent',
                     inputs=arguments,
@@ -372,7 +372,7 @@ def get_tools( llm: LLM | None = None, ) -> list[ChatCompletionToolParam]:
         # ForDesignReviewer,
         # Request_API_ValuesTool,
         # Uncomment these as needed:
-        # ForCodeRetrivalTool,
+        CodebaseDiscoveryTool,
         CondensationRequestTool,
         # LLMBasedFileEditTool,
         Create_str_replace_editor_tool,

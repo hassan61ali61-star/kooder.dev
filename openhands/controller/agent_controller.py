@@ -23,6 +23,12 @@ from litellm.exceptions import (  # noqa
 )
 
 from openhands.controller.agent import Agent
+from openhands.core.config.condenser_config import (
+    BrowserOutputCondenserConfig,
+    CondenserPipelineConfig,
+    ConversationWindowCondenserConfig,
+    LLMSummarizingCondenserConfig,
+)
 from openhands.controller.replay import ReplayManager
 from openhands.controller.state.state import State, TrafficControlState
 from openhands.controller.stuck import StuckDetector
@@ -1471,6 +1477,13 @@ class AgentController:
             )
             # ========== END MODIFIED SECTION ==========
             
+            # ========== ADD CONDENSER CONFIGURATION HERE ==========
+            # Configure condenser for specific delegated agents
+            if action.agent in ['CodeSeekerAgent', 'GeneralExecutorAgent']:
+                agent_config.condenser = self._get_delegate_condenser(action.agent, llm_config)
+                logger.info(f"Applied condenser configuration to delegated agent {action.agent}")
+            # ========== END CONDENSER CONFIGURATION ==========
+            
             # Create the delegate agent instance
             delegate_agent_instance_args = {'llm': llm, 'config': agent_config}
             if action.role:
@@ -1549,7 +1562,30 @@ class AgentController:
                 EventSource.AGENT,
             )
             self.delegate_controller = None  # Ensure it's None on failure
-            
+    
+    
+    def _get_delegate_condenser(self, agent_name: str, llm_config: LLMConfig) -> CondenserPipelineConfig:
+        """Create appropriate condenser config for delegated agents"""
+        
+        # Default condenser for delegates
+        base_condensers = [
+            ConversationWindowCondenserConfig(),
+            LLMSummarizingCondenserConfig(
+                llm_config=llm_config,
+                keep_first=2,
+                max_size=50
+            ),
+        ]
+        
+        # Customize per agent type
+        if agent_name == 'CodeSeekerAgent':
+            base_condensers[1].max_size = 25  # Less context for code exploration
+        elif agent_name == 'GeneralExecutorAgent':
+            base_condensers[1].max_size = 50  # More context for general tasks
+        # Add more agent-specific configs here
+        
+        return CondenserPipelineConfig(condensers=base_condensers)
+        
     # For original AgentDelegateAction (sub-tasking)
     async def end_delegate(self) -> None:
         if self.delegate_controller is None:

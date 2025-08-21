@@ -1,3 +1,4 @@
+import copy
 import os
 from collections import deque
 
@@ -6,43 +7,29 @@ from openhands.controller.agent import Agent
 from openhands.controller.state.state import State
 from openhands.core.config import AgentConfig
 from openhands.core.logger import openhands_logger as logger
-from openhands.core.message import Message, TextContent
-from openhands.events.action import (
-    Action,
-    AgentFinishAction,
-)
+from openhands.core.message import Message
+from openhands.events.action import Action, AgentFinishAction, MessageAction
 from openhands.events.event import Event
-
-from openhands.events.observation.commands import CmdOutputObservation
-from openhands.events.observation.delegate import AgentDelegateObservation
-from openhands.events.observation.error import ErrorObservation
-from openhands.events.observation.files import FileEditObservation, FileReadObservation
-from openhands.events.serialization.event import truncate_content
 from openhands.llm.llm import LLM
 from openhands.memory.condenser import Condenser
 from openhands.memory.condenser.condenser import Condensation, View
 from openhands.memory.conversation_memory import ConversationMemory
-from openhands.runtime.plugins import (
-    AgentSkillsRequirement,
-    JupyterRequirement,
-    PluginRequirement,
-)
 from openhands.utils.prompt import PromptManager
-from jinja2 import Template
 
 
 class CodeSeekerAgent(Agent):
     VERSION = '1.0'
     """
-    The Code Seeker Agent is a minimalist agent.
+    The Executor Agent is a minimalist agent.
     """
 
     def __init__(
         self,
         llm: LLM,
         config: AgentConfig,
+        role: str = 'General_Executor'
     ) -> None:
-        """Initializes a new instance of the CodeSeekderAgent class.
+        """Initializes a new instance of the CodeSeekerAgent class.
 
         Parameters:
         - llm (LLM): The llm to be used by this agent
@@ -52,29 +39,27 @@ class CodeSeekerAgent(Agent):
         self.reset()
 
         # Retrieve the enabled tools
-        self.tools = codeseeker_function_calling.get_tools(
-            llm=self.llm,
-        )
-        logger.info(
-            f"TOOLS loaded for CodeSeekderAgent: {', '.join([tool.get('function').get('name') for tool in self.tools])}"
-        )
+        self.tools = codeseeker_function_calling.get_tools()
         self.prompt_manager = PromptManager(
             prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts'),
         )
 
+        
         # Create a ConversationMemory instance
         self.conversation_memory = ConversationMemory(self.config, self.prompt_manager)
 
         self.condenser = Condenser.from_config(self.config.condenser)
         logger.debug(f'Using condenser: {type(self.condenser)}')
+        
+        self.response_to_actions_fn = codeseeker_function_calling.response_to_actions
 
     def reset(self) -> None:
-        """Resets the CodeSeeker Agent."""
+        """Resets the Executor Agent."""
         super().reset()
         self.pending_actions.clear()
 
     def step(self, state: State) -> Action:
-        """Performs one step using the CodeSeeker Agent.
+        """Performs one step using the CodeAct Agent.
         This includes gathering info on previous steps and prompting the model to make a command to execute.
 
         Parameters:
@@ -87,153 +72,144 @@ class CodeSeekerAgent(Agent):
         - MessageAction(content) - Message action to run (e.g. ask for clarification)
         - AgentFinishAction() - end the interaction
         """
-        logger.info('inside the agenttttttttttttttttttttttttttttttttttttttttttttttt')
-        prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts')
-        # First load the template
-        template = self._load_template('system_prompt', prompt_dir)
-        # Then render it to get a string
-        system_prompt_text = template.render() 
-        logger.info('system prompt uploaded successfully')
-
-        messages: list[Message] = []
-        messages.append(Message(role='system', content=[TextContent(text=system_prompt_text)]))
-        task = state.inputs.get("task", "")
-        project_path = state.inputs.get("project_path", "")
-        technology = state.inputs.get("technology", "")
-        review_scope = state.inputs.get("review_scope", "auto")
-        prompt = f"""\
-        task: {task}
-        project_path: {project_path}
-        technology: {technology}
-        review_scope: {review_scope}
-        """
-        if task == '':
-            prompt= state.get_last_user_message()
-            if prompt and prompt.content.strip() == '/exit':
-                return AgentFinishAction()
-            logger.info(f'prompt content {prompt.content}')
-            logger.info('Task is recived successfully')
-            messages.append(Message(role='user', content=[TextContent(text=prompt.content)]))
-        else:
-            messages.append(Message(role='user', content=[TextContent(text=prompt)]))
-            
+        # Continue with pending actions if any
+        if self.pending_actions:
+            return self.pending_actions.popleft()
 
         # if we're done, go back
-        # latest_user_message = state.get_last_user_message()
-        # if latest_user_message and latest_user_message.content.strip() == '/exit':
-        #     return AgentFinishAction()
-        max_message_chars = self.llm.config.max_message_chars
-        text = ''  # Initialize text with an empty string
-        for event in state.history:
-            if isinstance(event, CmdOutputObservation):
-                logger.info('insideeeee CmdOutputObservation')
-                if event.tool_call_metadata is None:
-                    text = f'\nObserved result of command executed by user:\n{event.to_agent_observation()}'
-                else:
-                    text = event.to_agent_observation()
-                if text:  # Only append if text is not empty
-                    messages.append(Message(role='user', content=[TextContent(text=text)]))
-            elif isinstance(event, AgentDelegateObservation):
-                logger.info('insideeeee AgentDelegateObservation')
-                text = event.outputs.get('content', None)
-                if text:  # Only append if text is not empty
-                    messages.append(Message(role='user', content=[TextContent(text=text)]))
-            elif isinstance(event, FileEditObservation):
-                
-                text = truncate_content(str(event), max_message_chars)
-                if text:
-                    messages.append(Message(role='user', content=[TextContent(text=text)]))
-            elif isinstance(event, FileReadObservation):
-                messages.append(Message(role='user', content=[TextContent(text=event.content)]))
-            elif isinstance(event, ErrorObservation):
-                text = truncate_content(event.content, max_message_chars)
-                text += '\n[Error occurred in processing last action]'
-                messages.append(Message(role='user', content=[TextContent(text=text)]))
+        latest_user_message = state.get_last_user_message()
+        if latest_user_message and latest_user_message.content.strip() == '/exit':
+            return AgentFinishAction()
 
+        # Condense the events from the state. If we get a view we'll pass those
+        # to the conversation manager for processing, but if we get a condensation
+        # event we'll just return that instead of an action. The controller will
+        # immediately ask the agent to step again with the new view.
+        condensed_history: list[Event] = []
+        match self.condenser.condensed_history(state):
+            case View(events=events):
+                condensed_history = events
 
-        
-        # prepare what we want to send to the LLM
-        # messages = self._get_messages(state)
+            case Condensation(action=condensation_action):
+                return condensation_action
+
+        logger.debug(
+            f'Processing {len(condensed_history)} events from a total of {len(state.view)} events'
+        )
+
+        initial_user_message = self._get_initial_user_message(state.history)
+        messages = self._get_messages(condensed_history, initial_user_message)
         params: dict = {
             'messages': self.llm.format_messages_for_llm(messages),
         }
         params['tools'] = self.tools
+
+        # Special handling for Gemini model which doesn't support default fields
+        if self.llm.config.model == 'gemini-2.5-pro-preview-03-25':
+            logger.info(
+                f'Removing the default fields from tools for {self.llm.config.model} '
+                "since it doesn't support them and the request would crash."
+            )
+            # prevent mutation of input tools
+            params['tools'] = copy.deepcopy(params['tools'])
+            # Strip off default fields that cause errors with gemini-preview
+            for tool in params['tools']:
+                if 'function' in tool and 'parameters' in tool['function']:
+                    if 'properties' in tool['function']['parameters']:
+                        for prop_name, prop in tool['function']['parameters'][
+                            'properties'
+                        ].items():
+                            if 'default' in prop:
+                                del prop['default']
+
         # log to litellm proxy if possible
         params['extra_body'] = {'metadata': state.to_llm_metadata(agent_name=self.name)}
         response = self.llm.completion(**params)
-        actions = codeseeker_function_calling.response_to_actions(response)
+        logger.debug(f'Response from LLM: {response}')
+        actions = self.response_to_actions_fn(
+            response, mcp_tool_names=list(self.mcp_tools.keys())
+        )
+        logger.debug(f'Actions after response_to_actions: {actions}')
         for action in actions:
             self.pending_actions.append(action)
         return self.pending_actions.popleft()
 
-    def _load_template(self, template_name: str, prompt_dir:str) -> Template:
-        if prompt_dir is None:
-            raise ValueError('Prompt directory is not set')
-        template_path = os.path.join(prompt_dir, f'{template_name}.j2')
-        if not os.path.exists(template_path):
-            raise FileNotFoundError(f'Prompt file {template_path} not found')
-        with open(template_path, 'r') as file:
-            return Template(file.read())
+    def _get_initial_user_message(self, history: list[Event]) -> MessageAction:
+        """Finds the initial user message action from the full history."""
+        initial_user_message: MessageAction | None = None
+        for event in history:
+            if isinstance(event, MessageAction) and event.source == 'user':
+                initial_user_message = event
+                break
 
-    # def _get_messages(self, state: State) -> list[Message]:
-    #     """Constructs the message history for the LLM conversation.
+        if initial_user_message is None:
+            # This should not happen in a valid conversation
+            logger.error(
+                f'CRITICAL: Could not find the initial user MessageAction in the full {len(history)} events history.'
+            )
+            # Depending on desired robustness, could raise error or create a dummy action
+            # and log the error
+            raise ValueError(
+                'Initial user message not found in history. Please report this issue.'
+            )
+        return initial_user_message
 
-    #     This method builds a structured conversation history by processing events from the state
-    #     and formatting them into messages that the LLM can understand. It handles both regular
-    #     message flow and function-calling scenarios.
+    def _get_messages(
+        self, events: list[Event], initial_user_message: MessageAction
+    ) -> list[Message]:
+        """Constructs the message history for the LLM conversation.
 
-    #     The method performs the following steps:
-    #     1. Initializes with system prompt and optional initial user message
-    #     2. Processes events (Actions and Observations) into messages
-    #     3. Handles tool calls and their responses in function-calling mode
-    #     4. Manages message role alternation (user/assistant/tool)
-    #     5. Applies caching for specific LLM providers (e.g., Anthropic)
-    #     6. Adds environment reminders for non-function-calling mode
+        This method builds a structured conversation history by processing events from the state
+        and formatting them into messages that the LLM can understand. It handles both regular
+        message flow and function-calling scenarios.
 
-    #     Args:
-    #         state (State): The current state object containing conversation history and other metadata
+        The method performs the following steps:
+        1. Checks for SystemMessageAction in events, adds one if missing (legacy support)
+        2. Processes events (Actions and Observations) into messages, including SystemMessageAction
+        3. Handles tool calls and their responses in function-calling mode
+        4. Manages message role alternation (user/assistant/tool)
+        5. Applies caching for specific LLM providers (e.g., Anthropic)
+        6. Adds environment reminders for non-function-calling mode
 
-    #     Returns:
-    #         list[Message]: A list of formatted messages ready for LLM consumption, including:
-    #             - System message with prompt
-    #             - Initial user message (if configured)
-    #             - Action messages (from both user and assistant)
-    #             - Observation messages (including tool responses)
-    #             - Environment reminders (in non-function-calling mode)
+        Args:
+            events: The list of events to convert to messages
 
-    #     Note:
-    #         - In function-calling mode, tool calls and their responses are carefully tracked
-    #           to maintain proper conversation flow
-    #         - Messages from the same role are combined to prevent consecutive same-role messages
-    #         - For Anthropic models, specific messages are cached according to their documentation
-    #     """
-    #     if not self.prompt_manager:
-    #         raise Exception('Prompt Manager not instantiated.')
+        Returns:
+            list[Message]: A list of formatted messages ready for LLM consumption, including:
+                - System message with prompt (from SystemMessageAction)
+                - Action messages (from both user and assistant)
+                - Observation messages (including tool responses)
+                - Environment reminders (in non-function-calling mode)
 
-    #     # Use ConversationMemory to process initial messages
-    #     messages = self.conversation_memory.process_initial_messages(
-    #         with_caching=self.llm.is_caching_prompt_active()
-    #     )
-
-    #     # Condense the events from the state.
-    #     events = self.condenser.condensed_history(state)
-
-    #     logger.debug(
-    #         f'Processing {len(events)} events from a total of {len(state.history)} events'
-    #     )
-
-    #     # Use ConversationMemory to process events
-    #     messages = self.conversation_memory.process_events(
-    #         condensed_history=events,
-    #         initial_messages=messages,
-    #         max_message_chars=self.llm.config.max_message_chars,
-    #         vision_is_active=self.llm.vision_is_active(),
-    #     )
+        Note:
+            - In function-calling mode, tool calls and their responses are carefully tracked
+              to maintain proper conversation flow
+            - Messages from the same role are combined to prevent consecutive same-role messages
+            - For Anthropic models, specific messages are cached according to their documentation
+        """
+        if not self.prompt_manager:
+            raise Exception('Prompt Manager not instantiated.')
 
 
-    #     if self.llm.is_caching_prompt_active():
-    #         self.conversation_memory.apply_prompt_caching(messages)
+        # Use ConversationMemory to process events (including SystemMessageAction)
+        messages = self.conversation_memory.process_events(
+            condensed_history=events,
+            initial_user_action=initial_user_message,
+            max_message_chars=200000,
+            vision_is_active=self.llm.vision_is_active(),
+        )
 
-    #     return messages
+        if self.llm.is_caching_prompt_active():
+            self.conversation_memory.apply_prompt_caching(messages)
 
+        return messages
+    
+    def set_mcp_tools(self, mcp_tools: list[dict]) -> None:
+        """Sets the list of MCP tools for the agent.
 
+        Args:
+        - mcp_tools (list[dict]): The list of MCP tools.
+        """
+        logger.warning(
+            'ReadOnlyAgent does not support MCP tools. MCP tools will be ignored by the agent.'
+        )

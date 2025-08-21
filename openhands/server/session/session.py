@@ -196,7 +196,7 @@ class Session:
                 "KooderAgent": default_llm_config,
                 "ExecutorAgent": default_llm_config,
                 "Designer": default_llm_config,
-                "General_Executor": default_llm_config,
+                "GeneralExecutorAgent": default_llm_config,
             }
         
         # Create LLM instances from configurations
@@ -213,8 +213,8 @@ class Session:
         # Store additional LLM configs for other agents (Designer, General_Executor)
         # These will be used when delegating to these agents
         self.config.llms["Designer"] = llm_configs.get("Designer", self.config.get_llm_config())
-        self.config.llms["General_Executor"] = llm_configs.get("General_Executor", self.config.get_llm_config())
-        
+        self.config.llms["GeneralExecutorAgent"] = llm_configs.get("GeneralExecutorAgent", self.config.get_llm_config())
+        self.config.llms["CodeSeekerAgent"] = llm_configs.get("CodeSeekerAgent", self.config.get_llm_config())
         # ========== END NEW SECTION ==========
         
         # Agent configurations (rest remains the same)

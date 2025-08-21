@@ -7,12 +7,21 @@ SMART_MODEL_SUBSTRS = [
     'claude-sonnet-4',
     'claude-opus-4-20250514',
     'claude-opus-4-1-20250805',
+    
     # OpenAI models
     'o3',
     'gpt-5-2025-08-07',
     'gpt-5',
+
     # Google Gemini models
-    'gemini-2.5-pro',
+    'gemini/gemini-2.5-pro',
+        
+    # Moonshot models
+    'moonshot/kimi-k2-0711-preview',
+    'moonshot/kimi-k2-instruct',
+    
+    # Alibaba/Dashscope models
+    'Qwen3-Coder-480B-A35B-Instruct',
 ]
 
 def get_model_name_from_llm(llm) -> str | None:
