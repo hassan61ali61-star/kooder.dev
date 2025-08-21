@@ -135,7 +135,8 @@ class LLMFactory:
             "KooderAgent": "openai_model",  # o3-2025-04-16
             "ExecutorAgent": "kimi_k2_model",  # kimi-k2-0711-preview
             "Designer": "qwen_model",  # qwen3-coder-plus
-            "General_Executor": "anthropic_model",  # claude-sonnet-4
+            "GeneralExecutorAgent": "anthropic_model",  # claude-sonnet-4
+            "CodeSeekerAgent": "anthropic_model",  # Same as GeneralExecutorAgent
         }
         
         for agent_name, llm_key in agent_to_system_llm.items():
@@ -196,13 +197,16 @@ class LLMFactory:
             provider_api_keys = multi_agent_config.get("provider_api_keys", {})
             
             # Process each agent
-            for agent_name in ["KooderAgent", "ExecutorAgent", "Designer", "General_Executor"]:
+            for agent_name in ["KooderAgent", "ExecutorAgent", "Designer", "GeneralExecutorAgent", "CodeSeekerAgent"]:
                 # Map frontend agent names to backend names
-                frontend_name = agent_name.replace("Agent", "")  # Remove "Agent" suffix for frontend names
-                if frontend_name == "KooderAgent":
+                if agent_name == "KooderAgent":
                     frontend_name = "Kooder"
-                elif frontend_name == "ExecutorAgent":
+                elif agent_name == "ExecutorAgent":
                     frontend_name = "Executor"
+                elif agent_name == "GeneralExecutorAgent":
+                    frontend_name = "General_Executor"  # Or whatever the frontend expects
+                else:
+                    frontend_name = agent_name
                 
                 agent_config = agent_configs.get(frontend_name, {})
                 
@@ -325,7 +329,8 @@ class LLMFactory:
             "KooderAgent": default_llm,
             "ExecutorAgent": default_llm,
             "Designer": default_llm,
-            "General_Executor": default_llm,
+            "GeneralExecutorAgent": default_llm,
+            "CodeSeekerAgent": default_llm,
         }
     
     @staticmethod

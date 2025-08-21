@@ -73,7 +73,6 @@ class KooderAgent(Agent):
         
         self.prompt_manager = PromptManager(
             prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts'),
-            use_microagent_info=True,
             system_prompt_filename=system_prompt_filename,
         )
 

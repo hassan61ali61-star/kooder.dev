@@ -1433,18 +1433,27 @@ class AgentController:
             if self.agent_to_llm_config and action.agent in self.agent_to_llm_config:
                 llm_config = self.agent_to_llm_config[action.agent]
                 logger.info(f"Using agent-specific LLM config for {action.agent}")
-            
-            # Special handling for Designer and General_Executor roles
+
+            # Special handling for Designer and GeneralExecutorAgent roles
             elif action.role == 'designer' and self.agent_to_llm_config:
                 # Designer role - check for Designer agent config
                 llm_config = self.agent_to_llm_config.get('Designer')
                 if llm_config:
                     logger.info(f"Using Designer LLM config for role 'designer'")
-            elif action.role == 'General_Executor' and self.agent_to_llm_config:
-                # General_Executor role - check for General_Executor agent config
-                llm_config = self.agent_to_llm_config.get('General_Executor')
+            elif action.agent == 'GeneralExecutorAgent' and self.agent_to_llm_config:
+                # GeneralExecutorAgent role - check for GeneralExecutorAgent agent config
+                llm_config = self.agent_to_llm_config.get('GeneralExecutorAgent')
                 if llm_config:
-                    logger.info(f"Using General_Executor LLM config for role 'General_Executor'")
+                    logger.info(f"Using GeneralExecutorAgent LLM config for role 'GeneralExecutorAgent'")
+            # ADD THIS NEW SECTION:
+            elif action.agent == 'CodeSeekerAgent' and self.agent_to_llm_config:
+                # CodeSeekerAgent should use the same config as GeneralExecutorAgent
+                llm_config = self.agent_to_llm_config.get('GeneralExecutorAgent')
+                if not llm_config:
+                    # Fallback to CodeSeekerAgent's own config if available
+                    llm_config = self.agent_to_llm_config.get('CodeSeekerAgent')
+                if llm_config:
+                    logger.info(f"Using GeneralExecutorAgent/CodeSeekerAgent LLM config for CodeSeekerAgent")
             
             # If no specific config found or action.model is specified, use the model from action
             if not llm_config and action.model:

@@ -214,8 +214,11 @@ class Session:
         # These will be used when delegating to these agents
         self.config.llms["Designer"] = llm_configs.get("Designer", self.config.get_llm_config())
         self.config.llms["GeneralExecutorAgent"] = llm_configs.get("GeneralExecutorAgent", self.config.get_llm_config())
-        self.config.llms["CodeSeekerAgent"] = llm_configs.get("CodeSeekerAgent", self.config.get_llm_config())
-        # ========== END NEW SECTION ==========
+        # Add this to ensure CodeSeekerAgent uses the same as GeneralExecutorAgent
+        self.config.llms["CodeSeekerAgent"] = llm_configs.get(
+            "CodeSeekerAgent", 
+            llm_configs.get("GeneralExecutorAgent", self.config.get_llm_config())
+        )
         
         # Agent configurations (rest remains the same)
         planner_agent_config = self.config.get_agent_config("KooderAgent")
@@ -233,7 +236,7 @@ class Session:
         planner_condenser_config = CondenserPipelineConfig(
                 condensers=[
                     ConversationWindowCondenserConfig(),
-                    # BrowserOutputCondenserConfig(attention_window=2),
+                    BrowserOutputCondenserConfig(attention_window=2),
                     LLMSummarizingCondenserConfig(            
             llm_config=planner_llm.config, keep_first=4, max_size=80
                     ),
