@@ -19,6 +19,8 @@ from openhands.agenthub.specilized_agents.codeseeker.tools import (
     GrepTool,
     ViewTool,
     FinishTool,
+    TrackingEditorTool,
+    CondensationRequestTool,
 )
 from openhands.core.exceptions import (
     FunctionCallNotExistsError,
@@ -30,10 +32,12 @@ from openhands.events.action import (
     AgentFinishAction,
     CmdRunAction,
     FileReadAction,
+    FileEditAction,
     MCPAction,
     MessageAction,
 )
-from openhands.events.event import FileReadSource
+from openhands.events.event import FileReadSource, FileEditSource
+from openhands.events.action.agent import CondensationRequestAction
 from openhands.events.tool import ToolCallMetadata
 
 
@@ -180,6 +184,46 @@ def response_to_actions(
 
 
             # ================================================
+            # Create_str_replace_editor_tool (Advanced File Operations)
+            # ================================================
+            elif tool_call.function.name == TrackingEditorTool['function']['name']:
+                if 'command' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "command" in tool call {tool_call.function.name}'
+                    )
+                if 'path' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "path" in tool call {tool_call.function.name}'
+                    )
+                path = arguments['path']
+                command = arguments['command']
+                other_kwargs = {
+                    k: v for k, v in arguments.items() if k not in ['command', 'path']
+                }
+
+                if command == 'view':
+                    action = FileReadAction(
+                        path=path,
+                        impl_source=FileReadSource.OH_ACI,
+                        view_range=other_kwargs.get('view_range', None),
+                    )
+                else:
+                    if 'view_range' in other_kwargs:
+                        other_kwargs.pop('view_range')
+                    action = FileEditAction(
+                        path=path,
+                        command=command,
+                        impl_source=FileEditSource.OH_ACI,
+                        **other_kwargs,
+                    )
+            
+            # ================================================
+            # CondensationRequestAction
+            # ================================================
+            elif tool_call.function.name == CondensationRequestTool['function']['name']:
+                action = CondensationRequestAction()
+            
+            # ================================================
             # MCPAction (MCP)
             # ================================================
             elif mcp_tool_names and tool_call.function.name in mcp_tool_names:
@@ -229,4 +273,6 @@ def get_tools() -> list[ChatCompletionToolParam]:
         GrepTool,
         GlobTool,
         ViewTool,
+        TrackingEditorTool,
+        CondensationRequestTool,
     ]
