@@ -14,9 +14,9 @@ CodebaseDiscoveryTool = ChatCompletionToolParam(
         description=_CODEBASE_DISCOVERY_DESCRIPTION,
         parameters={
             "type": "object",
-            "required": ["request"],
+            "required": ["task"],
             "properties": {
-                "request": {
+                "task": {
                     "type": "string",
                     "description": "The complete request including both the task description and project path. Format: 'Task: [detailed task description] | Project Path: [/workspace/project_name or repository path]'",
                 }
