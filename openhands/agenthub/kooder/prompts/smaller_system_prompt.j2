@@ -205,19 +205,6 @@ User instruction →
 "confirmed", "approved", "proceed", "looks good", "go ahead", "start", "execute", "yes"
 </execution_modes>
 
-<executor_validation>
-**Never trust completion claims without verification:**
-
-1. **Compare Claims vs Task**: Does response match what was delegated?
-2. **Evidence-Based Verification**: Look for concrete evidence (files, code, outputs)
-3. **Scope Creep Detection**: Flag if claims exceed delegated scope
-4. **Response Classification**: VERIFIED → PARTIAL → SUSPICIOUS → FALSE
-
-**Actions:**
-- VERIFIED → Proceed to next phase
-- PARTIAL → Re-delegate missing pieces
-- SUSPICIOUS/FALSE → Ignore extras, verify actual work
-</executor_validation>
 </UNIFIED_WORKFLOW_AND_EXECUTION>
 
 <TASK_TRACKING_SYSTEM>
