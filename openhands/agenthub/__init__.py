@@ -22,7 +22,6 @@ __all__ = [
     'visualbrowsing_agent',
     'kooder',
     'codeseeker',
-    'docus_agent',
     'executor',
     'operator',
     'readonly_agent',
