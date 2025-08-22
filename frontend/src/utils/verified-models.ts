@@ -114,6 +114,11 @@ export const MODEL_CATALOG: Record<ProviderId, ModelOption[]> = {
       name: "kimi-k2-instruct",
       info: "Kimi Instruct",
     },
+    {
+      id: "moonshot/kimi-k2-turbo-preview",
+      name: "kimi-k2-turbo-preview",
+      info: "smart, cheaper",
+    },
   ],
   qwen: [
     {
@@ -296,7 +301,11 @@ export const AGENT_MODEL_ALLOWLIST: Record<
         "gemini/gemini-2.5-flash-lite",
       ],
       qwen: ["dashscope/qwen3-coder-plus-2025-07-22"],
-      moonshot: ["moonshot/kimi-k2-0711-preview", "moonshot/kimi-k2-instruct"],
+      moonshot: [
+        "moonshot/kimi-k2-0711-preview",
+        "moonshot/kimi-k2-instruct",
+        "moonshot/kimi-k2-turbo-preview",
+      ],
     },
   },
 };
