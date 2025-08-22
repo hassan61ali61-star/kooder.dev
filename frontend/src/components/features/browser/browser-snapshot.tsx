@@ -1,4 +1,3 @@
-// frontend/src/components/features/browser/browser-snapshot.tsx
 interface BrowserSnapshotProps {
   src: string;
 }

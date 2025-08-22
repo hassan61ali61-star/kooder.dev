@@ -1,4 +1,3 @@
-// frontend/src/components/features/browser/browser.tsx
 import { useSelector } from "react-redux";
 import { RootState } from "#/store";
 import { BrowserSnapshot } from "./browser-snapshot";
