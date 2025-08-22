@@ -159,7 +159,7 @@ class LLM(RetryMixin, DebugMixin):
         )
         self.cost_metric_supported: bool = True
         self.config: LLMConfig = copy.deepcopy(config)
-
+        self.agent_name = agent_name
         self.model_info: ModelInfo | None = None
         self.retry_listener = retry_listener
         if self.config.log_completions:
