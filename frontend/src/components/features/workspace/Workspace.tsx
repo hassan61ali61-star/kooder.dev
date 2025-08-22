@@ -33,9 +33,10 @@ export function Workspace({ Terminal, secrets }: WorkspaceProps) {
   const [startHeight, setStartHeight] = useState(200);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Check if we're on the workspace tab (not on 'served' route)
-  const isWorkspaceTab = !location.pathname.includes('served');
+  // Check which tab is active
+  const isWorkspaceTab = !location.pathname.includes('served') && !location.pathname.includes('browser');
   const isPreviewTab = location.pathname.includes('served');
+  const isBrowserTab = location.pathname.includes('browser');
 
   // Auto-navigate to preview when shouldAutoNavigate becomes true
   useEffect(() => {
@@ -102,6 +103,15 @@ export function Workspace({ Terminal, secrets }: WorkspaceProps) {
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
           <path fillRule="evenodd" clipRule="evenodd" d="M2 3C1.44772 3 1 3.44772 1 4V12C1 12.5523 1.44772 13 2 13H14C14.5523 13 15 12.5523 15 12V4C15 3.44772 14.5523 3 14 3H2ZM2.5 4.5H13.5V11.5H2.5V4.5Z" fill="currentColor"/>
           <path d="M4 6H12V10H4V6Z" fill="currentColor"/>
+        </svg>
+      ),
+    },
+    {
+      label: "Browser",
+      to: "browser",
+      icon: (
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path fillRule="evenodd" clipRule="evenodd" d="M8 1C4.13401 1 1 4.13401 1 8C1 11.866 4.13401 15 8 15C11.866 15 15 11.866 15 8C15 4.13401 11.866 1 8 1ZM2.5 8C2.5 4.96243 4.96243 2.5 8 2.5V8H2.5ZM8 9.5H2.5C2.5 11.0376 3.46243 13.5 8 13.5V9.5ZM9.5 13.5C11.0376 13.5 13.5 11.0376 13.5 8H9.5V13.5ZM9.5 6.5V2.5C11.0376 2.5 13.5 4.96243 13.5 8H9.5V6.5Z" fill="currentColor"/>
         </svg>
       ),
     },
