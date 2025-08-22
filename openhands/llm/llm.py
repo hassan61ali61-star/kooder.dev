@@ -277,9 +277,10 @@ class LLM(RetryMixin, DebugMixin):
                 messages = convert_fncall_messages_to_non_fncall_messages(
                     messages,
                     kwargs['tools'],
-                    add_in_context_learning_example=bool(
-                        'openhands-lm' not in self.config.model
-                    ),
+                    # add_in_context_learning_example=bool(
+                    #     'openhands-lm' not in self.config.model
+                    # ),
+                    add_in_context_learning_example=False,
                 )
                 kwargs['messages'] = messages
 
