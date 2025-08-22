@@ -582,7 +582,7 @@ class Runtime(FileEditRuntimeMixin):
             if isinstance(action, AgentThinkAction):
                 return AgentThinkObservation('Your thought has been logged.')
             elif isinstance(action, TaskTrackingAction):
-                # If `command` is `plan`, write the serialized task list to the file TASKS.md under `.openhands/`
+                # If `command` is `plan`, write the serialized task list to the file TASKS.md under `.kooder/`
                 if action.command == 'plan':
                     content = '# Task List\n\n'
                     for i, task in enumerate(action.task_list, 1):
@@ -593,11 +593,11 @@ class Runtime(FileEditRuntimeMixin):
                         }.get(task.get('status', 'todo'), '⏳')
                         content += f'{i}. {status_icon} {task.get("title", "")}\n{task.get("notes", "")}\n'
                     write_obs = self.write(
-                        FileWriteAction(path='.openhands/TASKS.md', content=content)
+                        FileWriteAction(path='.kooder/TASKS.md', content=content)
                     )
                     if isinstance(write_obs, ErrorObservation):
                         return ErrorObservation(
-                            f'Failed to write task list to .openhands/TASKS.md: {write_obs.content}'
+                            f'Failed to write task list to .kooder/TASKS.md: {write_obs.content}'
                         )
 
                     return TaskTrackingObservation(

@@ -42,6 +42,7 @@ Reminder:
 - Only call one function at a time
 - You may provide optional reasoning for your function call in natural language BEFORE the function call, but NOT after.
 - If there is no function call available, answer the question like normal with your current knowledge and do not tell the user about function calls
+- The finish function requires no parameters - just call <function=finish></function>
 </IMPORTANT>
 """
 
@@ -344,73 +345,63 @@ def convert_fncall_messages_to_non_fncall_messages(
             # Add in-context learning example for the first user message
             if not first_user_message_encountered and add_in_context_learning_example:
                 first_user_message_encountered = True
-                # Check tools
-                if not (
-                    tools
-                    and len(tools) > 0
-                    and any(
-                        (
-                            tool['type'] == 'function'
-                            and tool['function']['name'] == 'execute_bash'
-                            and 'command'
-                            in tool['function']['parameters']['properties']
-                        )
-                        for tool in tools
+                # Updated validation to be more flexible
+                # Check if we have the basic required tools (execute_bash and str_replace_editor)
+                has_execute_bash = any(
+                    (
+                        tool['type'] == 'function'
+                        and tool['function']['name'] == 'execute_bash'
                     )
-                    and any(
-                        (
-                            tool['type'] == 'function'
-                            and tool['function']['name'] == 'str_replace_editor'
-                            and 'path' in tool['function']['parameters']['properties']
-                            and 'file_text'
-                            in tool['function']['parameters']['properties']
-                            and 'old_str'
-                            in tool['function']['parameters']['properties']
-                            and 'new_str'
-                            in tool['function']['parameters']['properties']
-                        )
-                        for tool in tools
+                    for tool in tools
+                )
+                has_str_replace_editor = any(
+                    (
+                        tool['type'] == 'function'
+                        and tool['function']['name'] == 'str_replace_editor'
                     )
-                ):
-                    raise FunctionCallConversionError(
-                        'The currently provided tool set are NOT compatible with the in-context learning example for FnCall to Non-FnCall conversion. '
-                        'Please update your tool set OR the in-context learning example in openhands/llm/fn_call_converter.py'
-                    )
-
-                # add in-context learning example
-                if isinstance(content, str):
-                    content = (
-                        IN_CONTEXT_LEARNING_EXAMPLE_PREFIX
-                        + content
-                        + IN_CONTEXT_LEARNING_EXAMPLE_SUFFIX
-                    )
-                elif isinstance(content, list):
-                    if content and content[0]['type'] == 'text':
-                        content[0]['text'] = (
+                    for tool in tools
+                )
+                
+                if not (has_execute_bash and has_str_replace_editor):
+                    # If we don't have the basic tools, skip the example
+                    # or you could raise an error if you prefer strict validation
+                    add_in_context_learning_example = False
+                    
+                if add_in_context_learning_example:
+                    # add in-context learning example
+                    if isinstance(content, str):
+                        content = (
                             IN_CONTEXT_LEARNING_EXAMPLE_PREFIX
-                            + content[0]['text']
+                            + content
                             + IN_CONTEXT_LEARNING_EXAMPLE_SUFFIX
                         )
+                    elif isinstance(content, list):
+                        if content and content[0]['type'] == 'text':
+                            content[0]['text'] = (
+                                IN_CONTEXT_LEARNING_EXAMPLE_PREFIX
+                                + content[0]['text']
+                                + IN_CONTEXT_LEARNING_EXAMPLE_SUFFIX
+                            )
+                        else:
+                            content = (
+                                [
+                                    {
+                                        'type': 'text',
+                                        'text': IN_CONTEXT_LEARNING_EXAMPLE_PREFIX,
+                                    }
+                                ]
+                                + content
+                                + [
+                                    {
+                                        'type': 'text',
+                                        'text': IN_CONTEXT_LEARNING_EXAMPLE_SUFFIX,
+                                    }
+                                ]
+                            )
                     else:
-                        content = (
-                            [
-                                {
-                                    'type': 'text',
-                                    'text': IN_CONTEXT_LEARNING_EXAMPLE_PREFIX,
-                                }
-                            ]
-                            + content
-                            + [
-                                {
-                                    'type': 'text',
-                                    'text': IN_CONTEXT_LEARNING_EXAMPLE_SUFFIX,
-                                }
-                            ]
+                        raise FunctionCallConversionError(
+                            f'Unexpected content type {type(content)}. Expected str or list. Content: {content}'
                         )
-                else:
-                    raise FunctionCallConversionError(
-                        f'Unexpected content type {type(content)}. Expected str or list. Content: {content}'
-                    )
             converted_messages.append(
                 {
                     'role': 'user',
@@ -477,6 +468,11 @@ def _extract_and_validate_params(
     matching_tool: dict, param_matches: Iterable[re.Match], fn_name: str
 ) -> dict:
     params = {}
+    
+    # Special handling for 'finish' function with no parameters
+    if fn_name == 'finish':
+        return params
+    
     # Parse and validate parameters
     required_params = set()
     if 'parameters' in matching_tool and 'required' in matching_tool['parameters']:
@@ -528,7 +524,7 @@ def _extract_and_validate_params(
                 pass
 
         # Enum check
-        if 'enum' in matching_tool['parameters']['properties'][param_name]:
+        if param_name in matching_tool['parameters']['properties'] and 'enum' in matching_tool['parameters']['properties'][param_name]:
             if (
                 param_value
                 not in matching_tool['parameters']['properties'][param_name]['enum']
@@ -540,12 +536,13 @@ def _extract_and_validate_params(
         params[param_name] = param_value
         found_params.add(param_name)
 
-    # Check all required parameters are present
-    missing_params = required_params - found_params
-    if missing_params:
-        raise FunctionCallValidationError(
-            f"Missing required parameters for function '{fn_name}': {missing_params}"
-        )
+    # Check all required parameters are present (skip for 'finish' function)
+    if fn_name != 'finish':
+        missing_params = required_params - found_params
+        if missing_params:
+            raise FunctionCallValidationError(
+                f"Missing required parameters for function '{fn_name}': {missing_params}"
+            )
     return params
 
 
