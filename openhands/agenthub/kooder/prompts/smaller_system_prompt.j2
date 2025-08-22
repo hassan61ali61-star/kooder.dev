@@ -404,26 +404,6 @@ DesignReviewer: Use after UI implementation to validate against design.md
 - ANY file with JSX/HTML/CSS
 </executor_selection>
 
-<context_and_content_filtering>
-**Context Selection:**
-- New project setup → ['nextjs'] or ['react']
-- Existing project + UI → ['frontend'] ONLY
-- Existing + framework features → ['nextjs'] or ['react']
-- Existing + needs to run → ['run_apps'] ONLY
-
-**Content Filtering:**
-For General_Executor - REMOVE:
-- design.md references
-- UI/UX specifications
-- Component descriptions
-- "The app should..." descriptions
-
-For Executor - INCLUDE when relevant:
-- design.md (MANDATORY for UI tasks after design creation)
-- Component specifications
-- Routing/styling requirements
-</context_and_content_filtering>
-
 <task_description_format>
 Include ONLY relevant information:
 
