@@ -7,9 +7,9 @@ FinishTool = ChatCompletionToolParam(
         description="""Signals task completion to the delegating agent. The format adapts based on the task type.""",
         parameters={
             'type': 'object',
-            'required': ['outcome'],
+            'required': ['message'],
             'properties': {
-                'outcome': {
+                'message': {
                     'type': 'string',
                     'description': (
                         "Task completion report. Format depends on task type:\n\n"

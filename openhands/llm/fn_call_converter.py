@@ -9,7 +9,7 @@ We follow format from: https://docs.litellm.ai/docs/completion/function_call
 import copy
 import json
 import re
-from typing import Iterable
+from typing import Iterable, Optional 
 
 from litellm import ChatCompletionToolParam
 
@@ -17,6 +17,7 @@ from openhands.core.exceptions import (
     FunctionCallConversionError,
     FunctionCallValidationError,
 )
+from openhands.llm.agent_tools import get_in_context_example_for_agent
 
 # Inspired by: https://docs.together.ai/docs/llama-3-function-calling#function-calling-w-llama-31-70b
 SYSTEM_PROMPT_SUFFIX_TEMPLATE = """
@@ -42,7 +43,6 @@ Reminder:
 - Only call one function at a time
 - You may provide optional reasoning for your function call in natural language BEFORE the function call, but NOT after.
 - If there is no function call available, answer the question like normal with your current knowledge and do not tell the user about function calls
-- The finish function requires no parameters - just call <function=finish></function>
 </IMPORTANT>
 """
 
@@ -309,8 +309,16 @@ def convert_fncall_messages_to_non_fncall_messages(
     messages: list[dict],
     tools: list[ChatCompletionToolParam],
     add_in_context_learning_example: bool = True,
+    agent_name: Optional[str] = None,  # ADD THIS PARAMETER
 ) -> list[dict]:
-    """Convert function calling messages to non-function calling messages."""
+    """Convert function calling messages to non-function calling messages.
+    
+    Args:
+        messages: List of messages to convert
+        tools: List of available tools
+        add_in_context_learning_example: Whether to add an in-context example
+        agent_name: Name of the agent for agent-specific examples
+    """
     messages = copy.deepcopy(messages)
 
     formatted_tools = convert_tools_to_description(tools)
@@ -320,6 +328,16 @@ def convert_fncall_messages_to_non_fncall_messages(
 
     converted_messages = []
     first_user_message_encountered = False
+    
+    # NEW: Get agent-specific example if available
+    agent_example = None
+    if agent_name:
+        agent_example = get_in_context_example_for_agent(agent_name)
+    
+    # Use agent-specific example or fall back to default
+    example_prefix = agent_example if agent_example else IN_CONTEXT_LEARNING_EXAMPLE_PREFIX
+    example_suffix = IN_CONTEXT_LEARNING_EXAMPLE_SUFFIX
+    
     for message in messages:
         role = message['role']
         content = message['content']
@@ -340,78 +358,53 @@ def convert_fncall_messages_to_non_fncall_messages(
                 )
             converted_messages.append({'role': 'system', 'content': content})
 
-        # 2. USER MESSAGES (no change)
+        # 2. USER MESSAGES (with modified validation)
         elif role == 'user':
             # Add in-context learning example for the first user message
             if not first_user_message_encountered and add_in_context_learning_example:
                 first_user_message_encountered = True
-                # Updated validation to be more flexible
-                # Check if we have the basic required tools (execute_bash and str_replace_editor)
-                has_execute_bash = any(
-                    (
-                        tool['type'] == 'function'
-                        and tool['function']['name'] == 'execute_bash'
-                    )
-                    for tool in tools
-                )
-                has_str_replace_editor = any(
-                    (
-                        tool['type'] == 'function'
-                        and tool['function']['name'] == 'str_replace_editor'
-                    )
-                    for tool in tools
-                )
                 
-                if not (has_execute_bash and has_str_replace_editor):
-                    # If we don't have the basic tools, skip the example
-                    # or you could raise an error if you prefer strict validation
-                    add_in_context_learning_example = False
+                # MODIFIED VALIDATION LOGIC
+                if agent_example:
+                    # If using agent-specific example, skip validation
+                    # The agent's example should match its tools
+                    pass
+                else:
+                    # Using default example, check for default required tools
+                    tool_names = {
+                        tool['function']['name'] 
+                        for tool in tools 
+                        if tool.get('type') == 'function' and 'function' in tool
+                    }
                     
+                    if not (
+                        'execute_bash' in tool_names and 
+                        'str_replace_editor' in tool_names
+                    ):
+                        # If default tools not found, skip the example
+                        add_in_context_learning_example = False
+                        example_prefix = ""
+                        example_suffix = ""
+
+                # Add example if still enabled
                 if add_in_context_learning_example:
-                    # add in-context learning example
                     if isinstance(content, str):
-                        content = (
-                            IN_CONTEXT_LEARNING_EXAMPLE_PREFIX
-                            + content
-                            + IN_CONTEXT_LEARNING_EXAMPLE_SUFFIX
-                        )
+                        content = example_prefix + content + example_suffix
                     elif isinstance(content, list):
                         if content and content[0]['type'] == 'text':
-                            content[0]['text'] = (
-                                IN_CONTEXT_LEARNING_EXAMPLE_PREFIX
-                                + content[0]['text']
-                                + IN_CONTEXT_LEARNING_EXAMPLE_SUFFIX
-                            )
+                            content[0]['text'] = example_prefix + content[0]['text'] + example_suffix
                         else:
-                            content = (
-                                [
-                                    {
-                                        'type': 'text',
-                                        'text': IN_CONTEXT_LEARNING_EXAMPLE_PREFIX,
-                                    }
-                                ]
-                                + content
-                                + [
-                                    {
-                                        'type': 'text',
-                                        'text': IN_CONTEXT_LEARNING_EXAMPLE_SUFFIX,
-                                    }
-                                ]
-                            )
+                            prefix_items = [{'type': 'text', 'text': example_prefix}] if example_prefix else []
+                            suffix_items = [{'type': 'text', 'text': example_suffix}] if example_suffix else []
+                            content = prefix_items + content + suffix_items
                     else:
                         raise FunctionCallConversionError(
                             f'Unexpected content type {type(content)}. Expected str or list. Content: {content}'
                         )
-            converted_messages.append(
-                {
-                    'role': 'user',
-                    'content': content,
-                }
-            )
+            
+            converted_messages.append({'role': 'user', 'content': content})
 
-        # 3. ASSISTANT MESSAGES
-        # - 3.1 no change if no function call
-        # - 3.2 change if function call
+        # 3. ASSISTANT MESSAGES (no change needed)
         elif role == 'assistant':
             if 'tool_calls' in message and message['tool_calls'] is not None:
                 if len(message['tool_calls']) != 1:
@@ -439,7 +432,7 @@ def convert_fncall_messages_to_non_fncall_messages(
                     )
             converted_messages.append({'role': 'assistant', 'content': content})
 
-        # 4. TOOL MESSAGES (tool outputs)
+        # 4. TOOL MESSAGES (no change needed)
         elif role == 'tool':
             # Convert tool result as user message
             tool_name = message.get('name', 'function')
@@ -468,11 +461,6 @@ def _extract_and_validate_params(
     matching_tool: dict, param_matches: Iterable[re.Match], fn_name: str
 ) -> dict:
     params = {}
-    
-    # Special handling for 'finish' function with no parameters
-    if fn_name == 'finish':
-        return params
-    
     # Parse and validate parameters
     required_params = set()
     if 'parameters' in matching_tool and 'required' in matching_tool['parameters']:
@@ -524,7 +512,7 @@ def _extract_and_validate_params(
                 pass
 
         # Enum check
-        if param_name in matching_tool['parameters']['properties'] and 'enum' in matching_tool['parameters']['properties'][param_name]:
+        if 'enum' in matching_tool['parameters']['properties'][param_name]:
             if (
                 param_value
                 not in matching_tool['parameters']['properties'][param_name]['enum']
@@ -536,13 +524,12 @@ def _extract_and_validate_params(
         params[param_name] = param_value
         found_params.add(param_name)
 
-    # Check all required parameters are present (skip for 'finish' function)
-    if fn_name != 'finish':
-        missing_params = required_params - found_params
-        if missing_params:
-            raise FunctionCallValidationError(
-                f"Missing required parameters for function '{fn_name}': {missing_params}"
-            )
+    # Check all required parameters are present
+    missing_params = required_params - found_params
+    if missing_params:
+        raise FunctionCallValidationError(
+            f"Missing required parameters for function '{fn_name}': {missing_params}"
+        )
     return params
 
 

@@ -143,6 +143,7 @@ class LLM(RetryMixin, DebugMixin):
         config: LLMConfig,
         metrics: Metrics | None = None,
         retry_listener: Callable[[int, int], None] | None = None,
+        agent_name: str | None = None,
     ):
         """Initializes the LLM. If LLMConfig is passed, its values will be the fallback.
 
@@ -280,6 +281,7 @@ class LLM(RetryMixin, DebugMixin):
                     add_in_context_learning_example=bool(
                         'openhands-lm' not in self.config.model
                     ),
+                    agent_name=self.agent_name,
                 )
                 kwargs['messages'] = messages
 

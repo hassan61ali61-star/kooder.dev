@@ -203,11 +203,13 @@ class Session:
         planner_llm = LLM(
             config=llm_configs.get("KooderAgent", self.config.get_llm_config()),
             retry_listener=self._notify_on_llm_retry,
+            agent_name="KooderAgent",
         )
         
         executor_llm = LLM(
             config=llm_configs.get("ExecutorAgent", self.config.get_llm_config()),
             retry_listener=self._notify_on_llm_retry,
+            agent_name="ExecutorAgent",
         )
         
         # Store additional LLM configs for other agents (Designer, General_Executor)

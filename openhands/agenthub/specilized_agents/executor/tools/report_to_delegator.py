@@ -7,9 +7,9 @@ ReportToDelegator = ChatCompletionToolParam(
         description="""Reports task execution status to the delegating agent. Use when: (1) COMPLETE: ALL task requirements fully implemented, (2) BLOCKED: Cannot proceed due to missing files/information/external dependencies - NOT due to task complexity, (3) FAILED: Technical errors or impossible requirements. Continue working systematically through complex multi-component tasks.""",
         parameters={
             'type': 'object',
-            'required': ['outcome'],
+            'required': ['message'],
             'properties': {
-                'outcome': {
+                'message': {
                     'type': 'string',
                     'description': (
                         "Structured task report. Start with status: [COMPLETE|BLOCKED|FAILED]\n"

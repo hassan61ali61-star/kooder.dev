@@ -1478,7 +1478,7 @@ class AgentController:
                     llm_config = self.agent.llm.config
             
             # Create LLM instance
-            llm = LLM(config=llm_config, retry_listener=self._notify_on_llm_retry)
+            llm = LLM(config=llm_config, retry_listener=self._notify_on_llm_retry, agent_name=action.agent)
             
             logger.info(
                 f"Sub-delegate {action.agent} will use model: {llm_config.model} "
