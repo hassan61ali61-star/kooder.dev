@@ -11,7 +11,8 @@ from .design import ForDesignAssistantTool
 from .design_review import ForDesignReviewer
 from .condensation_request import CondensationRequestTool
 from .task_tracker import create_task_tracker_tool
-
+from .web_read import WebReadTool
+from .browser import BrowserTool
 __all__ = [
     'CmdRunTool',
     'FinishTool',
@@ -28,4 +29,6 @@ __all__ = [
     'Request_API_ValuesTool',
     'CondensationRequestTool',
     'create_task_tracker_tool',
+    'WebReadTool',
+    'BrowserTool',
 ]

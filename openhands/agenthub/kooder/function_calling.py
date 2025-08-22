@@ -32,7 +32,9 @@ from openhands.agenthub.kooder.tools import (
     ForDesignReviewer,
     Request_API_ValuesTool,
     CondensationRequestTool,
-    create_task_tracker_tool
+    create_task_tracker_tool,
+    BrowserTool,
+    WebReadTool,
 )
 from openhands.core.exceptions import (
     FunctionCallNotExistsError,
@@ -46,6 +48,8 @@ from openhands.events.action import (
     AgentOneTask,
     AgentDelegateAction,
     AgentFinishAction,
+    BrowseInteractiveAction,
+    BrowseURLAction,
     DelegateToExistingAgentAction,
     CmdRunAction,
     AppIsRunning,
@@ -237,6 +241,26 @@ def response_to_actions(
                 )
 
             # ================================================
+            # BrowserTool
+            # ================================================
+            elif tool_call.function.name == BrowserTool['function']['name']:
+                if 'code' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "code" in tool call {tool_call.function.name}'
+                    )
+                action = BrowseInteractiveAction(browser_actions=arguments['code'])
+
+            # ================================================
+            # WebReadTool (simplified browsing)
+            # ================================================
+            elif tool_call.function.name == WebReadTool['function']['name']:
+                if 'url' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "url" in tool call {tool_call.function.name}'
+                    )
+                action = BrowseURLAction(url=arguments['url'])
+            
+            # ================================================
             # MediaDescriber OneTask Agent
             # ================================================
             elif tool_call.function.name == ForMediaDescriberTool['function']['name']:
@@ -354,16 +378,16 @@ def response_to_actions(
 
 def get_tools( llm: LLM | None = None, ) -> list[ChatCompletionToolParam]:
     """Return the list of tools available for the KooderAgent."""
-    SIMPLIFIED_TOOL_DESCRIPTION_LLM_SUBSTRS = ['gpt-', 'o3', 'o1']
+    # SIMPLIFIED_TOOL_DESCRIPTION_LLM_SUBSTRS = ['gpt-', 'o3', 'o1']
 
-    use_simplified_tool_desc = False
-    if llm is not None:
-        use_simplified_tool_desc = any(
-            model_substr in llm.config.model
-            for model_substr in SIMPLIFIED_TOOL_DESCRIPTION_LLM_SUBSTRS
-        )
+    # use_simplified_tool_desc = False
+    # if llm is not None:
+    #     use_simplified_tool_desc = any(
+    #         model_substr in llm.config.model
+    #         for model_substr in SIMPLIFIED_TOOL_DESCRIPTION_LLM_SUBSTRS
+    #     )
     tools = [
-        ForMediaDescriberTool,
+        # ForMediaDescriberTool,
         ForDesignAssistantTool,
         Planner_For_ExecutorTool,
         For_UserTool,
@@ -378,5 +402,7 @@ def get_tools( llm: LLM | None = None, ) -> list[ChatCompletionToolParam]:
         Create_str_replace_editor_tool,
         CmdRunTool,
         create_task_tracker_tool(use_short_description=False),
+        BrowserTool,
+        WebReadTool,
     ]    
     return tools

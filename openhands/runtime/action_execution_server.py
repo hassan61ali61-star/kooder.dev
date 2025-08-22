@@ -241,8 +241,8 @@ class ActionExecutor:
 
         # Start browser initialization in the background. Its completion will be awaited
         # by _ensure_browser_ready when a browser action is actually requested.
-        # self.browser_init_task = asyncio.create_task(self._init_browser_async())
-        # logger.debug('Browser initialization started in background')
+        self.browser_init_task = asyncio.create_task(self._init_browser_async())
+        logger.debug('Browser initialization started in background')
 
         # Initialize bash session (synchronous, run in executor thread)
         # This is done first as plugins might depend on its state (e.g., CWD for Jupyter)
