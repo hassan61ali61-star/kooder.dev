@@ -634,3 +634,92 @@ code {
 .dropdown-action-btn:hover {
   transform: translateX(2px);
 }
+
+/* Browser Panel Styles */
+.browser-panel {
+  @apply bg-background border border-border rounded-lg overflow-hidden;
+}
+
+.browser-url-bar {
+  @apply flex items-center gap-2 px-3 py-2 border-b border-border bg-muted/50;
+}
+
+.browser-nav-button {
+  @apply p-1 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground disabled:opacity-50 disabled:cursor-not-allowed;
+}
+
+.browser-url-display {
+  @apply flex-1 px-3 py-1 bg-background rounded-md border border-border;
+}
+
+.browser-content-area {
+  @apply flex-1 overflow-auto custom-scrollbar bg-muted/30;
+}
+
+.browser-screenshot-container {
+  @apply w-full h-full flex items-center justify-center p-4;
+}
+
+.browser-screenshot-wrapper {
+  @apply w-full max-w-full rounded-lg overflow-hidden shadow-2xl border border-border bg-black;
+}
+
+/* Browser empty state */
+.browser-empty-state {
+  @apply flex flex-col items-center h-full justify-center gap-4 text-muted-foreground;
+}
+
+.browser-empty-icon {
+  @apply opacity-50;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.1));
+}
+
+/* Browser loading state */
+@keyframes browserPulse {
+  0%, 100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 0.8;
+  }
+}
+
+.browser-loading {
+  animation: browserPulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* URL bar styling */
+.browser-url-text {
+  @apply text-sm text-foreground truncate;
+  max-width: calc(100% - 24px);
+}
+
+/* Browser panel navigation tab icon - globe style */
+.browser-tab-icon {
+  @apply text-current;
+}
+
+/* Ensure browser screenshots display correctly */
+.browser-snapshot img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+
+/* Dark theme enhancements for browser */
+.dark .browser-panel {
+  background: linear-gradient(180deg, hsl(var(--background)) 0%, hsl(var(--muted) / 0.3) 100%);
+}
+
+.dark .browser-url-bar {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.dark .browser-screenshot-wrapper {
+  box-shadow: 
+    0 20px 25px -5px rgba(0, 0, 0, 0.5),
+    0 10px 10px -5px rgba(0, 0, 0, 0.04),
+    0 0 0 1px rgba(255, 255, 255, 0.05);
+}
