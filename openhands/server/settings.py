@@ -22,7 +22,7 @@ class Settings(BaseModel):
     """
     language: str | None = Field(default='en')
     agent: str | None = Field(default='CodeActAgent')
-    max_iterations: int | None = Field(default=100)
+    max_iterations: int | None = Field(default=250)
     security_analyzer: str | None = Field(default=None)
     confirmation_mode: bool | None = Field(default=False)
     llm_model: str | None = Field(default=None)
