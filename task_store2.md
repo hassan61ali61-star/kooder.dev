@@ -56,11 +56,11 @@ FinishTool = ChatCompletionToolParam(
     ),
 )
 '''
-openhands\agenthub\specilized_agents\operator\function_calling.py:-
+openhands\agenthub\specilized_agents\executor\function_calling.py:-
 '''
 """This file contains the function calling implementation for different actions.
 
-This is similar to the functionality of `OperatorResponseParser`.
+This is similar to the functionality of `ExecutorResponseParser`.
 """
 
 import json
@@ -72,12 +72,21 @@ from litellm import ( # type: ignore
 
 from openhands.core.logger import openhands_logger as logger
 
-from openhands.agenthub.specilized_agents.operator.tools import (
+# Import the function-based context manager
+from openhands.memory.context_manager import load_context_for_triggers
+
+from openhands.agenthub.specilized_agents.executor.tools import (
     FinishTool,
+    For_ExecutorTool,
     LLMBasedFileEditTool,
+    ThinkTool,
     CmdRunTool,
     Create_str_replace_editor_tool,
+    ReportToDelegator,
+    Request_API_ValuesTool,
     CondensationRequestTool,
+    BrowserTool,
+    WebReadTool,
 )
 from openhands.core.exceptions import (
     FunctionCallNotExistsError,
@@ -86,12 +95,18 @@ from openhands.core.exceptions import (
 from openhands.events.action.agent import CondensationRequestAction
 from openhands.events.action import (
     Action,
+    AgentDelegateAction,
     AgentFinishAction,
+    AgentThinkAction,
+    BrowseInteractiveAction,
+    BrowseURLAction,
     CmdRunAction,
     FileEditAction,
     FileReadAction,
+    APIValuesRequestAction,
     MessageAction,
 )
+from openhands.llm import LLM
 from openhands.events.event import FileEditSource, FileReadSource
 from openhands.events.tool import ToolCallMetadata
 
@@ -134,7 +149,6 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
             # ================================================
             # CmdRunTool (Bash)
             # ================================================
-
             if tool_call.function.name == CmdRunTool['function']['name']:
                 if 'command' not in arguments:
                     raise FunctionCallValidationError(
@@ -144,13 +158,42 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                 is_input = arguments.get('is_input', 'false') == 'true'
                 action = CmdRunAction(command=arguments['command'], is_input=is_input)
 
+            # ================================================
+            # For_ExecutorTool
+            # ================================================
+            elif tool_call.function.name == For_ExecutorTool['function']['name']:
+                # Extract context flags from arguments
+                context_flags = arguments.get('context_flags', [])
+
+                # Load context based on flags if provided
+                if context_flags:
+                    context_content = load_context_for_triggers(context_flags)
+
+                    # Append context to the task if found
+                    if context_content:
+                        original_task = arguments.get('task', '')
+                        arguments['task'] = f"{original_task}\n\n{context_content}"
+                        logger.info(f"Added context for flags: {context_flags}")
+
+                action = AgentDelegateAction(
+                        agent='ExecutorAgent',
+                        inputs=arguments,
+                        role='General_Executor'
+                    )
+            
+            # ================================================
+            # AgentFinishAction
+            # ================================================
+            elif tool_call.function.name == ReportToDelegator['function']['name']:
+                # logger.info(f'End of the agent task, task status:- {arguments.get('message')}')
+                action = AgentFinishAction(outputs={'content': arguments.get('message')}, for_agent=True)
 
             # ================================================
             # AgentFinishAction
             # ================================================
             elif tool_call.function.name == FinishTool['function']['name']:
-                # logger.info(f'End of the agent task, task status:- {arguments.get('outcome')}')
-                action = AgentFinishAction(outputs={'content': arguments.get('outcome')}, for_agent=True)
+                # logger.info(f'End of the agent task, task status:- {arguments.get('message')}')
+                action = AgentFinishAction(outputs={'content': arguments.get('message')}, for_agent=True)
                 
             # ================================================
             # LLMBasedFileEditTool (LLM-based file editor, deprecated)
@@ -171,11 +214,10 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                     end=arguments.get('end', -1),
                     impl_source=FileEditSource.LLM_BASED_EDIT
                 )
-
-            # ================================================
-            # Create_str_replace_editor_tool (Advanced File Operations)
-            # ================================================
-            elif tool_call.function.name == Create_str_replace_editor_tool['function']['name']:
+            elif (
+                tool_call.function.name
+                == Create_str_replace_editor_tool['function']['name']
+            ):
                 if 'command' not in arguments:
                     raise FunctionCallValidationError(
                         f'Missing required argument "command" in tool call {tool_call.function.name}'
@@ -198,6 +240,7 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                     )
                 else:
                     if 'view_range' in other_kwargs:
+                        # Remove view_range from other_kwargs since it is not needed for FileEditAction
                         other_kwargs.pop('view_range')
                     action = FileEditAction(
                         path=path,
@@ -205,6 +248,43 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                         impl_source=FileEditSource.OH_ACI,
                         **other_kwargs,
                     )
+                    
+            # ================================================
+            # Request_API_ValuesTool (User Communication)
+            # ================================================
+            elif tool_call.function.name == Request_API_ValuesTool['function']['name']:
+                action = APIValuesRequestAction(
+                    instructions=arguments['instructions'],
+                    required_values=arguments['required_values'],
+                    wait_for_response=True,
+                )
+            
+            # ================================================
+            # BrowserTool
+            # ================================================
+            elif tool_call.function.name == BrowserTool['function']['name']:
+                if 'code' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "code" in tool call {tool_call.function.name}'
+                    )
+                action = BrowseInteractiveAction(browser_actions=arguments['code'])
+
+            # ================================================
+            # WebReadTool (simplified browsing)
+            # ================================================
+            elif tool_call.function.name == WebReadTool['function']['name']:
+                if 'url' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "url" in tool call {tool_call.function.name}'
+                    )
+                action = BrowseURLAction(url=arguments['url'])
+               
+            # ================================================
+            # AgentThinkAction
+            # ================================================
+            elif tool_call.function.name == ThinkTool['function']['name']:
+                action = AgentThinkAction(thought=arguments.get('thought', ''))
+
             # ================================================
             # CondensationRequestAction
             # ================================================
@@ -246,18 +326,29 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
 
 
 
-def get_tools(role: str) -> list[ChatCompletionToolParam]:
+def get_tools(role: str, llm: LLM | None = None,) -> list[ChatCompletionToolParam]:
+    SIMPLIFIED_TOOL_DESCRIPTION_LLM_SUBSTRS = ['gpt-', 'o3', 'o1']
+
+    use_simplified_tool_desc = False
+    if llm is not None:
+        use_simplified_tool_desc = any(
+            model_substr in llm.config.model
+            for model_substr in SIMPLIFIED_TOOL_DESCRIPTION_LLM_SUBSTRS
+        )    
     tools = [
         CmdRunTool,
-        FinishTool,
         # LLMBasedFileEditTool,
         Create_str_replace_editor_tool,
+        Request_API_ValuesTool,
         CondensationRequestTool,
     ]
+    if role != 'General_Executor':
+        # tools.append(For_ExecutorTool)
+        tools.append(ReportToDelegator)
+    else:
+        tools.append(FinishTool)
+        # tools.append(Request_API_ValuesTool)
     return tools
-
-
-
 '''
 openhands\events\action\agent.py:-
 '''
