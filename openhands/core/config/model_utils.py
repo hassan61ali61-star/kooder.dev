@@ -13,15 +13,31 @@ SMART_MODEL_SUBSTRS = [
     'gpt-5-2025-08-07',
     'gpt-5',
 
+    # Alibaba/Dashscope models
+    'Qwen3-Coder-480B-A35B-Instruct',
+]
+
+# Anthropic models that use anthropic_system_prompt.j2
+ANTHROPIC_MODEL_SUBSTRS = [
+    'claude-sonnet-4-20250514',
+    'claude-sonnet-4',
+    'claude-opus-4-20250514',
+    'claude-opus-4-1-20250805',
+    
     # Google Gemini models
     'gemini/gemini-2.5-pro',
-        
+]
+
+# OpenAI/GPT models that use gpt_system_prompt.j2
+GPT_MODEL_SUBSTRS = [
+    # OpenAI models
+    'o3',
+    'gpt-5-2025-08-07',
+    'gpt-5',
+    
     # Moonshot models
     'moonshot/kimi-k2-0711-preview',
     'moonshot/kimi-k2-instruct',
-    
-    # Alibaba/Dashscope models
-    'Qwen3-Coder-480B-A35B-Instruct',
 ]
 
 def get_model_name_from_llm(llm) -> str | None:
@@ -45,40 +61,71 @@ def get_model_name_from_llm(llm) -> str | None:
     
     return llm.config.model
 
-def is_smart_model(llm) -> bool:
+def is_anthropic_model(llm) -> bool:
     """
-    Check if a model is considered "smart" and can work with smaller system prompts.
+    Check if a model is an Anthropic model.
     
     Args:
-        llm: The LLM object (can be None)
+        llm: The LLM object
         
     Returns:
-        True if the model is in the smart models list, False otherwise
+        True if the model is an Anthropic model, False otherwise
     """
     model_name = get_model_name_from_llm(llm)
     
     if model_name is None:
         return False
     
-    # Check if any smart model substring is in the model name
+    # Convert to lowercase for case-insensitive comparison
+    model_name_lower = model_name.lower()
+    
+    # Check if any Anthropic model substring is in the model name
     return any(
-        model_substr in model_name
-        for model_substr in SMART_MODEL_SUBSTRS
+        model_substr.lower() in model_name_lower
+        for model_substr in ANTHROPIC_MODEL_SUBSTRS
+    )
+
+def is_gpt_model(llm) -> bool:
+    """
+    Check if a model is a GPT/OpenAI model.
+    
+    Args:
+        llm: The LLM object
+        
+    Returns:
+        True if the model is a GPT model, False otherwise
+    """
+    model_name = get_model_name_from_llm(llm)
+    
+    if model_name is None:
+        return False
+    
+    # Convert to lowercase for case-insensitive comparison
+    model_name_lower = model_name.lower()
+    
+    # Check if any GPT model substring is in the model name
+    return any(
+        model_substr.lower() in model_name_lower
+        for model_substr in GPT_MODEL_SUBSTRS
     )
 
 def get_system_prompt_filename_for_llm(llm) -> str:
     """
-    Get the appropriate system prompt filename based on the LLM's model capabilities.
+    Get the appropriate system prompt filename based on the LLM's model type.
     
     Args:
         llm: The LLM object
-        default_filename: The default filename to use if not using the auto-selection
         
     Returns:
-        The appropriate system prompt filename
+        The appropriate system prompt filename:
+        - 'anthropic_system_prompt.j2' for Anthropic models
+        - 'gpt_system_prompt.j2' for GPT/OpenAI models
+        - 'system_prompt.j2' for all other models (default)
     """
-    # Auto-select based on model intelligence
-    if is_smart_model(llm):
-        return 'smaller_system_prompt.j2'
+    if is_anthropic_model(llm):
+        return 'anthropic_system_prompt.j2'
+    elif is_gpt_model(llm):
+        return 'gpt_system_prompt.j2'
     else:
-        return 'detailed_system_prompt.j2'
+        # Default for all other models (Gemini, Moonshot, Alibaba, etc.)
+        return 'system_prompt.j2'
