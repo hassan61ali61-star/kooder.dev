@@ -1,21 +1,21 @@
 # openhands/core/utils/model_utils.py
 
 # List of smart models that can work with smaller/normal system prompts
-SMART_MODEL_SUBSTRS = [
-    # Anthropic models
-    'claude-sonnet-4-20250514',
-    'claude-sonnet-4',
-    'claude-opus-4-20250514',
-    'claude-opus-4-1-20250805',
+# SMART_MODEL_SUBSTRS = [
+#     # Anthropic models
+#     'claude-sonnet-4-20250514',
+#     'claude-sonnet-4',
+#     'claude-opus-4-20250514',
+#     'claude-opus-4-1-20250805',
     
-    # OpenAI models
-    'o3',
-    'gpt-5-2025-08-07',
-    'gpt-5',
+#     # OpenAI models
+#     'o3',
+#     'gpt-5-2025-08-07',
+#     'gpt-5',
 
-    # Alibaba/Dashscope models
-    'Qwen3-Coder-480B-A35B-Instruct',
-]
+#     # Alibaba/Dashscope models
+#     'Qwen3-Coder-480B-A35B-Instruct',
+# ]
 
 # Anthropic models that use anthropic_system_prompt.j2
 ANTHROPIC_MODEL_SUBSTRS = [

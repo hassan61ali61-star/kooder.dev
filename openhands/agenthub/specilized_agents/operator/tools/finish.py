@@ -7,9 +7,9 @@ FinishTool = ChatCompletionToolParam(
         description="""Complete design task and return design details to the main agent.""",
         parameters={
             'type': 'object',
-            'required': ['outcome'],
+            'required': ['message'],
             'properties': {
-                'outcome': {
+                'message': {
                     'type': 'string',
                     'description': 'Design completion summary in format: "DESIGN_SAVED: [actual_file_path]\nSUMMARY: [brief 2-3 sentence summary of design approach]\nCOMPONENTS: [comma-separated list of main components]\nREADY_FOR: [implementation phase description]"'
                 }
