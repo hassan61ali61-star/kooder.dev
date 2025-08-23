@@ -1,10 +1,46 @@
 from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChunk
 
 _CODEBASE_DISCOVERY_DESCRIPTION = """
-Analyzes and discovers relevant code from an existing project repository based on the specified task.
-Returns the discovered files, code structure, dependencies, and implementation patterns needed for the task.
-This tool performs intelligent codebase exploration to provide Kooder with precise file paths and code context
-without requiring manual discovery. Use this for any task involving existing code modifications or enhancements.
+Intelligently explores and analyzes existing codebases to discover relevant files and patterns.
+
+WHEN TO USE:
+- ALWAYS first for existing project modifications
+- Before any manual file exploration
+- When understanding code structure and dependencies
+- For impact analysis of proposed changes
+
+REPLACES:
+- Manual 'find' commands
+- Recursive file exploration
+- Pattern searching with grep
+- Manual dependency tracing
+
+RETURNS:
+- Relevant file paths with code snippets
+- Dependency relationships
+- Implementation patterns in use
+- Affected components and modules
+- Code structure insights
+
+USAGE WORKFLOW:
+1. Call with task description and project path
+2. Receive discovered files and patterns
+3. Use results for planning phases
+4. Include discovered files in executor instructions
+5. Only manually retrieve files NOT found by this tool
+
+TASK FORMAT:
+"Task: [detailed description] | Project Path: [/workspace/project]"
+
+BENEFITS:
+- Saves time vs manual exploration
+- Finds hidden dependencies
+- Identifies patterns to follow
+- Reduces missing file errors
+- Provides context for modifications
+
+TRUST THE RESULTS:
+Tool uses intelligent analysis - if files aren't returned, they likely aren't relevant to the task.
 """
 
 CodebaseDiscoveryTool = ChatCompletionToolParam(

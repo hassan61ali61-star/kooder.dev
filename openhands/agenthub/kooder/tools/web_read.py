@@ -1,10 +1,39 @@
 from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChunk
 
-_WEB_DESCRIPTION = """Read (convert to markdown) content from a webpage. You should prefer using the `web_read` tool over the `browser` tool, but do use the `browser` tool if you need to interact with a webpage (e.g., click a button, fill out a form, etc.) OR read a webpage that contains images.
+_WEB_DESCRIPTION = """Extract text content from webpages in markdown format.
 
-You may use the `web_read` tool to read text content from a webpage, and even search the webpage content using a Google search query (e.g., url=`https://www.google.com/search?q=YOUR_QUERY`).
+PREFER WEB_READ FOR:
+- API documentation
+- Technical articles
+- Google searches
+- README files
+- Static content pages
+- Quick information retrieval
+- Competitor analysis (text)
 
-Only the most recently read webpage will be available to read. This means you should not follow a link to a new page until you are done with the information on the current page.
+USE BROWSER INSTEAD FOR:
+- Login-required content
+- Interactive elements
+- JavaScript-rendered pages
+- Visual verification needs
+- PDF/image viewing
+- Multi-step navigation
+- Form submissions
+
+GOOGLE SEARCH:
+Use URL format: https://www.google.com/search?q=YOUR+QUERY+HERE
+
+LIMITATIONS:
+- Only retains most recent page (no history)
+- Cannot handle authentication
+- No JavaScript execution
+- Text-only extraction
+
+BEST PRACTICES:
+- Extract all needed info before following links
+- Use for research before implementation
+- Combine with browser for complete analysis
+- Store important findings for delegation
 """
 
 WebReadTool = ChatCompletionToolParam(

@@ -9,20 +9,44 @@ _browser_action_space = HighLevelActionSet(
 )
 
 
-_BROWSER_DESCRIPTION = """Interact with the browser using Python code. Use it ONLY when you need to interact with a webpage.
+_BROWSER_DESCRIPTION = """Interact with webpages requiring dynamic interaction, JavaScript execution, or visual verification.
 
-See the description of "code" parameter for more details.
+WHEN TO USE BROWSER (not web_read):
+- Websites requiring login or authentication
+- Interactive elements (forms, buttons, dropdowns)
+- JavaScript-rendered content
+- Visual verification of deployed applications
+- Testing user flows and interactions
+- Viewing PDFs, images, or complex layouts
+- Multi-page navigation sequences
 
-Multiple actions can be provided at once, but will be executed sequentially without any feedback from the page.
-More than 2-3 actions usually leads to failure or unexpected behavior. Example:
-fill('a12', 'example with "quotes"')
-click('a51')
-click('48', button='middle', modifiers=['Shift'])
+WHEN TO USE WEB_READ INSTEAD:
+- Simple text extraction from static pages
+- API documentation reading
+- Quick Google searches
+- Markdown-friendly content
+- No interaction needed
 
-You can also use the browser to view pdf, png, jpg files.
-You should first check the content of /tmp/oh-server-url to get the server url, and then use it to view the file by `goto("{server_url}/view?path={absolute_file_path}")`.
-For example: `goto("http://localhost:8000/view?path=/workspace/test_document.pdf")`
-Note: The file should be downloaded to the local machine first before using the browser to view it.
+FILE VIEWING:
+For local files (PDFs/images):
+1. Check /tmp/oh-server-url for server URL
+2. Use: goto("{server_url}/view?path={absolute_file_path}")
+
+VERIFICATION WORKFLOW:
+After deployment:
+1. Navigate to app URL
+2. Test key interactions (click, fill, scroll)
+3. Capture visual state
+4. Compare against requirements
+5. Report findings with evidence
+
+BEST PRACTICES:
+- Limit to 2-3 actions per call for reliability
+- Use noop() to wait for page loads
+- Always handle both success and failure paths
+- Include visual observations in reports
+
+See function description for complete action reference.
 """
 
 _BROWSER_TOOL_DESCRIPTION = """

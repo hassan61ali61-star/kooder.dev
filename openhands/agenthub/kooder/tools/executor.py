@@ -2,23 +2,65 @@
 
 from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChunk # type: ignore
 
-_PLANNER_FOR_EXECUTOR_DESCRIPTION = """Delegates tasks to appropriate executor agents. 
+_PLANNER_FOR_EXECUTOR_DESCRIPTION = """Delegates implementation tasks to specialized executor agents.
 
 STRICT EXECUTOR SEPARATION:
-- General_Executor: ONLY setup/config/infrastructure (packages, env, database schema)
-- Executor: ALL UI work including routing, layouts, components, pages, styling
+
+General_Executor (INFRASTRUCTURE ONLY):
+✅ ALLOWED:
+- Package installation (npm install, pip install)
+- Project initialization (create-next-app, npm init)
+- Environment configuration (.env files)
+- Database schema and migrations
+- API service configuration
+- Backend utilities and helpers
+
+❌ FORBIDDEN (send to Executor):
+- ANY routing (even "basic routing setup")
+- ANY layouts (layout.tsx, layout.jsx)
+- ANY components (even "foundation components")
+- ANY pages or views
+- ANY styling (CSS, Tailwind)
+- ANY JSX/TSX/HTML files
+- References to design.md
+
+Executor (ALL UI AND FRONTEND):
+✅ HANDLES:
+- ALL routing and navigation
+- ALL layout components
+- ALL UI components and pages
+- ALL styling and themes
+- ALL frontend logic
+- ALL user interactions
+- ANY file containing JSX/TSX/HTML
+
+CONTINUATION HANDLING:
+- is_continuation=true for resuming previous work
+- Minimal context for continuations
+- Reference previous work in task description
+
+TASK FORMAT EXAMPLES:
+
+New comprehensive task:
+"## Task Description
+[Detailed implementation instructions]
+
+## Project Context  
+- **Project Path:** /workspace/project
+- **Design Reference:** design.md (if UI work)
+- **Key Files:** [relevant paths]"
+
+Simple continuation:
+"Continue with current implementation"
+
+Error recovery:
+"Fix [specific issue] and continue with [task]"
 
 CRITICAL RULES:
-- "Basic routing and layout" = UI work = ALWAYS Executor (NEVER General_Executor)
-- ANY file with JSX/TSX/HTML/CSS = Executor
-- Routing setup (even initial) = Executor
-- Layout files (even basic) = Executor
-
-ROLE GUIDELINES:
-- Use 'General_Executor' for: npm init, package installation, .env setup, database schema, API config
-- Use 'Executor' for: ALL routing, ALL layouts, ALL components, ALL pages, ALL styling
-- NEVER send design.md or UI specs to General_Executor
-- NEVER include routing/layout in Phase 1 setup tasks
+- Never send UI work to General_Executor
+- Routing/layouts ALWAYS go to Executor
+- Check executor type before each delegation
+- Include design.md reference for ALL UI work
 """
 
 Planner_For_ExecutorTool = ChatCompletionToolParam(

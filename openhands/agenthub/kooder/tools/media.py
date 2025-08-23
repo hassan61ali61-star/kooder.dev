@@ -5,7 +5,29 @@ from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChun
 # 5️⃣  MediaDescriber Tool
 # ------------------------------------------------------------------
 _MEDIA_DESCRIBER_DESCRIPTION = """
-Analyzes and describes user-provided images, videos, or Figma designs so that downstream agents can reason about them.
+Analyzes and describes user-provided images, videos, or Figma designs for downstream processing.
+
+WHEN TO USE:
+- Figma designs requiring UI/UX analysis
+- Videos needing content extraction or timeline analysis
+- Images containing UI mockups, architecture diagrams, or visual specifications
+- NOT for code screenshots or text documents (analyze directly)
+
+USAGE GUIDELINES:
+- For Figma: Always set media_type="figma_design" and analysis_focus="ui_design"
+- For Videos: Provide detailed task_context to guide analysis
+- For Images: Choose appropriate analysis_focus (ui_design)
+
+OUTPUT:
+- Structured description of visual elements
+- Extracted text and annotations
+- Component hierarchy and relationships
+- Design patterns and interactions identified
+
+WORKFLOW INTEGRATION:
+- Call BEFORE creating implementation plans for visual designs
+- Results feed into DesignAssistant or executor agents
+- Store extracted requirements for phase planning
 """
 
 ForMediaDescriberTool = ChatCompletionToolParam(
