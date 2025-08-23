@@ -30,7 +30,6 @@ from openhands.agenthub.kooder.tools import (
     APP_Is_Running,
     ForDesignAssistantTool,
     ForDesignReviewer,
-    Request_API_ValuesTool,
     CondensationRequestTool,
     create_task_tracker_tool,
     BrowserTool,
@@ -394,8 +393,6 @@ def get_tools( llm: LLM | None = None, ) -> list[ChatCompletionToolParam]:
         FinishTool,
         APP_Is_Running,
         # ForDesignReviewer,
-        # Request_API_ValuesTool,
-        # Uncomment these as needed:
         CodebaseDiscoveryTool,
         CondensationRequestTool,
         # LLMBasedFileEditTool,
