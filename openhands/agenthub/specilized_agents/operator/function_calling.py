@@ -89,8 +89,8 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
             # AgentFinishAction
             # ================================================
             elif tool_call.function.name == FinishTool['function']['name']:
-                # logger.info(f'End of the agent task, task status:- {arguments.get('outcome')}')
-                action = AgentFinishAction(outputs={'content': arguments.get('outcome')}, for_agent=True)
+                # logger.info(f'End of the agent task, task status:- {arguments.get('message')}')
+                action = AgentFinishAction(outputs={'content': arguments.get('message')}, for_agent=True)
                 
             # ================================================
             # LLMBasedFileEditTool (LLM-based file editor, deprecated)
