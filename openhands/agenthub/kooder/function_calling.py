@@ -114,12 +114,12 @@ def response_to_actions(
             # ================================================
             # Request_API_ValuesTool (User Communication)
             # ================================================
-            elif tool_call.function.name == Request_API_ValuesTool['function']['name']:
-                action = APIValuesRequestAction(
-                    instructions=arguments['instructions'],
-                    required_values=arguments['required_values'],
-                    wait_for_response=True,
-                )
+            # elif tool_call.function.name == Request_API_ValuesTool['function']['name']:
+            #     action = APIValuesRequestAction(
+            #         instructions=arguments['instructions'],
+            #         required_values=arguments['required_values'],
+            #         wait_for_response=True,
+            #     )
 
             # ================================================
             # Planner_For_ExecutorTool (Executor Delegation) - UPDATED
