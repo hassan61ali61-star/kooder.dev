@@ -4,17 +4,15 @@ interface BrowserSnapshotProps {
 
 export function BrowserSnapshot({ src }: BrowserSnapshotProps) {
   return (
-    <div className="w-full h-full bg-black">
-      <img
-        src={src}
-        style={{ 
-          width: "100%", 
-          height: "100%",
-          objectFit: "contain",
-          display: "block"
-        }}
-        alt="Browser Screenshot"
-      />
-    </div>
+    <div 
+      className="w-full h-full"
+      style={{ 
+        backgroundImage: `url(${src})`,
+        backgroundSize: 'contain',
+        backgroundPosition: 'center',
+        backgroundRepeat: 'no-repeat',
+        backgroundColor: '#000000'
+      }}
+    />
   );
 }

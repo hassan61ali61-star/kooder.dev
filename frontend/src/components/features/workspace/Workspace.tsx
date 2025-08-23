@@ -140,18 +140,17 @@ export function Workspace({ Terminal, secrets }: WorkspaceProps) {
       </div>
 
       {/* Main content area */}
-      <div className="h-full min-h-0 w-full min-w-0 flex flex-col flex-1">
-        <div className={cn(
-          "relative min-h-0 w-full grow",
-          isWorkspaceTab ? "flex-1" : "flex-1" // Take full height when terminal is hidden
-        )}>
-          <div className="relative size-full min-h-0 flex-1 border-t border-border overflow-hidden">
+      <div className="flex-1 min-h-0 w-full flex flex-col overflow-hidden">
+        <div className="relative min-h-0 w-full flex-1 flex flex-col">
+          <div className="relative w-full h-full min-h-0 flex-1 border-t border-border overflow-hidden">
             {isWorkspaceTab ? (
               <FilesProvider>
                 <Outlet />
               </FilesProvider>
             ) : (
-              <Outlet />
+              <div className="w-full h-full">
+                <Outlet />
+              </div>
             )}
           </div>
         </div>

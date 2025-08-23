@@ -14,9 +14,9 @@ export function BrowserPanel() {
       : `data:image/png;base64,${screenshotSrc || ""}`;
 
   return (
-    <div className="h-full w-full flex flex-col bg-background">
+    <div className="h-full w-full flex flex-col overflow-hidden">
       {/* URL Bar */}
-      <div className="flex items-center gap-2 px-3 py-2 border-b border-border bg-muted/50">
+      <div className="flex items-center gap-2 px-3 py-2 border-b border-border bg-muted/50 flex-shrink-0">
         <div className="flex items-center gap-1">
           {/* Navigation buttons */}
           <button className="p-1 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground" disabled>
@@ -60,8 +60,8 @@ export function BrowserPanel() {
         </button>
       </div>
       
-      {/* Browser content */}
-      <div className="flex-1 overflow-hidden bg-muted/30">
+      {/* Browser content - takes remaining height */}
+      <div className="flex-1 min-h-0 bg-black overflow-hidden">
         {screenshotSrc ? (
           <BrowserSnapshot src={imgSrc} />
         ) : (
