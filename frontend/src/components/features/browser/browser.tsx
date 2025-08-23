@@ -61,7 +61,7 @@ export function BrowserPanel() {
       </div>
       
       {/* Browser content */}
-      <div className="flex-1 overflow-auto custom-scrollbar bg-muted/30">
+      <div className="flex-1 overflow-hidden bg-muted/30">
         {screenshotSrc ? (
           <BrowserSnapshot src={imgSrc} />
         ) : (

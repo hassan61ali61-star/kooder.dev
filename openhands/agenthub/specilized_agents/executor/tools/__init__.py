@@ -8,7 +8,8 @@ from .executor import For_ExecutorTool
 from .report_to_delegator import ReportToDelegator
 from .request_api_values import Request_API_ValuesTool
 from .condensation_request import CondensationRequestTool
-
+from .browser import BrowserTool
+from .web_read import WebReadTool
 
 __all__ = [
     'CmdRunTool',
@@ -21,4 +22,6 @@ __all__ = [
     'ReportToDelegator',
     'Request_API_ValuesTool',
     'CondensationRequestTool',
+    'BrowserTool',
+    'WebReadTool',
 ]

@@ -25,6 +25,8 @@ from openhands.agenthub.specilized_agents.executor.tools import (
     ReportToDelegator,
     Request_API_ValuesTool,
     CondensationRequestTool,
+    BrowserTool,
+    WebReadTool,
 )
 from openhands.core.exceptions import (
     FunctionCallNotExistsError,
@@ -36,6 +38,8 @@ from openhands.events.action import (
     AgentDelegateAction,
     AgentFinishAction,
     AgentThinkAction,
+    BrowseInteractiveAction,
+    BrowseURLAction,
     CmdRunAction,
     FileEditAction,
     FileReadAction,
@@ -194,7 +198,27 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                     required_values=arguments['required_values'],
                     wait_for_response=True,
                 )
-                        
+            
+            # ================================================
+            # BrowserTool
+            # ================================================
+            elif tool_call.function.name == BrowserTool['function']['name']:
+                if 'code' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "code" in tool call {tool_call.function.name}'
+                    )
+                action = BrowseInteractiveAction(browser_actions=arguments['code'])
+
+            # ================================================
+            # WebReadTool (simplified browsing)
+            # ================================================
+            elif tool_call.function.name == WebReadTool['function']['name']:
+                if 'url' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "url" in tool call {tool_call.function.name}'
+                    )
+                action = BrowseURLAction(url=arguments['url'])
+               
             # ================================================
             # AgentThinkAction
             # ================================================

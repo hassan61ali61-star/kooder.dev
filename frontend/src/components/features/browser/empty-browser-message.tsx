@@ -12,6 +12,7 @@ export function EmptyBrowserMessage() {
       <div className="text-center">
         <p className="text-sm font-medium">{t(I18nKey.BROWSER$NO_PAGE_LOADED)}</p>
         <p className="text-xs mt-1 text-muted-foreground/70">Agent will navigate to websites as needed</p>
+        <p className="text-xs mt-2 text-muted-foreground/50">Default: kooder.dev</p>
       </div>
     </div>
   );
