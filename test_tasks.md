@@ -1,6 +1,6 @@
 # First Task:-
 =============================================================================================
-TASK: Create a Python file named `atef.py` in the `/workspace` directory. The file should contain a single line of code: `print("atef")`
+You have to delegate this task to general_executor agent, Task:- create python file name it atef.py and this file print atef.
 =============================================================================================
 
 

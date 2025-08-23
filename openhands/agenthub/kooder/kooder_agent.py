@@ -69,7 +69,7 @@ class KooderAgent(Agent):
         
         # Log the selection for debugging
         model_name = get_model_name_from_llm(self.llm) or 'unknown'
-        logger.debug(f"Model '{model_name}' using system prompt: {system_prompt_filename}")
+        logger.info(f"Model '{model_name}' using system prompt: {system_prompt_filename}")
         
         self.prompt_manager = PromptManager(
             prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts'),
