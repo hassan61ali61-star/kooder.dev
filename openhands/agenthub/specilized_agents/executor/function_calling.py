@@ -25,6 +25,7 @@ from openhands.agenthub.specilized_agents.executor.tools import (
     ReportToDelegator,
     Request_API_ValuesTool,
     CondensationRequestTool,
+    create_task_tracker_tool,
     BrowserTool,
     WebReadTool,
 )
@@ -45,7 +46,9 @@ from openhands.events.action import (
     FileReadAction,
     APIValuesRequestAction,
     MessageAction,
+    TaskTrackingAction,
 )
+from openhands.llm.tool_names import TASK_TRACKER_TOOL_NAME
 from openhands.llm import LLM
 from openhands.events.event import FileEditSource, FileReadSource
 from openhands.events.tool import ToolCallMetadata
@@ -198,7 +201,25 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                     required_values=arguments['required_values'],
                     wait_for_response=True,
                 )
-            
+                
+            # ================================================
+            # TaskTrackingAction
+            # ================================================
+            elif tool_call.function.name == TASK_TRACKER_TOOL_NAME:
+                if 'command' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "command" in tool call {tool_call.function.name}'
+                    )
+                if arguments['command'] == 'plan' and 'task_list' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "task_list" for "plan" command in tool call {tool_call.function.name}'
+                    )
+
+                action = TaskTrackingAction(
+                    command=arguments['command'],
+                    task_list=arguments.get('task_list', []),
+                )
+                
             # ================================================
             # BrowserTool
             # ================================================
@@ -281,6 +302,7 @@ def get_tools(role: str, llm: LLM | None = None,) -> list[ChatCompletionToolPara
         Create_str_replace_editor_tool,
         Request_API_ValuesTool,
         CondensationRequestTool,
+        create_task_tracker_tool(use_short_description=False),
     ]
     if role != 'General_Executor':
         # tools.append(For_ExecutorTool)

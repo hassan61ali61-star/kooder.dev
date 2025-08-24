@@ -108,9 +108,10 @@ export const Messages: React.FC<MessagesProps> = React.memo(
           }
 
           // Handle Task Tracking Observations THIRD
-          // Check using a separate field or the raw observation type
-          if ((message as any).observation === "task_tracking" && message.extras) {
-            const { command } = message.extras;
+          // Check if this message has a task_tracking observation attached
+          if (message.observation?.payload?.observation === "task_tracking" && message.observation?.payload?.extras) {
+            const observationPayload = message.observation.payload;
+            const { command } = observationPayload.extras;
             const title = command === "plan" 
               ? "📋 Task Plan" 
               : "📋 Task List";
@@ -119,7 +120,7 @@ export const Messages: React.FC<MessagesProps> = React.memo(
               <div key={message.eventID?.toString() || `task-tracking-${index}`}>
                 <GenericEventMessage
                   title={title}
-                  details={<TaskTrackingObservationContent event={message as any} />}
+                  details={<TaskTrackingObservationContent event={observationPayload} />}
                   success={true}
                   initiallyExpanded={command === "plan"} // Auto-expand when creating/updating plan
                 />
