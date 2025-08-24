@@ -38,12 +38,12 @@ export function TaskTrackingObservationContent({
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* Task Plan Box - only show for 'plan' command */}
+    <>
+      {/* Task Plan Header and Content - no outer box wrapper */}
       {shouldShowTaskList && (
-        <div className="bg-card border border-border rounded-lg overflow-hidden">
+        <div className="space-y-3">
           {/* Header with Task Plan title and checkmark icon */}
-          <div className="flex items-center gap-2 px-4 py-3 bg-muted/40 border-b border-border">
+          <div className="flex items-center gap-2">
             <svg className="w-5 h-5 text-green-500" fill="currentColor" viewBox="0 0 20 20">
               <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd"/>
             </svg>
@@ -54,8 +54,9 @@ export function TaskTrackingObservationContent({
               ({taskList.length} {taskList.length === 1 ? "item" : "items"})
             </span>
           </div>
-          {/* Task List Content */}
-          <div className="p-4 space-y-3 max-h-[400px] overflow-y-auto">
+          
+          {/* Task List */}
+          <div className="space-y-2 max-h-[400px] overflow-y-auto">
             {taskList.map((task, index) => (
               <div 
                 key={task.id} 
@@ -95,21 +96,29 @@ export function TaskTrackingObservationContent({
         </div>
       )}
 
-      {/* Result Box - only show if there's meaningful content */}
-      {event.content && event.content.trim() && (
-        <div className="bg-card border border-border rounded-lg overflow-hidden">
-          <div className="flex items-center gap-2 px-4 py-3 bg-muted/40 border-b border-border">
-            <h3 className="text-sm font-semibold text-card-foreground">
-              Result
-            </h3>
-          </div>
-          <div className="p-4">
-            <pre className="whitespace-pre-wrap text-sm text-muted-foreground">
-              {event.content.trim()}
-            </pre>
-          </div>
+      {/* Result section - also no wrapper, will be separated by parent's spacing */}
+      {event.content && event.content.trim() && shouldShowTaskList && (
+        <div className="border-t border-border pt-3 mt-3">
+          <h3 className="text-sm font-semibold text-card-foreground mb-2">
+            Result
+          </h3>
+          <pre className="whitespace-pre-wrap text-sm text-muted-foreground">
+            {event.content.trim()}
+          </pre>
         </div>
       )}
-    </div>
+      
+      {/* If only result content without task list */}
+      {event.content && event.content.trim() && !shouldShowTaskList && (
+        <div>
+          <h3 className="text-sm font-semibold text-card-foreground mb-2">
+            Result
+          </h3>
+          <pre className="whitespace-pre-wrap text-sm text-muted-foreground">
+            {event.content.trim()}
+          </pre>
+        </div>
+      )}
+    </>
   );
 }
