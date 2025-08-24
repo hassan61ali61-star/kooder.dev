@@ -19,12 +19,10 @@ I want you to see where is the problem is it in the backend or frontend if there
 
 
 
-
 # Third Task:-
 =============================================================================================
 I want you to build a full stack appliction e-commerce using Nextjs and I want everything in e-commerce website like login homepage product card,etc.
 =============================================================================================
-
 
 
 
@@ -37,12 +35,10 @@ I want you to build a full stack appliction e-commerce using Nextjs and I want e
 
 
 
-
 # Fifth Task:-
 =============================================================================================
 
 =============================================================================================
-
 
 
 
@@ -55,12 +51,10 @@ I want you to build a full stack appliction e-commerce using Nextjs and I want e
 
 
 
-
 # Seventh Task:-
 =============================================================================================
 
 =============================================================================================
-
 
 
 
@@ -73,12 +67,10 @@ I want you to build a full stack appliction e-commerce using Nextjs and I want e
 
 
 
-
 # Ninth Task:-
 =============================================================================================
 
 =============================================================================================
-
 
 
 

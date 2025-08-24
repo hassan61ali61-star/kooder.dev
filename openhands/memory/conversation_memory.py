@@ -295,6 +295,7 @@ class ConversationMemory:
             action,
             (
                 AgentDelegateAction,
+                DelegateToExistingAgentAction,   # ← ADD
                 AgentThinkAction,
                 IPythonRunCellAction,
                 FileEditAction,
@@ -347,18 +348,7 @@ class ConversationMemory:
             return [Message(role=role, content=content_blocks)]
 
         # ──────────────────────────
-        # 8. DelegateToExistingAgentAction
-        # ──────────────────────────
-        elif isinstance(action, DelegateToExistingAgentAction):
-            return [
-                Message(
-                    role="assistant",
-                    content=[TextContent(text=action.thought or action.message)],
-                )
-            ]
-
-        # ──────────────────────────
-        # 9. User‑initiated CmdRunAction
+        # 8. User‑initiated CmdRunAction
         # ──────────────────────────
         elif isinstance(action, CmdRunAction) and action.source == "user":
             text = f"User executed the command:\n{action.command}"
@@ -376,7 +366,7 @@ class ConversationMemory:
                 )
             ]
         # ──────────────────────────
-        # 10. Any other action type (should not happen)
+        # 9. Any other action type (should not happen)
         # ──────────────────────────
         logger.info(
             "⚠️  _process_action encountered unhandled action type: %s", type(action)

@@ -88,6 +88,7 @@ from openhands.events.observation.inter_agent import InterAgentDelegateObservati
 from openhands.events.serialization.event import event_to_trajectory, truncate_content
 from openhands.llm.llm import LLM
 from openhands.llm.metrics import Metrics, TokenUsage
+from openhands.events.tool import ToolCallMetadata
 
 if TYPE_CHECKING:
     from openhands.events.stream import EventStream as EventStreamType
@@ -175,6 +176,15 @@ class AgentController:
         )  # For sending tasks to other agents
         self._waiting_on_delegate = False  # ← new flag
         self.session = None  # Reference to AgentSession for lazy initialization
+
+        # Track open tool-calls by id so we can reattach metadata on result
+        self._open_tool_calls: dict[str, ToolCallMetadata] = {}
+        self._open_tool_call_causes: dict[str, int] = {}
+        # Current in-flight ids (single-flight defaults; works with concurrency too)
+        self._current_subdelegate_tcid: str | None = None
+        self._inter_agent_tool_call_id: str | None = None
+        # For delegates receiving an inter-agent task: stash inbound meta to echo back
+        self._inbound_inter_agent_tool_meta: dict | None = None
 
         # 🔍 DELEGATION_DEBUG: Log controller initialization with delegation context
         logger.info(
@@ -598,6 +608,14 @@ class AgentController:
             await self._handle_message_action(action, originating_stream)
 
         elif isinstance(action, AgentDelegateAction):  # Original sub-delegation
+            # Record tool-call metadata so we can close the loop later
+            if action.tool_call_metadata:
+                tcid = action.tool_call_metadata.tool_call_id
+                self._open_tool_calls[tcid] = action.tool_call_metadata
+                self._open_tool_call_causes[tcid] = action.id
+                self._current_subdelegate_tcid = tcid
+                self._pending_action = action  # lets _handle_observation clear it by _cause
+
             await self.start_delegate(action)  # This uses self.event_stream for the sub-delegate
             # If the sub-delegate needs to send a task, it should be to self.event_stream (parent's stream)
             if self.delegate_controller and "task" in action.inputs:
@@ -807,6 +825,17 @@ class AgentController:
                     "original_delegator_agent_name": self.agent.name,
                     "task_details": task_input_for_target,
                 }
+                # Include tool-call metadata so delegate can echo it back
+                if action.tool_call_metadata:
+                    inter_agent_task_payload["tool_call_metadata"] = {
+                        "tool_call_id": action.tool_call_metadata.tool_call_id,
+                        "function_name": action.tool_call_metadata.function_name,
+                    }
+                    tcid = action.tool_call_metadata.tool_call_id
+                    self._open_tool_calls[tcid] = action.tool_call_metadata
+                    self._open_tool_call_causes[tcid] = action.id
+                    self._inter_agent_tool_call_id = tcid
+                    self._pending_action = action
                 try:
                     content_for_target = (
                         f"{INTER_AGENT_TASK_PREFIX}{json.dumps(inter_agent_task_payload)}"
@@ -902,6 +931,14 @@ class AgentController:
                         outputs=action.outputs or {},
                         content=f'Task completed by {self.agent.name}. {action.outputs.get("content", "")}',
                     )
+                    # Attach delegator's tool-call metadata (echo) so they can close the loop
+                    if self._inbound_inter_agent_tool_meta:
+                        inter_agent_obs.tool_call_metadata = ToolCallMetadata(
+                            tool_call_id=self._inbound_inter_agent_tool_meta["tool_call_id"],
+                            function_name=self._inbound_inter_agent_tool_meta["function_name"],
+                            model_response=None,
+                            total_calls_in_response=1,
+                        )
                     inter_agent_obs._cause = action.id  # Link to the FinishAction
 
                     logger.info(
@@ -936,6 +973,7 @@ class AgentController:
                     f'🔍 DELEGATION_DEBUG: Resetting delegated_by_agent_name for {self.agent.name} (was: {self.state.delegated_by_agent_name})'
                 )
                 self.state.delegated_by_agent_name = None
+                self._inbound_inter_agent_tool_meta = None
 
             # Proceed with normal finish for this agent's controller
             self.state.outputs = action.outputs
@@ -970,6 +1008,13 @@ class AgentController:
                         or {'error': 'Task rejected by delegate'},
                         content=f"Task rejected by {self.agent.name}. Reason: {action.outputs.get('reason', 'No specific reason given.')}",
                     )
+                    if self._inbound_inter_agent_tool_meta:
+                        rejection_obs.tool_call_metadata = ToolCallMetadata(
+                            tool_call_id=self._inbound_inter_agent_tool_meta["tool_call_id"],
+                            function_name=self._inbound_inter_agent_tool_meta["function_name"],
+                            model_response=None,
+                            total_calls_in_response=1,
+                        )
                     rejection_obs._cause = action.id
                     original_delegator_stream.add_event(
                         rejection_obs, EventSource.AGENT
@@ -984,6 +1029,7 @@ class AgentController:
                         f"Sent rejection (as InterAgentDelegateObservation) to {self.state.delegated_by_agent_name}'s stream.",
                     )
                 self.state.delegated_by_agent_name = None
+                self._inbound_inter_agent_tool_meta = None
 
             self.state.outputs = action.outputs
             self.state.metrics.merge(self.state.local_metrics)
@@ -1057,6 +1103,16 @@ class AgentController:
                     f'Outputs: {observation.outputs}, Current state: {self.get_agent_state()}'
                 )
 
+                # If the delegate echoed metadata, great; otherwise, attach from our open map
+                if self._inter_agent_tool_call_id and getattr(observation, "tool_call_metadata", None) is None:
+                    meta = self._open_tool_calls.pop(self._inter_agent_tool_call_id, None)
+                    cause_id = self._open_tool_call_causes.pop(self._inter_agent_tool_call_id, None)
+                    if meta:
+                        observation.tool_call_metadata = meta
+                    if cause_id is not None:
+                        observation._cause = cause_id
+                    self._inter_agent_tool_call_id = None
+
                 self.log(
                     'info',
                     f'Received InterAgentDelegateObservation from {observation.delegated_agent_name}. Outputs: {observation.outputs}',
@@ -1120,6 +1176,15 @@ class AgentController:
                     logger.info(
                         f'🔍 DELEGATION_DEBUG: Set delegated_by_agent_name={original_delegator} for agent {self.agent.name}'
                     )
+
+                    # If the delegator passed tool metadata, remember it so we can attach it to our result
+                    if "tool_call_metadata" in payload:
+                        tcm = payload["tool_call_metadata"]
+                        if isinstance(tcm, dict) and "tool_call_id" in tcm and "function_name" in tcm:
+                            self._inbound_inter_agent_tool_meta = {
+                                "tool_call_id": tcm["tool_call_id"],
+                                "function_name": tcm["function_name"],
+                            }
 
                     # Extract a better query for the recall action
                     recall_query = task_details.get('task', action.content)
@@ -1662,11 +1727,15 @@ class AgentController:
 
         # Observation goes to the parent's stream
         obs = AgentDelegateObservation(outputs=delegate_outputs, content=obs_content)
-        obs._cause = (
-            self.delegate_controller.state.history[-1].id
-            if self.delegate_controller.state.history
-            else None
-        )
+        # Reattach the originating tool metadata & cause so the tool-loop closes
+        if self._current_subdelegate_tcid:
+            meta = self._open_tool_calls.pop(self._current_subdelegate_tcid, None)
+            cause_id = self._open_tool_call_causes.pop(self._current_subdelegate_tcid, None)
+            if meta:
+                obs.tool_call_metadata = meta
+            if cause_id is not None:
+                obs._cause = cause_id
+            self._current_subdelegate_tcid = None
 
         # Reset sub-delegate refs before processing the observation
         self.delegate_controller = None

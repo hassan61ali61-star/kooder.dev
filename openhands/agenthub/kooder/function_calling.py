@@ -144,7 +144,7 @@ def response_to_actions(
                     action = AgentDelegateAction(
                         agent='GeneralExecutorAgent',
                         inputs=arguments,
-                        role='General_Executor',
+                        # role='General_Executor',
                     )
                     logger.info(f"Delegating to ExecutorAgent as General_Executor with context flags: {context_flags}")
                 else:
