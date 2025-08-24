@@ -9,8 +9,7 @@ import {
   isPlanMessagePending as isPlanUiPending,
 } from "./plan-message";
 import { APIValuesMessage } from "./api-values-message";
-import { GenericEventMessage } from "./generic-event-message";
-import { TaskTrackingObservationContent } from "./task-tracking-observation-content";
+import { getTaskTrackingObservationContent } from "./event-content-helpers/get-observation-content";
 
 interface PlanData {
   phases: Array<{
@@ -115,17 +114,18 @@ export const Messages: React.FC<MessagesProps> = React.memo(
           if (message.observation?.payload?.observation === "task_tracking" && message.observation?.payload?.extras) {
             const observationPayload = message.observation.payload;
             const { command } = observationPayload.extras;
-            const title = command === "plan" 
-              ? "📋 Task Plan" 
-              : "📋 Task List";
+            
+            // Generate markdown content for the task tracking observation
+            const taskTrackingContent = getTaskTrackingObservationContent(observationPayload);
             
             return (
               <div key={message.eventID?.toString() || `task-tracking-${index}`}>
-                <GenericEventMessage
-                  title={title}
-                  details={<TaskTrackingObservationContent event={observationPayload} />}
+                <ExpandableMessage
+                  type="action"
+                  message={taskTrackingContent}
                   success={true}
-                  initiallyExpanded={command === "plan"} // Auto-expand when creating/updating plan
+                  observation={message.observation}
+                  action={message.action}
                 />
                 {shouldShowConfirmationButtons && <ConfirmationButtons />}
               </div>
