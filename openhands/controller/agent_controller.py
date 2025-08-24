@@ -978,7 +978,9 @@ class AgentController:
             # Proceed with normal finish for this agent's controller
             self.state.outputs = action.outputs
             self.state.metrics.merge(self.state.local_metrics)
-            await self.set_agent_state_to(AgentState.FINISHED)
+            # Only set to FINISHED if NOT a delegate agent
+            if not self.is_delegate:
+                await self.set_agent_state_to(AgentState.FINISHED)
         elif isinstance(action, AgentRejectAction):
             logger.info(
                 f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} executing AgentRejectAction. '
