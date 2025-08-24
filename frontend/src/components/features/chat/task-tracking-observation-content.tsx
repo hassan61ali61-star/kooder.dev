@@ -37,72 +37,78 @@ export function TaskTrackingObservationContent({
     return "bg-muted/50 text-muted-foreground";
   };
 
-  return (
-    <div className="flex flex-col gap-4">
-      {/* Task Plan Box - matching the file editor style */}
-      {shouldShowTaskList && (
-        <div className="border border-border rounded-md overflow-hidden bg-background">
-          {/* Header Bar - matching the editor header style */}
-          <div className="flex items-center justify-between px-3 py-2 bg-background border-b border-border">
-            <div className="flex items-center gap-2">
-              <span className="text-muted-foreground">▼</span>
-              <span className="text-sm font-medium text-foreground">
-                📋 Task Plan
-              </span>
-              <span className="text-xs text-muted-foreground">
-                ✓
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground">
-                {taskList.length} items
-              </span>
-              <div className="w-2 h-2 rounded-full bg-green-500"></div>
-            </div>
+  // Single unified box for Task Plan
+  if (shouldShowTaskList) {
+    return (
+      <div className="border border-border rounded-md overflow-hidden bg-background">
+        {/* Header Bar */}
+        <div className="flex items-center justify-between px-3 py-2 bg-background border-b border-border">
+          <div className="flex items-center gap-2">
+            <span className="text-muted-foreground">▼</span>
+            <span className="text-sm font-medium text-foreground">📋 Task Plan</span>
+            <span className="text-xs text-muted-foreground">✓</span>
           </div>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground">{taskList.length} items</span>
+            <div className="w-2 h-2 rounded-full bg-green-500"></div>
+          </div>
+        </div>
+        
+        {/* Task List Content */}
+        <div className="px-3 py-2 bg-background">
+          {/* Result message if exists */}
+          {event.content && event.content.trim() && (
+            <div className="mb-3 pb-3 border-b border-border">
+              <div className="text-sm font-medium text-foreground mb-1">Result</div>
+              <pre className="whitespace-pre-wrap text-sm text-muted-foreground font-mono">
+                {event.content.trim()}
+              </pre>
+            </div>
+          )}
           
-          {/* Task List Content */}
-          <div className="px-3 py-2 bg-background">
-            <div className="text-sm text-muted-foreground mb-2"># Task List</div>
-            <div className="space-y-1 max-h-[400px] overflow-y-auto font-mono text-sm">
-              {taskList.map((task, index) => (
-                <div 
-                  key={task.id} 
-                  className="flex items-start gap-3 text-foreground"
-                >
-                  <span className="text-muted-foreground">
-                    {index + 1}.
-                  </span>
-                  <span>
-                    {getStatusIcon(task.status)}
-                  </span>
-                  <div className="flex-1">
-                    <span>{task.title}</span>
-                  </div>
+          {/* Task List */}
+          <div className="text-sm text-muted-foreground mb-2"># Task List</div>
+          <div className="space-y-1 max-h-[400px] overflow-y-auto font-mono text-sm">
+            {taskList.map((task, index) => (
+              <div 
+                key={task.id} 
+                className="flex items-start gap-3 text-foreground"
+              >
+                <span className="text-muted-foreground">
+                  {index + 1}.
+                </span>
+                <span>
+                  {getStatusIcon(task.status)}
+                </span>
+                <div className="flex-1">
+                  <span>{task.title}</span>
                 </div>
-              ))}
-            </div>
+              </div>
+            ))}
           </div>
         </div>
-      )}
+      </div>
+    );
+  }
 
-      {/* Result Box - same style as Task Plan box */}
-      {event.content && event.content.trim() && (
-        <div className="border border-border rounded-md overflow-hidden bg-background">
-          <div className="flex items-center justify-between px-3 py-2 bg-background border-b border-border">
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-medium text-foreground">
-                Result
-              </span>
-            </div>
-          </div>
-          <div className="px-3 py-2 bg-background">
-            <pre className="whitespace-pre-wrap text-sm text-foreground font-mono">
-              {event.content.trim()}
-            </pre>
+  // Only show result box if there's no task list
+  if (event.content && event.content.trim()) {
+    return (
+      <div className="border border-border rounded-md overflow-hidden bg-background">
+        <div className="flex items-center justify-between px-3 py-2 bg-background border-b border-border">
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-medium text-foreground">Result</span>
           </div>
         </div>
-      )}
-    </div>
-  );
+        <div className="px-3 py-2 bg-background">
+          <pre className="whitespace-pre-wrap text-sm text-foreground font-mono">
+            {event.content.trim()}
+          </pre>
+        </div>
+      </div>
+    );
+  }
+
+  // Return null if nothing to show
+  return null;
 }
