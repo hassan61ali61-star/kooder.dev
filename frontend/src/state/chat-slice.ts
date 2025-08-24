@@ -24,6 +24,7 @@ const HANDLED_ACTIONS: OpenHandsEventType[] = [
   "edit",
   "call_tool_mcp",
   "mcp",
+  "task_tracking",
 ];
 
 function getRiskText(risk: ActionSecurityRisk) {
@@ -270,6 +271,10 @@ export const chatSlice = createSlice({
         causeMessage.success = !observation.payload.content
           .toLowerCase()
           .includes("error:");
+      } else if (observationID === "task_tracking") {
+        // Add this new case
+        causeMessage.success = true;
+        causeMessage.content = observation.payload.content || "[Task tracking updated]";
       }
     },
 

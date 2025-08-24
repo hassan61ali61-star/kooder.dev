@@ -221,6 +221,20 @@ export function handleObservationMessage(message: ObservationMessage) {
           }),
         );
         break;
+      case "task_tracking":
+        store.dispatch(
+          addAssistantObservation({
+            ...baseObservation,
+            observation: "task_tracking" as const,
+            extras: {
+              command: String(message.extras.command || ""),
+              task_list: Array.isArray(message.extras.task_list) 
+                ? message.extras.task_list 
+                : [],
+            },
+          }),
+        );
+        break;
       case "error":
         store.dispatch(
           addAssistantObservation({

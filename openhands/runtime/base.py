@@ -607,7 +607,7 @@ class Runtime(FileEditRuntimeMixin):
                     )
                 elif action.command == 'view':
                     # If `command` is `view`, read the TASKS.md file and return its content
-                    read_obs = self.read(FileReadAction(path='.openhands/TASKS.md'))
+                    read_obs = self.read(FileReadAction(path='.kooder/TASKS.md'))
                     if isinstance(read_obs, FileReadObservation):
                         return TaskTrackingObservation(
                             content=read_obs.content,
