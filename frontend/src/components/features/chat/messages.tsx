@@ -4,7 +4,10 @@ import { ChatMessage } from "#/components/features/chat/chat-message";
 import { ConfirmationButtons } from "#/components/shared/buttons/confirmation-buttons";
 import { ImageCarousel } from "../images/image-carousel";
 import { ExpandableMessage } from "./expandable-message";
-import { PlanMessage, isPlanMessagePending as isPlanUiPending } from "./plan-message";
+import {
+  PlanMessage,
+  isPlanMessagePending as isPlanUiPending,
+} from "./plan-message";
 import { APIValuesMessage } from "./api-values-message";
 import { GenericEventMessage } from "./generic-event-message";
 import { TaskTrackingObservationContent } from "./task-tracking-observation-content";
@@ -33,10 +36,10 @@ interface TaskTrackingData {
 
 interface ExtendedMessage extends Message {
   planData?: PlanData;
-  planStatus?: 'pending' | 'confirmed' | 'rejected' | 'feedback';
+  planStatus?: "pending" | "confirmed" | "rejected" | "feedback";
   planFeedback?: string;
   apiValuesData?: APIValuesData;
-  apiValuesStatus?: 'pending' | 'submitted';
+  apiValuesStatus?: "pending" | "submitted";
   apiValues?: Record<string, string>;
   // Fix: observation and action should be structured objects for ExpandableMessage
   observation?: {
