@@ -4,21 +4,10 @@ export const getTaskTrackingObservationContent = (
   event: TaskTrackingObservation,
 ): string => {
   const { command, task_list: taskList } = event.extras;
+  let content = `**Command:** \`${command}\``;
   
-  // Create a clear headline that will be extracted by ExpandableMessage
-  let content = "";
-  
-  if (command === "plan") {
-    content = `📋 Task Plan Created (${taskList.length} ${taskList.length === 1 ? "task" : "tasks"})\n`;
-  } else if (command === "list") {
-    content = `📋 Task List Updated\n`;
-  } else {
-    content = `Task Tracking: ${command}\n`;
-  }
-  
-  // Add the details after a newline (this will become the expandable part)
-  if (taskList.length > 0) {
-    content += `\n`;
+  if (command === "plan" && taskList.length > 0) {
+    content += `\n\n**Task List (${taskList.length} ${taskList.length === 1 ? "item" : "items"}):**\n`;
     
     taskList.forEach((task, index) => {
       const statusIcon = {
@@ -27,21 +16,18 @@ export const getTaskTrackingObservationContent = (
         done: "✅",
       }[task.status] || "❓";
       
-      const statusText = task.status.toUpperCase().replace("_", " ");
-      
-      content += `**${index + 1}.** ${statusIcon} **[${statusText}]** ${task.title}\n`;
-      content += `   *ID: ${task.id}*\n`;
+      content += `\n${index + 1}. ${statusIcon} **[${task.status.toUpperCase().replace("_", " ")}]** ${task.title}`;
+      content += `\n   *ID: ${task.id}*`;
       if (task.notes) {
-        content += `   *Notes: ${task.notes}*\n`;
+        content += `\n   *Notes: ${task.notes}*`;
       }
-      content += `\n`;
     });
   } else if (command === "plan") {
-    content += "\n*No tasks in the plan*\n";
+    content += "\n\n**Task List:** Empty";
   }
   
   if (event.content && event.content.trim()) {
-    content += `\n**Result:** ${event.content.trim()}\n`;
+    content += `\n\n**Result:** ${event.content.trim()}`;
   }
   
   return content;
