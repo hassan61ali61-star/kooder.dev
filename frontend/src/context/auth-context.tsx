@@ -8,8 +8,6 @@ import { Session, User, Provider } from '@supabase/supabase-js';
 import { supabase } from '#/lib/supabaseClient';
 import { setAuthTokenHeader, removeAuthTokenHeader } from '#/api/open-hands-axios';
 
-const GITHUB_TOKEN_STORAGE_KEY = 'github_provider_token_test';
-
 interface AuthContextType {
   user: User | null;
   session: Session | null;
@@ -24,16 +22,12 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
-  const [githubProviderToken, setGithubProviderToken] = useState<string | null>(null);
+  const [githubProviderToken] = useState<string | null>(null); // legacy, keep surface stable
   const [isLoading, setIsLoading] = useState(true);
   const isMounted = useRef(true);
 
   useEffect(() => {
-    const storedToken = localStorage.getItem(GITHUB_TOKEN_STORAGE_KEY);
-    if (storedToken) {
-      console.log("[AuthProvider] Loaded GitHub provider token from localStorage on mount.");
-      setGithubProviderToken(storedToken);
-    }
+    // No provider token storage anymore
   }, []);
 
   useEffect(() => {
@@ -52,45 +46,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (currentSession?.access_token) {
         setAuthTokenHeader(currentSession.access_token);
         console.log("[AuthProvider] Axios token header SET.");
-        const sessionProviderToken = currentSession.provider_token;
-        if (sessionProviderToken) {
-          console.log("[AuthProvider] Provider token FOUND in session object:", sessionProviderToken.substring(0,10) + "...");
-          setGithubProviderToken(sessionProviderToken);
-          try {
-            localStorage.setItem(GITHUB_TOKEN_STORAGE_KEY, sessionProviderToken);
-            console.log("[AuthProvider] Provider token from session stored in localStorage.");
-          } catch (e) {
-            console.warn("[AuthProvider] Failed to store provider token from session into localStorage:", e);
-          }
-        } else {
-          const storedToken = localStorage.getItem(GITHUB_TOKEN_STORAGE_KEY);
-          if (storedToken) {
-             console.log("[AuthProvider] Provider token not in session, but found in localStorage. Using stored token.");
-             setGithubProviderToken(storedToken);
-          } else {
-             console.warn("[AuthProvider] Provider token NOT found in session object or localStorage after SIGNED_IN/TOKEN_REFRESHED.");
-             setGithubProviderToken(prevToken => {
-                if (prevToken) {
-                    console.log("[AuthProvider] Clearing stale GitHub provider token from state as it's not in new session.");
-                    return null;
-                }
-                return prevToken;
-             });
-          }
-        }
+        // Ignore provider_token; we rely on GitHub App installations only.
       } else { 
         removeAuthTokenHeader();
         console.log("[AuthProvider] Axios token header REMOVED.");
-        setGithubProviderToken(prevToken => {
-          if (prevToken) {
-            console.log("[AuthProvider] Session lost, clearing GitHub provider token from state and localStorage.");
-            try {
-              localStorage.removeItem(GITHUB_TOKEN_STORAGE_KEY);
-            } catch (e) { console.warn("[AuthProvider] Failed to clear token from localStorage on session loss", e); }
-            return null;
-          }
-          return prevToken;
-        });
+        // No provider token to clear
       }
       if (isLoading) {
            console.log("[AuthProvider] Initial auth state processed by listener. Setting isLoading to false.");
@@ -112,9 +72,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsLoading(true);
 
     const defaultScopes: Record<string, string> = {
-        // Added read:org here
-        github: 'repo admin:repo_hook workflow read:user user:email read:org',
-        gitlab: 'api read_user read_api read_repository write_repository'
+        // identity only – no repo, no org scopes
+        github: 'read:user user:email',
+        gitlab: 'read_user'
     };
     const redirectUrl = options?.redirectTo || `${window.location.origin}/auth/callback`;
     console.log(`[AuthProvider] Using redirect URL: ${redirectUrl}`);

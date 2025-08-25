@@ -9,8 +9,6 @@
 import axios, { AxiosError, AxiosRequestConfig, AxiosResponse } from 'axios';
 import { supabase } from '#/lib/supabaseClient';
 
-const GITHUB_TOKEN_STORAGE_KEY = 'github_provider_token_test';
-
 // ──────────────────────────────────────────────────────────────────────────
 // Axios instance
 // ──────────────────────────────────────────────────────────────────────────
@@ -47,10 +45,8 @@ openHands.interceptors.request.use(async (config) => {
     if (token) config.headers!.Authorization = `Bearer ${token}`;
   }
 
-  // 2) GitHub provider token
-  const ghToken = localStorage.getItem(GITHUB_TOKEN_STORAGE_KEY);
-  if (ghToken) config.headers!['X-GitHub-Token'] = ghToken;
-  else delete (config.headers as any)['X-GitHub-Token'];
+  // Do NOT send any GitHub provider token anymore.
+  if (config.headers) delete (config.headers as any)['X-GitHub-Token'];
 
   return config;
 });

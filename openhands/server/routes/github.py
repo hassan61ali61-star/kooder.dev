@@ -1,152 +1,192 @@
-# FILE STATUS: COMPLETE
+# FILE STATUS: COMPLETE (P1)
 # Path: openhands/server/routes/github.py
 # Action: REPLACE
-# Changes: [Changed type hints from GithubServiceImpl to GitService protocol]
 
 from fastapi import APIRouter, Depends, status, HTTPException, Request
 from fastapi.responses import JSONResponse
-from pydantic import SecretStr
+from pydantic import BaseModel
 
-# Import the implementation if needed by the dependency function logic (optional here)
-# from openhands.integrations.github.github_service import GithubServiceImpl
-# CHANGE: Import the protocol/interface instead for type hinting
 from openhands.integrations.service_types import (
     AuthenticationError,
     Repository,
     SuggestedTask,
     UnknownException,
-    GitService, # Import the GitService protocol
+    GitService,
 )
-from openhands.integrations.provider import ProviderType # Keep ProviderType if used
-# Updated auth imports
-from openhands.server.auth import (
-     get_token_for_provider, # Might not be needed if service init is simple
-     require_user,
-     require_github_token,
-)
+from openhands.server.auth import require_user
 from openhands.core.logger import openhands_logger as logger
-# Import the actual implementation class for instantiation inside the dependency
 from openhands.integrations.github.github_service import GithubServiceImpl
-
-# Dependency to get a configured GitHub service instance
-async def get_github_service(
-    # request: Request, # Inject request only if absolutely needed (e.g. for state)
-    user_id: str = Depends(require_user), # Ensure user is authenticated
-    github_token: SecretStr = Depends(require_github_token) # Ensure GitHub token exists
-# CHANGE: Return type hint to the protocol
-) -> GitService:
-     """Dependency that provides an initialized GitService instance for GitHub."""
-     try:
-         # Instantiate the specific implementation class
-         service = GithubServiceImpl(
-             token=github_token,
-             user_id=user_id # Pass Supabase ID if service needs it
-         )
-         # Return the instance which conforms to the GitService protocol
-         return service
-     except Exception as e:
-          logger.error(f"Failed to initialize GithubServiceImpl for user {user_id}: {e}", exc_info=True)
-          raise HTTPException(
-              status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-              detail="Failed to initialize GitHub service."
-          )
+from openhands.server.shared import get_supabase
 
 app = APIRouter(prefix='/api/github')
 
+# ──────────────────────────────────────────────────────────────────────────────
+# Supabase mapping models
+# ──────────────────────────────────────────────────────────────────────────────
+SUPABASE_INSTALLATIONS_TABLE = "github_installations"
+
+class BindInstallationBody(BaseModel):
+    installation_id: int
+    account_login: str | None = None
+    target_type: str | None = None  # "User" | "Organization"
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Dependency: GitHub service (App-mode; no user OAuth token required)
+# ──────────────────────────────────────────────────────────────────────────────
+async def get_github_service(
+    user_id: str = Depends(require_user),
+) -> GitService:
+    try:
+        # In P1, GithubServiceImpl operates in *App mode*: it mints installation tokens.
+        service = GithubServiceImpl(
+            user_id=user_id,
+            token=None,  # no user provider token
+        )
+        return service
+    except Exception as e:
+        logger.error(f"Failed to init GithubServiceImpl for user {user_id}: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to initialize GitHub service."
+        )
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# POST /api/github/installations/bind  → store mapping user_id <-> installation_id
+# Call this after GitHub redirects back to your app (from the App install UI).
+# ──────────────────────────────────────────────────────────────────────────────
+@app.post('/installations/bind')
+async def bind_installation(
+    body: BindInstallationBody,
+    user_id: str = Depends(require_user),
+):
+    if not body.installation_id:
+        raise HTTPException(status_code=400, detail="installation_id is required")
+
+    sb = await get_supabase()
+    if not sb:
+        raise HTTPException(status_code=503, detail="Supabase unavailable")
+
+    try:
+        # upsert to keep it idempotent
+        resp = await (
+            sb.table(SUPABASE_INSTALLATIONS_TABLE)
+              .upsert(
+                  {
+                      "user_id": user_id,
+                      "installation_id": body.installation_id,
+                      "account_login": body.account_login,
+                      "target_type": body.target_type,
+                  },
+                  on_conflict="user_id,installation_id"
+              ).execute()
+        )
+        if getattr(resp, "error", None):
+            logger.error(f"Supabase error upserting installation mapping: {resp.error}")
+            raise HTTPException(status_code=500, detail="Failed to store installation mapping")
+        return {"ok": True}
+    except Exception as e:
+        logger.error(f"Error binding installation: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to bind installation")
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# GET /api/github/installations → read mapping for the current user
+# (No user OAuth; we rely on our mapping)
+# ──────────────────────────────────────────────────────────────────────────────
+@app.get('/installations', response_model=list[int])
+async def get_github_installation_ids(
+    user_id: str = Depends(require_user),
+):
+    sb = await get_supabase()
+    if not sb:
+        raise HTTPException(status_code=503, detail="Supabase unavailable")
+
+    try:
+        resp = await (
+            sb.table(SUPABASE_INSTALLATIONS_TABLE)
+              .select("installation_id")
+              .eq("user_id", user_id)
+              .execute()
+        )
+        rows = (resp.data or []) if hasattr(resp, "data") else []
+        return [int(r["installation_id"]) for r in rows if "installation_id" in r]
+    except Exception as e:
+        logger.error(f"Error reading installations for user {user_id}: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to load installations")
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# GET /api/github/repositories → requires installation_id; uses installation token
+# ──────────────────────────────────────────────────────────────────────────────
 @app.get('/repositories', response_model=list[Repository])
 async def get_github_repositories(
     page: int = 1,
     per_page: int = 10,
     sort: str = 'pushed',
     installation_id: int | None = None,
-    # CHANGE: Type hint to GitService
     client: GitService = Depends(get_github_service),
 ):
-    """Fetches repositories accessible by the authenticated user's GitHub token."""
+    if not installation_id:
+        raise HTTPException(status_code=400, detail="installation_id is required in P1")
+
     try:
         repos: list[Repository] = await client.get_repositories(
             page, per_page, sort, installation_id
         )
         return repos
     except AuthenticationError as e:
-         logger.warning(f"GitHub auth error in get_repositories: {e}")
-         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(e))
+        logger.warning(f"GitHub auth error get_repositories: {e}")
+        raise HTTPException(status_code=401, detail=str(e))
     except UnknownException as e:
-         logger.error(f"GitHub unknown error in get_repositories: {e}")
-         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+        logger.error(f"GitHub unknown error get_repositories: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
     except Exception as e:
-         logger.error(f"Unexpected error in get_repositories: {e}", exc_info=True)
-         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="An unexpected error occurred getting repositories.")
+        logger.error(f"Unexpected error get_repositories: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Unexpected error getting repositories.")
 
-@app.get('/installations', response_model=list[int])
-async def get_github_installation_ids(
-    # CHANGE: Type hint to GitService
-    client: GitService = Depends(get_github_service),
-):
-    """Fetches GitHub App installation IDs accessible by the user."""
-    # Ensure the implementation supports this method (check GitService protocol)
-    if not hasattr(client, 'get_installation_ids'):
-         logger.error("get_installation_ids method not found on the resolved GitService implementation.")
-         raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail="Functionality not available.")
-    try:
-        installations_ids: list[int] = await client.get_installation_ids()
-        return installations_ids
-    except AuthenticationError as e:
-         logger.warning(f"GitHub auth error in get_installation_ids: {e}")
-         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(e))
-    except UnknownException as e:
-         logger.error(f"GitHub unknown error in get_installation_ids: {e}")
-         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
-    except Exception as e:
-         logger.error(f"Unexpected error in get_installation_ids: {e}", exc_info=True)
-         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="An unexpected error occurred getting installations.")
 
+# ──────────────────────────────────────────────────────────────────────────────
+# GET /api/github/search/repositories → light server-side name filter over installed repos
+# (We avoid global /search with user tokens; this is enough for P1 UX.)
+# ──────────────────────────────────────────────────────────────────────────────
 @app.get('/search/repositories', response_model=list[Repository])
 async def search_github_repositories(
     query: str,
     per_page: int = 5,
     sort: str = 'stars',
     order: str = 'desc',
-    # CHANGE: Type hint to GitService
+    installation_id: int | None = None,
     client: GitService = Depends(get_github_service),
 ):
-    """Searches public and private GitHub repositories accessible by the user."""
     if not query or not query.strip():
-         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Search query cannot be empty.")
-    try:
-        repos: list[Repository] = await client.search_repositories(
-            query, per_page, sort, order
-        )
-        return repos
-    except AuthenticationError as e:
-         logger.warning(f"GitHub auth error in search_repositories: {e}")
-         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(e))
-    except UnknownException as e:
-         logger.error(f"GitHub unknown error in search_repositories: {e}")
-         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
-    except Exception as e:
-         logger.error(f"Unexpected error in search_repositories: {e}", exc_info=True)
-         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="An unexpected error occurred searching repositories.")
+        raise HTTPException(status_code=400, detail="Search query cannot be empty.")
+    if not installation_id:
+        raise HTTPException(status_code=400, detail="installation_id is required in P1")
 
-@app.get('/suggested-tasks', response_model=list[SuggestedTask])
-async def get_suggested_tasks(
-     # CHANGE: Type hint to GitService
-     client: GitService = Depends(get_github_service),
-):
-    """Gets suggested tasks (Pull Requests, Issues) for the authenticated user."""
-    # Ensure the implementation supports this method (check GitService protocol)
-    if not hasattr(client, 'get_suggested_tasks'):
-         logger.error("get_suggested_tasks method not found on the resolved GitService implementation.")
-         raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail="Functionality not available.")
     try:
-        tasks: list[SuggestedTask] = await client.get_suggested_tasks()
-        return tasks
+        # fetch one page of repos then filter client-side by name
+        repos: list[Repository] = await client.get_repositories(
+            page=1, per_page=max(per_page, 10), sort='pushed', installation_id=installation_id
+        )
+        q = query.strip().lower()
+        return [r for r in repos if q in (r.full_name or "").lower()][:per_page]
     except AuthenticationError as e:
-         logger.warning(f"GitHub auth error in get_suggested_tasks: {e}")
-         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(e))
+        logger.warning(f"GitHub auth error search_repositories: {e}")
+        raise HTTPException(status_code=401, detail=str(e))
     except UnknownException as e:
-         logger.error(f"GitHub unknown error in get_suggested_tasks: {e}")
-         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+        logger.error(f"GitHub unknown error search_repositories: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
     except Exception as e:
-         logger.error(f"Unexpected error in get_suggested_tasks: {e}", exc_info=True)
-         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="An unexpected error occurred getting suggested tasks.")
+        logger.error(f"Unexpected error search_repositories: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Unexpected error searching repositories.")
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# GET /api/github/suggested-tasks → optional; skip in strict P1
+# (Return 501 to keep P1 minimal and scope-safe)
+# ──────────────────────────────────────────────────────────────────────────────
+@app.get('/suggested-tasks', response_model=list[SuggestedTask])
+async def get_suggested_tasks():
+    raise HTTPException(status_code=501, detail="Suggested tasks are disabled in P1")

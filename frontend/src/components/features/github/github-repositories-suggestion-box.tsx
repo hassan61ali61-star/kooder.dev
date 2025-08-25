@@ -43,15 +43,23 @@ export function GitHubRepositoriesSuggestionBox({
   };
 
   const isLoggedIn = !!user;
-  const hasGitHubConnection =
-    !!user?.app_metadata?.providers?.github ||
-    !!user?.user_metadata?.avatar_url;
+  // Ask backend whether this Supabase user has any GitHub App installations
+  const [hasInstallations, setHasInstallations] = React.useState(false);
+  React.useEffect(() => {
+    if (!isLoggedIn) return;
+    (async () => {
+      try {
+        const ids = await OpenHands.getGitHubUserInstallationIds();
+        setHasInstallations(Array.isArray(ids) && ids.length > 0);
+      } catch { setHasInstallations(false); }
+    })();
+  }, [isLoggedIn]);
 
   return (
     <SuggestionBox
       title={t(I18nKey.LANDING$OPEN_REPO)}
       content={
-        isLoggedIn && hasGitHubConnection ? (
+        isLoggedIn && hasInstallations ? (
           <GitHubRepositorySelector
             onInputChange={setSearchQuery}
             onSelect={handleSubmit}
@@ -60,18 +68,22 @@ export function GitHubRepositoriesSuggestionBox({
           />
         ) : (
           <div className="flex items-center">
-            <BrandButton
-              testId="connect-to-github"
-              type="button"
-              variant="secondary"
-              className="w-full h-8"
-              onClick={handleConnectToGitHub}
-              startContent={<GitHubLogo width={20} height={20} />}
-            >
-              {isLoggedIn
-                ? t(I18nKey.GITHUB$CONNECT)
-                : t(I18nKey.CONNECT_TO_GITHUB_MODAL$CONNECT)}
-            </BrandButton>
+            {/* If logged in but no installation -> send to GitHub App install */}
+            {isLoggedIn ? (
+              <a
+                className="w-full"
+                href={`https://github.com/apps/${config?.APP_SLUG}/installations/new`}
+                target="_blank" rel="noreferrer noopener"
+              >
+                <BrandButton className="w-full h-8">
+                  Install GitHub App (select repos)
+                </BrandButton>
+              </a>
+            ) : (
+              <BrandButton onClick={handleConnectToGitHub} className="w-full h-8">
+                {t(I18nKey.CONNECT_TO_GITHUB_MODAL$CONNECT)}
+              </BrandButton>
+            )}
           </div>
         )
       }
