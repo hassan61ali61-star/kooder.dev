@@ -88,7 +88,12 @@ export function GitHubRepositoriesSuggestionBox({
                 </BrandButton>
               </a>
             ) : (
-              <BrandButton onClick={handleConnectToGitHub} className="w-full h-8">
+              <BrandButton
+                type="button"
+                variant="secondary"
+                onClick={handleConnectToGitHub}
+                className="w-full h-8"
+              >
                 {t(I18nKey.CONNECT_TO_GITHUB_MODAL$CONNECT)}
               </BrandButton>
             )}

@@ -103,13 +103,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     console.log("[AuthProvider] signOut called.");
     setIsLoading(true);
     removeAuthTokenHeader();
-    setGithubProviderToken(null);
-    try {
-      localStorage.removeItem(GITHUB_TOKEN_STORAGE_KEY);
-      console.log("[AuthProvider] Cleared GitHub provider token from localStorage on signout.");
-    } catch (e) {
-      console.warn("[AuthProvider] Failed to clear GitHub token from localStorage on signout:", e);
-    }
     try {
       const { error } = await supabase.auth.signOut();
       if (error) {
