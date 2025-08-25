@@ -48,7 +48,7 @@ export function TaskTrackingObservationContent({
               {taskList.length === 1 ? "item" : "items"})
             </h3>
           </div>
-          <div className="p-3 bg-background rounded-md overflow-auto text-gray-100 max-h-[400px] shadow-inner border border-border">
+          <div className="p-3 bg-background rounded-md overflow-auto max-h-[400px] shadow-inner border border-border">
             <div className="space-y-3">
               {taskList.map((task, index) => (
                 <div key={task.id} className="border-l-2 border-gray-500 pl-3">
@@ -72,13 +72,12 @@ export function TaskTrackingObservationContent({
                       <h4 className="font-medium text-white mb-1">
                         {task.title}
                       </h4>
-                      <p className="text-xs text-gray-300 mb-1">
-                        {t("TASK_TRACKING_OBSERVATION$TASK_ID")}: {task.id}
+                      <p className="text-xs text-gray-400 mb-1">
+                        ID: {task.id}
                       </p>
                       {task.notes && (
-                        <p className="text-sm text-gray-200 italic">
-                          {t("TASK_TRACKING_OBSERVATION$TASK_NOTES")}:{" "}
-                          {task.notes}
+                        <p className="text-sm text-gray-300 italic">
+                          Notes: {task.notes}
                         </p>
                       )}
                     </div>
