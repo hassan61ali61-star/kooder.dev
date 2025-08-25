@@ -2,6 +2,8 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { User } from "@supabase/supabase-js";
 import { useNavigate } from "react-router";
+import { useConfig } from "#/hooks/query/use-config";
+import OpenHands from "#/api/open-hands";
 import { I18nKey } from "#/i18n/declaration";
 import { SuggestionBox } from "#/components/features/suggestions/suggestion-box";
 import { GitHubRepositorySelector } from "./github-repo-selector";
@@ -22,6 +24,7 @@ export function GitHubRepositoriesSuggestionBox({
   handleSubmit,
   user,
 }: GitHubRepositoriesSuggestionBoxProps) {
+  const { data: config } = useConfig();
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = React.useState<string>("");
@@ -75,7 +78,12 @@ export function GitHubRepositoriesSuggestionBox({
                 href={`https://github.com/apps/${config?.APP_SLUG}/installations/new`}
                 target="_blank" rel="noreferrer noopener"
               >
-                <BrandButton className="w-full h-8">
+                <BrandButton
+                  type="button"
+                  variant="secondary"
+                  className="w-full h-8"
+                  onClick={handleConnectToGitHub}
+                >
                   Install GitHub App (select repos)
                 </BrandButton>
               </a>

@@ -29,8 +29,6 @@ import { useBalance } from "#/hooks/query/use-balance"; // Keep if billing relat
 import { displaySuccessToast } from "#/utils/custom-toast-handlers";
 import { LoadingSpinner } from "#/components/shared/loading-spinner"; // For loading state
 
-// --- Newly added import for hooking GitHub tokens ---
-import { useGithubToken } from "#/hooks/use-github-token";
 
 export function ErrorBoundary() {
   const error = useRouteError();
@@ -80,9 +78,6 @@ export function ErrorBoundary() {
 }
 
 export default function MainAppLayout() {
-  // --- Ensure GitHub token is handled for all API requests ---
-  useGithubToken();
-
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [searchParams] = useSearchParams();
