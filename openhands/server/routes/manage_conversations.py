@@ -126,9 +126,12 @@ async def _create_new_conversation(
                             token_type="installation"
                         )
                         
-                        # Create or update git_provider_tokens
+                        # Convert MappingProxyType to mutable dict if needed
                         if git_provider_tokens is None:
                             git_provider_tokens = {}
+                        elif hasattr(git_provider_tokens, 'items'):
+                            # If it's a MappingProxyType or similar, convert to regular dict
+                            git_provider_tokens = dict(git_provider_tokens)
                         
                         # Add the GitHub token
                         git_provider_tokens[ProviderType.GITHUB] = github_token
