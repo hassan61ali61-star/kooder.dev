@@ -43,12 +43,12 @@ export function TaskTrackingObservationContent({
       {shouldShowTaskList && (
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-gray-300">
+            <h3 className="text-sm font-semibold text-gray-200">
               {t("TASK_TRACKING_OBSERVATION$TASK_LIST")} ({taskList.length}{" "}
               {taskList.length === 1 ? "item" : "items"})
             </h3>
           </div>
-          <div className="p-3 bg-gray-900 rounded-md overflow-auto text-gray-300 max-h-[400px] shadow-inner">
+          <div className="p-3 bg-background rounded-md overflow-auto text-gray-200 max-h-[400px] shadow-inner border border-border">
             <div className="space-y-3">
               {taskList.map((task, index) => (
                 <div key={task.id} className="border-l-2 border-gray-600 pl-3">
@@ -69,7 +69,7 @@ export function TaskTrackingObservationContent({
                           {task.status.replace("_", " ")}
                         </span>
                       </div>
-                      <h4 className="font-medium text-white mb-1">
+                      <h4 className="font-medium text-gray-100 mb-1">
                         {task.title}
                       </h4>
                       <p className="text-xs text-gray-400 mb-1">
@@ -94,11 +94,11 @@ export function TaskTrackingObservationContent({
       {event.content && event.content.trim() && (
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-gray-300">
+            <h3 className="text-sm font-semibold text-gray-200">
               {t("TASK_TRACKING_OBSERVATION$RESULT")}
             </h3>
           </div>
-          <div className="p-3 bg-gray-900 rounded-md overflow-auto text-gray-300 shadow-inner">
+          <div className="p-3 bg-background rounded-md overflow-auto text-gray-200 shadow-inner border border-border">
             <pre className="whitespace-pre-wrap text-sm">
               {event.content.trim()}
             </pre>
