@@ -271,7 +271,7 @@ class FileEditRuntimeMixin(FileEditRuntimeInterface):
         if error is not None:
             return error
 
-        # append to the end of the file
+        # append to the  end of the file
         if start == -1:
             updated_content = '\n'.join(old_file_lines + action.content.split('\n'))
             diff = get_diff(original_file_content, updated_content, action.path)
