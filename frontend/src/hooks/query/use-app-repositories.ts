@@ -1,35 +1,29 @@
-/* FILE STATUS: COMPLETE
- * Path: frontend/src/hooks/query/use-app-repositories.ts
- * Action: UPDATE
- * Changes: [Updated useAuth import path][Changed isAuthenticated check to user check]
- */
-
 import { useInfiniteQuery } from "@tanstack/react-query";
 import React from "react";
 import { retrieveGitHubAppRepositories } from "#/api/github";
-import { useAppInstallations } from "./use-app-installations";
-import { useConfig } from "./use-config";
 import { useAuth } from "#/context/auth-context";
+import OpenHands from "#/api/open-hands";
 
 export const useAppRepositories = () => {
   const { user } = useAuth();
-  const { data: config } = useConfig();
-  const { data: installations } = useAppInstallations();
-
-  // Authentication check
-  const isAuthenticated = !!user;
+  const [installations, setInstallations] = React.useState<number[]>([]);
+  
+  // Fetch installations directly
+  React.useEffect(() => {
+    if (user) {
+      OpenHands.getGitHubUserInstallationIds()
+        .then(ids => setInstallations(ids || []))
+        .catch(() => setInstallations([]));
+    }
+  }, [user]);
 
   const repos = useInfiniteQuery({
-    queryKey: ["repositories", isAuthenticated, installations],
-    queryFn: async ({
-      pageParam,
-    }: {
-      pageParam: { installationIndex: number | null; repoPage: number | null };
-    }) => {
+    queryKey: ["repositories", "app", installations],
+    queryFn: async ({ pageParam }) => {
       const { repoPage, installationIndex } = pageParam;
-
-      if (!installations) {
-        throw new Error("Missing installation list");
+      
+      if (!installations.length) {
+        return { data: [], nextPage: null, installationIndex: null };
       }
 
       return retrieveGitHubAppRepositories(
@@ -47,24 +41,17 @@ export const useAppRepositories = () => {
           repoPage: lastPage.nextPage,
         };
       }
-
       if (lastPage.installationIndex !== null) {
         return { installationIndex: lastPage.installationIndex, repoPage: 1 };
       }
-
       return null;
     },
-    enabled:
-      isAuthenticated &&
-      Array.isArray(installations) &&
-      installations.length > 0 &&
-      config?.APP_MODE === "saas",
-    staleTime: 1000 * 60 * 5, // 5 minutes
-    gcTime: 1000 * 60 * 15, // 15 minutes
+    enabled: !!user && installations.length > 0,
+    staleTime: 1000 * 60 * 5,
+    gcTime: 1000 * 60 * 15,
   });
 
-  // TODO: Once we create our custom dropdown component, we should fetch data onEndReached
-  // (nextui autocomplete doesn't support onEndReached nor is it compatible for extending)
+  // Auto-fetch next page
   const { isSuccess, isFetchingNextPage, hasNextPage, fetchNextPage } = repos;
   React.useEffect(() => {
     if (!isFetchingNextPage && isSuccess && hasNextPage) {

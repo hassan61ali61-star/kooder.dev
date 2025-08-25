@@ -1,27 +1,18 @@
 /* FILE STATUS: REWRITE (2025-07-03)
  * Path: frontend/src/api/open-hands-axios.ts
- * Summary:
- *   • baseURL now respects VITE_BACKEND_BASE_URL or falls back to window.location.origin.
- *   • Automatic silent token-refresh & single-retry on 401.
- *   • Always injects fresh Supabase JWT + GitHub token per request.
+ * Summary: Fixed token refresh race conditions
  */
 
 import axios, { AxiosError, AxiosRequestConfig, AxiosResponse } from 'axios';
 import { supabase } from '#/lib/supabaseClient';
 
-// ──────────────────────────────────────────────────────────────────────────
-// Axios instance
-// ──────────────────────────────────────────────────────────────────────────
 export const openHands = axios.create({
   baseURL:
     import.meta.env.VITE_BACKEND_BASE_URL?.replace(/\/+$/, '') ||
     window.location.origin,
-  withCredentials: false, // we use bearer tokens, not cookies
+  withCredentials: false,
 });
 
-// ──────────────────────────────────────────────────────────────────────────
-// Helpers
-// ──────────────────────────────────────────────────────────────────────────
 export function setAuthTokenHeader(token: string | null) {
   if (token) {
     openHands.defaults.headers.common.Authorization = `Bearer ${token}`;
@@ -34,81 +25,91 @@ export function removeAuthTokenHeader() {
   delete openHands.defaults.headers.common.Authorization;
 }
 
-// ──────────────────────────────────────────────────────────────────────────
-// REQUEST interceptor – inject most-recent tokens
-// ──────────────────────────────────────────────────────────────────────────
+// REQUEST interceptor - always get fresh token
 openHands.interceptors.request.use(async (config) => {
-  // 1) Supabase JWT
-  if (!config.headers?.Authorization) {
-    const { data } = await supabase.auth.getSession();
-    const token = data.session?.access_token;
-    if (token) config.headers!.Authorization = `Bearer ${token}`;
+  // Always get fresh session to avoid expired tokens
+  try {
+    const { data, error } = await supabase.auth.getSession();
+    
+    // If session is expired, refresh it
+    if (error || !data.session) {
+      const refreshResult = await supabase.auth.refreshSession();
+      if (refreshResult.data?.session?.access_token) {
+        config.headers!.Authorization = `Bearer ${refreshResult.data.session.access_token}`;
+      }
+    } else if (data.session?.access_token) {
+      config.headers!.Authorization = `Bearer ${data.session.access_token}`;
+    }
+  } catch (e) {
+    console.error('[Axios] Failed to get/refresh session:', e);
   }
 
-  // Do NOT send any GitHub provider token anymore.
-  if (config.headers) delete (config.headers as any)['X-GitHub-Token'];
+  // Remove GitHub token header (not needed in P1)
+  if (config.headers) {
+    delete (config.headers as any)['X-GitHub-Token'];
+  }
 
   return config;
 });
 
-// ──────────────────────────────────────────────────────────────────────────
-// RESPONSE interceptor – single retry after silent refresh
-// ──────────────────────────────────────────────────────────────────────────
+// RESPONSE interceptor - handle 401s
 let isRefreshing = false;
-let refreshQueue: ((t?: string) => void)[] = [];
-
-function queueRequest<T = any>(cb: (t?: string) => void) {
-  refreshQueue.push(cb);
-}
-
-function runQueue(token?: string) {
-  refreshQueue.forEach((cb) => cb(token));
-  refreshQueue = [];
-}
+let refreshQueue: ((token?: string) => void)[] = [];
 
 openHands.interceptors.response.use(
   (res) => res,
   async (error: AxiosError) => {
-    const originalCfg = error.config as AxiosRequestConfig & { _retry?: boolean };
+    const originalConfig = error.config as AxiosRequestConfig & { _retry?: boolean };
 
-    if (error.response?.status === 401 && !originalCfg._retry) {
-      originalCfg._retry = true;
+    // Only retry on 401 and if not already retried
+    if (error.response?.status === 401 && !originalConfig._retry) {
+      originalConfig._retry = true;
 
       if (isRefreshing) {
-        // another request is already refreshing – wait
-        return new Promise<AxiosResponse>((resolve) => {
-          queueRequest((newToken) => {
-            if (newToken) originalCfg.headers!.Authorization = `Bearer ${newToken}`;
-            resolve(openHands(originalCfg));
+        // Wait for ongoing refresh
+        return new Promise<AxiosResponse>((resolve, reject) => {
+          refreshQueue.push((token) => {
+            if (token) {
+              originalConfig.headers!.Authorization = `Bearer ${token}`;
+              resolve(openHands(originalConfig));
+            } else {
+              reject(error);
+            }
           });
         });
       }
 
-      // start refresh
       isRefreshing = true;
 
       try {
         const { data, error: refreshErr } = await supabase.auth.refreshSession();
-        if (refreshErr || !data.session) throw refreshErr || new Error('refresh failed');
+        
+        if (refreshErr || !data.session) {
+          throw refreshErr || new Error('Session refresh failed');
+        }
 
         const newToken = data.session.access_token;
-        setAuthTokenHeader(newToken);
-
-        // retry queued requests
-        runQueue(newToken);
-        return openHands(originalCfg);
+        
+        // Process queued requests
+        refreshQueue.forEach(cb => cb(newToken));
+        refreshQueue = [];
+        
+        // Retry original request
+        originalConfig.headers!.Authorization = `Bearer ${newToken}`;
+        return openHands(originalConfig);
+        
       } catch (refreshError) {
-        // refresh failed → force logout
-        removeAuthTokenHeader();
-        runQueue(); // flush queue with no token
+        // Refresh failed - logout
+        refreshQueue.forEach(cb => cb(undefined));
+        refreshQueue = [];
         await supabase.auth.signOut();
+        window.location.href = '/login';
         return Promise.reject(refreshError);
       } finally {
         isRefreshing = false;
       }
     }
 
-    // anything else
     return Promise.reject(error);
-  },
+  }
 );

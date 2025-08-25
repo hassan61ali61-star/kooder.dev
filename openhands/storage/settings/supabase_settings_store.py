@@ -61,12 +61,7 @@ class SupabaseSettingsStore(SettingsStore):
         return SupabaseSettingsStore(client, user_id)
 
     async def load(self) -> Settings | None:
-        """
-        Load settings from Supabase for the current user.
-        
-        Returns:
-            Settings object if found, None otherwise
-        """
+        """Load settings from Supabase for the current user."""
         if not self.user_id:
             logger.warning("Cannot load settings: No user_id provided")
             return None
@@ -78,47 +73,38 @@ class SupabaseSettingsStore(SettingsStore):
                 logger.error("Supabase client is None in load() method")
                 return None
                 
+            # Use single() instead of maybe_single() and handle the not found case
             try:
                 resp = await (
                     self.supabase_client.table(self.table_name)
                     .select("settings")
                     .eq("user_id", self.user_id)
-                    .maybe_single()
+                    .single()
                     .execute()
                 )
                 
-                if resp is None:
-                    logger.error(f"Supabase query returned None instead of a response object")
-                    return None
-                    
-                if not resp.data:
+                if resp and resp.data:
+                    settings_data = resp.data.get("settings")
+                    if isinstance(settings_data, dict):
+                        settings_data_copy = settings_data.copy()
+                        settings_data_copy.pop('multi_agent_config', None)
+                        
+                        try:
+                            settings = Settings(**settings_data_copy)
+                            return settings
+                        except Exception as e:
+                            logger.error(f"Error parsing settings: {e}")
+                            return None
+                
+                return None
+                
+            except Exception as e:
+                # No settings found is not an error
+                if "No rows found" in str(e) or "0 rows" in str(e):
                     logger.info(f"No settings found for user_id: {self.user_id}")
                     return None
-                    
-                if not isinstance(resp.data, dict) or "settings" not in resp.data or resp.data["settings"] is None:
-                    logger.warning(f"Invalid settings data format for user_id: {self.user_id}")
-                    return None
-                    
-                settings_data = resp.data["settings"]
                 
-                # Filter out non-Settings fields like multi_agent_config
-                if isinstance(settings_data, dict):
-                    # Remove multi_agent_config if present as it's not part of Settings model
-                    settings_data_copy = settings_data.copy()
-                    settings_data_copy.pop('multi_agent_config', None)
-                    
-                    try:
-                        settings = Settings(**settings_data_copy)
-                        return settings
-                    except Exception as e:
-                        logger.error(f"Error loading settings: {e}", exc_info=True)
-                        return None
-                else:
-                    logger.error(f"Settings data is not a dictionary: {type(settings_data)}")
-                    return None
-                    
-            except Exception as query_error:
-                logger.error(f"Error executing Supabase query: {query_error}", exc_info=True)
+                logger.error(f"Error executing Supabase query: {e}")
                 return None
                 
         except Exception as e:
