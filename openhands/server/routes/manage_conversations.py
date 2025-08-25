@@ -1,3 +1,4 @@
+from types import MappingProxyType
 import uuid
 import time
 import json
@@ -136,6 +137,10 @@ async def _create_new_conversation(
                         # Add the GitHub token
                         git_provider_tokens[ProviderType.GITHUB] = github_token
                         logger.info("GitHub App installation token added to provider tokens")
+                        
+                        # Convert back to MappingProxyType as required by ConversationInitData
+                        git_provider_tokens = MappingProxyType(git_provider_tokens)
+                        
                     else:
                         logger.warning(f"No GitHub App installations found for user {user_id}")
                 else:
