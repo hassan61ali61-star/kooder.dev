@@ -9,22 +9,14 @@ from litellm import ( # type: ignore
     ChatCompletionToolParam,
     ModelResponse,
 )
-
-from openhands.core.logger import openhands_logger as logger
-
-# Import the function-based context manager
-from openhands.memory.context_manager import load_context_for_triggers
-
-from openhands.agenthub.specilized_agents.executor.tools import (
-    FinishTool,
-    For_ExecutorTool,
-    LLMBasedFileEditTool,
+from openhands.agenthub.specilized_agents.general_executor.tools import (
+    GeneralExecutorFinishTool,
     ThinkTool,
     CmdRunTool,
     Create_str_replace_editor_tool,
-    ReportToDelegator,
     Request_API_ValuesTool,
     CondensationRequestTool,
+    GeneralExecutorTaskTrackerTool,
 )
 from openhands.core.exceptions import (
     FunctionCallNotExistsError,
@@ -33,7 +25,6 @@ from openhands.core.exceptions import (
 from openhands.events.action.agent import CondensationRequestAction
 from openhands.events.action import (
     Action,
-    AgentDelegateAction,
     AgentFinishAction,
     AgentThinkAction,
     CmdRunAction,
@@ -41,6 +32,7 @@ from openhands.events.action import (
     FileReadAction,
     APIValuesRequestAction,
     MessageAction,
+    TaskTrackingAction,
 )
 from openhands.llm import LLM
 from openhands.events.event import FileEditSource, FileReadSource
@@ -92,64 +84,34 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                     )
                 # convert is_input to boolean
                 is_input = arguments.get('is_input', 'false') == 'true'
-                action = CmdRunAction(command=arguments['command'], is_input=is_input)
-
-            # ================================================
-            # For_ExecutorTool
-            # ================================================
-            elif tool_call.function.name == For_ExecutorTool['function']['name']:
-                # Extract context flags from arguments
-                context_flags = arguments.get('context_flags', [])
-
-                # Load context based on flags if provided
-                if context_flags:
-                    context_content = load_context_for_triggers(context_flags)
-
-                    # Append context to the task if found
-                    if context_content:
-                        original_task = arguments.get('task', '')
-                        arguments['task'] = f"{original_task}\n\n{context_content}"
-                        logger.info(f"Added context for flags: {context_flags}")
-
-                action = AgentDelegateAction(
-                        agent='ExecutorAgent',
-                        inputs=arguments,
-                        role='General_Executor'
-                    )
-            
-            # ================================================
-            # AgentFinishAction
-            # ================================================
-            elif tool_call.function.name == ReportToDelegator['function']['name']:
-                # logger.info(f'End of the agent task, task status:- {arguments.get('message')}')
-                action = AgentFinishAction(outputs={'content': arguments.get('message')}, for_agent=True)
+                action = CmdRunAction(command=arguments['command'], is_input=is_input)        
 
             # ================================================
             # AgentFinishAction
             # ================================================
-            elif tool_call.function.name == FinishTool['function']['name']:
+            elif tool_call.function.name == GeneralExecutorFinishTool['function']['name']:
                 # logger.info(f'End of the agent task, task status:- {arguments.get('message')}')
                 action = AgentFinishAction(outputs={'content': arguments.get('message')}, for_agent=True)
                 
             # ================================================
             # LLMBasedFileEditTool (LLM-based file editor, deprecated)
             # ================================================
-            elif tool_call.function.name == LLMBasedFileEditTool['function']['name']:
-                if 'path' not in arguments:
-                    raise FunctionCallValidationError(
-                        f'Missing required argument "path" in tool call {tool_call.function.name}'
-                    )
-                if 'content' not in arguments:
-                    raise FunctionCallValidationError(
-                        f'Missing required argument "content" in tool call {tool_call.function.name}'
-                    )
-                action = FileEditAction(
-                    path=arguments['path'],
-                    content=arguments['content'],
-                    start=arguments.get('start', 1),
-                    end=arguments.get('end', -1),
-                    impl_source=FileEditSource.LLM_BASED_EDIT
-                )
+            # elif tool_call.function.name == LLMBasedFileEditTool['function']['name']:
+            #     if 'path' not in arguments:
+            #         raise FunctionCallValidationError(
+            #             f'Missing required argument "path" in tool call {tool_call.function.name}'
+            #         )
+            #     if 'content' not in arguments:
+            #         raise FunctionCallValidationError(
+            #             f'Missing required argument "content" in tool call {tool_call.function.name}'
+            #         )
+            #     action = FileEditAction(
+            #         path=arguments['path'],
+            #         content=arguments['content'],
+            #         start=arguments.get('start', 1),
+            #         end=arguments.get('end', -1),
+            #         impl_source=FileEditSource.LLM_BASED_EDIT
+            #     )
             elif (
                 tool_call.function.name
                 == Create_str_replace_editor_tool['function']['name']
@@ -185,6 +147,24 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                         **other_kwargs,
                     )
                     
+            # ================================================
+            # GeneralExecutorTaskTrackerTool
+            # ================================================
+            elif tool_call.function.name == GeneralExecutorTaskTrackerTool['function']['name']:
+                if 'command' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "command" in tool call {tool_call.function.name}'
+                    )
+                if arguments['command'] == 'plan' and 'task_list' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "task_list" for "plan" command in tool call {tool_call.function.name}'
+                    )
+
+                action = TaskTrackingAction(
+                    command=arguments['command'],
+                    task_list=arguments.get('task_list', []),
+                )
+                  
             # ================================================
             # Request_API_ValuesTool (User Communication)
             # ================================================
@@ -243,25 +223,22 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
 
 
 def get_tools(role: str, llm: LLM | None = None,) -> list[ChatCompletionToolParam]:
-    SIMPLIFIED_TOOL_DESCRIPTION_LLM_SUBSTRS = ['gpt-', 'o3', 'o1']
+    # SIMPLIFIED_TOOL_DESCRIPTION_LLM_SUBSTRS = ['gpt-', 'o3', 'o1']
 
-    use_simplified_tool_desc = False
-    if llm is not None:
-        use_simplified_tool_desc = any(
-            model_substr in llm.config.model
-            for model_substr in SIMPLIFIED_TOOL_DESCRIPTION_LLM_SUBSTRS
-        )    
+    # use_simplified_tool_desc = False
+    # if llm is not None:
+    #     use_simplified_tool_desc = any(
+    #         model_substr in llm.config.model
+    #         for model_substr in SIMPLIFIED_TOOL_DESCRIPTION_LLM_SUBSTRS
+    #     )    
     tools = [
         CmdRunTool,
         # LLMBasedFileEditTool,
         Create_str_replace_editor_tool,
         Request_API_ValuesTool,
         CondensationRequestTool,
+        GeneralExecutorFinishTool,
+        GeneralExecutorTaskTrackerTool,
     ]
-    if role != 'General_Executor':
-        tools.append(For_ExecutorTool)
-        tools.append(ReportToDelegator)
-    else:
-        tools.append(FinishTool)
-        # tools.append(Request_API_ValuesTool)
+
     return tools

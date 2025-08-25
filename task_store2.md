@@ -1,12 +1,12 @@
 Now, I updated kooder to use task_tracker and allow the other agents like Executor or General_executor to have ability to track their tasks in stead of partail delegations per phase, I'll give you the updated kooder system prompt and its tracking and for_executor(these tools one for delegate tasks to executors and the other for the tracking system) tool and i'll give you the executor and genral_executor system prompts.
 
-First, Review the kooder system prompt and tools because I adjusted the tools description and parameters descirption and Review Executor and Genral_Executor System propmt and their tools like finish tool.
+First, Review the kooder system prompt and tools because I adjusted the tools description and parameters descirption and Review Executor and Genral_Executor System propmt and their tools.
 
-Second, 
+Second, Start to see if there is chage to not make the system propmt has descirption for the tool and instead increate the tool descirption or move the tool description from the system prompt to tools similar to Kooder(kooder has the tool description in the tool description that guide the model not like Executor or General_Executor)
 
-Third,
+Third, Create the new tool for task_tracking for both agents Executor or General_Executor.
 
-Fourth,
+Fourth, I want you to review how both agents Executor and General_Executor behave and how they will be have after these adjustments does the system prompt needs any adjustments, like I see General_Executor create task plan at the begging and this is good to guide it during the task and see if this need to have the similar for Executor, and important note these agent should work phase by phase and the phase they end it they make it completed and then work in the next phase to help the agent.
 
 and then see what needs to be adjusted in the System propmt like Executor and Genral Executor and review the Executor and genral_executor finish tool to see if they need to adjust their message to Kooder and then gave me the tools for them that they will use it to track their tasks.
 
@@ -958,17 +958,242 @@ ReportToDelegator = ChatCompletionToolParam(
     ),
 )
 '''
-###  Tools:-
+### execute_bash Tools:-
 '''
+from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChunk
+
+_DETAILED_BASH_DESCRIPTION = """Execute a bash command in a persistent shell session.
+* One command at a time: Use `&&` or `;` to chain multiple commands together.
+* Persistent session: Environment variables and working directory persist between commands.
+* Long running commands: Run in background with output redirection, e.g. `python3 app.py > server.log 2>&1 &`.
+* Interactive processes: If exit code is `-1`, process is still running. Set `is_input` to `true` to send empty `command` for logs, text to STDIN, or control commands (`C-c`, `C-d`, `C-z`) to interrupt.
+* Commands timeout after 120 seconds with option to continue or interrupt.
+"""
+
+CmdRunTool = ChatCompletionToolParam(
+    type='function',
+    function=ChatCompletionToolParamFunctionChunk(
+        name='execute_bash',
+        description=_DETAILED_BASH_DESCRIPTION,
+        parameters={
+            'type': 'object',
+            'properties': {
+                'command': {
+                    'type': 'string',
+                    'description': 'The bash command to execute. Can be empty string to view logs when exit code is `-1`. Can be control commands like `C-c` to interrupt processes.',
+                },
+                'is_input': {
+                    'type': 'string',
+                    'description': 'If True, the command is input to the running process. If False, it\'s a bash command to execute. Default is False.',
+                    'enum': ['true', 'false'],
+                },
+            },
+            'required': ['command'],
+        },
+    ),
+)
+'''
+### browser Tools:-
+'''
+from browsergym.core.action.highlevel import HighLevelActionSet
+from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChunk
+
+# from browsergym/core/action/highlevel.py
+_browser_action_space = HighLevelActionSet(
+    subsets=['bid', 'nav'],
+    strict=False,  # less strict on the parsing of the actions
+    multiaction=True,  # enable to agent to take multiple actions at once
+)
+
+
+_BROWSER_DESCRIPTION = """Interact with the browser using Python code. Use it ONLY when you need to interact with a webpage.
+
+See the description of "code" parameter for more details.
+
+Multiple actions can be provided at once, but will be executed sequentially without any feedback from the page.
+More than 2-3 actions usually leads to failure or unexpected behavior. Example:
+fill('a12', 'example with "quotes"')
+click('a51')
+click('48', button='middle', modifiers=['Shift'])
+
+You can also use the browser to view pdf, png, jpg files.
+You should first check the content of /tmp/oh-server-url to get the server url, and then use it to view the file by `goto("{server_url}/view?path={absolute_file_path}")`.
+For example: `goto("http://localhost:8000/view?path=/workspace/test_document.pdf")`
+Note: The file should be downloaded to the local machine first before using the browser to view it.
+"""
+
+_BROWSER_TOOL_DESCRIPTION = """
+The following 15 functions are available. Nothing else is supported.
+
+goto(url: str)
+    Description: Navigate to a url.
+    Examples:
+        goto('http://www.example.com')
+
+go_back()
+    Description: Navigate to the previous page in history.
+    Examples:
+        go_back()
+
+go_forward()
+    Description: Navigate to the next page in history.
+    Examples:
+        go_forward()
+
+noop(wait_ms: float = 1000)
+    Description: Do nothing, and optionally wait for the given time (in milliseconds).
+    You can use this to get the current page content and/or wait for the page to load.
+    Examples:
+        noop()
+
+        noop(500)
+
+scroll(delta_x: float, delta_y: float)
+    Description: Scroll horizontally and vertically. Amounts in pixels, positive for right or down scrolling, negative for left or up scrolling. Dispatches a wheel event.
+    Examples:
+        scroll(0, 200)
+
+        scroll(-50.2, -100.5)
+
+fill(bid: str, value: str)
+    Description: Fill out a form field. It focuses the element and triggers an input event with the entered text. It works for <input>, <textarea> and [contenteditable] elements.
+    Examples:
+        fill('237', 'example value')
+
+        fill('45', 'multi-line\nexample')
+
+        fill('a12', 'example with "quotes"')
+
+select_option(bid: str, options: str | list[str])
+    Description: Select one or multiple options in a <select> element. You can specify option value or label to select. Multiple options can be selected.
+    Examples:
+        select_option('a48', 'blue')
+
+        select_option('c48', ['red', 'green', 'blue'])
+
+click(bid: str, button: Literal['left', 'middle', 'right'] = 'left', modifiers: list[typing.Literal['Alt', 'Control', 'ControlOrMeta', 'Meta', 'Shift']] = [])
+    Description: Click an element.
+    Examples:
+        click('a51')
+
+        click('b22', button='right')
+
+        click('48', button='middle', modifiers=['Shift'])
+
+dblclick(bid: str, button: Literal['left', 'middle', 'right'] = 'left', modifiers: list[typing.Literal['Alt', 'Control', 'ControlOrMeta', 'Meta', 'Shift']] = [])
+    Description: Double click an element.
+    Examples:
+        dblclick('12')
+
+        dblclick('ca42', button='right')
+
+        dblclick('178', button='middle', modifiers=['Shift'])
+
+hover(bid: str)
+    Description: Hover over an element.
+    Examples:
+        hover('b8')
+
+press(bid: str, key_comb: str)
+    Description: Focus the matching element and press a combination of keys. It accepts the logical key names that are emitted in the keyboardEvent.key property of the keyboard events: Backquote, Minus, Equal, Backslash, Backspace, Tab, Delete, Escape, ArrowDown, End, Enter, Home, Insert, PageDown, PageUp, ArrowRight, ArrowUp, F1 - F12, Digit0 - Digit9, KeyA - KeyZ, etc. You can alternatively specify a single character you'd like to produce such as "a" or "#". Following modification shortcuts are also supported: Shift, Control, Alt, Meta, ShiftLeft, ControlOrMeta. ControlOrMeta resolves to Control on Windows and Linux and to Meta on macOS.
+    Examples:
+        press('88', 'Backspace')
+
+        press('a26', 'ControlOrMeta+a')
+
+        press('a61', 'Meta+Shift+t')
+
+focus(bid: str)
+    Description: Focus the matching element.
+    Examples:
+        focus('b455')
+
+clear(bid: str)
+    Description: Clear the input field.
+    Examples:
+        clear('996')
+
+drag_and_drop(from_bid: str, to_bid: str)
+    Description: Perform a drag & drop. Hover the element that will be dragged. Press left mouse button. Move mouse to the element that will receive the drop. Release left mouse button.
+    Examples:
+        drag_and_drop('56', '498')
+
+upload_file(bid: str, file: str | list[str])
+    Description: Click an element and wait for a "filechooser" event, then select one or multiple input files for upload. Relative file paths are resolved relative to the current working directory. An empty list clears the selected files.
+    Examples:
+        upload_file('572', '/home/user/my_receipt.pdf')
+
+        upload_file('63', ['/home/bob/Documents/image.jpg', '/home/bob/Documents/file.zip'])
+"""
+
+
+for _, action in _browser_action_space.action_set.items():
+    assert (
+        action.signature in _BROWSER_TOOL_DESCRIPTION
+    ), f'Browser description mismatch. Please double check if the BrowserGym updated their action space.\n\nAction: {action.signature}'
+    assert (
+        action.description in _BROWSER_TOOL_DESCRIPTION
+    ), f'Browser description mismatch. Please double check if the BrowserGym updated their action space.\n\nAction: {action.description}'
+
+BrowserTool = ChatCompletionToolParam(
+    type='function',
+    function=ChatCompletionToolParamFunctionChunk(
+        name='browser',
+        description=_BROWSER_DESCRIPTION,
+        parameters={
+            'type': 'object',
+            'properties': {
+                'code': {
+                    'type': 'string',
+                    'description': (
+                        'The Python code that interacts with the browser.\n'
+                        + _BROWSER_TOOL_DESCRIPTION
+                    ),
+                }
+            },
+            'required': ['code'],
+        },
+    ),
+)
 
 '''
-###  Tools:-
+### Request_API_Values Tools:-
 '''
+from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChunk # type: ignore
 
-'''
-###  Tools:-
-'''
 
+# Request_API_Values Tool
+_REQUEST_API_VALUES_DESCRIPTION = """Requests API values or configuration data from the user.
+
+- Use when implementation requires API keys, credentials, or configuration values
+- Presents input fields for each required value
+"""
+
+Request_API_ValuesTool = ChatCompletionToolParam(
+    type='function',
+    function=ChatCompletionToolParamFunctionChunk(
+        name='Request_API_Values',
+        description=_REQUEST_API_VALUES_DESCRIPTION,
+        parameters={
+            'type': 'object',
+            'properties': {
+                'instructions': {
+                    'type': 'string',
+                    'description': 'Detailed instructions explaining what these API values are for, where to find them, how to generate them, and any setup steps required. Include specific guidance and links if helpful.',
+                },
+                'required_values': {
+                    'type': 'array',
+                    'description': 'List of API value names that need to be collected from the user.',
+                    'items': {
+                        'type': 'string',
+                        'description': 'Name of the API value (e.g., "API Key", "Client ID", "Webhook URL").'
+                    }
+                }
+            },
+            'required': ['instructions', 'required_values']
+        },
+    ),
+)
 '''
 ###  Tools:-
 '''

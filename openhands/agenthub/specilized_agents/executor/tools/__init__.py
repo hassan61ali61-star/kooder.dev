@@ -5,10 +5,10 @@ from .llm_based_edit import LLMBasedFileEditTool
 from .str_replace_editor import Create_str_replace_editor_tool
 from .think import ThinkTool
 from .executor import For_ExecutorTool
-from .report_to_delegator import ReportToDelegator
+from .report_to_delegator import ExecutorReportTool
 from .request_api_values import Request_API_ValuesTool
 from .condensation_request import CondensationRequestTool
-from .task_tracker import create_task_tracker_tool
+from .executor_task_tracker import ExecutorTaskTrackerTool
 from .browser import BrowserTool
 from .web_read import WebReadTool
 
@@ -20,10 +20,10 @@ __all__ = [
     'Create_str_replace_editor_tool',
     'ThinkTool',
     'For_ExecutorTool',
-    'ReportToDelegator',
+    'ExecutorReportTool',
     'Request_API_ValuesTool',
     'CondensationRequestTool',
-    'create_task_tracker_tool',
+    'ExecutorTaskTrackerTool',
     'BrowserTool',
     'WebReadTool',
 ]

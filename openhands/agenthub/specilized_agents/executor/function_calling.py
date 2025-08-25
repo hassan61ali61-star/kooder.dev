@@ -22,10 +22,10 @@ from openhands.agenthub.specilized_agents.executor.tools import (
     ThinkTool,
     CmdRunTool,
     Create_str_replace_editor_tool,
-    ReportToDelegator,
+    ExecutorReportTool,
     Request_API_ValuesTool,
     CondensationRequestTool,
-    create_task_tracker_tool,
+    ExecutorTaskTrackerTool,
     BrowserTool,
     WebReadTool,
 )
@@ -127,7 +127,7 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
             # ================================================
             # AgentFinishAction
             # ================================================
-            elif tool_call.function.name == ReportToDelegator['function']['name']:
+            elif tool_call.function.name == ExecutorReportTool['function']['name']:
                 # logger.info(f'End of the agent task, task status:- {arguments.get('message')}')
                 action = AgentFinishAction(outputs={'content': arguments.get('message')}, for_agent=True)
 
@@ -205,7 +205,7 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
             # ================================================
             # TaskTrackingAction
             # ================================================
-            elif tool_call.function.name == TASK_TRACKER_TOOL_NAME:
+            elif tool_call.function.name == ExecutorTaskTrackerTool['function']['name']:
                 if 'command' not in arguments:
                     raise FunctionCallValidationError(
                         f'Missing required argument "command" in tool call {tool_call.function.name}'
@@ -288,25 +288,25 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
 
 
 def get_tools(role: str, llm: LLM | None = None,) -> list[ChatCompletionToolParam]:
-    SIMPLIFIED_TOOL_DESCRIPTION_LLM_SUBSTRS = ['gpt-', 'o3', 'o1']
+    # SIMPLIFIED_TOOL_DESCRIPTION_LLM_SUBSTRS = ['gpt-', 'o3', 'o1']
 
-    use_simplified_tool_desc = False
-    if llm is not None:
-        use_simplified_tool_desc = any(
-            model_substr in llm.config.model
-            for model_substr in SIMPLIFIED_TOOL_DESCRIPTION_LLM_SUBSTRS
-        )    
+    # use_simplified_tool_desc = False
+    # if llm is not None:
+    #     use_simplified_tool_desc = any(
+    #         model_substr in llm.config.model
+    #         for model_substr in SIMPLIFIED_TOOL_DESCRIPTION_LLM_SUBSTRS
+    #     )    
     tools = [
         CmdRunTool,
         # LLMBasedFileEditTool,
         Create_str_replace_editor_tool,
         Request_API_ValuesTool,
         CondensationRequestTool,
-        create_task_tracker_tool(use_short_description=False),
+        ExecutorTaskTrackerTool(use_short_description=False),
     ]
     if role != 'General_Executor':
         # tools.append(For_ExecutorTool)
-        tools.append(ReportToDelegator)
+        tools.append(ExecutorReportTool)
     else:
         tools.append(FinishTool)
         # tools.append(Request_API_ValuesTool)
