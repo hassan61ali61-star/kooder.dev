@@ -10,7 +10,14 @@ class ServerConfig(ServerConfigInterface):
     config_cls = os.environ.get('OPENHANDS_CONFIG_CLS', None)
     app_mode = AppMode.SAAS  # Keep OSS as default, can be overridden
     posthog_client_key = 'phc_3ESMmY9SgqEAGBB6sMGK5ayYHkeUuknH2vP6FmWH9RA'
+    # (Optional) legacy: client id for UI, not required for P1 server calls
     github_client_id = os.environ.get('GITHUB_APP_CLIENT_ID', '')
+    # ► REQUIRED for P1 GitHub App auth:
+    github_app_id: str = os.environ.get('GITHUB_APP_ID', '')
+    # store PEM directly or a \n-escaped string
+    github_app_private_key: str = os.environ.get('GITHUB_APP_PRIVATE_KEY', '')
+    # ► Expose only the slug to the frontend to build install links
+    github_app_slug: str = os.environ.get('GITHUB_APP_SLUG', '')
     enable_billing = os.environ.get('ENABLE_BILLING', 'false') == 'true'
     hide_llm_settings = os.environ.get('HIDE_LLM_SETTINGS', 'false') == 'true'
     settings_store_class: str = (
@@ -37,12 +44,21 @@ class ServerConfig(ServerConfigInterface):
             logger.warning('SUPABASE_URL environment variable is not set.')
         if not self.supabase_service_role_key:
             logger.warning('SUPABASE_SERVICE_ROLE_KEY environment variable is not set.')
+        # P1: require GitHub App creds on server (private key is NOT exposed to client)
+        if not self.github_app_id:
+            logger.warning('GITHUB_APP_ID is not set – GitHub App installation flow will not work.')
+        if not self.github_app_private_key:
+            logger.warning('GITHUB_APP_PRIVATE_KEY is not set – cannot mint installation tokens.')
+        if not self.github_app_slug:
+            logger.warning('GITHUB_APP_SLUG is not set – frontend cannot build the Install URL.')
 
     def get_config(self):
         config = {
             'APP_MODE': self.app_mode.value if isinstance(self.app_mode, Enum) else self.app_mode,  # Ensure value is used if Enum
             'GITHUB_CLIENT_ID': self.github_client_id,
             'POSTHOG_CLIENT_KEY': self.posthog_client_key,
+            # expose slug (safe) so the UI can link to: https://github.com/apps/<slug>/installations/new
+            'APP_SLUG': self.github_app_slug,
             'FEATURE_FLAGS': {
                 'ENABLE_BILLING': self.enable_billing,
                 'HIDE_LLM_SETTINGS': self.hide_llm_settings,
