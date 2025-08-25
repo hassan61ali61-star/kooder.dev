@@ -302,7 +302,7 @@ def get_tools(role: str, llm: LLM | None = None,) -> list[ChatCompletionToolPara
         Create_str_replace_editor_tool,
         Request_API_ValuesTool,
         CondensationRequestTool,
-        ExecutorTaskTrackerTool(use_short_description=False),
+        ExecutorTaskTrackerTool,
     ]
     if role != 'General_Executor':
         # tools.append(For_ExecutorTool)

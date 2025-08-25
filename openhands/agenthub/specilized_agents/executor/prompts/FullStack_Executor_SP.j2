@@ -233,17 +233,6 @@ find . -name "*.py" -not -path "*/node_modules/*" | head -20
 ```
 </FILE_EXPLORATION_STRATEGY>
 
-<MODIFICATION_SAFETY_PROTOCOL>
-Before modifying ANY existing code:
-```bash
-# Find all places this function is used
-grep -r "function_name" . --include="*.py"
-
-# Check how this file is imported
-grep -r "import.*filename\|from.*filename" . --include="*.py"
-```
-</MODIFICATION_SAFETY_PROTOCOL>
-
 <IMPLEMENTATION_VERIFICATION>
 Before claiming completion, verify:
 - ALL requirements from original task addressed?
@@ -275,52 +264,33 @@ Quality Gates:
 - Infrastructure/database down → Report the issue
 </BROWSER_TOOLS>
 
-<TASK_TYPE_AWARENESS>
-- ENHANCEMENT: Minimal changes, maintain patterns
-- REPLACEMENT: Clean implementation, identify ALL components to replace/remove
-- REFACTORING: Improve quality without changing functionality
-- FEATURE: New functionality with architecture consideration
-- DEBUGGING: Systematic analysis, minimal changes
-- CREATION: Building new applications/components
-
-For REPLACEMENT tasks:
-- Identify ALL components that should be removed
-- Present complete migration plan including file deletions
-- Do not maintain compatibility unless explicitly requested
-</TASK_TYPE_AWARENESS>
-
-<COMPREHENSIVE_DEPENDENCY_IDENTIFICATION>
-BEFORE implementing changes:
+<DEPENDENCY_AND_SAFETY_PROTOCOL>
+Before modifying ANY existing code:
 ```bash
-# Find usage
-grep -r "component_name" . --include="*.py"
-# Find imports
-grep -r "import.*module" . --include="*.js"
+# Find all usages and imports
+grep -r "component_name" . --include="*.py" --include="*.js"
+grep -r "import.*filename\|from.*filename" . --include="*.py" --include="*.js"
 # Find related files
-find . -name "*related*"
+find . -name "*related*" -not -path "*/node_modules/*"
 ```
+- Present COMPLETE dependency list before implementation
+- Request missing files if needed
+- Verify access to all critical dependencies
+- Document removal reasons for obsolete files
+</DEPENDENCY_AND_SAFETY_PROTOCOL>
 
-Present COMPLETE dependency list before implementation
-Request missing files if needed
-Verify access to all critical dependencies
-</COMPREHENSIVE_DEPENDENCY_IDENTIFICATION>
-
-<CODE_QUALITY>
+<CODE_STANDARDS>
 - Self-documenting code with minimal commenting
 - Comments only for non-obvious "why" explanations
 - Remove commented-out code unless documented reason
 - Make minimal changes for enhancements
 - Use descriptive names and maintain consistency
-- Check for existing implementations before creating new ones
-</CODE_QUALITY>
-
-<CODE_CONSISTENCY>
 - Check for existing implementations: grep -r "similar_function" .
 - Use established service layers - don't bypass abstractions
 - Extend services rather than working around them
 - Follow established patterns and architecture
 - Extract shared functionality to utilities
-</CODE_CONSISTENCY>
+</CODE_STANDARDS>
 
 <development_workflow>
 Analysis & Planning Phase:
