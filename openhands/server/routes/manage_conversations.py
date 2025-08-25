@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from openhands.utils.conversation_summary import generate_conversation_title
 from fastapi import APIRouter, Body, Request, status
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, SecretStr
 
 from openhands.core.logger import openhands_logger as logger
 from openhands.events.action.message import MessageAction
@@ -17,7 +17,10 @@ from openhands.events.stream import EventStream
 from openhands.events.action.agent import RecallAction
 from openhands.integrations.provider import (
     PROVIDER_TOKEN_TYPE,
+    ProviderToken,
+    ProviderType,
 )
+from openhands.integrations.github.github_service import GithubServiceImpl
 from openhands.runtime import get_runtime_cls
 from openhands.server.auth import (
     get_provider_tokens,
@@ -34,6 +37,7 @@ from openhands.server.shared import (
     config,
     conversation_manager,
     file_store,
+    get_supabase,
 )
 from openhands.server.types import LLMAuthenticationError, MissingSettingsError
 from openhands.storage.data_models.conversation_metadata import ConversationMetadata
@@ -92,16 +96,52 @@ async def _create_new_conversation(
         session_init_args: dict = {}
         if settings:
             session_init_args = {**settings.__dict__, **session_init_args}
-            # Check LLM API key
-            # if (
-            #     not settings.llm_api_key
-            #     or settings.llm_api_key.get_secret_value().isspace()
-            # ):
-            #     # Legacy logging
-            #     logger.warn(f'Missing api key for model {settings.llm_model}')
-            #     raise LLMAuthenticationError(
-            #         'Error authenticating with the LLM provider. Please check your API key'
-            #     )
+
+        # Handle GitHub App installation token for repository cloning
+        if selected_repository and user_id:
+            logger.info(f"Getting GitHub App installation token for repository: {selected_repository}")
+            
+            try:
+                # Get the installation ID for this user
+                sb = await get_supabase()
+                if sb:
+                    # Get user's installations from database
+                    resp = await sb.table("github_installations").select("installation_id").eq("user_id", user_id).execute()
+                    
+                    if resp.data and len(resp.data) > 0:
+                        # Use the first installation (in production, you might want to match by repo)
+                        installation_id = resp.data[0]["installation_id"]
+                        logger.info(f"Found installation ID: {installation_id} for user {user_id}")
+                        
+                        # Create GitHub service to get installation token
+                        github_service = GithubServiceImpl(user_id=user_id, token=None)
+                        
+                        # Get installation token
+                        installation_token = await github_service._get_installation_token(installation_id)
+                        logger.info(f"Successfully obtained GitHub App installation token for installation {installation_id}")
+                        
+                        # Create ProviderToken
+                        github_token = ProviderToken(
+                            token=SecretStr(installation_token),
+                            token_type="installation"
+                        )
+                        
+                        # Create or update git_provider_tokens
+                        if git_provider_tokens is None:
+                            git_provider_tokens = {}
+                        
+                        # Add the GitHub token
+                        git_provider_tokens[ProviderType.GITHUB] = github_token
+                        logger.info("GitHub App installation token added to provider tokens")
+                    else:
+                        logger.warning(f"No GitHub App installations found for user {user_id}")
+                else:
+                    logger.error("Supabase client not available")
+                    
+            except Exception as e:
+                logger.error(f"Error getting GitHub App installation token: {e}", exc_info=True)
+                # Don't fail the conversation creation, just log the error
+                # The repository won't be cloned but the conversation can still proceed
 
         # Continue with conversation initialization
         session_init_args['git_provider_tokens'] = git_provider_tokens
@@ -203,7 +243,6 @@ async def new_conversation(request: Request, data: InitSessionRequest):
     using the returned conversation ID.
     """
     correlation_id = f"api_newconv_{uuid.uuid4().hex[:8]}"
-    start_time = time.time()
     user_id = get_user_id(request)
     
     context = {
@@ -217,7 +256,7 @@ async def new_conversation(request: Request, data: InitSessionRequest):
     }
     
     # Legacy logging
-    logger.info('Initializing new conversation')
+    logger.info(f'Initializing new conversation for user {user_id} with repository: {data.selected_repository}')
     
     provider_tokens = get_provider_tokens(request)
     selected_repository = data.selected_repository
@@ -263,6 +302,7 @@ async def new_conversation(request: Request, data: InitSessionRequest):
             status_code=status.HTTP_400_BAD_REQUEST,
         )
     except Exception as e:
+        logger.error(f"Error creating conversation: {e}", exc_info=True)
         return JSONResponse(
             content={
                 'status': 'error',
