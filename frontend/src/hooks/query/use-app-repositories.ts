@@ -22,18 +22,18 @@ export const useAppRepositories = () => {
     queryFn: async ({ pageParam }) => {
       const { repoPage, installationIndex } = pageParam;
       
-      if (!installations.length) {
+      if (!installations.length || installationIndex === null) {
         return { data: [], nextPage: null, installationIndex: null };
       }
 
       return retrieveGitHubAppRepositories(
-        installationIndex || 0,
+        installationIndex,  // Now guaranteed to be a number
         installations,
         repoPage || 1,
         30,
       );
     },
-    initialPageParam: { installationIndex: 0, repoPage: 1 },
+    initialPageParam: { installationIndex: 0 as number | null, repoPage: 1 as number | null },
     getNextPageParam: (lastPage) => {
       if (lastPage.nextPage) {
         return {
@@ -41,10 +41,10 @@ export const useAppRepositories = () => {
           repoPage: lastPage.nextPage,
         };
       }
-      if (lastPage.installationIndex !== null) {
+      if (lastPage.installationIndex !== null && installations.length > 0) {
         return { installationIndex: lastPage.installationIndex, repoPage: 1 };
       }
-      return null;
+      return undefined; // Changed from null to undefined for react-query
     },
     enabled: !!user && installations.length > 0,
     staleTime: 1000 * 60 * 5,
