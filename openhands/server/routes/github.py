@@ -28,7 +28,10 @@ SUPABASE_INSTALLATIONS_TABLE = "github_installations"
 class BindInstallationBody(BaseModel):
     installation_id: int
     account_login: str | None = None
-    target_type: str | None = None  # "User" | "Organization"
+    account_type: str | None = None  # "User" | "Organization"
+    # backward-compat with any old client:
+    target_type: str | None = None
+
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -77,7 +80,7 @@ async def bind_installation(
                       "user_id": user_id,
                       "installation_id": body.installation_id,
                       "account_login": body.account_login,
-                      "target_type": body.target_type,
+                      "account_type": body.account_type or body.target_type,
                   },
                   on_conflict="user_id,installation_id"
               ).execute()

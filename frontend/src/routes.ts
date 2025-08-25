@@ -14,6 +14,7 @@ export default [
   route("waitlist", "routes/waitlist.tsx"),
 
   route("auth/callback", "routes/auth-callback.tsx"),
+  route("github-app/callback", "routes/github-app-callback.tsx"),
 
   // Existing authenticated layout
   layout("routes/_oh/route.tsx", [
