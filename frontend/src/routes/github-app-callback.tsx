@@ -1,38 +1,58 @@
-import React, { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import OpenHands from '#/api/open-hands';
-import { LoadingSpinner } from '#/components/shared/loading-spinner';
+import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import OpenHands from "#/api/open-hands";
+import { useAuth } from "#/context/auth-context";
 
-const GitHubAppCallback: React.FC = () => {
-  const [params] = useSearchParams();
+const GithubAppCallback: React.FC = () => {
   const navigate = useNavigate();
+  const { user, isLoading } = useAuth();
+  const [msg, setMsg] = useState("Processing GitHub installation…");
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
-    (async () => {
-      const inst = params.get('installation_id');
-      const account_login = params.get('account_login') || undefined;
-      if (!inst) {
-        setErr('Missing installation_id in callback URL');
-        setTimeout(() => navigate('/', { replace: true }), 2000);
+    const run = async () => {
+      const params = new URLSearchParams(window.location.search);
+      const installation_id = params.get("installation_id");
+
+      if (!installation_id) {
+        setErr("Missing installation_id in callback URL.");
         return;
       }
-      try {
-        await OpenHands.bindGitHubInstallation(Number(inst), account_login);
-        navigate('/', { replace: true });
-      } catch (e: any) {
-        setErr(e?.message || 'Failed to bind GitHub installation');
-        setTimeout(() => navigate('/', { replace: true }), 2500);
+
+      // Wait for auth to settle; we must be signed in to bind
+      if (isLoading) return;
+      if (!user) {
+        // stash and ask user to login
+        sessionStorage.setItem("pending_installation_id", installation_id);
+        navigate("/login", { replace: true });
+        return;
       }
-    })();
-  }, [params, navigate]);
+
+      try {
+        setMsg("Linking installation to your account…");
+        await OpenHands.bindGitHubInstallation({
+          installation_id: Number(installation_id),
+          // optionally pass account_login/account_type if you have them
+        });
+        setMsg("Linked! Redirecting…");
+        // Optional: clear pending if it existed
+        sessionStorage.removeItem("pending_installation_id");
+        navigate("/", { replace: true });
+      } catch (e: any) {
+        setErr(e?.message || "Failed to bind installation.");
+      }
+    };
+    run();
+  }, [isLoading, user, navigate]);
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen bg-black text-white">
-      <LoadingSpinner size="large" />
-      <p className="mt-4 text-lg">Finalizing GitHub App installation…</p>
-      {err && <p className="mt-2 text-red-400">{err}</p>}
+    <div className="flex min-h-screen items-center justify-center bg-black text-white">
+      <div className="rounded-lg bg-neutral-900/70 p-6">
+        <p className="text-lg">{err ? "Error" : msg}</p>
+        {err && <p className="mt-2 text-red-400">{err}</p>}
+      </div>
     </div>
   );
 };
-export default GitHubAppCallback;
+
+export default GithubAppCallback;

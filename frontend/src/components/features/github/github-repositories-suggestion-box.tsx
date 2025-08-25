@@ -7,13 +7,11 @@ import OpenHands from "#/api/open-hands";
 import { I18nKey } from "#/i18n/declaration";
 import { SuggestionBox } from "#/components/features/suggestions/suggestion-box";
 import { GitHubRepositorySelector } from "./github-repo-selector";
-import { useAppRepositories } from "#/hooks/query/use-app-repositories";
 import { useSearchRepositories } from "#/hooks/query/use-search-repositories";
 import { useUserRepositories } from "#/hooks/query/use-user-repositories";
 import { sanitizeQuery } from "#/utils/sanitize-query";
 import { useDebounce } from "#/hooks/use-debounce";
 import { BrandButton } from "../settings/brand-button";
-import GitHubLogo from "#/assets/branding/github-logo.svg?react";
 
 interface GitHubRepositoriesSuggestionBoxProps {
   handleSubmit: () => void;
@@ -27,48 +25,108 @@ export function GitHubRepositoriesSuggestionBox({
   const { data: config } = useConfig();
   const { t } = useTranslation();
   const navigate = useNavigate();
+
   const [searchQuery, setSearchQuery] = React.useState<string>("");
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
 
-  const { data: appRepositories } = useAppRepositories();
-  const { data: userRepositories } = useUserRepositories();
+  const isLoggedIn = !!user;
+
+  // Track installations and a selected installation id
+  const [installationIds, setInstallationIds] = React.useState<number[]>([]);
+  const [selectedInstallationId, setSelectedInstallationId] =
+    React.useState<number | null>(null);
+  const hasInstallations = installationIds.length > 0;
+
+  // Fetch installation IDs for the signed-in user
+  React.useEffect(() => {
+    if (!isLoggedIn) {
+      setInstallationIds([]);
+      setSelectedInstallationId(null);
+      return;
+    }
+    (async () => {
+      try {
+        const ids = await OpenHands.getGitHubUserInstallationIds();
+        const list = Array.isArray(ids) ? ids : [];
+        setInstallationIds(list);
+        // auto-select if there is exactly one installation
+        if (list.length === 1) setSelectedInstallationId(list[0]);
+      } catch {
+        setInstallationIds([]);
+        setSelectedInstallationId(null);
+      }
+    })();
+  }, [isLoggedIn]);
+
+  // Load repos for the chosen installation (P1 requires installation_id)
+  const { data: userRepositoriesPages } = useUserRepositories(
+    selectedInstallationId
+  );
+  const userRepositories =
+    userRepositoriesPages?.pages?.flatMap((page: any) => page.data) || [];
+
+  // Search within the chosen installation
   const { data: searchedRepos } = useSearchRepositories(
     sanitizeQuery(debouncedSearchQuery),
+    selectedInstallationId
   );
-
-  const repositories =
-    userRepositories?.pages.flatMap((page) => page.data) ||
-    appRepositories?.pages.flatMap((page) => page.data) ||
-    [];
 
   const handleConnectToGitHub = () => {
     navigate("/login");
   };
 
-  const isLoggedIn = !!user;
-  // Ask backend whether this Supabase user has any GitHub App installations
-  const [hasInstallations, setHasInstallations] = React.useState(false);
-  React.useEffect(() => {
-    if (!isLoggedIn) return;
-    (async () => {
-      try {
-        const ids = await OpenHands.getGitHubUserInstallationIds();
-        setHasInstallations(Array.isArray(ids) && ids.length > 0);
-      } catch { setHasInstallations(false); }
-    })();
-  }, [isLoggedIn]);
+  const renderInstallationSelector = () => {
+    if (!hasInstallations || installationIds.length <= 1) return null;
+
+    return (
+      <div className="mb-3">
+        <label
+          htmlFor="gh-installation-select"
+          className="block text-xs font-medium text-gray-400"
+        >
+          {t(I18nKey.GITHUB$YOUR_REPOS)} – Select installation
+        </label>
+        <select
+          id="gh-installation-select"
+          className="mt-1 w-full rounded-md border border-gray-700 bg-neutral-900 px-3 py-2 text-sm text-white"
+          value={selectedInstallationId ?? ""}
+          onChange={(e) =>
+            setSelectedInstallationId(
+              e.target.value ? Number(e.target.value) : null
+            )
+          }
+        >
+          <option value="">{t(I18nKey.LANDING$SELECT_REPO)}</option>
+          {installationIds.map((id) => (
+            <option key={id} value={id}>
+              Installation #{id}
+            </option>
+          ))}
+        </select>
+      </div>
+    );
+  };
 
   return (
     <SuggestionBox
       title={t(I18nKey.LANDING$OPEN_REPO)}
       content={
         isLoggedIn && hasInstallations ? (
-          <GitHubRepositorySelector
-            onInputChange={setSearchQuery}
-            onSelect={handleSubmit}
-            publicRepositories={searchedRepos || []}
-            userRepositories={repositories}
-          />
+          <div className="w-full">
+            {renderInstallationSelector()}
+            {selectedInstallationId ? (
+              <GitHubRepositorySelector
+                onInputChange={setSearchQuery}
+                onSelect={handleSubmit}
+                publicRepositories={searchedRepos || []}
+                userRepositories={userRepositories}
+              />
+            ) : (
+              <div className="text-sm text-gray-500">
+                Please select an installation to view repositories.
+              </div>
+            )}
+          </div>
         ) : (
           <div className="flex items-center">
             {/* If logged in but no installation -> send to GitHub App install */}
@@ -76,13 +134,13 @@ export function GitHubRepositoriesSuggestionBox({
               <a
                 className="w-full"
                 href={`https://github.com/apps/${config?.APP_SLUG}/installations/new`}
-                target="_blank" rel="noreferrer noopener"
+                target="_blank"
+                rel="noreferrer noopener"
               >
                 <BrandButton
                   type="button"
                   variant="secondary"
-                  className="w-full h-8"
-                  onClick={handleConnectToGitHub}
+                  className="h-8 w-full"
                 >
                   Install GitHub App (select repos)
                 </BrandButton>
@@ -92,7 +150,7 @@ export function GitHubRepositoriesSuggestionBox({
                 type="button"
                 variant="secondary"
                 onClick={handleConnectToGitHub}
-                className="w-full h-8"
+                className="h-8 w-full"
               >
                 {t(I18nKey.CONNECT_TO_GITHUB_MODAL$CONNECT)}
               </BrandButton>

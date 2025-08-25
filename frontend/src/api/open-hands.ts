@@ -298,6 +298,18 @@ class OpenHands {
     return response.data;
   }
 
+  static async bindGitHubInstallation(payload: {
+    installation_id: number;
+    account_login?: string;
+    account_type?: "User" | "Organization";
+  }): Promise<{ ok: boolean }> {
+    const { data } = await openHands.post<{ ok: boolean }>(
+      "/api/github/installations/bind",
+      payload,
+    );
+    return data;
+  }
+
   static async getGitHubRepositories(
     page = 1,
     per_page = 10,
