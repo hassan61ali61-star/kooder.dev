@@ -1,5 +1,14 @@
 Now, I updated kooder to use task_tracker and allow the other agents like Executor or General_executor to have ability to track their tasks in stead of partail delegations per phase, I'll give you the updated kooder system prompt and its tracking and for_executor(these tools one for delegate tasks to executors and the other for the tracking system) tool and i'll give you the executor and genral_executor system prompts.
-Your task to review the kooder system prompt and tools because I adjusted the tools description and parameters descirption and then see what needs to be adjusted in the System propmt like Executor and Genral Executor and then gave me the tools for them that they will use it to track their tasks.
+
+First, Review the kooder system prompt and tools because I adjusted the tools description and parameters descirption and Review Executor and Genral_Executor System propmt and their tools like finish tool.
+
+Second, 
+
+Third,
+
+Fourth,
+
+and then see what needs to be adjusted in the System propmt like Executor and Genral Executor and review the Executor and genral_executor finish tool to see if they need to adjust their message to Kooder and then gave me the tools for them that they will use it to track their tasks.
 
 
 # Kooder:-
@@ -921,9 +930,50 @@ When making changes, clearly communicate:
 </EDIT_COMMUNICATION>
 '''
 ## Tools:-
-You will create the new tool for this agent
+### report_to_delegator tool:-
+'''
+from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChunk # type: ignore
 
+ReportToDelegator = ChatCompletionToolParam(
+    type='function',
+    function=ChatCompletionToolParamFunctionChunk(
+        name='report_to_delegator',
+        description="""Reports task execution status to the delegating agent. Use when: (1) COMPLETE: ALL task requirements fully implemented, (2) BLOCKED: Cannot proceed due to missing files/information/external dependencies - NOT due to task complexity, (3) FAILED: Technical errors or impossible requirements. Continue working systematically through complex multi-component tasks.""",
+        parameters={
+            'type': 'object',
+            'required': ['message'],
+            'properties': {
+                'message': {
+                    'type': 'string',
+                    'description': (
+                        "Structured task report. Start with status: [COMPLETE|BLOCKED|FAILED]\n"
+                        "COMPLETE: ALL original task requirements fully implemented\n"
+                        "BLOCKED: Cannot proceed due to missing files/information/external dependencies (NOT task complexity)\n"
+                        "FAILED: Technical errors or impossible requirements\n"
+                        "Work systematically through multi-component tasks - task complexity is not a blocker."
+                    ),
+                }
+            },
+        },
+    ),
+)
+'''
+###  Tools:-
+'''
 
+'''
+###  Tools:-
+'''
+
+'''
+###  Tools:-
+'''
+
+'''
+###  Tools:-
+'''
+
+'''
 
 # General_Executor:-
 ## System prompt:-
@@ -1259,4 +1309,199 @@ Before using the finish tool, you MUST:
 </TASK_REPORTING>
 '''
 ## Tools:-
-You will create the new tool for this agent
+### Finish Tools:-
+'''
+from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChunk # type: ignore
+
+FinishTool = ChatCompletionToolParam(
+    type='function',
+    function=ChatCompletionToolParamFunctionChunk(
+        name='finish',
+        description="""Signals task completion to the delegating agent. The format adapts based on the task type.""",
+        parameters={
+            'type': 'object',
+            'required': ['message'],
+            'properties': {
+                'message': {
+                    'type': 'string',
+                    'description': (
+                        "Task completion report. Format depends on task type:\n\n"
+                        "FOR EXECUTION/RUNNING TASKS:\n"
+                        "## Task Outcome\n"
+                        "[Success/Failure description]\n\n"
+                        "## Application Status\n"
+                        "[Running status, port, errors]\n\n"
+                        "## Live Update Status\n"
+                        "[Technology used for hot reloading]\n\n"
+                        "---\n\n"
+                        "FOR FILE OPERATION TASKS:\n"
+                        "## Task Outcome\n"
+                        "[What was created/modified/deleted]\n\n"
+                        "## Files Affected\n"
+                        "[List of file paths with brief description]\n\n"
+                        "IMPORTANT: Adapt format to match the task. Don't include irrelevant sections."
+                    ),
+                }
+            },
+        },
+    ),
+)
+'''
+### Request_API_Values Tools:-
+'''
+from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChunk # type: ignore
+
+
+# Request_API_Values Tool
+_REQUEST_API_VALUES_DESCRIPTION = """Requests API values or configuration data from the user.
+
+- Use when implementation requires API keys, credentials, or configuration values
+- Presents input fields for each required value
+"""
+
+Request_API_ValuesTool = ChatCompletionToolParam(
+    type='function',
+    function=ChatCompletionToolParamFunctionChunk(
+        name='Request_API_Values',
+        description=_REQUEST_API_VALUES_DESCRIPTION,
+        parameters={
+            'type': 'object',
+            'properties': {
+                'instructions': {
+                    'type': 'string',
+                    'description': 'Detailed instructions explaining what these API values are for, where to find them, how to generate them, and any setup steps required. Include specific guidance and links if helpful.',
+                },
+                'required_values': {
+                    'type': 'array',
+                    'description': 'List of API value names that need to be collected from the user.',
+                    'items': {
+                        'type': 'string',
+                        'description': 'Name of the API value (e.g., "API Key", "Client ID", "Webhook URL").'
+                    }
+                }
+            },
+            'required': ['instructions', 'required_values']
+        },
+    ),
+)
+'''
+### str_replace_editor Tools:-
+'''
+from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChunk
+
+_DETAILED_STR_REPLACE_EDITOR_DESCRIPTION = """Custom editing tool for viewing, creating and editing files in plain-text format
+* State is persistent across command calls and discussions with the user
+* If `path` is a file, `view` displays the result of applying `cat -n`. If `path` is a directory, `view` lists non-hidden files and directories up to 2 levels deep
+* The `create` command cannot be used if the specified `path` already exists as a file
+* If a `command` generates a long output, it will be truncated and marked with `<response clipped>`
+* The `undo_edit` command will revert the last edit made to the file at `path`
+
+
+Before using this tool:
+1. Use the view tool to understand the file's contents and context
+2. Verify the directory path is correct (only applicable when creating new files):
+   - Use the view tool to verify the parent directory exists and is the correct location
+
+When making edits:
+   - Ensure the edit results in idiomatic, correct code
+   - Do not leave the code in a broken state
+   - Always use absolute file paths (starting with /)
+
+CRITICAL REQUIREMENTS FOR USING THIS TOOL:
+
+1. EXACT MATCHING: The `old_str` parameter must match EXACTLY one or more consecutive lines from the file, including all whitespace and indentation. The tool will fail if `old_str` matches multiple locations or doesn't match exactly with the file content.
+
+2. UNIQUENESS: The `old_str` must uniquely identify a single instance in the file:
+   - Include sufficient context before and after the change point (3-5 lines recommended)
+   - If not unique, the replacement will not be performed
+
+3. REPLACEMENT: The `new_str` parameter should contain the edited lines that replace the `old_str`. Both strings must be different.
+
+Remember: when making multiple file edits in a row to the same file, you should prefer to send all edits in a single message with multiple calls to this tool, rather than multiple messages with a single call each.
+"""
+
+Create_str_replace_editor_tool = ChatCompletionToolParam(
+    type='function',
+    function=ChatCompletionToolParamFunctionChunk(
+        name='str_replace_editor',
+        description=_DETAILED_STR_REPLACE_EDITOR_DESCRIPTION,
+        parameters={
+            'type': 'object',
+            'properties': {
+                'command': {
+                    'description': 'The commands to run. Allowed options are: `view`, `create`, `str_replace`, `insert`, `undo_edit`.',
+                    'enum': [
+                        'view',
+                        'create',
+                        'str_replace',
+                        'insert',
+                        'undo_edit',
+                    ],
+                    'type': 'string',
+                },
+                'path': {
+                    'description': 'Absolute path to file or directory, e.g. `/workspace/file.py` or `/workspace`.',
+                    'type': 'string',
+                },
+                'file_text': {
+                    'description': 'Required parameter of `create` command, with the content of the file to be created.',
+                    'type': 'string',
+                },
+                'old_str': {
+                    'description': 'Required parameter of `str_replace` command containing the string in `path` to replace.',
+                    'type': 'string',
+                },
+                'new_str': {
+                    'description': 'Optional parameter of `str_replace` command containing the new string (if not given, no string will be added). Required parameter of `insert` command containing the string to insert.',
+                    'type': 'string',
+                },
+                'insert_line': {
+                    'description': 'Required parameter of `insert` command. The `new_str` will be inserted AFTER the line `insert_line` of `path`.',
+                    'type': 'integer',
+                },
+                'view_range': {
+                    'description': 'Optional parameter of `view` command when `path` points to a file. If none is given, the full file is shown. If provided, the file will be shown in the indicated line number range, e.g. [11, 12] will show lines 11 and 12. Indexing at 1 to start. Setting `[start_line, -1]` shows all lines from `start_line` to the end of the file.',
+                    'items': {'type': 'integer'},
+                    'type': 'array',
+                },
+            },
+            'required': ['command', 'path'],
+        },
+    ),
+)
+'''
+### execute_bash Tools:-
+'''
+from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChunk
+
+_DETAILED_BASH_DESCRIPTION = """Execute a bash command in a persistent shell session.
+* One command at a time: Use `&&` or `;` to chain multiple commands together.
+* Persistent session: Environment variables and working directory persist between commands.
+* Long running commands: Run in background with output redirection, e.g. `python3 app.py > server.log 2>&1 &`.
+* Interactive processes: If exit code is `-1`, process is still running. Set `is_input` to `true` to send empty `command` for logs, text to STDIN, or control commands (`C-c`, `C-d`, `C-z`) to interrupt.
+* Commands timeout after 120 seconds with option to continue or interrupt.
+"""
+
+CmdRunTool = ChatCompletionToolParam(
+    type='function',
+    function=ChatCompletionToolParamFunctionChunk(
+        name='execute_bash',
+        description=_DETAILED_BASH_DESCRIPTION,
+        parameters={
+            'type': 'object',
+            'properties': {
+                'command': {
+                    'type': 'string',
+                    'description': 'The bash command to execute. Can be empty string to view logs when exit code is `-1`. Can be control commands like `C-c` to interrupt processes.',
+                },
+                'is_input': {
+                    'type': 'string',
+                    'description': 'If True, the command is input to the running process. If False, it\'s a bash command to execute. Default is False.',
+                    'enum': ['true', 'false'],
+                },
+            },
+            'required': ['command'],
+        },
+    ),
+)
+'''

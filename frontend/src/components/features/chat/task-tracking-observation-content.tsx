@@ -1,5 +1,4 @@
 import React from "react";
-import { useTranslation } from "react-i18next";
 import { TaskTrackingObservation } from "#/types/core/observations";
 
 interface TaskTrackingObservationContentProps {
@@ -9,8 +8,6 @@ interface TaskTrackingObservationContentProps {
 export function TaskTrackingObservationContent({
   event,
 }: TaskTrackingObservationContentProps) {
-  const { t } = useTranslation();
-
   const { command, task_list: taskList } = event.extras;
   const shouldShowTaskList = command === "plan" && taskList.length > 0;
 
@@ -44,7 +41,7 @@ export function TaskTrackingObservationContent({
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-white">
-              {t("TASK_TRACKING_OBSERVATION$TASK_LIST")} ({taskList.length}{" "}
+              Task List ({taskList.length}{" "}
               {taskList.length === 1 ? "item" : "items"})
             </h3>
           </div>
@@ -94,11 +91,11 @@ export function TaskTrackingObservationContent({
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-white">
-              {t("TASK_TRACKING_OBSERVATION$RESULT")}
+              Result
             </h3>
           </div>
-          <div className="p-3 bg-background rounded-md overflow-auto text-gray-100 shadow-inner border border-border">
-            <pre className="whitespace-pre-wrap text-sm">
+          <div className="p-3 bg-background rounded-md overflow-auto shadow-inner border border-border">
+            <pre className="whitespace-pre-wrap text-sm text-white">
               {event.content.trim()}
             </pre>
           </div>
