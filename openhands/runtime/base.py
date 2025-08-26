@@ -450,27 +450,41 @@ class Runtime(FileEditRuntimeMixin):
         url = f'https://{github_token.get_secret_value()}@github.com/{selected_repository}.git'
         dir_name = selected_repository.split('/')[-1]
 
-        # Generate a random branch name to avoid conflicts
-        random_str = ''.join(
-            random.choices(string.ascii_lowercase + string.digits, k=8)
-        )
-        openhands_workspace_branch = f'openhands-workspace-{random_str}'
+        # First, check if directory already exists
+        check_dir = CmdRunAction(command=f'ls -la {dir_name} 2>/dev/null | head -5')
+        result = self.run_action(check_dir)
+        if isinstance(result, CmdOutputObservation) and result.exit_code == 0:
+            self.log('info', f'Directory {dir_name} already exists, removing it first')
+            rm_action = CmdRunAction(command=f'rm -rf {dir_name}')
+            self.run_action(rm_action)
 
-        # Clone repository command
+        # Clone repository
         clone_command = f'git clone {url} {dir_name}'
-
-        # Checkout to appropriate branch
-        checkout_command = (
-            f'git checkout {selected_branch}'
-            if selected_branch
-            else f'git checkout -b {openhands_workspace_branch}'
-        )
-
-        action = CmdRunAction(
-            command=f'{clone_command} ; cd {dir_name} ; {checkout_command}',
-        )
+        action = CmdRunAction(command=clone_command)
         self.log('info', f'Cloning repo: {selected_repository}')
-        self.run_action(action)
+        result = self.run_action(action)
+        
+        if not isinstance(result, CmdOutputObservation) or result.exit_code != 0:
+            self.log('error', f'Failed to clone repository: {result.content if hasattr(result, "content") else result}')
+            raise RuntimeError(f'Failed to clone repository: {result.content if hasattr(result, "content") else result}')
+        
+        # Checkout branch if specified
+        if selected_branch:
+            checkout_command = f'cd {dir_name} && git checkout {selected_branch}'
+            checkout_result = self.run_action(CmdRunAction(command=checkout_command))
+            if not isinstance(checkout_result, CmdOutputObservation) or checkout_result.exit_code != 0:
+                self.log('warning', f'Failed to checkout branch {selected_branch}, using default branch')
+        
+        # List the contents to verify clone success
+        list_command = f'ls -la {dir_name} | head -20'
+        list_result = self.run_action(CmdRunAction(command=list_command))
+        self.log('info', f'Repository contents: {list_result.content if hasattr(list_result, "content") else "Unable to list"}')
+        
+        # Set the working directory environment variable
+        set_pwd_action = CmdRunAction(command=f'cd {dir_name} && pwd')
+        pwd_result = self.run_action(set_pwd_action)
+        self.log('info', f'Working directory after clone: {pwd_result.content if hasattr(pwd_result, "content") else "Unknown"}')
+        
         return dir_name
 
     def maybe_run_setup_script(self):
