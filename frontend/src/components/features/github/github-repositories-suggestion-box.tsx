@@ -14,7 +14,6 @@ import { useUserRepositories } from "#/hooks/query/use-user-repositories";
 import { sanitizeQuery } from "#/utils/sanitize-query";
 import { useDebounce } from "#/hooks/use-debounce";
 import { BrandButton } from "../settings/brand-button";
-import type { GitHubRepository } from "#/api/open-hands.types";
 
 interface GitHubRepositoriesSuggestionBoxProps {
   handleSubmit: () => void;
@@ -37,7 +36,8 @@ export function GitHubRepositoriesSuggestionBox({
   const isLoggedIn = !!user;
 
   const [installationIds, setInstallationIds] = React.useState<number[]>([]);
-  const [selectedInstallationId, setSelectedInstallationId] = React.useState<number | null>(null);
+  const [selectedInstallationId, setSelectedInstallationId] =
+    React.useState<number | null>(null);
   const hasInstallations = installationIds.length > 0;
 
   React.useEffect(() => {
@@ -59,8 +59,11 @@ export function GitHubRepositoriesSuggestionBox({
     })();
   }, [isLoggedIn]);
 
-  const { data: userRepositoriesPages } = useUserRepositories(selectedInstallationId);
-  const userRepositories = userRepositoriesPages?.pages?.flatMap((page: any) => page.data) || [];
+  const { data: userRepositoriesPages } = useUserRepositories(
+    selectedInstallationId
+  );
+  const userRepositories =
+    userRepositoriesPages?.pages?.flatMap((page: any) => page.data) || [];
 
   const { data: searchedRepos } = useSearchRepositories(
     sanitizeQuery(debouncedSearchQuery),
@@ -72,8 +75,7 @@ export function GitHubRepositoriesSuggestionBox({
   };
   
   const handleRepoSelect = () => {
-    // Branch selector will appear after repo selection
-    // Actual submit happens when branch is selected
+    // Do nothing - wait for branch selection
   };
 
   const renderInstallationSelector = () => {
@@ -108,71 +110,65 @@ export function GitHubRepositoriesSuggestionBox({
     );
   };
 
-  let content;
-  
-  if (isLoggedIn && hasInstallations) {
-    content = (
-      <div className="w-full space-y-2">
-        {renderInstallationSelector()}
-        {selectedInstallationId ? (
-          <>
-            <GitHubRepositorySelector
-              onInputChange={setSearchQuery}
-              onSelect={handleRepoSelect}
-              publicRepositories={searchedRepos || []}
-              userRepositories={userRepositories}
-            />
-            {selectedRepository && (
-              <GitHubBranchSelector
-                repository={selectedRepository}
-                installationId={selectedInstallationId}
-                onSelect={handleSubmit}
-              />
-            )}
-          </>
-        ) : (
-          <div className="text-sm text-gray-500">
-            Please select an installation to view repositories.
-          </div>
-        )}
-      </div>
-    );
-  } else {
-    content = (
-      <div className="flex items-center">
-        {isLoggedIn ? (
-          
-            className="w-full"
-            href={`https://github.com/apps/${config?.APP_SLUG}/installations/new`}
-            target="_blank"
-            rel="noreferrer noopener"
-          >
-            <BrandButton
-              type="button"
-              variant="secondary"
-              className="h-8 w-full"
-            >
-              Install GitHub App (select repos)
-            </BrandButton>
-          </a>
-        ) : (
-          <BrandButton
-            type="button"
-            variant="secondary"
-            onClick={handleConnectToGitHub}
-            className="h-8 w-full"
-          >
-            {t(I18nKey.CONNECT_TO_GITHUB_MODAL$CONNECT)}
-          </BrandButton>
-        )}
-      </div>
-    );
-  }
-
   return (
     <SuggestionBox
       title={t(I18nKey.LANDING$OPEN_REPO)}
-      content={content}
+      content={
+        isLoggedIn && hasInstallations ? (
+          <div className="w-full space-y-2">
+            {renderInstallationSelector()}
+            {selectedInstallationId ? (
+              <React.Fragment>
+                <GitHubRepositorySelector
+                  onInputChange={setSearchQuery}
+                  onSelect={handleRepoSelect}
+                  publicRepositories={searchedRepos || []}
+                  userRepositories={userRepositories}
+                />
+                {selectedRepository && (
+                  <GitHubBranchSelector
+                    repository={selectedRepository}
+                    installationId={selectedInstallationId}
+                    onSelect={handleSubmit}
+                  />
+                )}
+              </React.Fragment>
+            ) : (
+              <div className="text-sm text-gray-500">
+                Please select an installation to view repositories.
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="flex items-center">
+            {isLoggedIn ? (
+              
+                className="w-full"
+                href={`https://github.com/apps/${config?.APP_SLUG}/installations/new`}
+                target="_blank"
+                rel="noreferrer noopener"
+              >
+                <BrandButton
+                  type="button"
+                  variant="secondary"
+                  className="h-8 w-full"
+                >
+                  Install GitHub App (select repos)
+                </BrandButton>
+              </a>
+            ) : (
+              <BrandButton
+                type="button"
+                variant="secondary"
+                onClick={handleConnectToGitHub}
+                className="h-8 w-full"
+              >
+                {t(I18nKey.CONNECT_TO_GITHUB_MODAL$CONNECT)}
+              </BrandButton>
+            )}
+          </div>
+        )
+      }
     />
   );
 }
