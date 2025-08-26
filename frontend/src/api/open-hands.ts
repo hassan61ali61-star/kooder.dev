@@ -168,7 +168,7 @@ class OpenHands {
   ): Promise<Conversation> {
     const body = {
       selected_repository: selectedRepository,
-      selected_branch: selectedBranch,  // Include in body
+      selected_branch: selectedBranch,  // Include in request body
       initial_user_msg: initialUserMsg,
       image_urls: imageUrls,
       replay_json: replayJson,
