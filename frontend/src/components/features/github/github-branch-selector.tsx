@@ -89,7 +89,6 @@ export function GitHubBranchSelector({
       {branches?.map((branch) => (
         <AutocompleteItem
           key={branch.name}
-          className="data-[selected=true]:bg-accent"
           textValue={branch.name}
         >
           <div className="flex items-center justify-between w-full">
