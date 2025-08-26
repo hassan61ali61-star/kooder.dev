@@ -1,6 +1,4 @@
-Now I see the reop and its branches and when i select the repo and branch it always clone the defult brnach not what I selected.
-
-YOu must to review the files and them create map for where is works and where is could stuck to be easier to figure out the source of the problem or not handled thing.
+Now I see there is somthing/component its name is select repos installation why this shown to me. is it's not only repos and branches.
 
 # Instructions:-
 1. You have to review the files first and then decide which file needed for the task to be review.

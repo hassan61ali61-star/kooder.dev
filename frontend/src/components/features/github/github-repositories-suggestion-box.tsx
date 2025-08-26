@@ -14,6 +14,7 @@ import { useUserRepositories } from "#/hooks/query/use-user-repositories";
 import { sanitizeQuery } from "#/utils/sanitize-query";
 import { useDebounce } from "#/hooks/use-debounce";
 import { BrandButton } from "../settings/brand-button";
+import GitHubLogo from "#/assets/branding/github-logo.svg?react";
 
 interface GitHubRepositoriesSuggestionBoxProps {
   handleSubmit: () => void;
@@ -161,8 +162,9 @@ export function GitHubRepositoriesSuggestionBox({
                   type="button"
                   variant="secondary"
                   className="h-8 w-full"
+                  startContent={<GitHubLogo width={20} height={20} />}
                 >
-                  Install GitHub App (select repos)
+                  Connect
                 </BrandButton>
               </a>
             ) : (
