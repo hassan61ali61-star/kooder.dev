@@ -11,7 +11,7 @@ export const useCreateConversation = () => {
   const dispatch = useDispatch();
   const queryClient = useQueryClient();
 
-  // Extract selectedBranch along with other values from Redux
+  // Extract selectedBranch along with other values
   const { selectedRepository, selectedBranch, files, importedProjectZip } = useSelector(
     (state: RootState) => state.initialQuery,
   );
@@ -20,16 +20,14 @@ export const useCreateConversation = () => {
     mutationFn: async (variables: { q?: string }) => {
       if (variables.q) dispatch(setInitialPrompt(variables.q));
 
-      // Debug log to verify branch is being passed
-      console.log('Creating conversation with branch:', selectedBranch);
-      
-      // Call with branch as second parameter, files as imageUrls
+      console.log('Selected branch:', selectedBranch);
+      // Pass selectedBranch as the second parameter
       return OpenHands.createConversation(
         selectedRepository || undefined,
-        selectedBranch || undefined,     // Pass selected branch as 2nd parameter
-        variables.q,                      // Initial message as 3rd
-        files,                           // Files (imageUrls) as 4th
-        undefined,                       // No replay JSON
+        selectedBranch || undefined,  // Pass selected branch here
+        variables.q,
+        files,
+        undefined, // No replay JSON
       );
     },
     onSuccess: async ({ conversation_id: conversationId }, { q }) => {
@@ -37,7 +35,7 @@ export const useCreateConversation = () => {
         entry_point: "task_form",
         query_character_length: q?.length,
         has_repository: !!selectedRepository,
-        has_branch: !!selectedBranch,  // Track branch selection in analytics
+        has_branch: !!selectedBranch,  // Track branch selection
         has_files: files.length > 0,
       });
       await queryClient.invalidateQueries({

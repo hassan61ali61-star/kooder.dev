@@ -9,12 +9,14 @@ interface GitHubBranchSelectorProps {
   repository: string | null;
   installationId: number | null;
   disabled?: boolean;
+  onSelect?: () => void;  // ADD THIS - callback when branch is selected
 }
 
 export function GitHubBranchSelector({
   repository,
   installationId,
-  disabled = false
+  disabled = false,
+  onSelect  // ADD THIS
 }: GitHubBranchSelectorProps) {
   const dispatch = useDispatch();
   const selectedBranch = useSelector((state: any) => state.initialQuery.selectedBranch);
@@ -51,6 +53,10 @@ export function GitHubBranchSelector({
     if (key) {
       dispatch(setSelectedBranch(key));
       setSelectedKey(key);
+      // IMPORTANT: Call onSelect when user selects a branch
+      if (onSelect) {
+        onSelect();
+      }
     }
   };
   

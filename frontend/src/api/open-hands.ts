@@ -344,11 +344,11 @@ class OpenHands {
   static async getGitHubBranches(
     owner: string,
     repo: string,
-    installation_id: number
+    installation_id: number,
   ): Promise<GitHubBranch[]> {
     const response = await openHands.get<GitHubBranch[]>(
       `/api/github/repositories/${owner}/${repo}/branches`,
-      { params: { installation_id } }
+      { params: { installation_id } },
     );
     return response.data;
   }

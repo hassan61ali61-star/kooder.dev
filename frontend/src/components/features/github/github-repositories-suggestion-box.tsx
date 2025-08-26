@@ -1,6 +1,3 @@
-// Updated version with always visible branch selector
-// frontend/src/components/features/github/github-repositories-suggestion-box.tsx
-
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { User } from "@supabase/supabase-js";
@@ -83,10 +80,10 @@ export function GitHubRepositoriesSuggestionBox({
     navigate("/login");
   };
   
-  // Handle repository selection - maintains existing immediate submit behavior
+  // CHANGED: Don't submit immediately when repo is selected
   const handleRepoSelect = () => {
-    // If no branch selected, it will use default (main/master) on backend
-    handleSubmit();
+    // Just let the branch selector appear
+    // The actual submit will happen when a branch is selected
   };
 
   const renderInstallationSelector = () => {
@@ -132,16 +129,17 @@ export function GitHubRepositoriesSuggestionBox({
               <>
                 <GitHubRepositorySelector
                   onInputChange={setSearchQuery}
-                  onSelect={handleRepoSelect}  // Maintains existing behavior
+                  onSelect={handleRepoSelect}  // Now just shows branch selector
                   publicRepositories={searchedRepos || []}
                   userRepositories={userRepositories}
                 />
                 
-                {/* Branch selector - always visible when repo is selected */}
+                {/* Branch selector with onSelect to trigger submit */}
                 {selectedRepository && (
                   <GitHubBranchSelector
                     repository={selectedRepository}
                     installationId={selectedInstallationId}
+                    onSelect={handleSubmit}  // IMPORTANT: Submit when branch is selected
                   />
                 )}
               </>
@@ -155,7 +153,7 @@ export function GitHubRepositoriesSuggestionBox({
           <div className="flex items-center">
             {/* If logged in but no installation -> send to GitHub App install */}
             {isLoggedIn ? (
-              <a
+              
                 className="w-full"
                 href={`https://github.com/apps/${config?.APP_SLUG}/installations/new`}
                 target="_blank"
