@@ -28,7 +28,6 @@ export function GitHubRepositoriesSuggestionBox({
   const { t } = useTranslation();
   const navigate = useNavigate();
   
-  // Get selected repository from Redux
   const selectedRepository = useSelector((state: any) => state.initialQuery.selectedRepository);
 
   const [searchQuery, setSearchQuery] = React.useState<string>("");
@@ -36,13 +35,11 @@ export function GitHubRepositoriesSuggestionBox({
 
   const isLoggedIn = !!user;
 
-  // Track installations and a selected installation id
   const [installationIds, setInstallationIds] = React.useState<number[]>([]);
   const [selectedInstallationId, setSelectedInstallationId] =
     React.useState<number | null>(null);
   const hasInstallations = installationIds.length > 0;
 
-  // Fetch installation IDs for the signed-in user
   React.useEffect(() => {
     if (!isLoggedIn) {
       setInstallationIds([]);
@@ -54,7 +51,6 @@ export function GitHubRepositoriesSuggestionBox({
         const ids = await OpenHands.getGitHubUserInstallationIds();
         const list = Array.isArray(ids) ? ids : [];
         setInstallationIds(list);
-        // auto-select if there is exactly one installation
         if (list.length === 1) setSelectedInstallationId(list[0]);
       } catch {
         setInstallationIds([]);
@@ -63,14 +59,12 @@ export function GitHubRepositoriesSuggestionBox({
     })();
   }, [isLoggedIn]);
 
-  // Load repos for the chosen installation (P1 requires installation_id)
   const { data: userRepositoriesPages } = useUserRepositories(
     selectedInstallationId
   );
   const userRepositories =
     userRepositoriesPages?.pages?.flatMap((page: any) => page.data) || [];
 
-  // Search within the chosen installation
   const { data: searchedRepos } = useSearchRepositories(
     sanitizeQuery(debouncedSearchQuery),
     selectedInstallationId
@@ -80,7 +74,6 @@ export function GitHubRepositoriesSuggestionBox({
     navigate("/login");
   };
   
-  // CHANGED: Don't submit immediately when repo is selected
   const handleRepoSelect = () => {
     // Just let the branch selector appear
     // The actual submit will happen when a branch is selected
@@ -129,17 +122,16 @@ export function GitHubRepositoriesSuggestionBox({
               <>
                 <GitHubRepositorySelector
                   onInputChange={setSearchQuery}
-                  onSelect={handleRepoSelect}  // Now just shows branch selector
+                  onSelect={handleRepoSelect}
                   publicRepositories={searchedRepos || []}
                   userRepositories={userRepositories}
                 />
                 
-                {/* Branch selector with onSelect to trigger submit */}
                 {selectedRepository && (
                   <GitHubBranchSelector
                     repository={selectedRepository}
                     installationId={selectedInstallationId}
-                    onSelect={handleSubmit}  // IMPORTANT: Submit when branch is selected
+                    onSelect={handleSubmit}
                   />
                 )}
               </>
@@ -151,7 +143,6 @@ export function GitHubRepositoriesSuggestionBox({
           </div>
         ) : (
           <div className="flex items-center">
-            {/* If logged in but no installation, send to GitHub App install */}
             {isLoggedIn ? (
               
                 className="w-full"
