@@ -4,6 +4,7 @@ type SliceState = {
   files: string[]; // base64 encoded images
   initialPrompt: string | null;
   selectedRepository: string | null;
+  selectedBranch: string | null;  // ADD THIS
   importedProjectZip: string | null; // base64 encoded zip
 };
 
@@ -11,6 +12,7 @@ const initialState: SliceState = {
   files: [],
   initialPrompt: null,
   selectedRepository: null,
+  selectedBranch: null,  // ADD THIS
   importedProjectZip: null,
 };
 
@@ -35,9 +37,20 @@ export const selectedFilesSlice = createSlice({
     },
     setSelectedRepository(state, action: PayloadAction<string | null>) {
       state.selectedRepository = action.payload;
+      // Clear branch when repository changes
+      if (!action.payload) {
+        state.selectedBranch = null;
+      }
     },
     clearSelectedRepository(state) {
       state.selectedRepository = null;
+      state.selectedBranch = null;  // Also clear branch
+    },
+    setSelectedBranch(state, action: PayloadAction<string | null>) {  // ADD THIS
+      state.selectedBranch = action.payload;
+    },
+    clearSelectedBranch(state) {  // ADD THIS
+      state.selectedBranch = null;
     },
     setImportedProjectZip(state, action: PayloadAction<string | null>) {
       state.importedProjectZip = action.payload;
@@ -53,6 +66,8 @@ export const {
   clearInitialPrompt,
   setSelectedRepository,
   clearSelectedRepository,
+  setSelectedBranch,
+  clearSelectedBranch,
   setImportedProjectZip,
 } = selectedFilesSlice.actions;
 export default selectedFilesSlice.reducer;

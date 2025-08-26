@@ -116,3 +116,12 @@ export interface SuggestedTask {
   issue_number: number;
   title: string;
 }
+
+export interface GitHubBranch {
+  name: string;
+  protected: boolean;
+  commit: {
+    sha: string;
+    url: string;
+  };
+}

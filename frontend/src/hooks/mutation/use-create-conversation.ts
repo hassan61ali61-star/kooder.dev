@@ -11,7 +11,7 @@ export const useCreateConversation = () => {
   const dispatch = useDispatch();
   const queryClient = useQueryClient();
 
-  const { selectedRepository, files, importedProjectZip } = useSelector(
+  const { selectedRepository, selectedBranch, files, importedProjectZip } = useSelector(
     (state: RootState) => state.initialQuery,
   );
 
@@ -21,6 +21,7 @@ export const useCreateConversation = () => {
 
       return OpenHands.createConversation(
         selectedRepository || undefined,
+        selectedBranch || undefined,  // ADD THIS - pass selected branch
         variables.q,
         files,
       );
@@ -30,6 +31,7 @@ export const useCreateConversation = () => {
         entry_point: "task_form",
         query_character_length: q?.length,
         has_repository: !!selectedRepository,
+        has_branch: !!selectedBranch,  // ADD THIS for analytics
         has_files: files.length > 0,
       });
       await queryClient.invalidateQueries({

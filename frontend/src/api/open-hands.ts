@@ -16,6 +16,7 @@ import {
   GetTrajectoryResponse,
   GitHubRepository,
   SuggestedTask,
+  GitHubBranch,
 } from "./open-hands.types";
 import { openHands } from "./open-hands-axios";
 import { ApiSettings, PostApiSettings } from "#/types/settings";
@@ -160,13 +161,14 @@ class OpenHands {
 
   static async createConversation(
     selectedRepository?: string,
+    selectedBranch?: string,  // ADD THIS parameter
     initialUserMsg?: string,
     imageUrls?: string[],
     replayJson?: string,
   ): Promise<Conversation> {
     const body = {
       selected_repository: selectedRepository,
-      selected_branch: undefined,
+      selected_branch: selectedBranch,  // ADD THIS to request body
       initial_user_msg: initialUserMsg,
       image_urls: imageUrls,
       replay_json: replayJson,
@@ -328,6 +330,19 @@ class OpenHands {
   static async getSuggestedGitHubTasks(): Promise<SuggestedTask[]> {
     const response = await openHands.get<SuggestedTask[]>(
       "/api/github/suggested-tasks",
+    );
+    return response.data;
+  }
+
+  // Add this method to the OpenHands class
+  static async getGitHubBranches(
+    owner: string,
+    repo: string,
+    installation_id: number,
+  ): Promise<GitHubBranch[]> {
+    const response = await openHands.get<GitHubBranch[]>(
+      `/api/github/repositories/${owner}/${repo}/branches`,
+      { params: { installation_id } },
     );
     return response.data;
   }

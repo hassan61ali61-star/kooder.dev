@@ -5,6 +5,7 @@
 from fastapi import APIRouter, Depends, status, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+import httpx 
 
 from openhands.integrations.service_types import (
     AuthenticationError,
@@ -193,3 +194,56 @@ async def search_github_repositories(
 @app.get('/suggested-tasks', response_model=list[SuggestedTask])
 async def get_suggested_tasks():
     raise HTTPException(status_code=501, detail="Suggested tasks are disabled in P1")
+
+
+@app.get('/repositories/{owner}/{repo}/branches')
+async def get_github_branches(
+    owner: str,
+    repo: str,
+    installation_id: int,
+    client: GitService = Depends(get_github_service),
+):
+    """Get branches for a specific repository using GitHub App installation token."""
+    if not installation_id:
+        raise HTTPException(status_code=400, detail="installation_id is required")
+    
+    try:
+        # Get installation token through the service
+        github_service = client  # This is already GithubServiceImpl
+        headers = await github_service._headers_for_installation(installation_id)
+        
+        # Fetch branches from GitHub API
+        url = f"{github_service.BASE_URL}/repos/{owner}/{repo}/branches"
+        async with httpx.AsyncClient() as http_client:
+            response = await http_client.get(
+                url,
+                headers=headers,
+                params={"per_page": 100}  # Get up to 100 branches
+            )
+            response.raise_for_status()
+            
+            branches = response.json()
+            # Return simplified branch data
+            return [
+                {
+                    "name": branch["name"],
+                    "protected": branch.get("protected", False),
+                    "commit": {
+                        "sha": branch["commit"]["sha"],
+                        "url": branch["commit"]["url"]
+                    }
+                }
+                for branch in branches
+            ]
+            
+    except httpx.HTTPStatusError as e:
+        if e.response.status_code == 404:
+            raise HTTPException(status_code=404, detail="Repository not found")
+        elif e.response.status_code == 401:
+            raise HTTPException(status_code=401, detail="Authentication failed")
+        else:
+            logger.error(f"GitHub API error fetching branches: {e}")
+            raise HTTPException(status_code=500, detail="Failed to fetch branches")
+    except Exception as e:
+        logger.error(f"Error fetching branches for {owner}/{repo}: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to fetch branches")
