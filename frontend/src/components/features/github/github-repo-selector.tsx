@@ -51,6 +51,7 @@ export function GitHubRepositorySelector({
 
   const handleClearSelection = () => {
     dispatch(setSelectedRepository(null));
+    setSelectedKey(null);  // IMPORTANT: Also clear the local state
   };
 
   const emptyContent = t(I18nKey.GITHUB$NO_RESULTS);
