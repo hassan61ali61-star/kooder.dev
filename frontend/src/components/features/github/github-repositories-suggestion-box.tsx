@@ -151,7 +151,7 @@ export function GitHubRepositoriesSuggestionBox({
           </div>
         ) : (
           <div className="flex items-center">
-            {/* If logged in but no installation -> send to GitHub App install */}
+            {/* If logged in but no installation, send to GitHub App install */}
             {isLoggedIn ? (
               
                 className="w-full"
