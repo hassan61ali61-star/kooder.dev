@@ -1,6 +1,7 @@
 import React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useDispatch, useSelector } from "react-redux";
+import { Autocomplete, AutocompleteItem } from "@heroui/react";
 import OpenHands from "#/api/open-hands";
 import { setSelectedBranch } from "#/state/initial-query-slice";
 
@@ -13,80 +14,86 @@ interface GitHubBranchSelectorProps {
 export function GitHubBranchSelector({
   repository,
   installationId,
-  disabled = false,
+  disabled = false
 }: GitHubBranchSelectorProps) {
   const dispatch = useDispatch();
-  const selectedBranch = useSelector(
-    (state: any) => state.initialQuery.selectedBranch,
-  );
-
+  const selectedBranch = useSelector((state: any) => state.initialQuery.selectedBranch);
+  const [selectedKey, setSelectedKey] = React.useState<string | null>(null);
+  
   // Parse owner and repo from repository string (format: "owner/repo")
   const [owner, repo] = repository?.split("/") || [];
-
+  
   // Fetch branches when repository and installation are available
-  const {
-    data: branches,
-    isLoading,
-    error,
-  } = useQuery({
+  const { data: branches, isLoading, error } = useQuery({
     queryKey: ["branches", owner, repo, installationId],
     queryFn: () => OpenHands.getGitHubBranches(owner, repo, installationId!),
     enabled: !!owner && !!repo && !!installationId,
     staleTime: 1000 * 60 * 5, // 5 minutes
   });
-
+  
   // Auto-select default branch when branches are loaded
   React.useEffect(() => {
     if (branches && branches.length > 0 && !selectedBranch) {
       // Try to find main or master as default
-      const defaultBranch = branches.find(
-        (b) => b.name === "main" || b.name === "master",
-      );
+      const defaultBranch = branches.find(b => b.name === "main" || b.name === "master");
       if (defaultBranch) {
         dispatch(setSelectedBranch(defaultBranch.name));
+        setSelectedKey(defaultBranch.name);
       } else {
         // Select first branch if no main/master
         dispatch(setSelectedBranch(branches[0].name));
+        setSelectedKey(branches[0].name);
       }
     }
   }, [branches, selectedBranch, dispatch]);
-
-  const handleBranchChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
-    dispatch(setSelectedBranch(event.target.value));
+  
+  const handleBranchChange = (key: string | null) => {
+    if (key) {
+      dispatch(setSelectedBranch(key));
+      setSelectedKey(key);
+    }
   };
-
+  
   if (!repository || !installationId) {
     return null;
   }
-
+  
+  // Determine placeholder text
+  let placeholder = "Select branch";
+  if (isLoading) placeholder = "Loading branches...";
+  if (error) placeholder = "Error loading branches";
+  if (!isLoading && !error && branches?.length === 0) placeholder = "No branches found";
+  
   return (
-    <div className="flex flex-col gap-2">
-      <label
-        htmlFor="branch-selector"
-        className="text-xs font-medium text-gray-400"
-      >
-        Branch
-      </label>
-      <select
-        id="branch-selector"
-        disabled={disabled || isLoading}
-        value={selectedBranch || ""}
-        onChange={handleBranchChange}
-        className="w-full rounded-md border border-gray-700 bg-neutral-900 px-3 py-2 text-sm text-white disabled:opacity-50"
-      >
-        {isLoading && <option value="">Loading branches...</option>}
-        {error && <option value="">Error loading branches</option>}
-        {!isLoading && !error && branches && branches.length === 0 && (
-          <option value="">No branches found</option>
-        )}
-        {branches &&
-          branches.map((branch) => (
-            <option key={branch.name} value={branch.name}>
-              {branch.name}
-              {branch.protected && " 🔒"}
-            </option>
-          ))}
-      </select>
-    </div>
+    <Autocomplete
+      data-testid="github-branch-selector"
+      name="branch"
+      aria-label="GitHub Branch"
+      placeholder={placeholder}
+      className="max-w-md"
+      isVirtualized={false}
+      isDisabled={disabled || isLoading || !!error || !branches || branches.length === 0}
+      selectedKey={selectedKey}
+      inputProps={{
+        classNames: {
+          inputWrapper: "bg-secondary border-0 !h-8 text-sm rounded-full min-h-0 max-w-md",
+          input: "text-foreground placeholder:text-muted-foreground h-full",
+        },
+      }}
+      onSelectionChange={(key) => handleBranchChange(key?.toString() ?? null)}
+    >
+      {branches?.map((branch) => (
+        <AutocompleteItem
+          key={branch.name}
+          className="data-[selected=true]:bg-accent"
+          textValue={branch.name}
+        >
+          <div className="flex items-center justify-between w-full">
+            <span>{branch.name}</span>
+            {branch.protected && <span className="text-xs">🔒</span>}
+          </div>
+        </AutocompleteItem>
+      )) || []}
+    </Autocomplete>
   );
 }

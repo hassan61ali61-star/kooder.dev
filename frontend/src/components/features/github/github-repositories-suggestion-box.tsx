@@ -1,11 +1,11 @@
-// Updated version that doesn't break existing flow
+// Updated version with always visible branch selector
 // frontend/src/components/features/github/github-repositories-suggestion-box.tsx
 
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { User } from "@supabase/supabase-js";
 import { useNavigate } from "react-router";
-import { useDispatch, useSelector } from "react-redux";
+import { useSelector } from "react-redux";
 import { useConfig } from "#/hooks/query/use-config";
 import OpenHands from "#/api/open-hands";
 import { I18nKey } from "#/i18n/declaration";
@@ -17,7 +17,6 @@ import { useUserRepositories } from "#/hooks/query/use-user-repositories";
 import { sanitizeQuery } from "#/utils/sanitize-query";
 import { useDebounce } from "#/hooks/use-debounce";
 import { BrandButton } from "../settings/brand-button";
-import { setSelectedBranch } from "#/state/initial-query-slice";
 
 interface GitHubRepositoriesSuggestionBoxProps {
   handleSubmit: () => void;
@@ -31,11 +30,9 @@ export function GitHubRepositoriesSuggestionBox({
   const { data: config } = useConfig();
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const dispatch = useDispatch();
   
   // Get selected repository from Redux
   const selectedRepository = useSelector((state: any) => state.initialQuery.selectedRepository);
-  const [showAdvanced, setShowAdvanced] = React.useState(false);
 
   const [searchQuery, setSearchQuery] = React.useState<string>("");
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
@@ -129,7 +126,7 @@ export function GitHubRepositoriesSuggestionBox({
       title={t(I18nKey.LANDING$OPEN_REPO)}
       content={
         isLoggedIn && hasInstallations ? (
-          <div className="w-full">
+          <div className="w-full space-y-2">
             {renderInstallationSelector()}
             {selectedInstallationId ? (
               <>
@@ -140,30 +137,12 @@ export function GitHubRepositoriesSuggestionBox({
                   userRepositories={userRepositories}
                 />
                 
-                {/* Optional: Show branch selector after repo is selected */}
+                {/* Branch selector - always visible when repo is selected */}
                 {selectedRepository && (
-                  <div className="mt-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowAdvanced(!showAdvanced)}
-                      className="text-xs text-gray-400 hover:text-gray-300 flex items-center gap-1"
-                    >
-                      <span>{showAdvanced ? "▼" : "▶"}</span>
-                      Advanced options
-                    </button>
-                    
-                    {showAdvanced && (
-                      <div className="mt-2 p-2 border border-gray-700 rounded">
-                        <GitHubBranchSelector
-                          repository={selectedRepository}
-                          installationId={selectedInstallationId}
-                        />
-                        <p className="text-xs text-gray-500 mt-1">
-                          Optional: Select a specific branch (defaults to main/master)
-                        </p>
-                      </div>
-                    )}
-                  </div>
+                  <GitHubBranchSelector
+                    repository={selectedRepository}
+                    installationId={selectedInstallationId}
+                  />
                 )}
               </>
             ) : (
