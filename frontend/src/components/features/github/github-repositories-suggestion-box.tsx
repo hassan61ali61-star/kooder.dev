@@ -28,11 +28,9 @@ export function GitHubRepositoriesSuggestionBox({
   const { data: config } = useConfig();
   const { t } = useTranslation();
   const navigate = useNavigate();
-
+  
   // Get selected repository from Redux
-  const selectedRepository = useSelector(
-    (state: any) => state.initialQuery.selectedRepository,
-  );
+  const selectedRepository = useSelector((state: any) => state.initialQuery.selectedRepository);
 
   const [searchQuery, setSearchQuery] = React.useState<string>("");
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
@@ -41,14 +39,12 @@ export function GitHubRepositoriesSuggestionBox({
 
   // Track installations and a selected installation id
   const [installationIds, setInstallationIds] = React.useState<number[]>([]);
-  const [selectedInstallationId, setSelectedInstallationId] = React.useState<
-    number | null
-  >(null);
-
+  const [selectedInstallationId, setSelectedInstallationId] =
+    React.useState<number | null>(null);
+  
   // ADD THIS: Loading state for installations
-  const [isLoadingInstallations, setIsLoadingInstallations] =
-    React.useState(isLoggedIn);
-
+  const [isLoadingInstallations, setIsLoadingInstallations] = React.useState(isLoggedIn);
+  
   const hasInstallations = installationIds.length > 0;
 
   // Fetch installation IDs for the signed-in user
@@ -59,10 +55,10 @@ export function GitHubRepositoriesSuggestionBox({
       setIsLoadingInstallations(false);
       return;
     }
-
+    
     // Set loading to true when starting to fetch
     setIsLoadingInstallations(true);
-
+    
     (async () => {
       try {
         const ids = await OpenHands.getGitHubUserInstallationIds();
@@ -82,7 +78,7 @@ export function GitHubRepositoriesSuggestionBox({
 
   // Load repos for the chosen installation (P1 requires installation_id)
   const { data: userRepositoriesPages } = useUserRepositories(
-    selectedInstallationId,
+    selectedInstallationId
   );
   const userRepositories =
     userRepositoriesPages?.pages?.flatMap((page: any) => page.data) || [];
@@ -90,13 +86,13 @@ export function GitHubRepositoriesSuggestionBox({
   // Search within the chosen installation
   const { data: searchedRepos } = useSearchRepositories(
     sanitizeQuery(debouncedSearchQuery),
-    selectedInstallationId,
+    selectedInstallationId
   );
 
   const handleConnectToGitHub = () => {
     navigate("/login");
   };
-
+  
   // CHANGED: Don't submit immediately when repository is selected
   const handleRepoSelect = () => {
     // Just let the branch selector appear - don't submit yet
@@ -119,7 +115,7 @@ export function GitHubRepositoriesSuggestionBox({
           value={selectedInstallationId ?? ""}
           onChange={(e) =>
             setSelectedInstallationId(
-              e.target.value ? Number(e.target.value) : null,
+              e.target.value ? Number(e.target.value) : null
             )
           }
         >
@@ -140,9 +136,8 @@ export function GitHubRepositoriesSuggestionBox({
     if (isLoggedIn && isLoadingInstallations) {
       return (
         <div className="flex items-center justify-center py-2">
-          <div className="text-sm text-gray-500">
-            Loading GitHub installations...
-          </div>
+          {/* Spinner animation */}
+          <div className="animate-spin h-5 w-5 border-2 border-gray-500 border-t-transparent rounded-full" />
         </div>
       );
     }
@@ -160,7 +155,7 @@ export function GitHubRepositoriesSuggestionBox({
                 publicRepositories={searchedRepos || []}
                 userRepositories={userRepositories}
               />
-
+              
               {/* Branch selector - always visible when repo is selected */}
               {selectedRepository && (
                 <GitHubBranchSelector
