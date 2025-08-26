@@ -11,6 +11,7 @@ import { I18nKey } from "#/i18n/declaration";
 import { setSelectedRepository } from "#/state/initial-query-slice";
 import { useConfig } from "#/hooks/query/use-config";
 import { sanitizeQuery } from "#/utils/sanitize-query";
+import { GitHubRepository } from "#/api/open-hands.types";
 
 interface GitHubRepositorySelectorProps {
   onInputChange: (value: string) => void;
@@ -43,7 +44,7 @@ export function GitHubRepositorySelector({
     if (repo) {
       dispatch(setSelectedRepository(repo.full_name));
       posthog.capture("repository_selected");
-      onSelect();
+      onSelect();  // CHANGED: Now this just shows the branch selector, doesn't submit
       setSelectedKey(id);
     }
   };
@@ -84,7 +85,7 @@ export function GitHubRepositorySelector({
         config?.APP_SLUG &&
         ((
           <AutocompleteItem key="install">
-            <a
+            
               href={`https://github.com/apps/${config.APP_SLUG}/installations/new`}
               target="_blank"
               rel="noreferrer noopener"
