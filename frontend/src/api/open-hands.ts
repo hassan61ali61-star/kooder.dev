@@ -161,18 +161,24 @@ class OpenHands {
 
   static async createConversation(
     selectedRepository?: string,
-    selectedBranch?: string,  // Add this parameter
+    selectedBranch?: string,  // Branch as second parameter
     initialUserMsg?: string,
-    imageUrls?: string[],
+    imageUrls?: string[],      // This should be imageUrls, not files
     replayJson?: string,
   ): Promise<Conversation> {
     const body = {
       selected_repository: selectedRepository,
-      selected_branch: selectedBranch,  // Include in request body
+      selected_branch: selectedBranch,  // Include branch in request body
       initial_user_msg: initialUserMsg,
       image_urls: imageUrls,
       replay_json: replayJson,
     };
+    
+    console.log('Creating conversation with:', {
+      repository: selectedRepository,
+      branch: selectedBranch,  // Debug log to verify branch is passed
+    });
+    
     const { data } = await openHands.post<Conversation>(
       "/api/conversations",
       body,
@@ -338,11 +344,11 @@ class OpenHands {
   static async getGitHubBranches(
     owner: string,
     repo: string,
-    installation_id: number,
+    installation_id: number
   ): Promise<GitHubBranch[]> {
     const response = await openHands.get<GitHubBranch[]>(
       `/api/github/repositories/${owner}/${repo}/branches`,
-      { params: { installation_id } },
+      { params: { installation_id } }
     );
     return response.data;
   }
