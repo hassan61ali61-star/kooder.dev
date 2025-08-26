@@ -465,7 +465,7 @@ class Runtime(FileEditRuntimeMixin):
         result = self.run_action(action)
         
         if not isinstance(result, CmdOutputObservation) or result.exit_code != 0:
-            self.log('error', f'Failed to clone repository: {result.content if hasattr(result, "content") else result}')
+            self.log('error', f'Failed to  clone repository: {result.content if hasattr(result, "content") else result}')
             raise RuntimeError(f'Failed to clone repository: {result.content if hasattr(result, "content") else result}')
         
         # Checkout branch if specified
