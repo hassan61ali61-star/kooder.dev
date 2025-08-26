@@ -19,7 +19,7 @@ interface GitHubRepositorySelectorProps {
   userRepositories: GitHubRepository[];
   publicRepositories: GitHubRepository[];
 }
- 
+
 export function GitHubRepositorySelector({
   onInputChange,
   onSelect,
@@ -44,7 +44,7 @@ export function GitHubRepositorySelector({
     if (repo) {
       dispatch(setSelectedRepository(repo.full_name));
       posthog.capture("repository_selected");
-      onSelect();  // CHANGED: Now this just shows the branch selector, doesn't submit
+      onSelect();  // Now this just shows the branch selector, doesn't submit
       setSelectedKey(id);
     }
   };
@@ -61,7 +61,7 @@ export function GitHubRepositorySelector({
       name="repo"
       aria-label="GitHub Repository"
       placeholder={t(I18nKey.LANDING$SELECT_REPO)}
-      className="max-w-md" // Add this to limit width
+      className="max-w-md"
       isVirtualized={false}
       selectedKey={selectedKey}
       inputProps={{
@@ -85,7 +85,7 @@ export function GitHubRepositorySelector({
         config?.APP_SLUG &&
         ((
           <AutocompleteItem key="install">
-            
+            <a
               href={`https://github.com/apps/${config.APP_SLUG}/installations/new`}
               target="_blank"
               rel="noreferrer noopener"
@@ -93,7 +93,7 @@ export function GitHubRepositorySelector({
             >
               {t(I18nKey.GITHUB$ADD_MORE_REPOS)}
             </a>
-          </AutocompleteItem> // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          </AutocompleteItem>
         ) as any)}
       {userRepositories.length > 0 && (
         <AutocompleteSection showDivider title={t(I18nKey.GITHUB$YOUR_REPOS)}>

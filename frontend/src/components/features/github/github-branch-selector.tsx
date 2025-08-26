@@ -9,14 +9,14 @@ interface GitHubBranchSelectorProps {
   repository: string | null;
   installationId: number | null;
   disabled?: boolean;
-  onSelect?: () => void;  // ADDED: Callback for when branch is selected
+  onSelect?: () => void;
 }
 
 export function GitHubBranchSelector({
   repository,
   installationId,
   disabled = false,
-  onSelect  // ADDED: Accept onSelect prop
+  onSelect
 }: GitHubBranchSelectorProps) {
   const dispatch = useDispatch();
   const selectedBranch = useSelector((state: any) => state.initialQuery.selectedBranch);
@@ -33,8 +33,7 @@ export function GitHubBranchSelector({
     staleTime: 1000 * 60 * 5, // 5 minutes
   });
   
-  // CHANGED: Don't auto-submit when default branch is auto-selected
-  // Only submit when user explicitly selects a branch
+  // Auto-select default branch when branches are loaded
   React.useEffect(() => {
     if (branches && branches.length > 0 && !selectedBranch) {
       // Try to find main or master as default
@@ -55,7 +54,7 @@ export function GitHubBranchSelector({
     if (key) {
       dispatch(setSelectedBranch(key));
       setSelectedKey(key);
-      onSelect?.();  // ADDED: Trigger submission after branch is explicitly selected
+      onSelect?.();  // Trigger submission after branch is explicitly selected
     }
   };
   

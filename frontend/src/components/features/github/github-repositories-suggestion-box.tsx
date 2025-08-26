@@ -151,7 +151,7 @@ export function GitHubRepositoriesSuggestionBox({
         ) : (
           <div className="flex items-center">
             {isLoggedIn ? (
-              
+              <a
                 className="w-full"
                 href={`https://github.com/apps/${config?.APP_SLUG}/installations/new`}
                 target="_blank"
