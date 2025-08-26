@@ -128,7 +128,7 @@ export function GitHubRepositoriesSuggestionBox({
               <>
                 <GitHubRepositorySelector
                   onInputChange={setSearchQuery}
-                  onSelect={handleRepoSelect}  // CHANGED: Now just shows branch selector
+                  onSelect={handleRepoSelect}
                   publicRepositories={searchedRepos || []}
                   userRepositories={userRepositories}
                 />
@@ -138,7 +138,7 @@ export function GitHubRepositoriesSuggestionBox({
                   <GitHubBranchSelector
                     repository={selectedRepository}
                     installationId={selectedInstallationId}
-                    onSelect={handleSubmit}  // ADDED: Submit when branch is selected
+                    onSelect={handleSubmit}
                   />
                 )}
               </>
@@ -150,7 +150,6 @@ export function GitHubRepositoriesSuggestionBox({
           </div>
         ) : (
           <div className="flex items-center">
-            {/* If logged in but no installation -> send to GitHub App install */}
             {isLoggedIn ? (
               
                 className="w-full"
