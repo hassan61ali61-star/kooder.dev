@@ -161,14 +161,14 @@ class OpenHands {
 
   static async createConversation(
     selectedRepository?: string,
-    selectedBranch?: string,  // ADD THIS parameter
+    selectedBranch?: string,  // Add this parameter
     initialUserMsg?: string,
     imageUrls?: string[],
     replayJson?: string,
   ): Promise<Conversation> {
     const body = {
       selected_repository: selectedRepository,
-      selected_branch: selectedBranch,  // ADD THIS to request body
+      selected_branch: selectedBranch,  // Include in body
       initial_user_msg: initialUserMsg,
       image_urls: imageUrls,
       replay_json: replayJson,

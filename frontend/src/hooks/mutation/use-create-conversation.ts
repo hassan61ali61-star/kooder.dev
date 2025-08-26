@@ -21,9 +21,10 @@ export const useCreateConversation = () => {
 
       return OpenHands.createConversation(
         selectedRepository || undefined,
-        selectedBranch || undefined,  // ADD THIS - pass selected branch
+        selectedBranch || undefined,  // Pass selected branch
         variables.q,
         files,
+        undefined,  // No replay JSON
       );
     },
     onSuccess: async ({ conversation_id: conversationId }, { q }) => {
