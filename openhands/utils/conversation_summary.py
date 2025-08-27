@@ -81,7 +81,7 @@ def get_default_conversation_title(conversation_id: str) -> str:
     """
     Generate a default title for a conversation based on its ID.
     """
-    return f"Conversation {conversation_id[:5]}"
+    return f"Untitled"
 
 
 async def auto_generate_title(
@@ -96,7 +96,7 @@ async def auto_generate_title(
 
     try:
         # Create an event stream for the conversation
-        event_stream = EventStream(conversation_id, file_store, user_id)
+        event_stream = EventStream(conversation_id, file_store, user_id, agent_name="KooderAgent")
 
         # Find the first user message
         first_user_message: Optional[str] = None
