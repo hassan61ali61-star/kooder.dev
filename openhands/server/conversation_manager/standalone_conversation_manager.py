@@ -14,6 +14,7 @@ from typing import Callable, Iterable, Type
 import socketio
 
 from openhands.core.config.app_config import AppConfig
+from openhands.core.config.llm_config import LLMConfig
 from openhands.core.exceptions import AgentRuntimeUnavailableError
 from openhands.core.logger import openhands_logger as logger
 from openhands.core.schema.agent import AgentState
@@ -29,6 +30,7 @@ from openhands.storage.conversation.conversation_store import ConversationStore
 from openhands.storage.data_models.conversation_metadata import ConversationMetadata
 from openhands.storage.files import FileStore
 from openhands.utils.async_utils import GENERAL_TIMEOUT, call_async_from_sync, wait_all
+from openhands.utils.conversation_summary import get_default_conversation_title, auto_generate_title
 from openhands.utils.import_utils import get_impl
 from openhands.utils.shutdown_listener import should_continue
 
@@ -609,7 +611,7 @@ class StandaloneConversationManager(ConversationManager):
                         f"maybe_start_agent_loop: Subscribing server to event stream for timestamp updates (CallbackID: {UPDATED_AT_CALLBACK_ID}) for SID={sid}",
                         extra={'session_id': sid}
                     )
-                    callback = self._create_conversation_update_callback(user_id, sid)
+                    callback = self._create_conversation_update_callback(user_id, sid, settings)
                     session.agent_session.event_stream.subscribe(
                         EventStreamSubscriber.SERVER,
                         callback,
@@ -876,7 +878,7 @@ class StandaloneConversationManager(ConversationManager):
         )
 
     def _create_conversation_update_callback(
-        self, user_id: str,  conversation_id: str
+        self, user_id: str,  conversation_id: str, settings: Settings
     ) -> Callable:
         def callback(event, *args, **kwargs):
             call_async_from_sync(
@@ -884,11 +886,13 @@ class StandaloneConversationManager(ConversationManager):
                 GENERAL_TIMEOUT,
                 user_id,
                 conversation_id,
+                settings,
+                event,
             )
         return callback
 
     async def _update_conversation_for_event(
-        self, user_id: str, conversation_id: str, event=None
+        self, user_id: str, conversation_id: str, settings: Settings, event=None
     ):
         conversation_store = await self._get_conversation_store(user_id)
         conversation = await conversation_store.get_metadata(conversation_id)
@@ -910,6 +914,28 @@ class StandaloneConversationManager(ConversationManager):
                 conversation.total_tokens = (
                     token_usage.prompt_tokens + token_usage.completion_tokens
                 )
+        default_title = get_default_conversation_title(conversation_id)
+        if conversation.title == default_title: # attempt to autogenerate if default title is in use
+            title = await auto_generate_title(conversation_id, user_id, self.file_store, settings)
+            if title and not title.isspace():
+                conversation.title = title
+                try:
+                    # Emit a status update to the client with the new title
+                    status_update_dict = {
+                        'status_update': True,
+                        'type': 'info',
+                        'message': conversation_id,
+                        'conversation_title': conversation.title,
+                    }
+                    await self.sio.emit(
+                        'oh_event',
+                        status_update_dict,
+                        to=ROOM_KEY.format(sid=conversation_id),
+                    )
+                except Exception as e:
+                    logger.error(f'Error emitting title update event: {e}')
+            else:
+                conversation.title = default_title
         
         await conversation_store.save_metadata(conversation)
 

@@ -1,20 +1,17 @@
+import asyncio
 from types import MappingProxyType
 import uuid
 import time
-import json
-import os
 import traceback
 import asyncio
 from datetime import datetime, timezone
-from openhands.utils.conversation_summary import generate_conversation_title
-from fastapi import APIRouter, Body, Request, status
+from openhands.utils.conversation_summary import get_default_conversation_title
+from fastapi import APIRouter, Request, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, SecretStr
 
 from openhands.core.logger import openhands_logger as logger
 from openhands.events.action.message import MessageAction
-from openhands.events.event import EventSource
-from openhands.events.stream import EventStream
 from openhands.events.action.agent import RecallAction
 from openhands.integrations.provider import (
     PROVIDER_TOKEN_TYPE,
@@ -37,7 +34,6 @@ from openhands.server.shared import (
     SettingsStoreImpl,
     config,
     conversation_manager,
-    file_store,
     get_supabase,
 )
 from openhands.server.types import LLMAuthenticationError, MissingSettingsError
@@ -375,131 +371,6 @@ async def get_conversation(
         return conversation_info
     except FileNotFoundError:
         return None
-
-
-def get_default_conversation_title(conversation_id: str) -> str:
-    """
-    Generate a default title for a conversation.
-
-    Args:
-        conversation_id: The ID of the conversation
-
-    Returns:
-        A default title string
-    """
-    return 'Untitled'
-
-
-async def auto_generate_title(conversation_id: str, user_id: str) -> str:
-    """
-    Auto-generate a title for a conversation based on the first user message.
-    Uses LLM-based title generation if available, otherwise falls back to a simple truncation.
-
-    Args:
-        conversation_id: The ID of the conversation
-        user_id: The ID of the user
-
-    Returns:
-        A generated title string
-    """
-    # Wait 5 seconds to allow user events to be fully processed and stored
-    await asyncio.sleep(5)
-
-    try:
-        # Try the KooderAgent stream first (primary agent that receives user messages)
-        event_stream = EventStream(conversation_id, file_store, user_id, agent_name="KooderAgent")
-
-        # Find the first user message
-        first_user_message = None
-        event_count = 0
-        user_event_count = 0
-
-        for event in event_stream.get_events():
-            event_count += 1
-
-            if event.source == EventSource.USER:
-                user_event_count += 1
-
-                if isinstance(event, MessageAction):
-                    if event.content and event.content.strip():
-                        first_user_message = event.content
-                        break
-
-                elif RecallAction and isinstance(event, RecallAction):
-                    if hasattr(event.args, 'query') and event.args.query and event.args.query.strip():
-                        first_user_message = event.args.query
-                        break
-
-                elif hasattr(event, 'args') and hasattr(event.args, 'query'):
-                    if event.args.query and event.args.query.strip():
-                        first_user_message = event.args.query
-                        break
-
-                elif hasattr(event, 'content') and event.content:
-                    if event.content.strip():
-                        first_user_message = event.content
-                        break
-
-        if not first_user_message:
-            logger.warning(f'No user message found in {event_count} events for conversation {conversation_id}')
-            return ''
-
-        # Try LLM-based title generation first
-        try:
-            sm_llm = config.get_llm_config('conversation_title_llm')
-            if sm_llm:
-                llm_title = await generate_conversation_title(first_user_message, sm_llm)
-                if llm_title:
-                    return llm_title
-                else:
-                    logger.warning('LLM returned empty title')
-            else:
-                logger.warning('No LLM config available for sm_llm')
-
-        except ImportError as e:
-            logger.error(f'Import error during LLM title generation: {e}')
-        except Exception as e:
-            logger.error(f'Error using LLM for title generation: {e}', exc_info=True)
-
-        # Fall back to simple truncation if LLM generation fails or is unavailable
-        first_user_message = first_user_message.strip()
-        title = first_user_message[:30]
-        if len(first_user_message) > 30:
-            title += '...'
-        return title
-
-    except FileNotFoundError as e:
-        logger.error(f'FileNotFoundError while generating title for {conversation_id}: {e}')
-    except Exception as e:
-        logger.error(f'Unexpected error generating title for {conversation_id}: {e}', exc_info=True)
-
-    logger.warning(f'Returning empty title for conversation {conversation_id}')
-    return ''
-
-
-@app.patch('/conversations/{conversation_id}')
-async def update_conversation(
-    request: Request, conversation_id: str, title: str = Body(embed=True)
-) -> bool:
-    user_id = get_user_id(request)
-    conversation_store = await ConversationStoreImpl.get_instance(
-        config, user_id
-    )
-    metadata = await conversation_store.get_metadata(conversation_id)
-    if not metadata:
-        return False
-
-    # If title is empty or unspecified, auto-generate it
-    if not title or title.isspace():
-        title = await auto_generate_title(conversation_id, user_id)
-        
-        # If we still don't have a title, use the default
-        if not title or title.isspace():
-            title = get_default_conversation_title(conversation_id)
-
-    metadata.title = title
-    await conversation_store.save_metadata(metadata)
-    return True
 
 
 @app.delete('/conversations/{conversation_id}')

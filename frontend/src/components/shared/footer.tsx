@@ -12,7 +12,7 @@ export function Footer() {
     },
     {
       icon: <FaLinkedinIn />,
-      href: "https://www.linkedin.com/company/kooder.tech/",
+      href: "https://www.linkedin.com/company/kooder.dev/",
       label: "LinkedIn", 
       color: "hover:text-blue-400"
     },

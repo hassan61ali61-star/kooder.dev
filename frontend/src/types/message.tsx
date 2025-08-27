@@ -16,9 +16,11 @@ export interface ActionMessage {
   // A friendly message that can be put in the chat log
   message: string;
 
+  conversation_title?: string;
+
   // The timestamp of the message
   timestamp: string;
-  
+
   // Agent identification (optional)
   agent_name?: string;
 
