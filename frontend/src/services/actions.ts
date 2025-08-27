@@ -29,8 +29,7 @@ import {
 } from "#/types/message";
 import { handleObservationMessage } from "./observations";
 import { appendInput } from "#/state/command-slice";
-import { queryClient } from "#/query-client-config";
-
+import { queryClient } from "#/entry.client";
 
 // Define a type for Plan Status, consistent with chat-slice and PlanMessage component
 type PlanStatusType = 'pending' | 'confirmed' | 'rejected' | 'feedback';
