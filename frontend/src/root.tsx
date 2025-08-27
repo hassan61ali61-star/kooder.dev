@@ -10,16 +10,16 @@ import "./tailwind.css";
 import "./index.css";
 import React from "react";
 import { Toaster } from "react-hot-toast";
-// Meta data function for easy updates
 
 export const meta: MetaFunction = () => [
+  { title: "Kooder - AI Software Engineer for Modern Development" },
   { charset: "utf-8" },
   { name: "viewport", content: "width=device-width, initial-scale=1" },
   { name: "application-name", content: "Kooder" },
   {
     name: "description",
     content:
-      "Transform your coding experience with powerful tools and seamless collaboration. Kooder agents can help developers automate tasks and boost productivity.",
+      "Build full-stack applications faster with Kooder's AI-powered development platform. From frontend to backend, automate coding tasks, debug intelligently, and ship production-ready applications with your AI engineering assistant.",
   },
   { name: "theme-color", content: "#0f1012" },
   { name: "background-color", content: "#0a0a0a" },
@@ -33,14 +33,14 @@ export const meta: MetaFunction = () => [
   { property: "og:site_name", content: "Kooder" },
   {
     property: "og:title",
-    content: "Kooder - Simplify Coding, Amplify Results",
+    content: "Kooder - AI Software Engineer for Modern Development",
   },
   {
     property: "og:description",
     content:
-      "Transform your coding experience with powerful tools and seamless collaboration.",
+      "Build full-stack applications faster with Kooder's AI-powered development platform. From frontend to backend, automate coding tasks, debug intelligently, and ship production-ready applications with your AI engineering assistant.",
   },
-  { property: "og:image", content: "/kooder-1.png" },
+  { property: "og:image", content: "/og-image.png" },
   { property: "og:image:width", content: "1200" },
   { property: "og:image:height", content: "630" },
   { property: "og:image:alt", content: "Kooder Platform Preview" },
@@ -49,20 +49,25 @@ export const meta: MetaFunction = () => [
   { name: "twitter:card", content: "summary_large_image" },
   {
     name: "twitter:title",
-    content: "Kooder - Simplify Coding, Amplify Results",
+    content: "Kooder - AI Software Engineer for Modern Development",
   },
   {
     name: "twitter:description",
     content:
-      "Transform your coding experience with powerful tools and seamless collaboration.",
+      "Build full-stack applications faster with Kooder's AI-powered development platform. From frontend to backend, automate coding tasks, debug intelligently, and ship production-ready applications with your AI engineering assistant.",
   },
-  { name: "twitter:image", content: "/kooder-1.png" },
+  { name: "twitter:image", content: "/og-image.png" },
 ];
 
 export const links = () => [
   { rel: "manifest", href: "/site.webmanifest" },
-  { rel: "icon", type: "image/png", sizes: "192x192", href: "/kooder-1.png" },
-  { rel: "apple-touch-icon", href: "/kooder-1.png" },
+  {
+    rel: "icon",
+    type: "image/png",
+    sizes: "192x192",
+    href: "/android-chrome-192x192.png",
+  },
+  { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
   {
     rel: "stylesheet",
     href: "https://fonts.googleapis.com/css2?family=Geist+Sans:wght@100..900&family=Geist+Mono:wght@100..900&display=swap",
