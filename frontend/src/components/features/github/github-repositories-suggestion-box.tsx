@@ -130,7 +130,7 @@ export function GitHubRepositoriesSuggestionBox({
     );
   };
 
-  // ADD THIS: Show loading state while checking installations
+  // ADD THIS: Show loading  state while checking installations
   const renderContent = () => {
     // If logged in and still loading installations, show a loading indicator
     if (isLoggedIn && isLoadingInstallations) {
