@@ -128,6 +128,7 @@ Specification Discovery:
 5. RESPECT CONFIGURED PORTS:
    - If package.json or config files specify a port, DO NOT override
    - Never default to port 3000 - check configuration first
+   - Port conflict? Find PID: netstat -tulpn | grep PORT, then kill -9 PID
 </CRITICAL_BEHAVIORAL_RULES>
 
 <ENHANCED_CONTEXT_USAGE>
