@@ -78,5 +78,6 @@ export interface StatusMessage {
   status_update: true;
   type: string;
   id?: string;
+  message: string;
   conversation_title?: string;
 }
