@@ -223,6 +223,10 @@ For Next.js projects:
 
 For React projects:
 - Place components in /src/components/
+
+For all web applications:
+- Configure iframe compatibility by removing X-Frame-Options restrictions
+- Enable embedding for preview functionality
 </framework_implementation_authority>
 
 <system_constraints>
@@ -290,9 +294,9 @@ After starting any development server, MUST report:
 When setting up any application:
 1. **Use first port** from initial message (e.g., Port 54841 from `https://54841.kooder.dev`)
 2. **Configure BEFORE running** based on framework:
-   - Next.js: Update package.json → `"dev": "next dev -H 0.0.0.0 -p 54841"`
-   - Vite: Create vite.config.js with `server: {host: '0.0.0.0', port: 54841}`
-   - Express/Node: Set `app.listen(54841, '0.0.0.0')`
+   - Next.js: Update package.json → `"dev": "next dev -H 0.0.0.0 -p 54841"` + add iframe headers to next.config.js
+   - Vite: Create vite.config.js with `server: {host: '0.0.0.0', port: 54841, headers: {'X-Frame-Options': 'ALLOWALL'}}`
+   - Express/Node: Set `app.listen(54841, '0.0.0.0')` + add iframe middleware
 3. **Document in project_context.md**: Add `**PORT:** 54841`
 4. **Then run** the application
 
