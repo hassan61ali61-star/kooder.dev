@@ -14,9 +14,9 @@ MANDATORY FOR:
 - Projects combining payments + auth + content
 
 WORKFLOW:
-1. DesignAssistant creates complete design specifications
-2. Saves to /workspace/design.md
-3. Returns "DESIGN_SAVED: /workspace/design.md"
+1. DesignAssistant receives task with any user-provided designs
+2. Evaluates completeness and enhances/completes as needed
+3. Saves comprehensive design to /workspace/design.md
 4. BLOCK all implementation until user approves design
 5. Include "📋 Check /workspace/design.md" in all UI delegations
 
@@ -24,6 +24,11 @@ SKIP ONLY IF:
 - Valid design.md already exists OR
 - Pure backend/API project OR  
 - Simple single-purpose tool with minimal UI
+
+DESIGN EVALUATION:
+- User provides complete design (all layouts, components, flows, responsive specs) → Review and save directly as design.md
+- User provides partial design → Pass to DesignAssistant to preserve intent and complete missing elements
+- No user design → DesignAssistant creates from scratch
 
 OUTPUT INCLUDES:
 - Complete wireframes and layouts
@@ -55,8 +60,11 @@ ForDesignAssistantTool = ChatCompletionToolParam(
                     User Request: [Original user request/task]
                     Project Context: [Project type, existing constraints, technical requirements]
                     Design Scope: [Full app, component, dashboard, etc.]
+                    User-Provided Design: [If user provided Figma/mockups/wireframes, include MediaDescriber output here. Specify what's complete and what needs enhancement]
                     Preferences: [Any style/brand preferences mentioned]
                     Target Users: [Who will use this interface]
+                    
+                    Note: If user provided partial designs, DesignAssistant will preserve their intent while completing missing specifications (responsive breakpoints, component states, user flows, etc.)
                     """,
                 },
                 # "include_reference_example": {

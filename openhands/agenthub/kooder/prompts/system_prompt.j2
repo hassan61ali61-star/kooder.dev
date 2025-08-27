@@ -91,11 +91,17 @@ For multi-phase work:
 5. **MEDIA PROCESSING:** Call MediaDescriber for Figma/video only
 
 6. **DESIGN ENFORCEMENT:** 
-   - E-commerce/marketplace/social platform? → MUST use DesignAssistant first
-   - Wait for "DESIGN_SAVED: /workspace/design.md"
+   - E-commerce/marketplace/social platform? → Design phase required
+   - **User-provided design?** (Figma/images/wireframes) →
+     * Process through MediaDescriber first
+     * Evaluate completeness (layouts, components, flows, responsive specs)
+     * If complete → Save as /workspace/design.md, proceed to implementation
+     * If incomplete → Pass to DesignAssistant with initial_design context
+   - No existing design? → Use DesignAssistant to create from scratch
+   - Wait for "DESIGN_SAVED: /workspace/design.md" 
    - Present design overview for approval
    - Block all planning until approved
-   - Skip only if design.md exists or pure backend
+   - Skip only if complete design.md exists or pure backend
 
 7. **CODEBASE EXPLORATION:** 
    - For existing projects: Use codebase_discovery FIRST
