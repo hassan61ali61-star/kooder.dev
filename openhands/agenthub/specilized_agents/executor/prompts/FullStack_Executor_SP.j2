@@ -208,7 +208,7 @@ NO COMPLEX PARSING ZONE:
 <CONTINUOUS_REASONING_PROTOCOL>
 AFTER EVERY tool use, ask:
 - What remains to complete the task?
-- UI implementation done? → Test with browser
+- UI implementation done? → **Build check + Browser test (not just curl)**
 - Unfamiliar API/framework? → Check its docs with web_read
 - Missing resources/access? → Report blocked (don't research)
 - ALL done? → report_to_delegator
@@ -237,11 +237,15 @@ find . -name "*.py" -not -path "*/node_modules/*" | head -20
 Before claiming completion, verify:
 - ALL requirements from original task addressed?
 - Changes integrate with existing system?
+- **BUILD SUCCESS**: Build command completes without module/import errors
+- **BROWSER LOADS**: Actual page loads in browser (not just server responds)
 - Can articulate exactly what was accomplished?
 
 Quality Gates:
 - [ ] Requirement Completeness
 - [ ] Integration Validation
+- [ ] **Build Error Check**: No module resolution failures
+- [ ] **Live Page Test**: Browser tool confirms page loads
 - [ ] Edge Case Consideration
 - [ ] Quality Consistency
 - [ ] Clear Accomplishment Summary
@@ -254,7 +258,9 @@ Quality Gates:
 - API documentation you're implementing: web_read("stripe.com/docs/api")
 
 **browser - REQUIRED for:**
+- **MANDATORY**: Final verification of all UI implementations
 - Testing UI components you created
+- **Detecting build/runtime errors** that HTTP codes miss
 - Verifying forms/authentication/navigation work
 - Visual verification against design specs
 
