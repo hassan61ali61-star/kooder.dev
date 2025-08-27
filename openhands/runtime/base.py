@@ -598,6 +598,8 @@ class Runtime(FileEditRuntimeMixin):
             if isinstance(action, AgentThinkAction):
                 return AgentThinkObservation('Your thought has been logged.')
             elif isinstance(action, TaskTrackingAction):
+                # Use absolute path from workspace root
+                task_file_path = f'{self.config.workspace_mount_path_in_sandbox}/.kooder/TASKS.md'
                 # If `command` is `plan`, write the serialized task list to the file TASKS.md under `.kooder/`
                 if action.command == 'plan':
                     content = '# Task List\n\n'
@@ -609,7 +611,7 @@ class Runtime(FileEditRuntimeMixin):
                         }.get(task.get('status', 'todo'), '⏳')
                         content += f'{i}. {status_icon} {task.get("title", "")}\n{task.get("notes", "")}\n'
                     write_obs = self.write(
-                        FileWriteAction(path='.kooder/TASKS.md', content=content)
+                        FileWriteAction(path=task_file_path, content=content)
                     )
                     if isinstance(write_obs, ErrorObservation):
                         return ErrorObservation(
@@ -623,7 +625,7 @@ class Runtime(FileEditRuntimeMixin):
                     )
                 elif action.command == 'view':
                     # If `command` is `view`, read the TASKS.md file and return its content
-                    read_obs = self.read(FileReadAction(path='.kooder/TASKS.md'))
+                    read_obs = self.read(FileReadAction(path=task_file_path))
                     if isinstance(read_obs, FileReadObservation):
                         return TaskTrackingObservation(
                             content=read_obs.content,

@@ -931,14 +931,7 @@ class AgentController:
                         outputs=action.outputs or {},
                         content=f'Task completed by {self.agent.name}. {action.outputs.get("content", "")}',
                     )
-                    # Attach delegator's tool-call metadata (echo) so they can close the loop
-                    if self._inbound_inter_agent_tool_meta:
-                        inter_agent_obs.tool_call_metadata = ToolCallMetadata(
-                            tool_call_id=self._inbound_inter_agent_tool_meta["tool_call_id"],
-                            function_name=self._inbound_inter_agent_tool_meta["function_name"],
-                            model_response=None,
-                            total_calls_in_response=1,
-                        )
+                    # Do NOT attach ToolCallMetadata here. The delegator will reattach the original metadata.
                     inter_agent_obs._cause = action.id  # Link to the FinishAction
 
                     logger.info(
@@ -1011,13 +1004,7 @@ class AgentController:
                         or {'error': 'Task rejected by delegate'},
                         content=f"Task rejected by {self.agent.name}. Reason: {action.outputs.get('reason', 'No specific reason given.')}",
                     )
-                    if self._inbound_inter_agent_tool_meta:
-                        rejection_obs.tool_call_metadata = ToolCallMetadata(
-                            tool_call_id=self._inbound_inter_agent_tool_meta["tool_call_id"],
-                            function_name=self._inbound_inter_agent_tool_meta["function_name"],
-                            model_response=None,
-                            total_calls_in_response=1,
-                        )
+                    # Do NOT attach ToolCallMetadata here. The delegator will reattach the original metadata.
                     rejection_obs._cause = action.id
                     original_delegator_stream.add_event(
                         rejection_obs, EventSource.AGENT
