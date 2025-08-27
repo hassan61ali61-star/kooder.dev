@@ -303,6 +303,8 @@ def get_tools(role: str, llm: LLM | None = None,) -> list[ChatCompletionToolPara
         Request_API_ValuesTool,
         CondensationRequestTool,
         ExecutorTaskTrackerTool,
+        BrowserTool,
+        WebReadTool,
     ]
     if role != 'General_Executor':
         # tools.append(For_ExecutorTool)
