@@ -26,7 +26,7 @@ export default [
       route("agent-config", "routes/agent-config.tsx"), // <-- NEW ROUTE for multi-agent configuration
     ]),
     route("conversations/:conversationId", "routes/_oh.app/route.tsx", [
-      index("routes/editor.tsx"),
+      route("changes", "routes/editor.tsx"),
       index("routes/_oh.app._index/route.tsx"),
       route("browser", "routes/_oh.app.browser.tsx"),
       route("jupyter", "routes/_oh.app.jupyter.tsx"),
