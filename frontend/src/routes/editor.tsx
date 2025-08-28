@@ -16,22 +16,10 @@ function StatusMessage({ children }: React.PropsWithChildren) {
 
 function EditorScreen() {
   const { t } = useTranslation();
-  const { data: gitChanges, isSuccess, isError, error, isLoading } = useGetGitChanges();
+  const { data: gitChanges, isSuccess, isError, error } = useGetGitChanges();
 
   const isNotGitRepoError =
     error && retrieveAxiosErrorMessage(error) === "Not a git repository";
-
-  // Loading state matching your design
-  if (isLoading) {
-    return (
-      <main className="h-full flex items-center justify-center">
-        <div className="flex flex-col items-center gap-2">
-          <div className="animate-spin rounded-full h-8 w-8 border-2 border-muted border-t-primary" />
-          <span className="text-sm text-muted-foreground">Loading changes...</span>
-        </div>
-      </main>
-    );
-  }
 
   return (
     <main className="h-full overflow-y-auto bg-background">

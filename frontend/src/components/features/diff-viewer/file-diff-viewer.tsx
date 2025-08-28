@@ -6,19 +6,20 @@ import { IconType } from "react-icons/lib";
 import { GitChangeStatus } from "#/api/open-hands.types";
 import { getLanguageFromPath } from "#/utils/get-language-from-path";
 import { cn } from "#/utils/utils";
+import ChevronUp from "#/icons/chveron-up.svg?react";
 import { useGitDiff } from "#/hooks/query/use-get-diff";
 
 interface LoadingSpinnerProps {
   className?: string;
 }
 
-// Custom spinner matching your v0 design system
+// TODO: Move out of this file and replace the current spinner with this one
 function LoadingSpinner({ className }: LoadingSpinnerProps) {
   return (
     <div className="flex items-center justify-center">
       <div
         className={cn(
-          "animate-spin rounded-full border-2 border-muted border-t-primary",
+          "animate-spin rounded-full border-4 border-gray-200 border-t-blue-500",
           className,
         )}
         role="status"
@@ -54,6 +55,7 @@ export function FileDiffViewer({ path, type }: FileDiffViewerProps) {
       const parts = path.split(/\s+/).slice(1);
       return parts[parts.length - 1];
     }
+
     return path;
   }, [path, type]);
 
@@ -75,9 +77,12 @@ export function FileDiffViewer({ path, type }: FileDiffViewerProps) {
       const modifiedEditor = diffEditorRef.current.getModifiedEditor();
 
       if (originalEditor && modifiedEditor) {
+        // Get the content height from both editors and use the larger one
         const originalHeight = originalEditor.getContentHeight();
         const modifiedHeight = modifiedEditor.getContentHeight();
         const contentHeight = Math.max(originalHeight, modifiedHeight);
+
+        // Add a small buffer to avoid scrollbar
         setEditorHeight(contentHeight + 20);
       }
     }
@@ -98,87 +103,40 @@ export function FileDiffViewer({ path, type }: FileDiffViewerProps) {
 
   let statusIcon: React.ReactNode;
   if (typeof status === "string") {
-    statusIcon = <span className="text-xs font-medium">{status}</span>;
+    statusIcon = <span>{status}</span>;
   } else {
-    const StatusIcon = status;
-    statusIcon = <StatusIcon className="w-4 h-4" />;
+    const StatusIcon = status; // now it's recognized as a component
+    statusIcon = <StatusIcon className="w-5 h-5" />;
   }
 
   const isFetchingData = isLoading || isRefetching;
 
-  // Get status color based on type
-  const getStatusColor = () => {
-    switch (type) {
-      case "A":
-      case "U":
-        return "text-green-500";
-      case "D":
-        return "text-red-500";
-      case "M":
-        return "text-yellow-500";
-      default:
-        return "text-muted-foreground";
-    }
-  };
-
   return (
     <div data-testid="file-diff-viewer-outer" className="w-full flex flex-col">
-      {/* Header styled to match your design system */}
       <div
         className={cn(
-          "flex justify-between items-center px-3 py-2.5 bg-background border border-border rounded-lg transition-all hover:bg-muted/50 cursor-pointer",
-          !isCollapsed && !isLoading && "rounded-b-none border-b-0",
+          "flex justify-between items-center px-2.5 py-3.5 border border-neutral-600 rounded-xl hover:cursor-pointer",
+          !isCollapsed && !isLoading && "border-b-0 rounded-b-none",
         )}
         onClick={() => setIsCollapsed((prev) => !prev)}
       >
-        <span className="text-sm w-full flex items-center gap-2">
-          {isFetchingData && <LoadingSpinner className="w-4 h-4" />}
-          {!isFetchingData && (
-            <span className={cn("transition-colors", getStatusColor())}>
-              {statusIcon}
-            </span>
-          )}
-          <strong className="w-full truncate text-foreground font-medium">
-            {filePath}
-          </strong>
-          
-          {/* Chevron icon matching your style */}
-          <button 
-            data-testid="collapse" 
-            type="button"
-            className="v0-button v0-button-ghost h-6 w-6 p-0 rounded-md"
-            onClick={(e) => {
-              e.stopPropagation();
-              setIsCollapsed((prev) => !prev);
-            }}
-          >
-            <svg 
-              data-testid="geist-icon" 
-              height="16" 
-              strokeLinejoin="round" 
-              viewBox="0 0 16 16" 
-              width="16"
+        <span className="text-sm w-full text-content flex items-center gap-2">
+          {isFetchingData && <LoadingSpinner className="w-5 h-5" />}
+          {!isFetchingData && statusIcon}
+          <strong className="w-full truncate">{filePath}</strong>
+          <button data-testid="collapse" type="button">
+            <ChevronUp
               className={cn(
-                "transition-transform text-muted-foreground",
-                !isCollapsed && "rotate-180"
+                "w-4 h-4 transition-transform",
+                isCollapsed && "transform rotate-180",
               )}
-              style={{color: "currentcolor"}}
-            >
-              <path 
-                fillRule="evenodd" 
-                clipRule="evenodd" 
-                d="M8.7071 12.8536C8.31657 13.2441 7.68341 13.2441 7.29288 12.8536L3.46966 9.03033L2.93933 8.5L3.99999 7.43934L4.53032 7.96967L7.99999 11.4393L11.4697 7.96967L12 7.43934L13.0607 8.5L12.5303 9.03033L8.7071 12.8536Z" 
-                fill="currentColor"
-              />
-            </svg>
+            />
           </button>
         </span>
       </div>
-
-      {/* Diff content area */}
       {isSuccess && !isCollapsed && (
         <div
-          className="w-full border border-border border-t-0 rounded-b-lg overflow-hidden bg-background"
+          className="w-full border border-neutral-600 overflow-hidden"
           style={{ height: `${editorHeight}px` }}
         >
           <DiffEditor
@@ -202,19 +160,8 @@ export function FileDiffViewer({ path, type }: FileDiffViewerProps) {
               },
               automaticLayout: true,
               scrollbar: {
+                // Make scrollbar less intrusive
                 alwaysConsumeMouseWheel: false,
-                vertical: 'auto',
-                horizontal: 'auto',
-                useShadows: false,
-                verticalScrollbarSize: 8,
-                horizontalScrollbarSize: 8,
-              },
-              fontSize: 13,
-              fontFamily: "'Monaco', 'Menlo', 'Ubuntu Mono', monospace",
-              lineHeight: 20,
-              renderWhitespace: "selection",
-              guides: {
-                indentation: false,
               },
             }}
           />
