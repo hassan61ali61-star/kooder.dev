@@ -25,7 +25,7 @@ from openhands.events.observation import (
     FileWriteObservation,
 )
 from openhands.runtime.base import Runtime
-from openhands.server.auth import get_github_user_id, get_user_id
+from openhands.server.auth import get_user_id
 from openhands.server.data_models.conversation_info import ConversationInfo
 from openhands.server.file_config import (
     FILES_TO_IGNORE,
@@ -357,7 +357,7 @@ def zip_current_workspace(request: Request, conversation_id: str):
 async def git_changes(request: Request, conversation_id: str):
     runtime: Runtime = request.state.conversation.runtime
     conversation_store = await ConversationStoreImpl.get_instance(
-        config, get_user_id(request), get_github_user_id(request)
+        config, get_user_id(request)
     )
 
     cwd = await get_cwd(
@@ -388,7 +388,7 @@ async def git_changes(request: Request, conversation_id: str):
 async def git_diff(request: Request, path: str, conversation_id: str):
     runtime: Runtime = request.state.conversation.runtime
     conversation_store = await ConversationStoreImpl.get_instance(
-        config, get_user_id(request), get_github_user_id(request)
+        config, get_user_id(request)
     )
 
     cwd = await get_cwd(
@@ -456,7 +456,7 @@ async def _get_conversation_info(
 async def git_changes(request: Request, conversation_id: str):
     runtime: Runtime = request.state.conversation.runtime
     conversation_store = await ConversationStoreImpl.get_instance(
-        config, get_user_id(request), get_github_user_id(request)
+        config, get_user_id(request)
     )
 
     cwd = await get_cwd(
@@ -487,7 +487,7 @@ async def git_changes(request: Request, conversation_id: str):
 async def git_diff(request: Request, path: str, conversation_id: str):
     runtime: Runtime = request.state.conversation.runtime
     conversation_store = await ConversationStoreImpl.get_instance(
-        config, get_user_id(request), get_github_user_id(request)
+        config, get_user_id(request)
     )
 
     cwd = await get_cwd(
