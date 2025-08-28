@@ -1,5 +1,7 @@
 from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChunk
 
+from openhands.llm.tool_names import EXECUTE_BASH_TOOL_NAME
+
 _DETAILED_BASH_DESCRIPTION  = """Execute a bash command in the terminal within a persistent shell session.
 
 ### Command Execution
@@ -25,7 +27,7 @@ _DETAILED_BASH_DESCRIPTION  = """Execute a bash command in the terminal within a
 CmdRunTool = ChatCompletionToolParam(
         type='function',
         function=ChatCompletionToolParamFunctionChunk(
-            name='execute_bash',
+            name=EXECUTE_BASH_TOOL_NAME,
             description=_DETAILED_BASH_DESCRIPTION,
             parameters={
                 'type': 'object',
