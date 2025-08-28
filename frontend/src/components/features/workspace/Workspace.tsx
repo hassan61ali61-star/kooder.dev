@@ -3,6 +3,7 @@ import React, { useState, useRef, useCallback, useEffect } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useSelector, useDispatch } from "react-redux";
+import { DiGit } from "react-icons/di";
 
 import CodeIcon from "#/icons/code.svg?react";
 import { I18nKey } from "#/i18n/declaration";
@@ -34,9 +35,12 @@ export function Workspace({ Terminal, secrets }: WorkspaceProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Check which tab is active
-  const isWorkspaceTab = !location.pathname.includes('served') && !location.pathname.includes('browser');
+  const isWorkspaceTab = !location.pathname.includes('served') && 
+                         !location.pathname.includes('browser') && 
+                         !location.pathname.includes('changes');
   const isPreviewTab = location.pathname.includes('served');
   const isBrowserTab = location.pathname.includes('browser');
+  const isChangesTab = location.pathname.includes('changes');
 
   // Auto-navigate to preview when shouldAutoNavigate becomes true
   useEffect(() => {
@@ -107,6 +111,11 @@ export function Workspace({ Terminal, secrets }: WorkspaceProps) {
       ),
     },
     {
+      label: "Changes",
+      to: "changes",
+      icon: <DiGit width={16} height={16} />,
+    },
+    {
       label: "Browser",
       to: "browser",
       icon: (
@@ -116,6 +125,9 @@ export function Workspace({ Terminal, secrets }: WorkspaceProps) {
       ),
     },
   ];
+
+  // Determine if terminal should be shown (only for workspace and changes tabs)
+  const showTerminal = isWorkspaceTab || isChangesTab;
 
   return (
     <div 
@@ -147,6 +159,10 @@ export function Workspace({ Terminal, secrets }: WorkspaceProps) {
               <FilesProvider>
                 <Outlet />
               </FilesProvider>
+            ) : isChangesTab ? (
+              <FilesProvider>
+                <Outlet />
+              </FilesProvider>
             ) : (
               <div className="w-full h-full">
                 <Outlet />
@@ -155,8 +171,8 @@ export function Workspace({ Terminal, secrets }: WorkspaceProps) {
           </div>
         </div>
         
-        {/* Terminal/Console section - only show in workspace tab */}
-        {isWorkspaceTab && (
+        {/* Terminal/Console section - show for workspace and changes tabs */}
+        {showTerminal && (
           <div 
             className="relative z-20 border-t border-border"
             style={{ 

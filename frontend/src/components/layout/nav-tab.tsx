@@ -1,6 +1,7 @@
 import { NavLink } from "react-router-dom";
 import { cn } from "#/utils/utils";
 import React from "react";
+import { LoadingSpinner } from "../shared/loading-spinner";
 
 export function NavTab({
   to,

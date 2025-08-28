@@ -4,6 +4,7 @@ import React from "react";
 import { useNavigate } from "react-router";
 import { useDispatch, useSelector } from "react-redux";
 import { useTranslation } from "react-i18next";
+import { DiGit } from "react-icons/di";
 import {
   ConversationProvider,
   useConversation,
