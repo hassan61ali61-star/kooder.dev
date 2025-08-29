@@ -134,7 +134,8 @@ def response_to_actions(
             # ================================================
             if tool_call.function.name == FinishTool['function']['name']:
                 action = AgentFinishAction(
-                    action = AgentFinishAction(outputs={'content': arguments.get('message')}, for_agent=True)
+                    outputs={'content': arguments.get('message')}, 
+                    for_agent=True
                 )
 
             # ================================================

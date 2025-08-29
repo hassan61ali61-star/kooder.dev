@@ -126,8 +126,8 @@ export function Workspace({ Terminal, secrets }: WorkspaceProps) {
     },
   ];
 
-  // Determine if terminal should be shown (only for workspace and changes tabs)
-  const showTerminal = isWorkspaceTab || isChangesTab;
+  // Determine if terminal should be shown (only for workspace tab)
+  const showTerminal = isWorkspaceTab;
 
   return (
     <div 
@@ -156,10 +156,6 @@ export function Workspace({ Terminal, secrets }: WorkspaceProps) {
         <div className="relative min-h-0 w-full flex-1 flex flex-col">
           <div className="relative w-full h-full min-h-0 flex-1 border-t border-border overflow-hidden">
             {isWorkspaceTab ? (
-              <FilesProvider>
-                <Outlet />
-              </FilesProvider>
-            ) : isChangesTab ? (
               <FilesProvider>
                 <Outlet />
               </FilesProvider>
