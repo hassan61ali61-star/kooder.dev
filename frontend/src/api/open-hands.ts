@@ -4,11 +4,8 @@
  * Changes: [Added agent configuration API methods]
  */
 import {
-  SaveFileSuccessResponse,
-  FileUploadSuccessResponse,
   Feedback,
   FeedbackResponse,
-  ErrorResponse,
   GetConfigResponse,
   GetVSCodeUrlResponse,
   Conversation,
@@ -50,51 +47,6 @@ class OpenHands {
     const { data } = await openHands.get<GetConfigResponse>(
       "/api/options/config",
     );
-    return data;
-  }
-
-  // === Conversation Files ===
-  static async getFiles(
-    conversationId: string,
-    path?: string,
-  ): Promise<string[]> {
-    const url = `/api/conversations/${conversationId}/list-files`;
-    const { data } = await openHands.get<string[]>(url, { params: { path } });
-    return data;
-  }
-
-  static async getFile(conversationId: string, path: string): Promise<string> {
-    const url = `/api/conversations/${conversationId}/select-file`;
-    const { data } = await openHands.get<{ code: string }>(url, {
-      params: { file: path },
-    });
-    return data.code;
-  }
-
-  static async saveFile(
-    conversationId: string,
-    path: string,
-    content: string,
-  ): Promise<SaveFileSuccessResponse> {
-    const url = `/api/conversations/${conversationId}/save-file`;
-    const { data } = await openHands.post<
-      SaveFileSuccessResponse | ErrorResponse
-    >(url, { filePath: path, content });
-    if ("error" in data) throw new Error(data.error);
-    return data;
-  }
-
-  static async uploadFiles(
-    conversationId: string,
-    files: File[],
-  ): Promise<FileUploadSuccessResponse> {
-    const url = `/api/conversations/${conversationId}/upload-files`;
-    const formData = new FormData();
-    files.forEach((file) => formData.append("files", file));
-    const { data } = await openHands.post<
-      FileUploadSuccessResponse | ErrorResponse
-    >(url, formData);
-    if ("error" in data) throw new Error(data.error);
     return data;
   }
 
@@ -154,27 +106,26 @@ class OpenHands {
     await openHands.delete(`/api/conversations/${conversationId}`);
   }
 
-
   static async createConversation(
     selectedRepository?: string,
-    selectedBranch?: string,  // Branch as second parameter
+    selectedBranch?: string, // Branch as second parameter
     initialUserMsg?: string,
-    imageUrls?: string[],      // This should be imageUrls, not files
+    imageUrls?: string[], // This should be imageUrls, not files
     replayJson?: string,
   ): Promise<Conversation> {
     const body = {
       selected_repository: selectedRepository,
-      selected_branch: selectedBranch,  // Include branch in request body
+      selected_branch: selectedBranch, // Include branch in request body
       initial_user_msg: initialUserMsg,
       image_urls: imageUrls,
       replay_json: replayJson,
     };
-    
-    console.log('Creating conversation with:', {
+
+    console.log("Creating conversation with:", {
       repository: selectedRepository,
-      branch: selectedBranch,  // Debug log to verify branch is passed
+      branch: selectedBranch, // Debug log to verify branch is passed
     });
-    
+
     const { data } = await openHands.post<Conversation>(
       "/api/conversations",
       body,

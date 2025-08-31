@@ -318,15 +318,33 @@ export const chatSlice = createSlice({
     },
 
     updatePlanStatus: (state, action: PayloadAction<{
-      messageId: string;
-      status: 'pending' | 'confirmed' | 'rejected' | 'feedback';
-      feedback?: string;
-    }>) => {
+        messageId: string;
+        status: "pending" | "confirmed" | "rejected" | "feedback";
+        feedback?: string;
+      }>,
+    ) => {
       const { messageId, status, feedback } = action.payload;
-      const messageIndex = state.messages.findIndex(
+
+      // First try to find by eventID
+      let messageIndex = state.messages.findIndex(
         (msg: ChatMessage) => msg.eventID?.toString() === messageId
       );
-      
+
+      // If not found by eventID, try treating messageId as an array index
+      if (messageIndex === -1) {
+        const indexAsNumber = parseInt(messageId, 10);
+        if (
+          !isNaN(indexAsNumber) &&
+          indexAsNumber >= 0 &&
+          indexAsNumber < state.messages.length
+        ) {
+          // Check if this message actually has planData (is a plan message)
+          if ((state.messages[indexAsNumber] as ChatMessage).planData) {
+            messageIndex = indexAsNumber;
+          }
+        }
+      }
+
       if (messageIndex !== -1) {
         (state.messages[messageIndex] as ChatMessage).planStatus = status;
         if (feedback !== undefined) {
