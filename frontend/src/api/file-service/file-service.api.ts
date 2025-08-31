@@ -12,9 +12,12 @@ export class FileService {
   static async getFiles(
     conversationId: string,
     path?: string,
-  ): Promise<string[]> {
-    const url = `/api/conversations/${conversationId}/list-files`;
-    const { data } = await openHands.get<string[]>(url, { params: { path } });
+  ): Promise<GetFilesResponse> {
+    const url = `${getConversationUrl(conversationId)}/list-files`;
+    const { data } = await openHands.get<GetFilesResponse>(url, {
+      params: { path },
+    });
+
     return data;
   }
 
@@ -25,10 +28,11 @@ export class FileService {
    * @returns Code content of the file
    */
   static async getFile(conversationId: string, path: string): Promise<string> {
-    const url = `/api/conversations/${conversationId}/select-file`;
-    const { data } = await openHands.get<{ code: string }>(url, {
+    const url = `${getConversationUrl(conversationId)}/select-file`;
+    const { data } = await openHands.get<GetFileResponse>(url, {
       params: { file: path },
     });
+
     return data.code;
   }
 }
