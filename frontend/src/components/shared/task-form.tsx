@@ -15,6 +15,8 @@ import { EnhancePromptIcon } from "#/icons/EnhancePromptIcon";
 import { useAuth } from "#/context/auth-context";
 import { BrandButton } from "#/components/features/settings/brand-button";
 import { usePromptEnhancer } from "#/hooks/usePromptEnhancer";
+import { isFileImage } from "#/utils/is-file-image";
+import { FileList } from "../features/files/file-list";
 
 interface TaskFormProps {
   ref: React.RefObject<HTMLFormElement | null>;
@@ -56,17 +58,26 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
     }
   };
 
-  const handleImageUpload = async (imageFiles: File[]) => {
+  // Updated to handle all types of files, not just images
+  const handleFilesUpload = async (uploadedFiles: File[]) => {
     if (!isAuthenticated) {
       navigate("/login");
       return;
     }
 
-    const promises = imageFiles.map(convertImageToBase64);
-    const base64Images = await Promise.all(promises);
-    base64Images.forEach((base64) => {
-      dispatch(addFile(base64));
-    });
+    // Process files based on their type
+    for (const file of uploadedFiles) {
+      if (isFileImage(file)) {
+        // Convert images to base64 and add to state
+        const base64 = await convertImageToBase64(file);
+        dispatch(addFile(base64));
+      } else {
+        // For non-image files, you might want to handle them differently
+        // This depends on your backend implementation
+        // For now, we'll skip non-image files in this form
+        console.warn(`File ${file.name} is not an image and will be skipped in task form`);
+      }
+    }
   };
 
   const handleEnhancePrompt = () => {
@@ -121,7 +132,7 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
                 if (typeof ref !== "function") ref?.current?.requestSubmit();
               }}
               onChange={onTextChange}
-              onImagePaste={handleImageUpload}
+              onFilesPaste={handleFilesUpload}  {/* CHANGED FROM onImagePaste to onFilesPaste */}
               value={text}
               maxRows={15}
               className="pb-1.5"
@@ -195,7 +206,7 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
                 )}
 
                 <UploadImageInput
-                  onUpload={handleImageUpload}
+                  onUpload={handleFilesUpload}  {/* Using same handler for consistency */}
                   label={<AttachImageLabel />}
                   className={iconButtonClass}
                   disabled={isPending || !isAuthenticated || enhancingPrompt}
