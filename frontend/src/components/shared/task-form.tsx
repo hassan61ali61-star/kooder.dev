@@ -132,7 +132,7 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
                 if (typeof ref !== "function") ref?.current?.requestSubmit();
               }}
               onChange={onTextChange}
-              onFilesPaste={handleFilesUpload}  {/* CHANGED FROM onImagePaste to onFilesPaste */}
+              onFilesPaste={handleFilesUpload}
               value={text}
               maxRows={15}
               className="pb-1.5"
@@ -206,7 +206,7 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
                 )}
 
                 <UploadImageInput
-                  onUpload={handleFilesUpload}  {/* Using same handler for consistency */}
+                  onUpload={handleFilesUpload}
                   label={<AttachImageLabel />}
                   className={iconButtonClass}
                   disabled={isPending || !isAuthenticated || enhancingPrompt}

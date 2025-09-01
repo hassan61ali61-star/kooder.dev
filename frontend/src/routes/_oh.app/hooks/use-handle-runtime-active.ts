@@ -1,4 +1,5 @@
 import React from "react";
+import { useParams } from "react-router";
 import { useDispatch, useSelector } from "react-redux";
 import { setImportedProjectZip } from "#/state/initial-query-slice";
 import { RootState } from "#/store";
@@ -10,6 +11,7 @@ import { displayErrorToast } from "#/utils/custom-toast-handlers";
 
 export const useHandleRuntimeActive = () => {
   const dispatch = useDispatch();
+  const params = useParams();
 
   const { mutate: uploadFiles } = useUploadFiles();
   const { curAgentState } = useSelector((state: RootState) => state.agent);
@@ -21,12 +23,22 @@ export const useHandleRuntimeActive = () => {
   );
 
   const handleUploadFiles = (zip: string) => {
+    // Check if conversationId exists
+    if (!params.conversationId) {
+      displayErrorToast("No active conversation. Please start a conversation first.");
+      return;
+    }
+
     const blob = base64ToBlob(zip);
     const file = new File([blob], "imported-project.zip", {
       type: blob.type,
     });
+
     uploadFiles(
-      { files: [file] },
+      {
+        conversationId: params.conversationId, // Added conversationId
+        files: [file],
+      },
       {
         onError: () => {
           displayErrorToast("Failed to upload project files.");
@@ -37,8 +49,8 @@ export const useHandleRuntimeActive = () => {
   };
 
   React.useEffect(() => {
-    if (runtimeActive && importedProjectZip) {
+    if (runtimeActive && importedProjectZip && params.conversationId) {
       handleUploadFiles(importedProjectZip);
     }
-  }, [runtimeActive, importedProjectZip]);
+  }, [runtimeActive, importedProjectZip, params.conversationId]);
 };
