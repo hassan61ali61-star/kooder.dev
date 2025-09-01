@@ -24,6 +24,7 @@ import { Messages, shouldDisableChatInput } from "./messages";
 import { ActionSuggestions } from "./action-suggestions";
 import { LoadingSpinner } from "#/components/shared/loading-spinner";
 import { useGetTrajectory } from "#/hooks/mutation/use-get-trajectory";
+import { useUploadFiles } from "#/hooks/mutation/use-upload-files";
 import { downloadTrajectory } from "#/utils/download-trajectory";
 import { displayErrorToast } from "#/utils/custom-toast-handlers";
 import { Controls } from "../controls/controls";
@@ -82,6 +83,7 @@ export function ChatInterface() {
   );
   const params = useParams();
   const { mutate: getTrajectory } = useGetTrajectory();
+  const { mutateAsync: uploadFiles } = useUploadFiles();
 
   // Add plan handling functions
   const handlePlanConfirm = (messageId: string) => {
@@ -122,7 +124,11 @@ export function ChatInterface() {
     curAgentState === AgentState.AWAITING_USER_CONFIRMATION ||
     hasPendingPlan; // Only plans block input now
 
-  const handleSendMessage = async (content: string, files: File[]) => {
+  const handleSendMessage = async (
+    content: string,
+    images: File[],
+    files: File[],
+  ) => {
     if (messages.length === 0) {
       posthog.capture("initial_query_submitted", {
         entry_point: getEntryPoint(
@@ -138,13 +144,26 @@ export function ChatInterface() {
         current_message_length: content.length,
       });
     }
-    const promises = files.map((file) => convertImageToBase64(file));
+    const promises = images.map((image) => convertImageToBase64(image));
+
     const imageUrls = await Promise.all(promises);
 
     const timestamp = new Date().toISOString();
     const pending = true;
     dispatch(addUserMessage({ content, imageUrls, timestamp, pending }));
-    send(createChatMessage(content, imageUrls, timestamp));
+
+    const { skipped_files: skippedFiles, uploaded_files: uploadedFiles } =
+      files.length > 0
+        ? await uploadFiles({ conversationId: params.conversationId!, files })
+        : { skipped_files: [], uploaded_files: [] };
+
+    skippedFiles.forEach((f) => displayErrorToast(f.reason));
+
+    const filePrompt = `${t("CHAT_INTERFACE$AUGMENTED_PROMPT_FILES_TITLE")}: ${uploadedFiles.join("\n\n")}`;
+    const prompt =
+      uploadedFiles.length > 0 ? `${content}\n\n${filePrompt}` : content;
+
+    send(createChatMessage(prompt, imageUrls, uploadedFiles, timestamp));
     setMessageToSend(null);
   };
 
@@ -214,7 +233,7 @@ export function ChatInterface() {
 
         {isWaitingForUserInput && (
           <ActionSuggestions
-            onSuggestionsClick={(value) => handleSendMessage(value, [])}
+            onSuggestionsClick={(value) => handleSendMessage(value, [], [])}
           />
         )}
       </div>

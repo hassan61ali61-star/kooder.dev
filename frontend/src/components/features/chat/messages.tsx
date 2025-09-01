@@ -11,6 +11,7 @@ import {
 import { APIValuesMessage } from "./api-values-message";
 import { GenericEventMessage } from "./generic-event-message";
 import { TaskTrackingObservationContent } from "./task-tracking-observation-content";
+import { FileList } from "../files/file-list";
 
 interface PlanData {
   phases: Array<{
@@ -158,6 +159,9 @@ export const Messages: React.FC<MessagesProps> = React.memo(
             >
               {message.imageUrls && message.imageUrls.length > 0 && (
                 <ImageCarousel size="small" images={message.imageUrls} />
+              )}
+              {message.file_urls && message.file_urls.length > 0 && (
+                <FileList files={message.file_urls} />
               )}
               {shouldShowConfirmationButtons && <ConfirmationButtons />}
             </ChatMessage>

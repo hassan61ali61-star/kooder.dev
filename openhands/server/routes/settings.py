@@ -8,10 +8,12 @@ from fastapi.responses import JSONResponse
 from pydantic import SecretStr
 
 from openhands.core.logger import openhands_logger as logger
-from openhands.server.auth import require_user # Use dependency to ensure user is authenticated
+from openhands.server.user_auth import require_user # Use dependency to ensure user is authenticated
 # Import simplified settings models (without tokens)
 from openhands.server.settings import Settings, GETSettingsModel, POSTSettingsModel # Ensure these are updated
 from openhands.server.shared import SettingsStoreImpl, config # Assuming shared holds config
+from openhands.storage.settings.settings_store import SettingsStore
+
 
 app = APIRouter(prefix='/api')
 

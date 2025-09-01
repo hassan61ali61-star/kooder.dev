@@ -8,6 +8,8 @@ import { AuthPromptModal } from "#/components/features/auth/AuthPromptModal";
 import { SubmitButton } from "#/components/shared/buttons/submit-button";
 import { StopButton } from "#/components/shared/buttons/stop-button";
 import { usePromptEnhancer } from "#/hooks/usePromptEnhancer";
+import { FileList } from "../files/file-list";
+import { isFileImage } from "#/utils/is-file-image";
 
 function AttachImageLabel() {
   return (
@@ -67,7 +69,7 @@ function EnhancePromptIcon({ className }: { className?: string }) {
 interface InteractiveChatBoxProps {
   isDisabled?: boolean;
   mode?: "stop" | "submit";
-  onSubmit: (message: string, images: File[]) => void;
+  onSubmit: (message: string, images: File[], files: File[]) => void;
   onStop: () => void;
   value?: string;
   onChange?: (message: string) => void;
@@ -84,6 +86,7 @@ export function InteractiveChatBox({
   placeholder,
 }: InteractiveChatBoxProps) {
   const [images, setImages] = React.useState<File[]>([]);
+  const [files, setFiles] = React.useState<File[]>([]);
   const { user, isLoading: isAuthLoading } = useAuth();
   const [isAuthModalOpen, setIsAuthModalOpen] = React.useState(false);
 
@@ -96,20 +99,33 @@ export function InteractiveChatBox({
     resetEnhancer,
   } = usePromptEnhancer();
 
-  const handleUpload = (files: File[]) => {
+  const handleUpload = (selectedFiles: File[]) => {
     if (!user && !isAuthLoading) {
       setIsAuthModalOpen(true);
       return;
     }
-    setImages((prevImages) => [...prevImages, ...files]);
+    setFiles((prevFiles) => [
+      ...prevFiles,
+      ...selectedFiles.filter((f) => !isFileImage(f)),
+    ]);
+    setImages((prevImages) => [
+      ...prevImages,
+      ...selectedFiles.filter((f) => isFileImage(f)),
+    ]);
+  };
+
+  const removeElementByIndex = (array: Array<File>, index: number) => {
+    const newArray = [...array];
+    newArray.splice(index, 1);
+    return newArray;
+  };
+
+  const handleRemoveFile = (index: number) => {
+    setFiles(removeElementByIndex(files, index));
   };
 
   const handleRemoveImage = (index: number) => {
-    setImages((prevImages) => {
-      const newImages = [...prevImages];
-      newImages.splice(index, 1);
-      return newImages;
-    });
+    setImages(removeElementByIndex(images, index));
   };
 
   const clearInput = () => {
@@ -133,16 +149,8 @@ export function InteractiveChatBox({
       return;
     }
 
-    // Only proceed if there's content to submit
-    const trimmedMessage = message.trim();
-    if (!trimmedMessage && images.length === 0) {
-      return;
-    }
-
-    // Submit the message
-    onSubmit(trimmedMessage, images);
-
-    // Clear everything
+    onSubmit(message, images, files);
+    setFiles([]);
     setImages([]);
     clearInput();
     resetEnhancer(); // Reset enhancement state after submission
@@ -191,6 +199,12 @@ export function InteractiveChatBox({
             onRemove={handleRemoveImage}
           />
         )}
+        {files.length > 0 && (
+          <FileList
+            files={files.map((f) => f.name)}
+            onRemove={handleRemoveFile}
+          />
+        )}
 
         <div
           className={cn(
@@ -204,7 +218,7 @@ export function InteractiveChatBox({
             onChange={onChange}
             onSubmit={handleSubmit}
             value={value}
-            onImagePaste={handleUpload}
+            onFilesPaste={handleUpload}
             className="pb-1.5"
             placeholder={getPlaceholder()}
           />

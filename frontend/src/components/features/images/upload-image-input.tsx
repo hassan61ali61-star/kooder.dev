@@ -54,7 +54,6 @@ export function UploadImageInput({
       <input
         data-testid="upload-image-input"
         type="file"
-        accept="image/*"
         multiple
         hidden
         onChange={handleUpload}

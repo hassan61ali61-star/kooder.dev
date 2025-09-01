@@ -1,11 +1,6 @@
 import os
 
-from fastapi import (
-    APIRouter,
-    HTTPException,
-    Request,
-    status,
-)
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, status, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pathspec import PathSpec
 from pathspec.patterns import GitWildMatchPattern
@@ -16,6 +11,7 @@ from openhands.core.logger import openhands_logger as logger
 from openhands.events.action import (
     FileReadAction,
 )
+from openhands.events.action.files import FileWriteAction
 from openhands.events.observation import (
     ErrorObservation,
     FileReadObservation,
@@ -24,9 +20,8 @@ from openhands.events.observation import (
 from openhands.runtime.base import Runtime
 from openhands.server.auth import get_user_id
 from openhands.server.data_models.conversation_info import ConversationInfo
-from openhands.server.file_config import (
-    FILES_TO_IGNORE,
-)
+from openhands.server.file_config import FILES_TO_IGNORE
+from openhands.server.files import POSTUploadFilesModel
 from openhands.server.shared import (
     ConversationStoreImpl,
     config,
@@ -263,6 +258,37 @@ async def get_cwd(
         cwd = os.path.join(cwd, repo_dir)
 
     return cwd
+
+
+@app.post('/upload-files', response_model=POSTUploadFilesModel)
+async def upload_file(request: Request, files: list[UploadFile]):
+    uploaded_files = []
+    skipped_files = []
+    runtime: Runtime = request.state.conversation.runtime
+
+    for file in files:
+        file_path = os.path.join(
+            runtime.config.workspace_mount_path_in_sandbox, str(file.filename)
+        )
+        try:
+            file_content = await file.read()
+            write_action = FileWriteAction(
+                # TODO: DISCUSS UTF8 encoding here
+                path=file_path,
+                content=file_content.decode('utf-8', errors='replace'),
+            )
+            # TODO: DISCUSS file name unique issues
+            await call_sync_from_async(runtime.run_action, write_action)
+            uploaded_files.append(file_path)
+        except Exception as e:
+            skipped_files.append({'name': file.filename, 'reason': str(e)})
+    return JSONResponse(
+        status_code=status.HTTP_200_OK,
+        content={
+            'uploaded_files': uploaded_files,
+            'skipped_files': skipped_files,
+        },
+    )
 
 
 async def _get_conversation_info(

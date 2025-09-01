@@ -4049,6 +4049,22 @@
     "pt": "Continuar",
     "tr": "Devam et"
   },
+  "CHAT_INTERFACE$AUGMENTED_PROMPT_FILES_TITLE":{
+      "en": "NEW FILES ADDED",
+      "de": "NEUE DATEIEN HINZUGEFÜGT",
+      "zh-CN": "已添加新文件",
+      "zh-TW": "已新增檔案",
+      "ko-KR": "새 파일이 추가되었습니다",
+      "no": "NYE FILER LAGT TIL",
+      "it": "NUOVI FILE AGGIUNTI",
+      "pt": "NOVOS ARQUIVOS ADICIONADOS",
+      "es": "NUEVOS ARCHIVOS AÑADIDOS",
+      "ar": "تمت إضافة ملفات جديدة",
+      "fr": "NOUVEAUX FICHIERS AJOUTÉS",
+      "tr": "YENİ DOSYALAR EKLENDİ",
+      "ja": "新しいファイルが追加されました",
+        "uk": "ДОДАНО НОВІ ФАЙЛИ"
+    },
   "LOADING_PROJECT$LOADING": {
     "en": "Loading...",
     "es": "Cargando...",

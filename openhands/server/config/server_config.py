@@ -28,6 +28,7 @@ class ServerConfig(ServerConfigInterface):
     )
     conversation_manager_class: str = 'openhands.server.conversation_manager.standalone_conversation_manager.StandaloneConversationManager'
     monitoring_listener_class: str = 'openhands.server.monitoring.MonitoringListener'
+    user_auth_class: str = 'openhands.server.user_auth.default_user_auth.DefaultUserAuth'
 
     # Add Supabase configuration
     supabase_url: str = os.environ.get('SUPABASE_URL', '')

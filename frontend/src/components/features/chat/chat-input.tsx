@@ -13,7 +13,7 @@ interface ChatInputProps {
   onChange?: (message: string) => void;
   onFocus?: () => void;
   onBlur?: () => void;
-  onImagePaste?: (files: File[]) => void;
+  onFilesPaste?: (files: File[]) => void;
   className?: React.HTMLAttributes<HTMLDivElement>["className"];
   isAuthenticated?: boolean;
   placeholder?: string;
@@ -28,7 +28,7 @@ export function ChatInput({
   onChange,
   onFocus,
   onBlur,
-  onImagePaste,
+  onFilesPaste,
   className,
   isAuthenticated = true,
   placeholder,
@@ -39,17 +39,13 @@ export function ChatInput({
 
   const handlePaste = (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
     if (
-      onImagePaste &&
+      onFilesPaste &&
       isAuthenticated &&
       event.clipboardData.files.length > 0
     ) {
-      const files = Array.from(event.clipboardData.files).filter((file) =>
-        file.type.startsWith("image/"),
-      );
-      if (files.length > 0) {
-        event.preventDefault();
-        onImagePaste(files);
-      }
+      const files = Array.from(event.clipboardData.files);
+      event.preventDefault();
+      onFilesPaste(files);
     }
   };
 
@@ -69,15 +65,13 @@ export function ChatInput({
     event.preventDefault();
     setIsDraggingOver(false);
     if (
-      onImagePaste &&
+      onFilesPaste &&
       isAuthenticated &&
       event.dataTransfer.files.length > 0
     ) {
-      const files = Array.from(event.dataTransfer.files).filter((file) =>
-        file.type.startsWith("image/"),
-      );
+      const files = Array.from(event.dataTransfer.files);
       if (files.length > 0) {
-        onImagePaste(files);
+        onFilesPaste(files);
       }
     }
   };
