@@ -14,7 +14,7 @@ from openhands.integrations.service_types import (
     UnknownException,
     GitService,
 )
-from openhands.server.user_auth import require_user
+from openhands.server.auth import require_user
 from openhands.core.logger import openhands_logger as logger
 from openhands.integrations.github.github_service import GithubServiceImpl
 from openhands.server.shared import get_supabase
