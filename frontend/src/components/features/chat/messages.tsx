@@ -42,6 +42,7 @@ interface ExtendedMessage extends Message {
   apiValuesData?: APIValuesData;
   apiValuesStatus?: "pending" | "submitted";
   apiValues?: Record<string, string>;
+  file_urls?: string[];
   // Fix: observation and action should be structured objects for ExpandableMessage
   observation?: {
     payload: any;

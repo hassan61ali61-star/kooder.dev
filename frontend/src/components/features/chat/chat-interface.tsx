@@ -3,6 +3,7 @@
 import { useDispatch, useSelector } from "react-redux";
 import React from "react";
 import posthog from "posthog-js";
+import { useTranslation } from "react-i18next";
 import { useParams } from "react-router";
 import { convertImageToBase64 } from "#/utils/convert-image-to-base-64";
 import { TrajectoryActions } from "../trajectory/trajectory-actions";
@@ -63,6 +64,7 @@ const ScrollToBottomButtonV0 = ({ onClick }: { onClick: () => void }) => (
 );
 
 export function ChatInterface() {
+  const { t } = useTranslation();
   const { send, isLoadingMessages } = useWsClient();
   const dispatch = useDispatch();
   const scrollRef = React.useRef<HTMLDivElement>(null);
