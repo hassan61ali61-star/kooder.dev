@@ -23,7 +23,7 @@ stripe.api_key = os.environ.get('STRIPE_SECRET_KEY', '')
 app = APIRouter(prefix='/api/billing')
 
 # Constants
-MINIMUM_AMOUNT = 10
+MINIMUM_AMOUNT = 5
 MAXIMUM_AMOUNT = 25000
 
 STRIPE_SUCCESS_URL= 'https://kooder.dev/settings/billing?checkout=success'

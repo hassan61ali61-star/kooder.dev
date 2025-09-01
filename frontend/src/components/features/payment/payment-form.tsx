@@ -105,14 +105,14 @@ export function PaymentForm() {
               onChange={handleTopUpInputChange}
               type="text"
               label="Amount (USD)"
-              placeholder="Enter amount (minimum $10.00)"
+              placeholder="Enter amount (minimum $5.00)"
               className="w-full"
             />
 
             <div className="p-3 bg-primary/10 border border-primary/20 rounded-lg">
               <p className="text-sm text-primary font-medium mb-1">Credit Information</p>
               <div className="text-xs text-tertiary-alt space-y-1">
-                <p>• Minimum purchase: $10.00</p>
+                <p>• Minimum purchase: $5.00</p>
                 <p>• Credits never expire</p>
                 <p>• Secure payment via Stripe</p>
               </div>
