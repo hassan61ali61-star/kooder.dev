@@ -69,22 +69,22 @@ export function ConversationCardContextMenu({
           Edit Title
         </ContextMenuListItem>
       )}
-      {onDownloadViaVSCode && (
+      {/* {onDownloadViaVSCode && (
         <ContextMenuListItem
           testId="download-vscode-button"
           onClick={onDownloadViaVSCode}
         >
           Download via VS Code
         </ContextMenuListItem>
-      )}
-      {onDisplayCost && (
+      )} */}
+      {/* {onDisplayCost && (
         <ContextMenuListItem
           testId="display-cost-button"
           onClick={onDisplayCost}
         >
           Display Cost
         </ContextMenuListItem>
-      )}
+      )} */}
     </ContextMenu>
   );
 }

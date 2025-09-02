@@ -228,14 +228,14 @@ export function ConversationCard({
                       Edit Title
                     </button>
                   )}
-                  {conversationId && (
+                  {/* {conversationId && (
                     <button 
                       className="px-3 py-1.5 bg-[#222] hover:bg-[#333] border border-[#444] rounded-md text-xs text-white hover:text-[#00e7c1] transition-colors"
                       onClick={handleDownloadViaVSCode}
                     >
                       VS Code
                     </button>
-                  )}
+                  )} */}
                   <button 
                     className="px-3 py-1.5 bg-[#222] hover:bg-[#333] border border-[#444] rounded-md text-xs text-white hover:text-[#00e7c1] transition-colors"
                     onClick={handleDisplayCost}
