@@ -1484,31 +1484,33 @@ class AgentController:
             llm_config = None
             llm = None
             
-            # Check if we have a specific LLM config for this agent in agent_to_llm_config
-            if self.agent_to_llm_config and action.agent in self.agent_to_llm_config:
+            # CRITICAL FIX: CodeSeekerAgent should inherit parent's LLM
+            if action.agent == 'CodeSeekerAgent':
+                # CodeSeekerAgent always inherits the parent agent's LLM config
+                llm_config = self.agent.llm.config
+                logger.info(
+                    f"CodeSeekerAgent inheriting parent {self.agent.name}'s LLM config: "
+                    f"model={llm_config.model}"
+                )
+            
+            # Check if we have a specific LLM config for other agents
+            elif self.agent_to_llm_config and action.agent in self.agent_to_llm_config:
                 llm_config = self.agent_to_llm_config[action.agent]
                 logger.info(f"Using agent-specific LLM config for {action.agent}")
 
-            # Special handling for Designer and GeneralExecutorAgent roles
+            # Special handling for Designer role
             elif action.role == 'designer' and self.agent_to_llm_config:
                 # Designer role - check for Designer agent config
                 llm_config = self.agent_to_llm_config.get('Designer')
                 if llm_config:
                     logger.info(f"Using Designer LLM config for role 'designer'")
+            
+            # Special handling for GeneralExecutorAgent
             elif action.agent == 'GeneralExecutorAgent' and self.agent_to_llm_config:
                 # GeneralExecutorAgent role - check for GeneralExecutorAgent agent config
                 llm_config = self.agent_to_llm_config.get('GeneralExecutorAgent')
                 if llm_config:
-                    logger.info(f"Using GeneralExecutorAgent LLM config for role 'GeneralExecutorAgent'")
-            # ADD THIS NEW SECTION:
-            elif action.agent == 'CodeSeekerAgent' and self.agent_to_llm_config:
-                # CodeSeekerAgent should use the same config as GeneralExecutorAgent
-                llm_config = self.agent_to_llm_config.get('GeneralExecutorAgent')
-                if not llm_config:
-                    # Fallback to CodeSeekerAgent's own config if available
-                    llm_config = self.agent_to_llm_config.get('CodeSeekerAgent')
-                if llm_config:
-                    logger.info(f"Using GeneralExecutorAgent/CodeSeekerAgent LLM config for CodeSeekerAgent")
+                    logger.info(f"Using GeneralExecutorAgent LLM config")
             
             # If no specific config found or action.model is specified, use the model from action
             if not llm_config and action.model:
@@ -1520,17 +1522,14 @@ class AgentController:
                 except Exception as e:
                     logger.warning(f"Could not load model '{action.model}' from shared config: {e}")
             
-            # Final fallback to default LLM
+            # Final fallback to parent's LLM config
             if not llm_config:
-                if self.agent_to_llm_config:
-                    # Use the parent agent's LLM config as fallback
-                    parent_agent_name = self.agent.name.replace('Agent', '') + 'Agent'
-                    llm_config = self.agent_to_llm_config.get(parent_agent_name)
-                
-                if not llm_config:
-                    # Ultimate fallback
-                    logger.warning(f"No LLM config found for sub-delegate {action.agent}, using agent's LLM")
-                    llm_config = self.agent.llm.config
+                # Use the parent agent's LLM config as fallback
+                llm_config = self.agent.llm.config
+                logger.warning(
+                    f"No specific LLM config found for sub-delegate {action.agent}, "
+                    f"using parent agent {self.agent.name}'s LLM config"
+                )
             
             # Create LLM instance
             llm = LLM(config=llm_config, retry_listener=self._notify_on_llm_retry, agent_name=action.agent)
@@ -1570,7 +1569,6 @@ class AgentController:
                 agent_name=delegate_agent_instance.name or action.agent  # Pass agent name here!
             )
             logger.info(f"🔍Debug agent_metrics: Created separate metrics for delegate {delegate_agent_instance.name}")
-            # Add agent name to metrics
             
             # Sub-delegate state with its own metrics
             delegate_state = State(
@@ -1605,9 +1603,9 @@ class AgentController:
             
             # After creating the delegate controller
             logger.info(f"🔍Debug agent_metrics: Created delegate controller with agent: "
-                       f"{self.delegate_controller.agent.name}, separate metrics tracking enabled")
+                    f"{self.delegate_controller.agent.name}, separate metrics tracking enabled")
             logger.info(f"🔍Debug agent_metrics: Delegate controller ID: "
-                       f"{self.delegate_controller.id}")
+                    f"{self.delegate_controller.id}")
             logger.info(
                 f'Controller {self.id} successfully created sub-delegate controller: '
                 f'{self.delegate_controller.id} for agent {delegate_agent_instance.name} '
