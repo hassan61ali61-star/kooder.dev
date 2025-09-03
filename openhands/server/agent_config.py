@@ -13,7 +13,7 @@ AGENT_METADATA = {
         "role": "Main Orchestrator",
         "icon_letter": "K",
         "is_main": True,
-        "recommended_model": "o3-2025-04-16",
+        "recommended_model": "claude-sonnet-4-20250514",
         "color_gradient": "from-blue-600 to-blue-800"
     },
     "Executor": {

@@ -132,9 +132,9 @@ class LLMFactory:
         # Map agents to their system-provided LLMs
         # These are the hardcoded configs from shared.py
         agent_to_system_llm = {
-            "KooderAgent": "openai_model",  # o3-2025-04-16
-            "ExecutorAgent": "kimi_k2_model",  # kimi-k2-0711-preview
-            "Designer": "qwen_model",  # qwen3-coder-plus
+            "KooderAgent": "anthropic_model",  # o3-2025-04-16
+            "ExecutorAgent": "anthropic_model",  # kimi-k2-0711-preview
+            "Designer": "anthropic_model",  # qwen3-coder-plus
             "GeneralExecutorAgent": "anthropic_model",  # claude-sonnet-4
             "CodeSeekerAgent": "anthropic_model",  # Same as GeneralExecutorAgent
         }
