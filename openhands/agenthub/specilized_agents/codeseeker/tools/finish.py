@@ -1,22 +1,26 @@
 from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChunk
 
-_FINISH_DESCRIPTION = """Signals completion of codebase discovery and returns findings to Kooder.
+_FINISH_DESCRIPTION = """Signals completion of file discovery and returns findings to Kooder.
 
 Use this tool when:
-- You have completed the codebase analysis for the given task
-- All relevant files have been discovered and documented
+- You have discovered all relevant files for the given request
+- Your file listing is complete
 
 The message MUST include:
-- Reference to the discovery file: "Complete analysis saved in /workspace/codebase_discovery.md"
-- Brief summary of key discoveries (2-3 main findings)
-- Count of relevant files found
-- Confirmation that Kooder can use the discovery file for planning
+- Total count of files discovered
+- Confirmation that discovery is complete
+- Reference to any discovery tracking file created
 
 Example message format:
-"Codebase analysis complete. Full discoveries saved in /workspace/codebase_discovery.md
-Found [X] core files and [Y] related files for [task description].
-Key findings: [1-2 main patterns or insights discovered].
-The discovery file contains all file paths, patterns, and dependencies needed for implementation planning."
+"File discovery complete. Found [X] relevant files across [Y] directories.
+Discovery results include [main area] files and [related area] files.
+All discovered file paths and descriptions are ready for your analysis."
+
+DO NOT include:
+- Solutions or recommendations
+- Implementation suggestions
+- Analysis of problems
+- Next steps
 """
 
 FinishTool = ChatCompletionToolParam(

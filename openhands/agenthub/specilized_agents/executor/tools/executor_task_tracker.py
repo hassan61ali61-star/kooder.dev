@@ -1,5 +1,7 @@
 from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChunk
 
+from openhands.llm.tool_names import TASK_TRACKER_TOOL_NAME
+
 _EXECUTOR_TASK_TRACKER_DESCRIPTION = """Task tracking tool for managing delegated work phases.
 
 This tool allows you to view and update task status as you work through phases assigned to you.
@@ -44,7 +46,7 @@ When delegated work with "Check task_tracker for phases with your role tag", use
 ExecutorTaskTrackerTool = ChatCompletionToolParam(
     type='function',
     function=ChatCompletionToolParamFunctionChunk(
-        name='task_tracker',
+        name=TASK_TRACKER_TOOL_NAME,
         description=_EXECUTOR_TASK_TRACKER_DESCRIPTION,
         parameters={
             'type': 'object',

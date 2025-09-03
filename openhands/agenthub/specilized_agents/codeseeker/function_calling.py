@@ -274,6 +274,6 @@ def get_tools() -> list[ChatCompletionToolParam]:
         GrepTool,
         GlobTool,
         ViewTool,
-        TrackingEditorTool,
+        # TrackingEditorTool,
         CondensationRequestTool,
     ]

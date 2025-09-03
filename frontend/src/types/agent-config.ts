@@ -76,7 +76,7 @@ export const AGENT_METADATA: Record<AgentName, AgentMetadata> = {
     role: "Main Orchestrator",
     iconLetter: "K",
     isMain: true,
-    recommendedModel: "o3-2025-04-16",
+    recommendedModel: "claude-sonnet-4-20250514",
     colorGradient: "from-blue-600 to-blue-800",
   },
   Executor: {

@@ -1,46 +1,24 @@
 from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChunk
 
 _CODEBASE_DISCOVERY_DESCRIPTION = """
-Intelligently explores and analyzes existing codebases to discover relevant files and patterns.
+Discovers files relevant to a specific functionality or component in existing codebases.
+
+PURPOSE: File discovery ONLY - no analysis, no recommendations, no solutions.
 
 WHEN TO USE:
-- ALWAYS first for existing project modifications
-- Before any manual file exploration
-- When understanding code structure and dependencies
-- For impact analysis of proposed changes
+- Need to find files related to specific functionality
+- Before planning modifications to existing code
+- To understand code structure without manual exploration
 
-REPLACES:
-- Manual 'find' commands
-- Recursive file exploration
-- Pattern searching with grep
-- Manual dependency tracing
+REQUEST FORMAT:
+"DISCOVERY_REQUEST: Find files containing [specific elements] | Project Path: [path] | Context: [what you plan to do with these files]"
 
 RETURNS:
-- Relevant file paths with code snippets
-- Dependency relationships
-- Implementation patterns in use
-- Affected components and modules
-- Code structure insights
+- File paths with brief content descriptions
+- No solutions or recommendations
+- No implementation suggestions
 
-USAGE WORKFLOW:
-1. Call with task description and project path
-2. Receive discovered files and patterns
-3. Use results for planning phases
-4. Include discovered files in executor instructions
-5. Only manually retrieve files NOT found by this tool
-
-TASK FORMAT:
-"Task: [detailed description] | Project Path: [/workspace/project]"
-
-BENEFITS:
-- Saves time vs manual exploration
-- Finds hidden dependencies
-- Identifies patterns to follow
-- Reduces missing file errors
-- Provides context for modifications
-
-TRUST THE RESULTS:
-Tool uses intelligent analysis - if files aren't returned, they likely aren't relevant to the task.
+IMPORTANT: This tool ONLY discovers files. Analysis and planning remain with Kooder.
 """
 
 CodebaseDiscoveryTool = ChatCompletionToolParam(
