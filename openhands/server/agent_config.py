@@ -5,7 +5,7 @@ from typing import Dict, List, Optional, Literal
 from pydantic import BaseModel, Field, SecretStr
 
 # Define available agents in the system
-AVAILABLE_AGENTS = ["Kooder", "Executor", "Designer", "General_Executor"]
+AVAILABLE_AGENTS = ["Kooder", "Executor", "Designer", "General_Executor", "CodeSeeker"]
 
 # Agent roles and descriptions with YOUR original models
 AGENT_METADATA = {
@@ -36,6 +36,13 @@ AGENT_METADATA = {
         "is_main": False,
         "recommended_model": "claude-sonnet-4-20250514",
         "color_gradient": "from-pink-600 to-pink-800"
+    },
+    "CodeSeeker": {
+        "role": "Code Seeker",
+        "icon_letter": "C",
+        "is_main": False,
+        "recommended_model": "claude-sonnet-4-20250514",
+        "color_gradient": "from-purple-600 to-purple-800"
     }
 }
 

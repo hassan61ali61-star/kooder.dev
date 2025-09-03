@@ -30,6 +30,7 @@ import {
   displaySuccessToast,
 } from "#/utils/custom-toast-handlers";
 import { PostSettings } from "#/types/settings";
+import { AVAILABLE_AGENTS } from "#/types/agent-config";
 
 // Helper to check if an error is an AxiosError
 function isAxiosError(error: unknown): error is AxiosError {
@@ -38,7 +39,7 @@ function isAxiosError(error: unknown): error is AxiosError {
 
 // Settings Card Component
 const SettingsCard = ({ icon: Icon, title, description, children, className = "" }: {
-  icon?: React.ComponentType<any>;
+  icon?: React.ComponentType<Record<string, unknown>>;
   title: string;
   description?: string;
   children: React.ReactNode;
@@ -162,6 +163,7 @@ function AccountSettings() {
           posthog.reset(); 
       }
       catch (error) {
+         // eslint-disable-next-line no-console
          console.error("Logout failed:", error); 
          displayErrorToast("Logout failed. Please try again.");
       }
@@ -198,7 +200,7 @@ function AccountSettings() {
                                 <div className="flex items-center justify-between">
                                     <div className="space-y-3">
                                         <div className="flex items-center gap-3">
-                                            <StatusBadge status="info" text="4 Agents" />
+                                            <StatusBadge status="info" text={`${AVAILABLE_AGENTS.length} Agents`} />
                                             <StatusBadge status="active" text="Unified Mode" />
                                             {currentSettings.LLM_API_KEY === "**********" && (
                                                 <StatusBadge status="set" text="API Key Configured" />

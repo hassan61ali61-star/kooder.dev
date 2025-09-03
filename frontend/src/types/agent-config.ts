@@ -65,7 +65,8 @@ export const AVAILABLE_AGENTS = [
   "Kooder",
   "Executor",
   "Designer",
-  "General_Executor",
+  "General_Executor", 
+  "CodeSeeker",
 ] as const;
 
 export type AgentName = (typeof AVAILABLE_AGENTS)[number];
@@ -99,6 +100,13 @@ export const AGENT_METADATA: Record<AgentName, AgentMetadata> = {
     isMain: false,
     recommendedModel: "claude-sonnet-4-20250514",
     colorGradient: "from-pink-600 to-pink-800",
+  },
+  CodeSeeker: {
+    role: "Code Seeker",
+    iconLetter: "C",
+    isMain: false,
+    recommendedModel: "claude-sonnet-4-20250514",
+    colorGradient: "from-purple-600 to-purple-800",
   },
 };
 

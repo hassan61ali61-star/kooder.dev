@@ -322,7 +322,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
         {/* Stats */}
         <div className="grid grid-cols-3 gap-4 p-4 bg-neutral-900 rounded-lg mb-6">
           <div className="text-center">
-            <div className="text-2xl font-bold text-primary">4</div>
+            <div className="text-2xl font-bold text-primary">{AVAILABLE_AGENTS.length}</div>
             <div className="text-xs text-gray-400">Total Agents</div>
           </div>
           <div className="text-center">

@@ -308,6 +308,14 @@ export const AGENT_MODEL_ALLOWLIST: Record<
       ],
     },
   },
+  CodeSeeker: {
+    providers: ["anthropic", "openai", "vertixai"],
+    modelsByProvider: {
+      anthropic: ["claude-sonnet-4-20250514", "claude-opus-4-1-20250805"],
+      openai: ["gpt-5", "o4-mini"],
+      vertixai: ["gemini/gemini-2.5-pro", "gemini/gemini-2.5-flash"],
+    },
+  },
 };
 
 // -----------------------------
