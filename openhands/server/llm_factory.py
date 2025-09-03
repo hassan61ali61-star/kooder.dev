@@ -204,7 +204,9 @@ class LLMFactory:
                 elif agent_name == "ExecutorAgent":
                     frontend_name = "Executor"
                 elif agent_name == "GeneralExecutorAgent":
-                    frontend_name = "General_Executor"  # Or whatever the frontend expects
+                    frontend_name = "General_Executor"
+                elif agent_name == "CodeSeekerAgent":
+                    frontend_name = "CodeSeeker"
                 else:
                     frontend_name = agent_name
                 

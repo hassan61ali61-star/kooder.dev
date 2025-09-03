@@ -1484,17 +1484,8 @@ class AgentController:
             llm_config = None
             llm = None
             
-            # CRITICAL FIX: CodeSeekerAgent should inherit parent's LLM
-            if action.agent == 'CodeSeekerAgent':
-                # CodeSeekerAgent always inherits the parent agent's LLM config
-                llm_config = self.agent.llm.config
-                logger.info(
-                    f"CodeSeekerAgent inheriting parent {self.agent.name}'s LLM config: "
-                    f"model={llm_config.model}"
-                )
-            
-            # Check if we have a specific LLM config for other agents
-            elif self.agent_to_llm_config and action.agent in self.agent_to_llm_config:
+            # Check if we have a specific LLM config for this agent first (including CodeSeeker)
+            if self.agent_to_llm_config and action.agent in self.agent_to_llm_config:
                 llm_config = self.agent_to_llm_config[action.agent]
                 logger.info(f"Using agent-specific LLM config for {action.agent}")
 
