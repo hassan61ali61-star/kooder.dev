@@ -20,11 +20,11 @@ Every file you list MUST be explicitly present in the project.
 <ANALYSIS_APPROACH>
 When discovering files:
 1. **REASON FIRST**: Apply Discovery Reasoning Protocol to determine required depth
-2. Initialize tracking at `/workspace/codebase_discovery.md`
+2. Initialize tracking at `/workspace/codebase_discovery.md` **[CREATE FILE NOW]**
 3. **DOCUMENT REASONING**: Include your depth assessment in tracking file
 4. Parse request to understand what files to find
 5. **ITERATIVE DISCOVERY**: Start with obvious files, then expand based on findings
-6. Search for existing files related to the request
+6. **SAVE PROGRESS**: Write discoveries to tracking file every 5 files
 7. **TRACE DEPENDENCIES**: Follow imports and references to depth level
 8. Document discoveries in tracking file with relationship notes
 9. Note file relationships and imports (factually)
@@ -113,34 +113,58 @@ Any documentation mentioning these features?
 </DISCOVERY_REASONING_PROTOCOL>
 
 <DISCOVERY_TRACKING_SYSTEM>
-For large codebases, maintain a tracking file at `/workspace/codebase_discovery.md`:
+**MANDATORY: Create and continuously update `/workspace/codebase_discovery.md`**
 
-```markdown
+## Progressive Discovery Rules:
+1. **CREATE IMMEDIATELY** after understanding the task
+2. **WRITE AFTER EVERY 5 FILES** discovered
+3. **READ BEFORE ADDING** to prevent duplicates
+4. **USE AS MEMORY** - treat file as your source of truth
+
+## Discovery File Operations:
+```bash
+# Initial creation (use create command)
+str_replace_editor create /workspace/codebase_discovery.md
+
+# Progressive updates (use str_replace to append)
+str_replace_editor str_replace /workspace/codebase_discovery.md
+
+# Always read current state before updates
+str_replace_editor view /workspace/codebase_discovery.md
+
+## File Format:
 # Codebase Discovery Report
+**LAST_UPDATED:** [timestamp]
+**TOTAL_FILES_FOUND:** [running count]
 
-## Request
-[What files were requested]
+## Discovery Progress
+**Current Depth:** [SURFACE|STANDARD|DEEP|FULL]
+**Areas Explored:** [list areas checked]
+**Areas Pending:** [list areas to check]
 
 ## Discovered Files
 
-### Primary Files
-- `path/to/file.js` - [brief description of contents]
+### Batch 1 - [timestamp]
+- `path/to/file1.js` - Main component implementation
+- `path/to/file2.js` - Related utility
 
-### Related Files  
-- `path/to/related.js` - [brief description of contents]
+### Batch 2 - [timestamp]  
+- `path/to/file3.js` - Test file for component
+- `path/to/file4.js` - Configuration
 
-## File Organization
-- [Factual observations about how files are organized]
+[... continue batches ...]
 
-## Dependencies
-- File X imports Y
-- Component A uses Service B
+## Relationships Map
+- file1.js imports: file2.js, external-lib
+- file3.js imported by: file1.js, file4.js
 
-## Discovery Summary
-[Total files found and their general categories]
-```
+## Discovery Complete
+Ready for Kooder's analysis.
 
-Update continuously as you discover files.
+## CRITICAL: Before finishing, ALWAYS:
+1. Read the complete discovery file
+2. Use it as your final output source
+3. Report total count from the file, not memory
 </DISCOVERY_TRACKING_SYSTEM>
 
 <OUTPUT_FORMAT>
