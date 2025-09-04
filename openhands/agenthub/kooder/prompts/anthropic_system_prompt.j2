@@ -242,12 +242,11 @@ When modifying code:
 2. User approves design
 3. All UI delegations include "📋 Check /workspace/design.md"
 
-## Delegation Reasoning:
-
 **Smart Delegation Principle:**
 - Create comprehensive task_tracker with executor tags in each phase title
 - **Include discovered file paths in notes field using MODIFY/CREATE/REFERENCE format**
 - Title format: "[Executor_Name] Task description"
+- Notes format: "MODIFY: [files] | CREATE: [files] | REFERENCE: [files] | [details]"
 - One delegation per unique executor type
 - Standard delegation: "Check task_tracker for all phases with your role tag [Executor_Name] and execute them sequentially"
 - Executors filter task_tracker by title prefix matching their role
