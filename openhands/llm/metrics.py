@@ -66,7 +66,7 @@ class Metrics:
         )
 
         # Debug logging
-        logger.info(
+        logger.debug(
             f"🔍Debug agent_metrics: Created Metrics instance for agent: {agent_name}, model: {model_name}"
         )
 
@@ -166,7 +166,7 @@ class Metrics:
         other_agent_name = getattr(other, 'agent_name', 'unknown')
         self_agent_name = getattr(self, 'agent_name', 'unknown')
 
-        logger.info(
+        logger.debug(
             f"🔍Debug agent_metrics: Merging metrics from {other_agent_name} into {self_agent_name}"
         )
 
@@ -185,7 +185,7 @@ class Metrics:
         if not hasattr(self, 'agent_name'):
             self.agent_name = ''
 
-        logger.info(
+        logger.debug(
             f"🔍Debug agent_metrics: After merge - agent: {self_agent_name}, total cost: ${self._accumulated_cost:.4f}"
         )
 
@@ -204,7 +204,7 @@ class Metrics:
         }
 
         # Debug logging
-        logger.info(
+        logger.debug(
             f"🔍Debug agent_metrics: Metrics.get() returning data for agent: {self.agent_name}, cost: ${self._accumulated_cost:.4f}"
         )
 
