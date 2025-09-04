@@ -211,14 +211,7 @@ class AppIsRunning(Action):
     app_is_running: bool = True
     port: Optional[int] = None
     action: str = ActionType.APP_IS_RUNNING  
-    @property
-    def message(self) -> str:
-        if self.app_is_running and self.port:
-            return f'Application started on port {self.port}'
-        elif not self.app_is_running:
-            return 'Application stopped'
-        else:
-            return 'Application status changed'
+
         
 @dataclass
 class CondensationRequestAction(Action):

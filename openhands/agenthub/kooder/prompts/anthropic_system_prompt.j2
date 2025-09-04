@@ -122,6 +122,15 @@ For multi-phase work:
    - DELEGATE specific implementation tasks
    - Never expect CodeSeeker to provide solutions
 
+## File Context Preservation in Task Tracker:
+When creating task_tracker entries after codebase discovery:
+- ALWAYS include discovered file paths in the 'notes' field
+- Format: "MODIFY: [files to change] | CREATE: [new files] | REFERENCE: [context files] | [implementation details]"
+- Example: "MODIFY: server/routes/waitlist.py | CREATE: server/storage/waitlist_store.py | REFERENCE: server/storage/feedback_store.py | Implement following existing patterns"
+- This prevents executors from needing to rediscover the codebase
+- Include ALL relevant files from your analysis, not just files to modify
+
+
 10. **CHANGE PREVIEW:** For existing projects, show specific file changes before execution
 
 11. **EXECUTION:**
@@ -237,12 +246,19 @@ When modifying code:
 
 **Smart Delegation Principle:**
 - Create comprehensive task_tracker with executor tags in each phase title
+- **Include discovered file paths in notes field using MODIFY/CREATE/REFERENCE format**
 - Title format: "[Executor_Name] Task description"
 - One delegation per unique executor type
 - Standard delegation: "Check task_tracker for all phases with your role tag [Executor_Name] and execute them sequentially"
 - Executors filter task_tracker by title prefix matching their role
 - Executors handle ALL their tagged phases autonomously
 - Never delegate individual phases - always delegate the discovery pattern
+
+**File Context in Task Tracker:**
+- Each task's 'notes' field MUST include file paths discovered during analysis
+- Format: MODIFY/CREATE/REFERENCE categorization
+- Executors rely on this context to avoid redundant discovery
+- Include reference files that show patterns to follow
 
 **Executor Selection:**
 - **General_Executor:** ONLY packages, config, database schema, API setup
