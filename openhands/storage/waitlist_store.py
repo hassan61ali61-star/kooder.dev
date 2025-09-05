@@ -40,11 +40,15 @@ class WaitlistStore:
                     'data': existing_response.data[0]
                 }
             
-            # Insert new email
+            # Extract use_case from metadata if provided
+            use_case = None
+            if metadata and isinstance(metadata, dict):
+                use_case = metadata.get('use_case')
+            
+            # Insert new email - match the database schema
             waitlist_data = {
                 'email': email,
-                'source': source,
-                'metadata': metadata,
+                'use_case': use_case,  # Changed from metadata to use_case
                 'created_at': datetime.utcnow().isoformat()
             }
             
