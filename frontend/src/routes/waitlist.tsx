@@ -11,6 +11,7 @@ import {
   displaySuccessToast,
   displayErrorToast,
 } from "#/utils/custom-toast-handlers"; // Assuming this exists
+import WaitlistService from "#/api/waitlist";
 
 export default function Waitlist() {
   const navigate = useNavigate();
@@ -37,30 +38,34 @@ export default function Waitlist() {
     }
 
     try {
-      // TODO: Implement actual waitlist submission logic here
-      // Example: POST to a serverless function or backend endpoint
-      // Removed console.log to adhere to no-console rule
+      // Submit to actual waitlist API
+      const response = await WaitlistService.submitToWaitlist(email, useCase.trim() || undefined);
 
-      // Replace with your actual API call
-      await new Promise<void>((resolve) => {
-        setTimeout(() => {
-          resolve();
-        }, 1000);
-      }); // Simulate network request
-
-      // Assuming submission is successful
-      displaySuccessToast(
-        "Successfully joined the waitlist! We will be in touch.",
-      );
+      if (response.already_exists) {
+        displaySuccessToast(
+          "You're already on the waitlist! We'll keep you updated.",
+        );
+      } else {
+        displaySuccessToast(
+          "Successfully joined the waitlist! We will be in touch.",
+        );
+      }
+      
       setEmail("");
       setUseCase("");
       // Optional: Redirect after success
       // navigate('/');
     } catch (error) {
-      // Removed console.error to adhere to no-console rule
       let message = "Failed to join the waitlist. Please try again.";
       if (error instanceof Error) {
         message = error.message;
+      }
+      // Check if it's an axios error with response data
+      if (error && typeof error === 'object' && 'response' in error) {
+        const axiosError = error as any;
+        if (axiosError.response?.data?.message) {
+          message = axiosError.response.data.message;
+        }
       }
       setError(message);
       displayErrorToast(message);
