@@ -2,37 +2,22 @@
 
 from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChunk # type: ignore
 
-_PLANNER_FOR_EXECUTOR_DESCRIPTION = """Delegates implementation tasks to specialized executor agents.
+_PLANNER_FOR_EXECUTOR_DESCRIPTION = """Delegates tasks to specialized executor agents.
 
-STRICT EXECUTOR SEPARATION:
+SIMPLIFIED EXECUTOR ROLES:
 
-General_Executor (INFRASTRUCTURE ONLY):
-✅ ALLOWED:
-- Package installation (npm install, pip install)
-- Project initialization (create-next-app, npm init)
-- Environment configuration (.env files)
-- Database schema and migrations
-- API service configuration
-- Backend utilities and helpers
+General_Executor (INITIALIZATION ONLY):
+✅ ONLY: Project initialization (create-next-app, npm init, initial scaffolding)
+❌ EVERYTHING ELSE goes to Executor
 
-❌ FORBIDDEN (send to Executor):
-- ANY routing (even "basic routing setup")
-- ANY layouts (layout.tsx, layout.jsx)
-- ANY components (even "foundation components")
-- ANY pages or views
-- ANY styling (CSS, Tailwind)
-- ANY JSX/TSX/HTML files
-- References to design.md
-
-Executor (ALL UI AND FRONTEND):
+Executor (ALL OTHER WORK):
 ✅ HANDLES:
-- ALL routing and navigation
-- ALL layout components
-- ALL UI components and pages
-- ALL styling and themes
-- ALL frontend logic
-- ALL user interactions
-- ANY file containing JSX/TSX/HTML
+- Package installation and configuration
+- Environment setup (.env files)  
+- Database schema and backend setup
+- API services and routing
+- All frontend components and styling
+- All file operations after project init
 
 CONTINUATION HANDLING:
 - is_continuation=true for resuming previous work
@@ -56,12 +41,12 @@ Simple continuation:
 Error recovery:
 "Fix [specific issue] and continue with [task]"
 
-CRITICAL RULES:
-- Never send UI work to General_Executor
-- Routing/layouts ALWAYS go to Executor
-- Check executor type before each delegation
-- Include design.md reference for ALL UI work
-"""
+TASK FORMATS:
+1. BATCH: "Check task_tracker for phases with [role] tag and execute sequentially"
+2. SINGLE: "[Specific task instructions]"  
+3. CONTINUATION: "Continue with current implementation"
+
+Most tasks use Executor. General_Executor only for new project creation."""
 
 Planner_For_ExecutorTool = ChatCompletionToolParam(
     type='function',
