@@ -89,6 +89,7 @@ gotrue = "2.12.0"
 supabase-auth = "2.12.0"
 pytest-cov = "6.1.0"
 boto3-stubs = "1.37.24"
+email-validator = "^2.3.0"
 
 [tool.poetry.group.dev.dependencies]
 ruff = "0.11.2"
@@ -108,6 +109,7 @@ reportlab = "*"
 
 [tool.coverage.run]
 concurrency = ["gevent"]
+
 
 
 
@@ -140,6 +142,7 @@ ignore = ["D1"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
+
 
 
 
