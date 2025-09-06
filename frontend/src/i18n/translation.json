@@ -5963,5 +5963,37 @@
     "tr": "A server with this URL already exists for the selected type",
     "de": "A server with this URL already exists for the selected type",
     "uk": "A server with this URL already exists for the selected type"
+  },
+  "SETTINGS$NAME": {
+    "en": "Name",
+    "uk": "Назва",
+    "ja": "名前",
+    "zh-CN": "名称",
+    "zh-TW": "名稱",
+    "ko-KR": "이름",
+    "no": "Navn",
+    "ar": "الاسم",
+    "de": "Name",
+    "fr": "Nom",
+    "it": "Nome",
+    "pt": "Nome",
+    "es": "Nombre",
+    "tr": "İsim"
+  },
+  "SETTINGS$ACTIONS": {
+    "en": "Actions",
+    "uk": "Дії",
+    "ja": "アクション",
+    "zh-CN": "操作",
+    "zh-TW": "操作",
+    "ko-KR": "작업",
+    "no": "Handlinger",
+    "ar": "إجراءات",
+    "de": "Aktionen",
+    "fr": "Actions",
+    "it": "Azioni",
+    "pt": "Ações",
+    "es": "Acciones",
+    "tr": "İşlemler"
   }
 }

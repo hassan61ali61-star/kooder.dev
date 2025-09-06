@@ -188,6 +188,15 @@ export function MCPServerForm({
     setError(null);
 
     const formData = new FormData(event.currentTarget);
+    
+    // Get the server type from the form data if in add mode
+    if (mode === "add") {
+      const selectedType = formData.get("server-type")?.toString() as MCPServerType;
+      if (selectedType && selectedType !== serverType) {
+        setServerType(selectedType);
+      }
+    }
+
     const validationError = validateForm(formData);
 
     if (validationError) {
@@ -233,6 +242,11 @@ export function MCPServerForm({
     }
   };
 
+  // Handle server type change when in add mode
+  const handleServerTypeChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
+    setServerType(event.target.value as MCPServerType);
+  };
+
   const formTestId =
     mode === "add" ? "add-mcp-server-form" : "edit-mcp-server-form";
 
@@ -243,19 +257,27 @@ export function MCPServerForm({
       className="flex flex-col items-start gap-6"
     >
       {mode === "add" && (
-        <SettingsDropdownInput
-          testId="server-type-dropdown"
-          name="server-type"
-          label={t(I18nKey.SETTINGS$MCP_SERVER_TYPE)}
-          items={serverTypeOptions}
-          selectedKey={serverType}
-          onSelectionChange={(key) => setServerType(key as MCPServerType)}
-          onInputChange={() => {}} // Prevent input changes
-          isClearable={false}
-          allowsCustomValue={false}
-          required
-          wrapperClassName={cn("w-full", "max-w-[680px]")}
-        />
+        <div className="w-full max-w-[680px]">
+          <label className="flex flex-col gap-2.5">
+            <span className="text-sm">{t(I18nKey.SETTINGS$MCP_SERVER_TYPE)}</span>
+            <select
+              data-testid="server-type-dropdown"
+              name="server-type"
+              value={serverType}
+              onChange={handleServerTypeChange}
+              className={cn(
+                "bg-tertiary border border-[#717888] h-10 w-full rounded p-2",
+                "hover:border-[#8a94a6] focus:border-[#a0aab8]"
+              )}
+            >
+              {serverTypeOptions.map((option) => (
+                <option key={option.key} value={option.key}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       )}
 
       {error && <p className="text-red-500 text-sm">{error}</p>}
@@ -268,7 +290,6 @@ export function MCPServerForm({
             type="url"
             label={t(I18nKey.SETTINGS$MCP_URL)}
             className="w-full max-w-[680px]"
-            required
             defaultValue={server?.url || ""}
             placeholder="https://api.example.com"
           />
@@ -294,10 +315,8 @@ export function MCPServerForm({
             type="text"
             label={t(I18nKey.SETTINGS$MCP_NAME)}
             className="w-full max-w-[680px]"
-            required
             defaultValue={server?.name || ""}
             placeholder="my-mcp-server"
-            pattern="^[a-zA-Z0-9_-]+$"
           />
 
           <SettingsInput
@@ -306,7 +325,6 @@ export function MCPServerForm({
             type="text"
             label={t(I18nKey.SETTINGS$MCP_COMMAND)}
             className="w-full max-w-[680px]"
-            required
             defaultValue={server?.command || ""}
             placeholder="npx"
           />
