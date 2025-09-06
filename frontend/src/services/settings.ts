@@ -6,7 +6,7 @@
  */
 
 // Import the MCPSSEServer and MCPStdioServer types
-import { MCPSSEServer, MCPStdioServer } from '#/types/settings';
+import { MCPSSEServer, MCPStdioServer, MCPSHTTPServer } from '#/types/settings';
 
 // CHANGE: Add 'export' before the type definition
 export type Settings = {
@@ -27,6 +27,7 @@ export type Settings = {
   MCP_CONFIG: {
     sse_servers: (string | MCPSSEServer)[];
     stdio_servers: MCPStdioServer[];
+    shttp_servers: (string | MCPSHTTPServer)[];
   },
 };
 
@@ -49,8 +50,9 @@ export const DEFAULT_SETTINGS: Settings = {
   IS_NEW_USER: true, // Keep IS_NEW_USER if needed
   MCP_CONFIG: {
     // FIX: Explicitly type the arrays to avoid tuple interpretation
-    sse_servers: [] as (string | MCPSSEServer)[],
-    stdio_servers: [] as MCPStdioServer[],
+    sse_servers: [],
+    stdio_servers: [],
+    shttp_servers: [],
   },
 };
 

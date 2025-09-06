@@ -22,6 +22,12 @@ export type MCPStdioServer = {
 export type MCPConfig = {
   sse_servers: (string | MCPSSEServer)[];
   stdio_servers: MCPStdioServer[];
+  shttp_servers: (string | MCPSHTTPServer)[];
+};
+
+export type MCPSHTTPServer = {
+  url: string;
+  api_key?: string;
 };
 
 // Frontend State Settings Type (No tokens)
@@ -58,6 +64,7 @@ export type ApiSettings = {
   mcp_config?: {
     sse_servers: (string | MCPSSEServer)[];
     stdio_servers: MCPStdioServer[];
+    shttp_servers: (string | MCPSHTTPServer)[];
   };
 };
 
