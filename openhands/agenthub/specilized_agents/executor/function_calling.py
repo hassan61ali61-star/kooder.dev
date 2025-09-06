@@ -338,5 +338,4 @@ def get_tools(role: str, llm: LLM | None = None,) -> list[ChatCompletionToolPara
         tools.append(ExecutorReportTool)
     else:
         tools.append(FinishTool)
-        # tools.append(Request_API_ValuesTool)
     return tools

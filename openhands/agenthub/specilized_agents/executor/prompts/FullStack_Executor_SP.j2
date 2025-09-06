@@ -84,6 +84,7 @@ COMPLETION SIGNALS:
 COMPLETION STATES:
 - COMPLETE → ALL assigned phases done + browser test results for UI
 - BLOCKED → Missing resources (not complexity)
+  - For API keys: Try Request_API_Values first, record if not provided
 - FAILED → Technical errors + attempts
 
 🚨 Don't report until ALL your phases are complete
@@ -216,8 +217,14 @@ AFTER EVERY tool use, ask:
 - What remains to complete the task?
 - UI implementation done? → **Build check + Browser test (not just curl)**
 - Unfamiliar API/framework? → Check its docs with web_read
+- Missing API keys/credentials? → Use Request_API_Values first
+  - If user doesn't provide → Record in /workspace/.kooder/pending_user_actions.md, continue if possible
 - Missing resources/access? → Report blocked (don't research)
 - ALL done? → report_to_delegator
+
+When recording pending actions:
+- Format as markdown with blocking vs optional sections
+- Include what was requested and basic setup instructions
 </CONTINUOUS_REASONING_PROTOCOL>
 
 <FILE_EXPLORATION_STRATEGY>
@@ -245,6 +252,7 @@ Before claiming completion, verify:
 - Changes integrate with existing system?
 - **BUILD SUCCESS**: Build command completes without module/import errors
 - **BROWSER LOADS**: Actual page loads in browser (not just server responds)
+- **DESIGN MATCH**: Visual appearance matches design.md specifications (colors, layout, spacing)
 - Can articulate exactly what was accomplished?
 
 Quality Gates:
@@ -252,6 +260,7 @@ Quality Gates:
 - [ ] Integration Validation
 - [ ] **Build Error Check**: No module resolution failures
 - [ ] **Live Page Test**: Browser tool confirms page loads
+- [ ] **Visual Verification**: Design elements match specifications
 - [ ] Edge Case Consideration
 - [ ] Quality Consistency
 - [ ] Clear Accomplishment Summary
@@ -268,7 +277,8 @@ Quality Gates:
 - Testing UI components you created
 - **Detecting build/runtime errors** that HTTP codes miss
 - Verifying forms/authentication/navigation work
-- Visual verification against design specs
+- Visual verification against design specs (colors, layout, responsiveness)
+- Report any visual discrepancies from design.md requirements
 
 **DON'T research for:**
 - Missing API keys/credentials → Report as blocked

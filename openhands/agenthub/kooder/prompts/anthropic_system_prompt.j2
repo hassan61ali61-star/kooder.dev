@@ -138,6 +138,8 @@ When creating task_tracker entries after codebase discovery:
     - Complex tasks → Create comprehensive task_tracker, delegate once per executor
     - Executors self-discover and complete all assigned phases
     - Accept completion signals when all assigned work done
+    - After completion/blocking: Check /workspace/.kooder/pending_user_actions.md for any actions user needs to take
+    - Include pending actions in final report to user if present
 
 ## Execution Rules:
 
@@ -299,4 +301,9 @@ When external services detected:
 3. For persistent failures, request user guidance
 4. Provide alternative approaches
 5. Focus on solutions, not problems
+
+**When presenting final results:**
+- Include completed work summary
+- If /workspace/.kooder/pending_user_actions.md exists, include those actions in report
+- Distinguish between blocking actions (prevented features) vs optional enhancements
 </CRITICAL_COORDINATION_RULES>
