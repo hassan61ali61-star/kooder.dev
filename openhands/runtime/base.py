@@ -17,6 +17,7 @@ import httpx
 from pydantic import SecretStr
 
 from openhands.core.config import AppConfig, SandboxConfig
+from openhands.core.config.mcp_config import MCPConfig, MCPStdioServerConfig
 from openhands.core.exceptions import AgentRuntimeDisconnectedError
 from openhands.core.logger import openhands_logger as logger
 from openhands.events import EventSource, EventStreamSubscriber
@@ -27,6 +28,7 @@ from openhands.events.action import (
     BrowseInteractiveAction,
     BrowseURLAction,
     CmdRunAction,
+    FileEditAction,
     FileReadAction,
     FileWriteAction,
     IPythonRunCellAction,
@@ -510,6 +512,12 @@ class Runtime(FileEditRuntimeMixin):
         obs = self.run_action(action)
         if isinstance(obs, CmdOutputObservation) and obs.exit_code != 0:
             self.log('error', f'Setup script failed: {obs.content}')
+            
+    @property
+    def workspace_root(self) -> Path:
+        """Return the workspace root path."""
+        return Path(self.config.workspace_mount_path_in_sandbox)
+
 
     def get_microagents_from_selected_repo(
         self, selected_repository: str | None
@@ -520,11 +528,10 @@ class Runtime(FileEditRuntimeMixin):
         """
 
         loaded_microagents: list[BaseMicroagent] = []
-        workspace_root = Path(self.config.workspace_mount_path_in_sandbox)
-        microagents_dir = workspace_root / '.openhands' / 'microagents'
+        microagents_dir = self.workspace_root / '.openhands' / 'microagents'
         repo_root = None
         if selected_repository:
-            repo_root = workspace_root / selected_repository.split('/')[-1]
+            repo_root = self.workspace_root / selected_repository.split('/')[-1]
             microagents_dir = repo_root / '.openhands' / 'microagents'
         self.log(
             'info',
@@ -534,7 +541,7 @@ class Runtime(FileEditRuntimeMixin):
         # Legacy Repo Instructions
         # Check for legacy .openhands_instructions file
         obs = self.read(
-            FileReadAction(path=str(workspace_root / '.openhands_instructions'))
+            FileReadAction(path=str(self.workspace_root / '.openhands_instructions'))
         )
         if isinstance(obs, ErrorObservation) and repo_root is not None:
             # If the instructions file is not found in the workspace root, try to load it from the repo root
@@ -709,7 +716,13 @@ class Runtime(FileEditRuntimeMixin):
     @abstractmethod
     async def connect(self) -> None:
         pass
-
+    
+    @abstractmethod
+    def get_mcp_config(
+        self, extra_stdio_servers: list[MCPStdioServerConfig] | None = None
+    ) -> MCPConfig:
+        pass
+    
     # ====================================================================
     # Action execution
     # ====================================================================
@@ -729,7 +742,11 @@ class Runtime(FileEditRuntimeMixin):
     @abstractmethod
     def write(self, action: FileWriteAction) -> Observation:
         pass
-
+    
+    @abstractmethod
+    def edit(self, action: FileEditAction) -> Observation:
+        pass
+    
     @abstractmethod
     def browse(self, action: BrowseURLAction) -> Observation:
         pass
@@ -811,3 +828,19 @@ class Runtime(FileEditRuntimeMixin):
     @property
     def additional_agent_instructions(self) -> str:
         return ''
+    
+    def subscribe_to_shell_stream(
+        self, callback: Callable[[str], None] | None = None
+    ) -> bool:
+        """
+        Subscribe to shell command output stream.
+        This method is meant to be overridden by runtime implementations
+        that want to stream shell command output to external consumers.
+
+        Args:
+            callback: A function that will be called with each line of output from shell commands.
+                     If None, any existing subscription will be removed.
+
+        Returns False by default.
+        """
+        return False

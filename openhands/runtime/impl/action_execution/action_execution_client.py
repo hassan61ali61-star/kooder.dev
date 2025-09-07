@@ -130,7 +130,6 @@ class ActionExecutionClient(Runtime):
         # logger.info(f"🔍 RUNTIME_DEBUG: ActionExecutionClient.__init__ called for sid={sid}")
         self.session = HttpSession()
         self.action_semaphore = threading.Semaphore(1)  # Ensure one action at a time
-        self._runtime_initialized: bool = False
         self._runtime_closed: bool = False
         self._vscode_token: str | None = None  # initial dummy value
         self._last_updated_mcp_stdio_servers: list[MCPStdioServerConfig] = []
@@ -438,7 +437,7 @@ class ActionExecutionClient(Runtime):
         logger.info(f"🔍 RUNTIME_DEBUG: browse_interactive called")
         return self.send_action_for_execution(action)
 
-    def get_updated_mcp_config(
+    def get_mcp_config(
         self, extra_stdio_servers: list[MCPStdioServerConfig] | None = None
     ) -> MCPConfig:
         # Add the runtime as another MCP server
@@ -523,7 +522,7 @@ class ActionExecutionClient(Runtime):
         from openhands.mcp.utils import create_mcp_clients, call_tool_mcp as call_tool_mcp_handler
         
         # Get the updated MCP config
-        updated_mcp_config = self.get_updated_mcp_config()
+        updated_mcp_config = self.get_mcp_config()
         self.log(
             'debug',
             f'Creating MCP clients with servers: {updated_mcp_config.sse_servers}',
@@ -535,10 +534,6 @@ class ActionExecutionClient(Runtime):
         # Call the tool and return the result
         # No need for try/finally since disconnect() is now just resetting state
         result = await call_tool_mcp_handler(mcp_clients, action)
-        
-        # Reset client state (no active connections to worry about)
-        for client in mcp_clients:
-            await client.disconnect()
             
         return result
 
