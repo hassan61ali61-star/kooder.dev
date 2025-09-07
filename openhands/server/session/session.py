@@ -13,7 +13,6 @@ from openhands.core.config.condenser_config import (
     ConversationWindowCondenserConfig,
     LLMSummarizingCondenserConfig,
 )
-from openhands.core.config.mcp_config import MCPConfig, OpenHandsMCPConfigImpl
 from openhands.core.logger import OpenHandsLoggerAdapter
 from openhands.core.config.mcp_config import OpenHandsMCPConfigImpl
 from openhands.core.schema import AgentState
