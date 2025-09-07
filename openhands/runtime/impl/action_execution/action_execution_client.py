@@ -12,7 +12,11 @@ import httpx
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
 from openhands.core.config import AppConfig
-from openhands.core.config.mcp_config import MCPConfig, MCPSSEServerConfig
+from openhands.core.config.mcp_config import (
+    MCPConfig,
+    MCPSSEServerConfig,
+    MCPStdioServerConfig,
+)
 from openhands.core.exceptions import (
     AgentRuntimeTimeoutError,
 )
@@ -129,6 +133,7 @@ class ActionExecutionClient(Runtime):
         self._runtime_initialized: bool = False
         self._runtime_closed: bool = False
         self._vscode_token: str | None = None  # initial dummy value
+        self._last_updated_mcp_stdio_servers: list[MCPStdioServerConfig] = []
         super().__init__(
             config,
             event_streams,
@@ -433,35 +438,84 @@ class ActionExecutionClient(Runtime):
         logger.info(f"🔍 RUNTIME_DEBUG: browse_interactive called")
         return self.send_action_for_execution(action)
 
-    def get_updated_mcp_config(self) -> MCPConfig:
+    def get_updated_mcp_config(
+        self, extra_stdio_servers: list[MCPStdioServerConfig] | None = None
+    ) -> MCPConfig:
         # Add the runtime as another MCP server
         updated_mcp_config = self.config.mcp.model_copy()
         
-        # Send a request to the action execution server to updated MCP config
-        stdio_tools = [
-            server.model_dump(mode='json')
-            for server in updated_mcp_config.stdio_servers
-        ]
-        self.log('debug', f'Updating MCP server to: {stdio_tools}')
-        response = self._send_action_server_request(
-            'POST',
-            f'{self.action_execution_server_url}/update_mcp_server',
-            json=stdio_tools,
-            timeout=10,
+        # Get current stdio servers
+        current_stdio_servers: list[MCPStdioServerConfig] = list(
+            updated_mcp_config.stdio_servers
         )
-        if response.status_code != 200:
-            raise RuntimeError(f'Failed to update MCP server: {response.text}')
+        if extra_stdio_servers:
+            current_stdio_servers.extend(extra_stdio_servers)
 
-        # No API key by default. Child runtime can override this when appropriate
-        updated_mcp_config.sse_servers.append(
-            MCPSSEServerConfig(
-                url=self.action_execution_server_url.rstrip('/') + '/sse', api_key=None
-            )
-        )
+        # Check if there are any new servers using the __eq__ operator
+        new_servers = [
+            server
+            for server in current_stdio_servers
+            if server not in self._last_updated_mcp_stdio_servers
+        ]
+
         self.log(
-            'info',
-            f'Updated MCP config: {updated_mcp_config.sse_servers}',
+            'debug',
+            f'adding {len(new_servers)} new stdio servers to MCP config: {new_servers}',
         )
+
+        # Only send update request if there are new servers
+        if new_servers:
+            # Use a union of current servers and last updated servers for the update
+            # This ensures we don't lose any servers that might be missing from either list
+            combined_servers = current_stdio_servers.copy()
+            for server in self._last_updated_mcp_stdio_servers:
+                if server not in combined_servers:
+                    combined_servers.append(server)
+
+            stdio_tools = [
+                server.model_dump(mode='json') for server in combined_servers
+            ]
+            stdio_tools.sort(key=lambda x: x.get('name', ''))  # Sort by server name
+
+            self.log(
+                'debug',
+                f'Updating MCP server with {len(new_servers)} new stdio servers (total: {len(combined_servers)})',
+            )
+            response = self._send_action_server_request(
+                'POST',
+                f'{self.action_execution_server_url}/update_mcp_server',
+                json=stdio_tools,
+                timeout=10,
+            )
+            
+            if response.status_code != 200:
+                self.log('warning', f'Failed to update MCP server: {response.text}')
+
+            else:
+                # Update our cached list with combined servers after successful update
+                self._last_updated_mcp_stdio_servers = combined_servers.copy()
+                self.log(
+                    'debug',
+                    f'Successfully updated MCP stdio servers, now tracking {len(combined_servers)} servers',
+                )
+            self.log(
+                'info',
+                f'Updated MCP config: {updated_mcp_config.sse_servers}',
+            )
+        else:
+            self.log('debug', 'No new stdio servers to update')
+
+
+        if len(self._last_updated_mcp_stdio_servers) > 0:
+            # We should always include the runtime as an MCP server whenever there's > 0 stdio servers
+            updated_mcp_config.sse_servers.append(
+                MCPSSEServerConfig(
+                    url=self.action_execution_server_url.rstrip('/') + '/sse',
+                    # No API key by default. Child runtime can override this when appropriate
+                    api_key=None,
+                )
+            )
+            
         return updated_mcp_config
 
     async def call_tool_mcp(self, action: MCPAction) -> Observation:

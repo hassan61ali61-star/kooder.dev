@@ -35,7 +35,7 @@ class Settings(BaseModel):
     sandbox_base_container_image: str | None = Field(default=None)
     sandbox_runtime_container_image: str | None = Field(default=None)
     IS_NEW_USER: bool | None = Field(default=None)
-    mcp_config: MCPConfig = Field(default_factory=MCPConfig)
+    mcp_config: MCPConfig | None = None
     model_config = {
         'validate_assignment': True,
     }

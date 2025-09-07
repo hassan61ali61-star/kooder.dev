@@ -10,7 +10,6 @@ from .request_api_values import Request_API_ValuesTool
 from .condensation_request import CondensationRequestTool
 from .executor_task_tracker import ExecutorTaskTrackerTool
 from .browser import BrowserTool
-from .web_read import WebReadTool
 
 __all__ = [
     'CmdRunTool',
@@ -25,5 +24,4 @@ __all__ = [
     'CondensationRequestTool',
     'ExecutorTaskTrackerTool',
     'BrowserTool',
-    'WebReadTool',
 ]

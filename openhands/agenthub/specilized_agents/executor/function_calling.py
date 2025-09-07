@@ -27,7 +27,6 @@ from openhands.agenthub.specilized_agents.executor.tools import (
     CondensationRequestTool,
     ExecutorTaskTrackerTool,
     BrowserTool,
-    WebReadTool,
 )
 from openhands.core.exceptions import (
     FunctionCallNotExistsError,
@@ -257,15 +256,6 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                     )
                 action = BrowseInteractiveAction(browser_actions=arguments['code'])
 
-            # ================================================
-            # WebReadTool (simplified browsing)
-            # ================================================
-            elif tool_call.function.name == WebReadTool['function']['name']:
-                if 'url' not in arguments:
-                    raise FunctionCallValidationError(
-                        f'Missing required argument "url" in tool call {tool_call.function.name}'
-                    )
-                action = BrowseURLAction(url=arguments['url'])
                
             # ================================================
             # AgentThinkAction
@@ -331,7 +321,6 @@ def get_tools(role: str, llm: LLM | None = None,) -> list[ChatCompletionToolPara
         CondensationRequestTool,
         ExecutorTaskTrackerTool,
         BrowserTool,
-        WebReadTool,
     ]
     if role != 'General_Executor':
         # tools.append(For_ExecutorTool)

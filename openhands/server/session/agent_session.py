@@ -1,10 +1,10 @@
 # /* FILE STATUS: COMPLETE
 #  * Path: openhands/server/session/agent_session.py
 #  * Action: REPLACE
-#  * Changes: [Updated _create_controller to accept and pass other_agent_streams.
-#  *           Modified start method to provide other_agent_streams when creating controllers.
-#  *           Added lazy initialization for executor controller.
-#  *           Updated get_state to aggregate states from both controllers.]
+#  * Changes: [Fixed memory parameter for add_mcp_tools_to_agent.
+#  *           Reordered operations to create memory before MCP tools.
+#  *           Added MCP tools support for executor agent.
+#  *           Kept ensure_executor synchronous for compatibility.]
 #  */
 import asyncio
 import time
@@ -17,7 +17,7 @@ from openhands.events.observation import AgentStateChangedObservation
 from openhands.controller import AgentController
 from openhands.controller.agent import Agent
 from openhands.controller.state.state import State
-from openhands.core.config import AgentConfig, AppConfig, LLMConfig
+from openhands.core.config import AgentConfig, AppConfig, LLMConfig, MCPConfig
 from openhands.core.exceptions import AgentRuntimeUnavailableError
 from openhands.core.logger import OpenHandsLoggerAdapter
 from openhands.core.schema.agent import AgentState
@@ -27,7 +27,7 @@ from openhands.events.stream import EventStream, EventStreamSubscriber
 from openhands.integrations.provider import PROVIDER_TOKEN_TYPE, ProviderHandler
 from openhands.mcp import add_mcp_tools_to_agent
 from openhands.memory.memory import Memory
-from openhands.microagent.microagent import BaseMicroAgent
+from openhands.microagent.microagent import BaseMicroagent
 from openhands.runtime import DockerRuntime
 from openhands.runtime.base import Runtime
 # from openhands.runtime.impl.remote.remote_runtime import RemoteRuntime
@@ -71,6 +71,9 @@ class AgentSession:
     agent_to_llm_config: Optional[dict[str, LLMConfig]] = None
     agent_configs: Optional[dict[str, AgentConfig]] = None
     headless_mode: bool = False
+    
+    # MCP configuration storage for lazy initialization
+    _mcp_config: Optional[MCPConfig] = None
 
     _starting: bool = False
     _started_at: float = 0
@@ -106,6 +109,9 @@ class AgentSession:
         self.executor_event_stream = None
         self.executor_controller = None
         self._executor_agent_template = None   # keep a template to clone
+        
+        # Store MCP config for lazy initialization
+        self._mcp_config = None
 
         # Alias primary stream/controller for convenience and minimal changes to some existing logic
         self.event_stream = self.planner_event_stream 
@@ -163,6 +169,57 @@ class AgentSession:
 
         # 2️⃣ Clone the template agent so token counters start at 0
         executor_agent = self._executor_agent_template
+
+        # CHANGE: Add MCP tools to executor - handle async call from sync context
+        if self.runtime and self.memory and self._mcp_config:
+            import asyncio
+            
+            # Create the coroutine
+            add_mcp_coro = add_mcp_tools_to_agent(
+                executor_agent,
+                self.runtime,
+                self.memory,
+                self._mcp_config
+            )
+            
+            # We know this is called from _handle_action which is async,
+            # so there should always be a running loop
+            try:
+                loop = asyncio.get_running_loop()
+                # Create a task that will run in the background
+                task = loop.create_task(add_mcp_coro)
+                
+                # Add error handling callback
+                def handle_mcp_result(future):
+                    try:
+                        future.result()
+                        self.logger.info("MCP tools successfully added to ExecutorAgent")
+                    except Exception as e:
+                        self.logger.error(f"Failed to add MCP tools to ExecutorAgent: {e}", exc_info=True)
+                        # Continue anyway - executor can work without MCP tools
+                
+                task.add_done_callback(handle_mcp_result)
+                
+                # IMPORTANT: Give the task a moment to start
+                # This helps ensure MCP tools are added before the executor starts processing
+                # Since we're in a sync function, we can't await, but we can yield control briefly
+                import time
+                time.sleep(0.01)  # Brief yield to allow task to start
+                
+            except RuntimeError as e:
+                # Shouldn't happen since ensure_executor is called from async context
+                self.logger.error(
+                    f"Unexpected: No running event loop in ensure_executor. "
+                    f"MCP tools not added to ExecutorAgent. Error: {e}"
+                )
+                # Continue without MCP tools rather than failing
+        else:
+            self.logger.warning(
+                f"Cannot add MCP tools to ExecutorAgent. "
+                f"Runtime: {self.runtime is not None}, "
+                f"Memory: {self.memory is not None}, "
+                f"MCP Config: {self._mcp_config is not None}"
+            )
 
         # 3️⃣ Instantiate the controller
         self.executor_controller = AgentController(
@@ -304,35 +361,33 @@ class AgentSession:
                 runtime_init_duration,
             )
 
-            # NOTE: this needs to happen before controller is created
-            # so MCP tools can be included into the SystemMessageAction
-            if self.runtime and runtime_connected:
-                await add_mcp_tools_to_agent(planner_agent, self.runtime, config.mcp)
-
             if runtime_connected and self.runtime:
-                # Memory creation timing
-                t_memory_start = time.perf_counter()
-                # self.logger.info(f"🔍kooder_debugging: Starting memory creation...")
-                
-                # Memory needs to listen to recall actions from all agents.
-                memory_creation_task = self._create_memory(
-                    event_streams=all_event_streams, # Pass initial streams
+                # CHANGE: Create memory FIRST (before MCP tools)
+                self.memory = await self._create_memory(
+                    event_streams=all_event_streams,
                     selected_repository=selected_repository,
                     repo_directory=selected_repository.split('/')[-1] if selected_repository else None,
                 )
                 
-                # Controller creation timing - only planner initially
-                t_controllers_start = time.perf_counter()
-                # self.logger.info(f"🔍kooder_debugging: Starting controller creation...")
+                # CHANGE: Store MCP config for lazy executor initialization
+                self._mcp_config = config.mcp
                 
-                # Create Planner Controller only
+                # CHANGE: NOW add MCP tools to planner (memory exists)
+                await add_mcp_tools_to_agent(
+                    planner_agent, 
+                    self.runtime, 
+                    self.memory,    # Pass the memory parameter
+                    config.mcp
+                )
+                self.logger.info("Added MCP tools to KooderAgent")
+                
                 # For Phase 1, state restoration is global and applies to Planner.
                 planner_initial_state = self._maybe_restore_state()
                 
                 # Define other_agent_streams for Planner (empty initially, populated when executor is created)
                 planner_other_streams = {}
                 
-                planner_controller_task = call_sync_from_async(
+                created_planner_controller = await call_sync_from_async(
                     self._create_controller,
                     agent=planner_agent,
                     event_stream=self.planner_event_stream, # Planner's own stream
@@ -345,27 +400,7 @@ class AgentSession:
                     controller_id_suffix="KooderAgent", # Use agent name for suffix
                     other_agent_streams=planner_other_streams # Pass other streams
                 )
-                                
-                # Wait for memory and planner controller only
-                t_gather_start = time.perf_counter()
-                # self.logger.info(f"🔍kooder_debugging: Waiting for memory and planner controller to complete...")
-                
-                # Wait for memory and planner controller
-                created_memory, created_planner_controller = await asyncio.gather(
-                    memory_creation_task,
-                    planner_controller_task,
-                )
-                
-                controllers_duration = time.perf_counter() - t_controllers_start
-                
 
-                
-                self.logger.info(
-                    '[Performance] Controllers & Memory ready in %.3f seconds',
-                    controllers_duration,
-                )
-
-                self.memory = created_memory
                 self.planner_controller = created_planner_controller
                 self.logger.info(
                     f"🔍plan_debugging: Planner controller assigned. "
@@ -595,7 +630,7 @@ class AgentSession:
 
         if self.runtime:
             memory.set_runtime_info(self.runtime)
-            microagents: list[BaseMicroAgent] = await call_sync_from_async(
+            microagents: list[BaseMicroagent] = await call_sync_from_async(
                 self.runtime.get_microagents_from_selected_repo, selected_repository
             )
             memory.load_user_workspace_microagents(microagents)

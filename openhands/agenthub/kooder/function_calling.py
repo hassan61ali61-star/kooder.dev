@@ -33,7 +33,6 @@ from openhands.agenthub.kooder.tools import (
     CondensationRequestTool,
     create_task_tracker_tool,
     BrowserTool,
-    WebReadTool,
 )
 from openhands.core.exceptions import (
     FunctionCallNotExistsError,
@@ -248,15 +247,6 @@ def response_to_actions(
                     )
                 action = BrowseInteractiveAction(browser_actions=arguments['code'])
 
-            # ================================================
-            # WebReadTool (simplified browsing)
-            # ================================================
-            elif tool_call.function.name == WebReadTool['function']['name']:
-                if 'url' not in arguments:
-                    raise FunctionCallValidationError(
-                        f'Missing required argument "url" in tool call {tool_call.function.name}'
-                    )
-                action = BrowseURLAction(url=arguments['url'])
             
             # ================================================
             # MediaDescriber OneTask Agent
@@ -426,6 +416,5 @@ def get_tools( llm: LLM | None = None, ) -> list[ChatCompletionToolParam]:
         CmdRunTool,
         create_task_tracker_tool(use_short_description=False),
         BrowserTool,
-        WebReadTool,
     ]    
     return tools

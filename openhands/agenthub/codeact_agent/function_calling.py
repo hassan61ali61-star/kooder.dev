@@ -16,7 +16,6 @@ from openhands.agenthub.codeact_agent.tools import (
     IPythonTool,
     LLMBasedFileEditTool,
     ThinkTool,
-    WebReadTool,
     create_cmd_run_tool,
     create_str_replace_editor_tool,
     CondensationRequestTool,
@@ -205,16 +204,6 @@ def response_to_actions(
                 action = BrowseInteractiveAction(browser_actions=arguments['code'])
 
             # ================================================
-            # WebReadTool (simplified browsing)
-            # ================================================
-            elif tool_call.function.name == WebReadTool['function']['name']:
-                if 'url' not in arguments:
-                    raise FunctionCallValidationError(
-                        f'Missing required argument "url" in tool call {tool_call.function.name}'
-                    )
-                action = BrowseURLAction(url=arguments['url'])
-
-            # ================================================
             # TaskTrackingAction
             # ================================================
             elif tool_call.function.name == TASK_TRACKER_TOOL_NAME:
@@ -322,7 +311,6 @@ def get_tools(
         FinishTool,
     ]
     if codeact_enable_browsing:
-        tools.append(WebReadTool)
         tools.append(BrowserTool)
     if codeact_enable_jupyter:
         tools.append(IPythonTool)

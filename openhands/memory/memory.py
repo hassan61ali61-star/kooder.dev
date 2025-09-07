@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from typing import Callable, List, TYPE_CHECKING
 
 import openhands
+from openhands.core.config.mcp_config import MCPConfig
 from openhands.core.logger import openhands_logger as logger
 from openhands.events.action.agent import RecallAction
 from openhands.events.event import Event, EventSource, RecallType
@@ -16,9 +17,9 @@ from openhands.events.observation.empty import NullObservation
 # EventStream is imported for type hinting only using TYPE_CHECKING
 from openhands.events.stream import EventStreamSubscriber # EventStream removed from direct import
 from openhands.microagent import (
-    BaseMicroAgent,
-    KnowledgeMicroAgent,
-    RepoMicroAgent,
+    BaseMicroagent,
+    KnowledgeMicroagent,
+    RepoMicroagent,
     load_microagents_from_dir,
 )
 from openhands.runtime.base import Runtime
@@ -67,8 +68,8 @@ class Memory:
             logger.info(f"Memory subscribed to event stream for agent: {stream.agent_name or f'stream_{i}'} with callback_id: {callback_id}")
 
         # Additional placeholders to store user workspace microagents
-        self.repo_microagents: dict[str, RepoMicroAgent] = {}
-        self.knowledge_microagents: dict[str, KnowledgeMicroAgent] = {}
+        self.repo_microagents: dict[str, RepoMicroagent] = {}
+        self.knowledge_microagents: dict[str, KnowledgeMicroagent] = {}
 
         # Store repository / runtime info to send them to the templating later
         self.repository_info: RepositoryInfo | None = None
@@ -151,11 +152,8 @@ class Memory:
 
         # Collect raw repository instructions
         repo_instructions = ''
-        assert (
-            len(self.repo_microagents) <= 1
-        ), f'Expecting at most one repo microagent, but found {len(self.repo_microagents)}: {list(self.repo_microagents.keys())}'
-
-        # Retrieve the context of repo instructions
+        
+        # Retrieve the context of repo instructions from all repo microagents
         for microagent in self.repo_microagents.values():
             if repo_instructions:
                 repo_instructions += '\n\n'
@@ -234,7 +232,7 @@ class Memory:
         return recalled_content
 
     def load_user_workspace_microagents(
-        self, user_microagents: list[BaseMicroAgent]
+        self, user_microagents: list[BaseMicroagent]
     ) -> None:
         """
         This method loads microagents from a user's cloned repo or workspace directory.
@@ -245,24 +243,43 @@ class Memory:
             'Loading user workspace microagents: %s', [m.name for m in user_microagents]
         )
         for user_microagent in user_microagents:
-            if isinstance(user_microagent, KnowledgeMicroAgent):
+            if isinstance(user_microagent, KnowledgeMicroagent):
                 self.knowledge_microagents[user_microagent.name] = user_microagent
-            elif isinstance(user_microagent, RepoMicroAgent):
+            elif isinstance(user_microagent, RepoMicroagent):
                 self.repo_microagents[user_microagent.name] = user_microagent
 
     def _load_global_microagents(self) -> None:
         """
         Loads microagents from the global microagents_dir
         """
-        repo_agents, knowledge_agents, _ = load_microagents_from_dir(
+        repo_agents, knowledge_agents = load_microagents_from_dir(
             GLOBAL_MICROAGENTS_DIR
         )
         for name, agent in knowledge_agents.items():
-            if isinstance(agent, KnowledgeMicroAgent):
+            if isinstance(agent, KnowledgeMicroagent):
                 self.knowledge_microagents[name] = agent
         for name, agent in repo_agents.items():
-            if isinstance(agent, RepoMicroAgent):
+            if isinstance(agent, RepoMicroagent):
                 self.repo_microagents[name] = agent
+
+    def get_microagent_mcp_tools(self) -> list[MCPConfig]:
+        """
+        Get MCP tools from all repo microagents (always active)
+
+        Returns:
+            A list of MCP tools configurations from microagents
+        """
+        mcp_configs: list[MCPConfig] = []
+
+        # Check all repo microagents for MCP tools (always active)
+        for agent in self.repo_microagents.values():
+            if agent.metadata.mcp_tools:
+                mcp_configs.append(agent.metadata.mcp_tools)
+                logger.debug(
+                    f'Found MCP tools in repo microagent {agent.name}: {agent.metadata.mcp_tools}'
+                )
+
+        return mcp_configs
 
     def set_repository_info(self, repo_name: str, repo_directory: str) -> None:
         """Store repository info so we can reference it in an observation."""
