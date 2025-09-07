@@ -6,14 +6,14 @@ from fastmcp.server.dependencies import get_http_request
 from openhands.integrations.github.github_service import GithubServiceImpl
 from openhands.integrations.gitlab.gitlab_service import GitLabServiceImpl
 from openhands.integrations.provider import ProviderToken
+from openhands.server.dependencies import get_dependencies
 from openhands.integrations.service_types import ProviderType
 from openhands.server.shared import ConversationStoreImpl, config
 from openhands.server.user_auth import get_access_token, get_provider_tokens, get_user_id
 from openhands.core.logger import openhands_logger as logger
 from openhands.storage.data_models.conversation_metadata import ConversationMetadata
 
-mcp_server = FastMCP('mcp')
-
+mcp_server = FastMCP('mcp', stateless_http=True, dependencies=get_dependencies())
 
 async def save_pr_metadata(user_id: str, conversation_id: str, tool_result: str) -> None:
     conversation_store = await ConversationStoreImpl.get_instance(config, user_id)

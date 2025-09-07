@@ -3,7 +3,7 @@
 #  * Action: REPLACE
 #  * Changes: [Added billing router import and include, Added prompt enhancement router]
 #  */
-
+import contextlib
 import warnings
 from contextlib import asynccontextmanager
 
@@ -38,7 +38,21 @@ from openhands.server.routes import agent_config as agent_config_routes
 
 from openhands.server.shared import conversation_manager # Assuming conversation_manager needs lifespan
 
-# Lifespan manager (no changes needed here assuming conversation_manager is correct)
+
+mcp_app = mcp_server.http_app(path='/mcp')
+
+
+def combine_lifespans(*lifespans):
+    # Create a combined lifespan to manage multiple session managers
+    @contextlib.asynccontextmanager
+    async def combined_lifespan(app):
+        async with contextlib.AsyncExitStack() as stack:
+            for lifespan in lifespans:
+                await stack.enter_async_context(lifespan(app))
+            yield
+
+    return combined_lifespan
+
 @asynccontextmanager
 async def _lifespan(app: FastAPI):
     # Use getattr to safely access __aenter__ if conversation_manager exists
@@ -54,8 +68,8 @@ app = FastAPI(
     title='OpenHands',
     description='OpenHands: Code Less, Make More',
     version=__version__,
-    lifespan=_lifespan,
-    routes=[Mount(path='/mcp', app=mcp_server.sse_app())],    
+    lifespan=combine_lifespans(_lifespan, mcp_app.lifespan),
+    routes=[Mount(path='/mcp', app=mcp_app)],   
 )
 
 # Health check endpoint

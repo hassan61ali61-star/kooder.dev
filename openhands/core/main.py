@@ -12,6 +12,7 @@ from openhands.core.config import (
     parse_arguments,
     setup_config_from_args,
 )
+from openhands.core.config.mcp_config import OpenHandsMCPConfigImpl
 from openhands.core.logger import openhands_logger as logger
 from openhands.core.loop import run_agent_until_done
 from openhands.core.schema import AgentState
@@ -130,7 +131,16 @@ async def run_controller(
         )
     
     # Add MCP tools to the agent
-    await add_mcp_tools_to_agent(agent, runtime, memory, config.mcp)
+    if agent.config.enable_mcp:
+    # Add OpenHands' MCP server by default
+        _, openhands_mcp_stdio_servers = (
+            OpenHandsMCPConfigImpl.create_default_mcp_server_config(
+                config.mcp_host, config, None
+            )
+        )
+        config.mcp.stdio_servers.extend(openhands_mcp_stdio_servers)
+
+        await add_mcp_tools_to_agent(agent, runtime, memory, config)
     
     replay_events: list[Event] | None = None
     if config.replay_trajectory_path:

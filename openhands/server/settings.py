@@ -35,7 +35,7 @@ class Settings(BaseModel):
     sandbox_base_container_image: str | None = Field(default=None)
     sandbox_runtime_container_image: str | None = Field(default=None)
     IS_NEW_USER: bool | None = Field(default=None)
-    mcp_config: MCPConfig | None = None
+    mcp_config: MCPConfig = Field(default_factory=MCPConfig)
     model_config = {
         'validate_assignment': True,
     }
@@ -92,7 +92,7 @@ class POSTSettingsModel(BaseModel):
     enable_default_condenser: bool | None = None
     enable_sound_notifications: bool | None = None
     user_consents_to_analytics: bool | None = None
-    mcp_config: MCPConfig | None = None
+    mcp_config: MCPConfig = Field(default_factory=MCPConfig)
 
     model_config = {
         'extra': 'ignore'
@@ -114,7 +114,7 @@ class GETSettingsModel(BaseModel):
     user_consents_to_analytics: bool | None = None
     sandbox_base_container_image: str | None = None
     sandbox_runtime_container_image: str | None = None
-    mcp_config: MCPConfig | None = None
+    mcp_config: MCPConfig = Field(default_factory=MCPConfig)
     IS_NEW_USER: bool | None = None
 
     model_config = {

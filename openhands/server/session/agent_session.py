@@ -377,7 +377,7 @@ class AgentSession:
                     planner_agent, 
                     self.runtime, 
                     self.memory,    # Pass the memory parameter
-                    config.mcp
+                    config
                 )
                 self.logger.info("Added MCP tools to KooderAgent")
                 

@@ -29,6 +29,8 @@ class AgentConfig(BaseModel):
     codeact_enable_llm_editor: bool = Field(default=True)
     codeact_enable_jupyter: bool = Field(default=True)
     enable_prompt_extensions: bool = Field(default=True)
+    enable_mcp: bool = Field(default=True)
+    """Whether to enable MCP tools"""
     disabled_microagents: list[str] = Field(default_factory=list)
     enable_history_truncation: bool = Field(default=True)
     enable_som_visual_browsing: bool = Field(default=True)
