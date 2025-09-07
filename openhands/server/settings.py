@@ -92,6 +92,7 @@ class POSTSettingsModel(BaseModel):
     enable_default_condenser: bool | None = None
     enable_sound_notifications: bool | None = None
     user_consents_to_analytics: bool | None = None
+    mcp_config: MCPConfig | None = None
 
     model_config = {
         'extra': 'ignore'
