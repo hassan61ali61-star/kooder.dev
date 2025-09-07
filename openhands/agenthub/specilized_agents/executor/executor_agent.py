@@ -14,6 +14,7 @@ from openhands.memory.condenser import Condenser
 from openhands.memory.condenser.condenser import Condensation, View
 from openhands.memory.conversation_memory import ConversationMemory
 from openhands.utils.prompt import PromptManager
+from openhands.llm.llm_utils import check_tools
 
 
 class ExecutorAgent(Agent):

@@ -12,6 +12,8 @@ from openhands.server import shared
 with warnings.catch_warnings():
     warnings.simplefilter('ignore')
 
+from fastapi.routing import Mount
+
 from fastapi import FastAPI
 
 import openhands.agenthub  # noqa F401 (registers agents)
@@ -23,6 +25,7 @@ from openhands.server.routes.feedback import app as feedback_api_router
 from openhands.server.routes.files import app as files_api_router
 from openhands.server.routes.github import app as github_api_router
 from openhands.server.routes.manage_conversations import app as manage_conversation_api_router
+from openhands.server.routes.mcp import mcp_server
 from openhands.server.routes.public import app as public_api_router
 from openhands.server.routes.security import app as security_api_router
 from openhands.server.routes.settings import app as settings_router
@@ -52,6 +55,7 @@ app = FastAPI(
     description='OpenHands: Code Less, Make More',
     version=__version__,
     lifespan=_lifespan,
+    routes=[Mount(path='/mcp', app=mcp_server.sse_app())],    
 )
 
 # Health check endpoint

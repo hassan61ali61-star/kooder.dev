@@ -31,6 +31,9 @@ from openhands.core.config.model_utils import (
     get_system_prompt_filename_for_llm,
     get_model_name_from_llm
 )
+from openhands.llm.llm_utils import check_tools
+
+
 class KooderAgent(Agent):
     VERSION = '1.0'
     """
@@ -166,26 +169,7 @@ class KooderAgent(Agent):
             params: dict = {
                 'messages': self.llm.format_messages_for_llm(messages),
             }
-            params['tools'] = self.tools
-            
-            # Special handling for Gemini model which doesn't support default fields
-            if self.llm.config.model == 'gemini-2.5-pro-preview-03-25':
-                logger.info(
-                    f'Removing the default fields from tools for {self.llm.config.model} '
-                    "since it doesn't support them and the request would crash."
-                )
-                # prevent mutation of input tools
-                params['tools'] = copy.deepcopy(params['tools'])
-                # Strip off default fields that cause errors with gemini-preview
-                for tool in params['tools']:
-                    if 'function' in tool and 'parameters' in tool['function']:
-                        if 'properties' in tool['function']['parameters']:
-                            for prop_name, prop in tool['function']['parameters'][
-                                'properties'
-                            ].items():
-                                if 'default' in prop:
-                                    del prop['default']
-            
+            params['tools'] = check_tools(self.tools, self.llm.config)
             params['extra_body'] = {'metadata': current_state.to_llm_metadata(agent_name=self.name)}
             
             logger.info(f"🔍plan_debugging: Calling LLM with tools: {[t['function']['name'] for t in self.tools]}")
