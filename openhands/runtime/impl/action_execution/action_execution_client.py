@@ -484,7 +484,7 @@ class ActionExecutionClient(Runtime):
                 'POST',
                 f'{self.action_execution_server_url}/update_mcp_server',
                 json=stdio_tools,
-                timeout=10,
+                timeout=60,
             )
             
             if response.status_code != 200:
@@ -529,7 +529,9 @@ class ActionExecutionClient(Runtime):
         )
         
         # Create clients for this specific operation
-        mcp_clients = await create_mcp_clients(updated_mcp_config.sse_servers, updated_mcp_config.shttp_servers, self.sid)
+        mcp_clients = await create_mcp_clients(
+            updated_mcp_config.sse_servers, updated_mcp_config.shttp_servers, self.sid
+        )
         
         # Call the tool and return the result
         # No need for try/finally since disconnect() is now just resetting state
