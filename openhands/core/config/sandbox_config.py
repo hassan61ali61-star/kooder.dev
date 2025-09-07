@@ -49,8 +49,8 @@ class SandboxConfig(BaseModel):
     base_container_image: str = Field(
         default='nikolaik/python-nodejs:python3.12-nodejs22'
     )
-    runtime_container_image: str | None = Field(default='ghcr.io/all-hands-ai/runtime:oh_v0.31.0_nmkt43kh1s3sgtfy_tvppekrd2xnm585v')
-    # runtime_container_image: str | None = Field(default=None)
+    # runtime_container_image: str | None = Field(default='ghcr.io/all-hands-ai/runtime:oh_v0.31.0_nmkt43kh1s3sgtfy_tvppekrd2xnm585v')
+    runtime_container_image: str | None = Field(default=None)
     user_id: int = Field(default=os.getuid() if hasattr(os, 'getuid') else 1000)
     timeout: int = Field(default=30)
     remote_runtime_init_timeout: int = Field(default=180)
