@@ -27,7 +27,7 @@ class CodeActAgent(Agent):
     VERSION = '2.2'
     """
     The Code Act Agent is a minimalist agent.
-    The agent works by passing the model a list of action-observation pairs and prompting the model to take the next step.
+    The agent works by passing the model a  list of action-observation pairs and prompting the model to take the next step.
 
     ### Overview
 
