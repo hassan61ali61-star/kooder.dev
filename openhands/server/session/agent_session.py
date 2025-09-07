@@ -179,7 +179,6 @@ class AgentSession:
                 executor_agent,
                 self.runtime,
                 self.memory,
-                self._mcp_config
             )
             
             # We know this is called from _handle_action which is async,
@@ -377,7 +376,6 @@ class AgentSession:
                     planner_agent, 
                     self.runtime, 
                     self.memory,    # Pass the memory parameter
-                    config
                 )
                 self.logger.info("Added MCP tools to KooderAgent")
                 
