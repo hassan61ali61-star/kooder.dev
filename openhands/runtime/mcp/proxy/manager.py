@@ -59,7 +59,7 @@ class MCPProxyManager:
         """
         if len(self.config['mcpServers']) == 0:
             logger.info(
-                f"No MCP servers configured for FastMCP Proxy, skipping initialization."
+                'No MCP servers configured for FastMCP Proxy, skipping initialization.'
             )
             return None
 
@@ -83,9 +83,7 @@ class MCPProxyManager:
             allow_origins: List of allowed origins for CORS
         """
         if len(self.config['mcpServers']) == 0:
-            logger.info(
-                f"No MCP servers configured for FastMCP Proxy, skipping mount."
-            )
+            logger.info('No MCP servers configured for FastMCP Proxy, skipping mount.')
             return
 
         if not self.proxy:
@@ -102,7 +100,6 @@ class MCPProxyManager:
 
         app.mount('/', mcp_app)
         logger.info(f"Mounted FastMCP Proxy app at /mcp")
-
 
     async def update_and_remount(
         self,
@@ -122,10 +119,7 @@ class MCPProxyManager:
             tools: List of tool configurations
             allow_origins: List of allowed origins for CORS
         """
-        tools = {
-            t.name: t.model_dump()
-            for t in stdio_servers
-        }
+        tools = {t.name: t.model_dump() for t in stdio_servers}
         self.config['mcpServers'] = tools
 
         del self.proxy

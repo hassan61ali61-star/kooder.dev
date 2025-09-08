@@ -5,6 +5,7 @@ from __future__ import annotations
 from openhands.core.logger import openhands_logger as logger
 from pydantic import (
     BaseModel,
+    ConfigDict,
     Field,
     SecretStr,
     SerializationInfo,
@@ -36,9 +37,9 @@ class Settings(BaseModel):
     sandbox_runtime_container_image: str | None = Field(default=None)
     IS_NEW_USER: bool | None = Field(default=None)
     mcp_config: MCPConfig = Field(default_factory=MCPConfig)
-    model_config = {
-        'validate_assignment': True,
-    }
+    model_config = ConfigDict( 
+        validate_assignment=True,
+    )
 
     @field_serializer('llm_api_key')
     def llm_api_key_serializer(self, llm_api_key: SecretStr | None, info: SerializationInfo):
@@ -94,9 +95,9 @@ class POSTSettingsModel(BaseModel):
     user_consents_to_analytics: bool | None = None
     mcp_config: MCPConfig = Field(default_factory=MCPConfig)
 
-    model_config = {
-        'extra': 'ignore'
-    }
+    model_config = ConfigDict(
+        extra= 'ignore'
+    )
 
 class GETSettingsModel(BaseModel):
     """Settings fields returned via GET requests (excluding tokens)."""
@@ -117,9 +118,10 @@ class GETSettingsModel(BaseModel):
     mcp_config: MCPConfig = Field(default_factory=MCPConfig)
     IS_NEW_USER: bool | None = None
 
-    model_config = {
-        'arbitrary_types_allowed': True,
-    }
+    model_config = ConfigDict(
+        arbitrary_types_allowed=True
+    )
+
 
     @field_serializer('llm_api_key')
     def llm_api_key_serializer(self, llm_api_key: SecretStr | None, info: SerializationInfo):

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from openhands.core.config.condenser_config import CondenserConfig, NoOpCondenserConfig
 from openhands.core.logger import openhands_logger as logger
@@ -42,7 +42,7 @@ class AgentConfig(BaseModel):
         default_factory=lambda: NoOpCondenserConfig(type='noop')
     )
 
-    model_config = {'extra': 'forbid'}
+    model_config = ConfigDict(extra='forbid')
 
     @property
     def resolved_system_prompt_filename(self) -> str:

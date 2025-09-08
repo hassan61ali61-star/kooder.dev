@@ -1,6 +1,6 @@
 import os
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 
 class SandboxConfig(BaseModel):
@@ -82,7 +82,7 @@ class SandboxConfig(BaseModel):
     trusted_dirs: list[str] = Field(default_factory=list)
 
     cuda_visible_devices: str | None = Field(default=None)
-    model_config = {'extra': 'forbid'}
+    model_config = ConfigDict(extra='forbid')
 
     @classmethod
     def from_toml_section(cls, data: dict) -> dict[str, 'SandboxConfig']:

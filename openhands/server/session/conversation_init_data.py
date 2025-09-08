@@ -1,4 +1,4 @@
-from pydantic import Field
+from pydantic import ConfigDict, Field
 
 from openhands.integrations.provider import PROVIDER_TOKEN_TYPE
 from openhands.server.settings import Settings
@@ -13,6 +13,6 @@ class ConversationInitData(Settings):
     selected_repository: str | None = Field(default=None)
     selected_branch: str | None = Field(default=None)
     
-    model_config = {
-         'arbitrary_types_allowed': True,
-     }
+    model_config = ConfigDict(
+        arbitrary_types_allowed=True,
+    )
