@@ -1,0 +1,209 @@
+Starting OpenHands...
+Running OpenHands as root
+[92m15:47:40 - openhands:INFO[0m: server_config.py:93 - No specific config class specified. Using default ServerConfig.
+[92m15:47:40 - openhands:INFO[0m: server_config.py:106 - Running in mode: AppMode.SAAS
+[92m15:47:40 - openhands:INFO[0m: server_config.py:107 - Loaded server config: ServerConfig
+[92m15:47:40 - openhands:INFO[0m: shared.py:217 - Using Redis client manager: kooder-redis.redis.cache.windows.net:6380
+[92m15:47:40 - openhands:INFO[0m: shared.py:225 - Successfully created Redis client manager
+Server initialized for asgi.
+INFO:engineio.server:Server initialized for asgi.
+[32mINFO[0m:     Started server process [[36m10[0m]
+[32mINFO[0m:     Waiting for application startup.
+[92m15:47:42 - openhands:INFO[0m: standalone_conversation_manager.py:291 - 🐬verify_fixes: Cleanup task started - will disconnect detached conversations IMMEDIATELY
+[32mINFO[0m:     Application startup complete.
+[32mINFO[0m:     Uvicorn running on [1mhttp://0.0.0.0:3000[0m (Press CTRL+C to quit)
+[92m15:47:59 - openhands:INFO[0m: middleware.py:345 - 🔍 REQUEST_TRACKING: [615683f7] GET / started
+[92m15:47:59 - openhands:WARNING[0m: middleware.py:199 - [GET /] [Client: 172.18.0.1] Authorization header IS MISSING!
+[92m15:47:59 - openhands:WARNING[0m: middleware.py:227 - [GET /] [Client: 172.18.0.1] No valid Authorization header found.
+[92m15:47:59 - openhands:INFO[0m: middleware.py:353 - 🔍 REQUEST_TRACKING: [615683f7] GET / completed
+[32mINFO[0m:     172.18.0.1:39818 - "[1mGET / HTTP/1.1[0m" [32m200 OK[0m
+[92m15:47:59 - openhands:INFO[0m: middleware.py:345 - 🔍 REQUEST_TRACKING: [78afa535] GET /locales/en/translation.json started
+[92m15:47:59 - openhands:WARNING[0m: middleware.py:199 - [GET /locales/en/translation.json] [Client: 172.18.0.1] Authorization header IS MISSING!
+[92m15:47:59 - openhands:WARNING[0m: middleware.py:227 - [GET /locales/en/translation.json] [Client: 172.18.0.1] No valid Authorization header found.
+[92m15:47:59 - openhands:INFO[0m: middleware.py:353 - 🔍 REQUEST_TRACKING: [78afa535] GET /locales/en/translation.json completed
+[32mINFO[0m:     172.18.0.1:39834 - "[1mGET /locales/en/translation.json HTTP/1.1[0m" [32m200 OK[0m
+[92m15:47:59 - openhands:INFO[0m: middleware.py:345 - 🔍 REQUEST_TRACKING: [d958e89d] GET /api/options/config started
+[92m15:47:59 - openhands:INFO[0m: middleware.py:353 - 🔍 REQUEST_TRACKING: [d958e89d] GET /api/options/config completed
+[32mINFO[0m:     172.18.0.1:39836 - "[1mGET /api/options/config HTTP/1.1[0m" [32m200 OK[0m
+[92m15:47:59 - openhands:INFO[0m: middleware.py:345 - 🔍 REQUEST_TRACKING: [ba6507c1] GET /site.webmanifest started
+[92m15:47:59 - openhands:WARNING[0m: middleware.py:199 - [GET /site.webmanifest] [Client: 172.18.0.1] Authorization header IS MISSING!
+[92m15:47:59 - openhands:WARNING[0m: middleware.py:227 - [GET /site.webmanifest] [Client: 172.18.0.1] No valid Authorization header found.
+[92m15:47:59 - openhands:INFO[0m: middleware.py:353 - 🔍 REQUEST_TRACKING: [ba6507c1] GET /site.webmanifest completed
+[32mINFO[0m:     172.18.0.1:39846 - "[1mGET /site.webmanifest HTTP/1.1[0m" [32m200 OK[0m
+[92m15:47:59 - openhands:INFO[0m: middleware.py:345 - 🔍 REQUEST_TRACKING: [fdaecbe7] GET /api/settings started
+[92m15:47:59 - openhands:WARNING[0m: shared.py:297 - get_supabase called but global client is None. Attempting initialization...
+[92m15:47:59 - openhands:INFO[0m: middleware.py:345 - 🔍 REQUEST_TRACKING: [b73dd87c] GET /api/github/installations started
+[92m15:48:01 - openhands:INFO[0m: middleware.py:353 - 🔍 REQUEST_TRACKING: [b73dd87c] GET /api/github/installations completed
+[32mINFO[0m:     172.18.0.1:39856 - "[1mGET /api/github/installations HTTP/1.1[0m" [32m200 OK[0m
+[92m15:48:01 - openhands:INFO[0m: middleware.py:353 - 🔍 REQUEST_TRACKING: [fdaecbe7] GET /api/settings completed
+[32mINFO[0m:     172.18.0.1:39854 - "[1mGET /api/settings HTTP/1.1[0m" [32m200 OK[0m
+[92m15:48:02 - openhands:INFO[0m: middleware.py:345 - 🔍 REQUEST_TRACKING: [79ed7bbb] GET /api/github/repositories started
+[92m15:48:03 - openhands:INFO[0m: middleware.py:353 - 🔍 REQUEST_TRACKING: [79ed7bbb] GET /api/github/repositories completed
+[32mINFO[0m:     172.18.0.1:39862 - "[1mGET /api/github/repositories?sort=pushed&page=1&per_page=100&installation_id=82743434 HTTP/1.1[0m" [32m200 OK[0m
+[92m15:48:31 - openhands:INFO[0m: middleware.py:345 - 🔍 REQUEST_TRACKING: [2e4dd227] POST /api/conversations started
+[92m15:48:31 - openhands:INFO[0m: manage_conversations.py:263 - Initializing new conversation for user aa756de0-2da6-410c-88bb-b8df870b26c5 with repository: None
+[92m15:48:31 - openhands:INFO[0m: manage_conversations.py:79 - Creating conversation
+[92m15:48:32 - openhands:INFO[0m: manage_conversations.py:170 - CREATE | sid=4badc02f5f08499f82cbe1d95be1db21 user_id=aa756de0-2da6-410c-88bb-b8df870b26c5
+[92m15:48:32 - openhands:INFO[0m: manage_conversations.py:175 - New conversation ID: 4badc02f5f08499f82cbe1d95be1db21
+[92m15:48:32 - openhands:INFO[0m: manage_conversations.py:184 - Saving metadata for conversation 4badc02f5f08499f82cbe1d95be1db21
+[92m15:48:32 - openhands:INFO[0m: manage_conversations.py:197 - Starting agent loop for conversation 4badc02f5f08499f82cbe1d95be1db21
+[92m15:48:32 - openhands:INFO[0m: standalone_conversation_manager.py:500 - 🔍plan_debugging: is_agent_loop_running check. SID: 4badc02f5f08499f82cbe1d95be1db21, User ID: aa756de0-2da6-410c-88bb-b8df870b26c5, Result: False
+[92m15:48:32 - openhands:INFO[0m: standalone_conversation_manager.py:527 - 🔍plan_debugging: maybe_start_agent_loop called. SID: 4badc02f5f08499f82cbe1d95be1db21, User ID: aa756de0-2da6-410c-88bb-b8df870b26c5, Agent loop running: False, Has initial message: True
+[92m15:48:32 - openhands:INFO[0m: standalone_conversation_manager.py:500 - 🔍plan_debugging: is_agent_loop_running check. SID: 4badc02f5f08499f82cbe1d95be1db21, User ID: aa756de0-2da6-410c-88bb-b8df870b26c5, Result: False
+[92m15:48:32 - openhands:INFO[0m: standalone_conversation_manager.py:539 - 🔍plan_debugging: Agent loop NOT running for SID 4badc02f5f08499f82cbe1d95be1db21. Creating new session.
+[92m15:48:32 - openhands:INFO[0m: session.py:62 - 🔍plan_debugging: Session.__init__ called. SID: 4badc02f5f08499f82cbe1d95be1db21, User ID: aa756de0-2da6-410c-88bb-b8df870b26c5
+[92m15:48:32 - openhands:INFO[0m: agent_session.py:100 - 🔍plan_debugging: AgentSession.__init__ called. SID: 4badc02f5f08499f82cbe1d95be1db21, User ID: aa756de0-2da6-410c-88bb-b8df870b26c5
+[92m15:48:33 - openhands:INFO[0m: session.py:77 - 🔍plan_debugging: Created AgentSession for SID 4badc02f5f08499f82cbe1d95be1db21
+[92m15:48:33 - openhands:INFO[0m: stream.py:440 - Subscribed server/server-KooderAgent to event stream for sid=4badc02f5f08499f82cbe1d95be1db21, agent=KooderAgent
+[92m15:48:33 - openhands:INFO[0m: standalone_conversation_manager.py:596 - 🔍plan_debugging: Created new Session and stored in _local_agent_loops_by_sid. SID: 4badc02f5f08499f82cbe1d95be1db21, Total sessions: 1
+[92m15:48:33 - openhands:INFO[0m: standalone_conversation_manager.py:604 - 🔍plan_debugging: About to call session.initialize_agent. SID: 4badc02f5f08499f82cbe1d95be1db21, Session object ID: 126891824428816
+[92m15:48:33 - openhands:INFO[0m: stream.py:440 - Subscribed server/updated_at_callback_id to event stream for sid=4badc02f5f08499f82cbe1d95be1db21, agent=KooderAgent
+[92m15:48:33 - openhands:INFO[0m: manage_conversations.py:224 - Finished initializing conversation 4badc02f5f08499f82cbe1d95be1db21
+[92m15:48:33 - openhands:INFO[0m: session.py:129 - 🔍plan_debugging: Session.initialize_agent called. SID: 4badc02f5f08499f82cbe1d95be1db21, Has initial message: True
+[92m15:48:33 - openhands:INFO[0m: stream.py:483 - 🔍plan_debugging: Adding AgentStateChangedObservation id=0 from ENVIRONMENT to stream for agent KooderAgent
+[92m15:48:33 - openhands:INFO[0m: stream.py:503 - 🔍plan_debugging: Writing AgentStateChangedObservation with id=0 to users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/4badc02f5f08499f82cbe1d95be1db21/KooderAgent/events/0.json
+[92m15:48:33 - openhands:INFO[0m: stream.py:509 - 🔍plan_debugging: Successfully wrote AgentStateChangedObservation to storage
+[92m15:48:33 - openhands:WARNING[0m: mcp_config.py:182 - No search engine API key found, skipping search engine
+[92m15:48:33 - openhands:INFO[0m: conversation_summary.py:95 - Auto-generating title for conversation 4badc02f5f08499f82cbe1d95be1db21
+[92m15:48:34 - openhands:INFO[0m: llm_factory.py:79 - User aa756de0-2da6-410c-88bb-b8df870b26c5 paid status check: balance=$0.0, is_paid=False (minimum=$0.50)
+[92m15:48:34 - openhands:INFO[0m: llm_factory.py:115 - User aa756de0-2da6-410c-88bb-b8df870b26c5 is free - using user-provided configurations
+emitting event "oh_event" to room:4badc02f5f08499f82cbe1d95be1db21 [/]
+INFO:socketio.server:emitting event "oh_event" to room:4badc02f5f08499f82cbe1d95be1db21 [/]
+[92m15:48:34 - openhands:INFO[0m: middleware.py:353 - 🔍 REQUEST_TRACKING: [2e4dd227] POST /api/conversations completed
+[32mINFO[0m:     172.18.0.1:49252 - "[1mPOST /api/conversations HTTP/1.1[0m" [32m200 OK[0m
+[92m15:48:34 - openhands:INFO[0m: middleware.py:345 - 🔍 REQUEST_TRACKING: [0849d6c1] GET /api/conversations/4badc02f5f08499f82cbe1d95be1db21 started
+[92m15:48:34 - openhands:INFO[0m: session.py:193 - Loaded LLM configurations for user aa756de0-2da6-410c-88bb-b8df870b26c5: agents=['KooderAgent', 'ExecutorAgent', 'Designer', 'GeneralExecutorAgent', 'CodeSeekerAgent']
+[92m15:48:34 - openhands:INFO[0m: kooder_agent.py:75 - Model 'claude-sonnet-4-20250514' using system prompt: anthropic_system_prompt.j2
+[92m15:48:34 - openhands:INFO[0m: session.py:285 - 🔍plan_debugging: About to call agent_session.start for SID 4badc02f5f08499f82cbe1d95be1db21
+[92m15:48:34 - openhands:INFO[0m: agent_session.py:288 - 🔍plan_debugging: AgentSession.start() called. SID: 4badc02f5f08499f82cbe1d95be1db21, User ID: aa756de0-2da6-410c-88bb-b8df870b26c5, Controllers exist - Planner: False, Executor: False, Runtime: False
+[92m15:48:34 - openhands:INFO[0m: stream.py:440 - Subscribed runtime/runtime-KooderAgent to event stream for sid=4badc02f5f08499f82cbe1d95be1db21, agent=KooderAgent
+[92m15:48:34 - openhands:INFO[0m: base.py:138 - Runtime subscribed to event stream for agent: KooderAgent with callback_id: runtime-KooderAgent
+[92m15:48:34 - openhands:INFO[0m: docker_runtime.py:157 - [runtime 4badc02f5f08499f82cbe1d95be1db21] Starting runtime with image: ghcr.io/all-hands-ai/runtime:oh_v0.31.0_nmkt43kh1s3sgtfy_rhttpyrveurlairj
+emitting event "oh_event" to room:4badc02f5f08499f82cbe1d95be1db21 [/]
+INFO:socketio.server:emitting event "oh_event" to room:4badc02f5f08499f82cbe1d95be1db21 [/]
+[92m15:48:35 - openhands:WARNING[0m: docker_runtime.py:245 - [runtime 4badc02f5f08499f82cbe1d95be1db21] Using host network mode. If you are using MacOS, please make sure you have the latest version of Docker Desktop and enabled host network feature: https://docs.docker.com/network/drivers/host/#docker-desktop
+emitting event "oh_event" to room:4badc02f5f08499f82cbe1d95be1db21 [/]
+INFO:socketio.server:emitting event "oh_event" to room:4badc02f5f08499f82cbe1d95be1db21 [/]
+5K4i8l66_JiqwztuAAAA: Sending packet OPEN data {'sid': '5K4i8l66_JiqwztuAAAA', 'upgrades': [], 'pingTimeout': 25000, 'pingInterval': 15000, 'maxPayload': 1000000}
+INFO:engineio.server:5K4i8l66_JiqwztuAAAA: Sending packet OPEN data {'sid': '5K4i8l66_JiqwztuAAAA', 'upgrades': [], 'pingTimeout': 25000, 'pingInterval': 15000, 'maxPayload': 1000000}
+aioredis backend initialized.
+INFO:socketio.server:aioredis backend initialized.
+5K4i8l66_JiqwztuAAAA: Received request to upgrade to websocket
+INFO:engineio.server:5K4i8l66_JiqwztuAAAA: Received request to upgrade to websocket
+[32mINFO[0m:     172.18.0.1:49278 - "WebSocket /socket.io/?latest_event_id=-1&conversation_id=4badc02f5f08499f82cbe1d95be1db21&user_id=aa756de0-2da6-410c-88bb-b8df870b26c5&EIO=4&transport=websocket" [accepted]
+5K4i8l66_JiqwztuAAAA: Upgrade to websocket successful
+INFO:engineio.server:5K4i8l66_JiqwztuAAAA: Upgrade to websocket successful
+[32mINFO[0m:     connection open
+5K4i8l66_JiqwztuAAAA: Received packet MESSAGE data 0
+INFO:engineio.server:5K4i8l66_JiqwztuAAAA: Received packet MESSAGE data 0
+[92m15:48:35 - openhands:INFO[0m: listen_socket.py:39 - 🔍plan_debugging: WebSocket connect event. Connection ID: x5h-06zgVZ1ixBOrAAAB, Query string: latest_event_id=-1&conversation_id=4badc02f5f08499f82cbe1d95be1db21&user_id=aa756de0-2da6-410c-88bb-
+[92m15:48:35 - openhands:INFO[0m: listen_socket.py:52 - 🔍plan_debugging: WebSocket connect for conversation 4badc02f5f08499f82cbe1d95be1db21, Connection ID: x5h-06zgVZ1ixBOrAAAB
+[92m15:48:35 - openhands:INFO[0m: stream.py:440 - Subscribed runtime/runtime-KooderAgent to event stream for sid=4badc02f5f08499f82cbe1d95be1db21, agent=KooderAgent
+[92m15:48:35 - openhands:INFO[0m: base.py:138 - Runtime subscribed to event stream for agent: KooderAgent with callback_id: runtime-KooderAgent
+[92m15:48:35 - openhands:INFO[0m: listen_socket.py:124 - 🔍plan_debugging: About to join conversation. Conversation ID: 4badc02f5f08499f82cbe1d95be1db21, Connection ID: x5h-06zgVZ1ixBOrAAAB, User ID: aa756de0-2da6-410c-88bb-b8df870b26c5
+[92m15:48:35 - openhands:INFO[0m: listen_socket.py:129 - 🐬verify_fixes: WebSocket connection x5h-06zgVZ1ixBOrAAAB attempting to join conversation 4badc02f5f08499f82cbe1d95be1db21
+[92m15:48:35 - openhands:INFO[0m: standalone_conversation_manager.py:177 - 🔍plan_debugging: join_conversation called. SID: 4badc02f5f08499f82cbe1d95be1db21, Connection ID: x5h-06zgVZ1ixBOrAAAB, User ID: aa756de0-2da6-410c-88bb-b8df870b26c5
+x5h-06zgVZ1ixBOrAAAB is entering room room:4badc02f5f08499f82cbe1d95be1db21 [/]
+INFO:socketio.server:x5h-06zgVZ1ixBOrAAAB is entering room room:4badc02f5f08499f82cbe1d95be1db21 [/]
+[92m15:48:35 - openhands:INFO[0m: standalone_conversation_manager.py:223 - 🔍plan_debugging: About to call maybe_start_agent_loop. SID: 4badc02f5f08499f82cbe1d95be1db21, Existing session: True
+[92m15:48:35 - openhands:INFO[0m: standalone_conversation_manager.py:500 - 🔍plan_debugging: is_agent_loop_running check. SID: 4badc02f5f08499f82cbe1d95be1db21, User ID: aa756de0-2da6-410c-88bb-b8df870b26c5, Result: True
+[92m15:48:35 - openhands:INFO[0m: standalone_conversation_manager.py:527 - 🔍plan_debugging: maybe_start_agent_loop called. SID: 4badc02f5f08499f82cbe1d95be1db21, User ID: aa756de0-2da6-410c-88bb-b8df870b26c5, Agent loop running: True, Has initial message: False
+[92m15:48:35 - openhands:INFO[0m: standalone_conversation_manager.py:500 - 🔍plan_debugging: is_agent_loop_running check. SID: 4badc02f5f08499f82cbe1d95be1db21, User ID: aa756de0-2da6-410c-88bb-b8df870b26c5, Result: True
+[92m15:48:35 - openhands:INFO[0m: standalone_conversation_manager.py:636 - 🔍plan_debugging: Agent loop ALREADY running for SID 4badc02f5f08499f82cbe1d95be1db21. Reusing existing session.
+[92m15:48:35 - openhands:INFO[0m: listen_socket.py:139 - 🐬verify_fixes: ✅ WebSocket x5h-06zgVZ1ixBOrAAAB successfully joined conversation 4badc02f5f08499f82cbe1d95be1db21
+emitting event "oh_event" to x5h-06zgVZ1ixBOrAAAB [/]
+INFO:socketio.server:emitting event "oh_event" to x5h-06zgVZ1ixBOrAAAB [/]
+5K4i8l66_JiqwztuAAAA: Sending packet MESSAGE data 2["oh_event",{"id":0,"timestamp":"2025-09-08T15:48:33.415276","source":"environment","message":"","observation":"agent_state_changed","content":"","extras":{"agent_state":"loading","reason":""}}]
+INFO:engineio.server:5K4i8l66_JiqwztuAAAA: Sending packet MESSAGE data 2["oh_event",{"id":0,"timestamp":"2025-09-08T15:48:33.415276","source":"environment","message":"","observation":"agent_state_changed","content":"","extras":{"agent_state":"loading","reason":""}}]
+5K4i8l66_JiqwztuAAAA: Sending packet MESSAGE data 0{"sid":"x5h-06zgVZ1ixBOrAAAB"}
+INFO:engineio.server:5K4i8l66_JiqwztuAAAA: Sending packet MESSAGE data 0{"sid":"x5h-06zgVZ1ixBOrAAAB"}
+5K4i8l66_JiqwztuAAAA: Sending packet PING data None
+INFO:engineio.server:5K4i8l66_JiqwztuAAAA: Sending packet PING data None
+5K4i8l66_JiqwztuAAAA: Received packet PONG data 
+INFO:engineio.server:5K4i8l66_JiqwztuAAAA: Received packet PONG data 
+[92m15:49:01 - openhands:INFO[0m: standalone_conversation_manager.py:500 - 🔍plan_debugging: is_agent_loop_running check. SID: 4badc02f5f08499f82cbe1d95be1db21, User ID: aa756de0-2da6-410c-88bb-b8df870b26c5, Result: True
+[92m15:49:01 - openhands:INFO[0m: middleware.py:373 - 🔍 REQUEST_TRACKING: [0849d6c1] GET /api/conversations/4badc02f5f08499f82cbe1d95be1db21 completed
+[32mINFO[0m:     172.18.0.1:49262 - "[1mGET /api/conversations/4badc02f5f08499f82cbe1d95be1db21 HTTP/1.1[0m" [32m200 OK[0m
+[92m15:49:01 - openhands:INFO[0m: agent_session.py:358 - [Performance] Runtime initialization finished in 26.365 seconds
+[92m15:49:01 - openhands:INFO[0m: stream.py:440 - Subscribed memory/memory-KooderAgent to event stream for sid=4badc02f5f08499f82cbe1d95be1db21, agent=KooderAgent
+[92m15:49:01 - openhands:INFO[0m: memory.py:68 - Memory subscribed to event stream for agent: KooderAgent with callback_id: memory-KooderAgent
+emitting event "oh_event" to room:4badc02f5f08499f82cbe1d95be1db21 [/]
+[92m15:49:01 - openhands:INFO[0m: base.py:536 - [runtime 4badc02f5f08499f82cbe1d95be1db21] Selected repo: None, loading microagents from /workspace/.openhands/microagents (inside runtime)
+INFO:socketio.server:emitting event "oh_event" to room:4badc02f5f08499f82cbe1d95be1db21 [/]
+5K4i8l66_JiqwztuAAAA: Sending packet MESSAGE data 2["oh_event",{"status_update":true,"type":"info","id":" ","message":""}]
+INFO:engineio.server:5K4i8l66_JiqwztuAAAA: Sending packet MESSAGE data 2["oh_event",{"status_update":true,"type":"info","id":" ","message":""}]
+[92m15:49:01 - openhands:INFO[0m: memory.py:242 - Loading user workspace microagents: []
+[92m15:49:01 - openhands:INFO[0m: agent_session.py:639 - Created memory instance listening to event streams for agents: ['KooderAgent']
+[92m15:49:01 - openhands:INFO[0m: utils.py:190 - Added microagent stdio server: fetch
+[92m15:49:01 - openhands:INFO[0m: action_execution_client.py:500 - [runtime 4badc02f5f08499f82cbe1d95be1db21] Updated MCP config: []
+[92m15:49:01 - openhands:INFO[0m: utils.py:99 - Creating MCP clients with config: sse_servers=[MCPSSEServerConfig(url='http://host.docker.internal:37694/mcp/sse', api_key='******')] stdio_servers=[MCPStdioServerConfig(name='figma', command='npx', args=['-y', 'figma-developer-mcp', '--stdio'], env={'FIGMA_API_KEY': 'figd_CrcYzzQ7JTBEmDnA739PFMsfIUxYD76ki3kT2Zv4'})] shttp_servers=[MCPSHTTPServerConfig(url='http://localhost:3000/mcp/mcp', api_key='******')]
+[92m15:49:01 - openhands:INFO[0m: utils.py:66 - Initializing MCP agent for url='http://host.docker.internal:37694/mcp/sse' api_key='******' with SSE connection...
+[92m15:49:01 - openhands:ERROR[0m: client.py:98 - Error connecting to http://host.docker.internal:37694/mcp/sse: Client error '404 Not Found' for url 'http://host.docker.internal:37694/mcp/sse'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+[92m15:49:01 - openhands:ERROR[0m: utils.py:78 - Failed to connect to url='http://host.docker.internal:37694/mcp/sse' api_key='******': Client error '404 Not Found' for url 'http://host.docker.internal:37694/mcp/sse'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+Traceback (most recent call last):
+  File "/app/openhands/mcp/utils.py", line 72, in create_mcp_clients
+    await client.connect_http(server, conversation_id=conversation_id)
+  File "/app/openhands/mcp/client.py", line 92, in connect_http
+    await self._initialize_and_list_tools()
+  File "/app/openhands/mcp/client.py", line 32, in _initialize_and_list_tools
+    async with self.client:
+  File "/app/.venv/lib/python3.12/site-packages/fastmcp/client/client.py", line 260, in __aexit__
+    await self._disconnect()
+  File "/app/.venv/lib/python3.12/site-packages/fastmcp/client/client.py", line 298, in _disconnect
+    await runner_task
+  File "/app/.venv/lib/python3.12/site-packages/fastmcp/client/client.py", line 309, in _session_runner
+    await stack.enter_async_context(self._context_manager())
+  File "/usr/local/lib/python3.12/contextlib.py", line 659, in enter_async_context
+    result = await _enter(cm)
+             ^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/contextlib.py", line 210, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/app/.venv/lib/python3.12/site-packages/fastmcp/client/client.py", line 237, in _context_manager
+    with catch(get_catch_handlers()):
+  File "/app/.venv/lib/python3.12/site-packages/exceptiongroup/_catch.py", line 39, in __exit__
+    raise unhandled from exc.__cause__
+  File "/app/.venv/lib/python3.12/site-packages/exceptiongroup/_catch.py", line 65, in handle_exception
+    result = handler(matched)
+             ^^^^^^^^^^^^^^^^
+  File "/app/.venv/lib/python3.12/site-packages/fastmcp/utilities/exceptions.py", line 29, in _exception_handler
+    raise leaf
+  File "/app/.venv/lib/python3.12/site-packages/mcp/client/sse.py", line 65, in sse_client
+    event_source.response.raise_for_status()
+  File "/app/.venv/lib/python3.12/site-packages/httpx/_models.py", line 829, in raise_for_status
+    raise HTTPStatusError(message, request=request, response=self)
+httpx.HTTPStatusError: Client error '404 Not Found' for url 'http://host.docker.internal:37694/mcp/sse'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+[92m15:49:01 - openhands:INFO[0m: utils.py:66 - Initializing MCP agent for url='http://localhost:3000/mcp/mcp' api_key='******' with SHTTP connection...
+[92m15:49:01 - openhands:INFO[0m: middleware.py:345 - 🔍 REQUEST_TRACKING: [c11cb098] POST /mcp/mcp started
+[92m15:49:01 - openhands:WARNING[0m: middleware.py:199 - [POST /mcp/mcp] [Client: 127.0.0.1] Authorization header IS MISSING!
+[92m15:49:01 - openhands:WARNING[0m: middleware.py:227 - [POST /mcp/mcp] [Client: 127.0.0.1] No valid Authorization header found.
+[92m15:49:01 - openhands:INFO[0m: middleware.py:353 - 🔍 REQUEST_TRACKING: [c11cb098] POST /mcp/mcp completed
+[32mINFO[0m:     127.0.0.1:37100 - "[1mPOST /mcp/mcp HTTP/1.1[0m" [33m307 Temporary Redirect[0m
+[92m15:49:01 - openhands:INFO[0m: middleware.py:345 - 🔍 REQUEST_TRACKING: [22c2f37e] POST /mcp/mcp/ started
+[92m15:49:01 - openhands:WARNING[0m: middleware.py:199 - [POST /mcp/mcp/] [Client: 127.0.0.1] Authorization header IS MISSING!
+[92m15:49:01 - openhands:WARNING[0m: middleware.py:227 - [POST /mcp/mcp/] [Client: 127.0.0.1] No valid Authorization header found.
+[92m15:49:01 - openhands:INFO[0m: middleware.py:353 - 🔍 REQUEST_TRACKING: [22c2f37e] POST /mcp/mcp/ completed
+[32mINFO[0m:     127.0.0.1:37100 - "[1mPOST /mcp/mcp/ HTTP/1.1[0m" [32m200 OK[0m
+[92m15:49:01 - openhands:INFO[0m: middleware.py:345 - 🔍 REQUEST_TRACKING: [debe10c7] POST /mcp/mcp started
+[92m15:49:01 - openhands:WARNING[0m: middleware.py:199 - [POST /mcp/mcp] [Client: 127.0.0.1] Authorization header IS MISSING!
+[92m15:49:01 - openhands:WARNING[0m: middleware.py:227 - [POST /mcp/mcp] [Client: 127.0.0.1] No valid Authorization header found.
+[92m15:49:01 - openhands:INFO[0m: middleware.py:353 - 🔍 REQUEST_TRACKING: [debe10c7] POST /mcp/mcp completed
+[32mINFO[0m:     127.0.0.1:37108 - "[1mPOST /mcp/mcp HTTP/1.1[0m" [33m307 Temporary Redirect[0m
+[92m15:49:01 - openhands:INFO[0m: middleware.py:345 - 🔍 REQUEST_TRACKING: [569761cf] POST /mcp/mcp/ started
+[92m15:49:01 - openhands:WARNING[0m: middleware.py:199 - [POST /mcp/mcp/] [Client: 127.0.0.1] Authorization header IS MISSING!
+[92m15:49:01 - openhands:WARNING[0m: middleware.py:227 - [POST /mcp/mcp/] [Client: 127.0.0.1] No valid Authorization header found.
+[92m15:49:01 - openhands:INFO[0m: middleware.py:353 - 🔍 REQUEST_TRACKING: [569761cf] POST /mcp/mcp/ completed
+[32mINFO[0m:     127.0.0.1:37108 - "[1mPOST /mcp/mcp/ HTTP/1.1[0m" [32m202 Accepted[0m
+[92m15:49:01 - openhands:INFO[0m: middleware.py:345 - 🔍 REQUEST_TRACKING: [94c8eee4] POST /mcp/mcp started
+[92m15:49:01 - openhands:WARNING[0m: middleware.py:199 - [POST /mcp/mcp] [Client: 127.0.0.1] Authorization header IS MISSING!
+[92m15:49:01 - openhands:WARNING[0m: middleware.py:227 - [POST /mcp/mcp] [Client: 127.0.0.1] No valid Authorization header found.
+[92m15:49:01 - openhands:INFO[0m: middleware.py:353 - 🔍 REQUEST_TRACKING: [94c8eee4] POST /mcp/mcp completed
+[32mINFO[0m:     127.0.0.1:37112 - "[1mPOST /mcp/mcp HTTP/1.1[0m" [33m307 Temporary Redirect[0m
+[92m15:49:01 - openhands:INFO[0m: middleware.py:345 - 🔍 REQUEST_TRACKING: [495c1d97] POST /mcp/mcp/ started
+[92m15:49:01 - openhands:WARNING[0m: middleware.py:199 - [POST /mcp/mcp/] [Client: 127.0.0.1] Authorization header IS MISSING!
+[92m15:49:01 - openhands:WARNING[0m: middleware.py:227 - [POST /mcp/mcp/] [Client: 127.0.0.1] No valid Authorization header found.
+[92m15:49:01 - openhands:INFO[0m: middleware.py:353 - 🔍 REQUEST_TRACKING: [495c1d97] POST /mcp/mcp/ completed
+[32mINFO[0m:     127.0.0.1:37112 - "[1mPOST /mcp/mcp/ HTTP/1.1[0m" [32m200 OK[0m
