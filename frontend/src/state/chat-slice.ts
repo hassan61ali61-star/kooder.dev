@@ -25,6 +25,7 @@ const HANDLED_ACTIONS: OpenHandsEventType[] = [
   "call_tool_mcp",
   "mcp",
   "task_tracking",
+  "think",
 ];
 
 function getRiskText(risk: ActionSecurityRisk) {

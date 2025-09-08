@@ -339,7 +339,12 @@ export function handleActionMessage(message: ActionMessage) {
     
     store.dispatch(setActiveAgent(agentName));
     
-    if (message.args && message.args.thought) {
+    // Only add thought as a message if it's not a "think" action
+    if (
+      message.args &&
+      message.args.thought &&
+      message.action !== ActionType.THINK
+    ) {
       store.dispatch(addAssistantMessage(message.args.thought));
     }
     // @ts-expect-error TODO: fix type conversion if needed for addAssistantAction

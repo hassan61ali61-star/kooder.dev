@@ -12,6 +12,10 @@ import { APIValuesMessage } from "./api-values-message";
 import { GenericEventMessage } from "./generic-event-message";
 import { TaskTrackingObservationContent } from "./task-tracking-observation-content";
 import { FileList } from "../files/file-list";
+import { useUserConversation } from "#/hooks/query/use-user-conversation";
+import { useConversation } from "#/context/conversation-context";
+import { I18nKey } from "#/i18n/declaration";
+
 
 interface PlanData {
   phases: Array<{
@@ -69,6 +73,11 @@ interface MessagesProps {
 
 export const Messages: React.FC<MessagesProps> = React.memo(
   ({ messages, isAwaitingUserConfirmation, onPlanConfirm, onPlanReject, onAPIValuesSubmit }) => {
+    const { conversationId } = useConversation();
+    const { data: conversation } = useUserConversation(conversationId || null);
+
+    // Check if conversation metadata has trigger=resolver
+    const isResolverTrigger = conversation?.trigger === "resolver";
     
     return (
       <>
@@ -77,6 +86,28 @@ export const Messages: React.FC<MessagesProps> = React.memo(
             messages.length - 1 === index &&
             message.sender === "assistant" &&
             isAwaitingUserConfirmation;
+
+          const isFirstUserMessageWithResolverTrigger =
+            index === 0 && message.sender === "user" && isResolverTrigger;
+
+          // Special case: First user message with resolver trigger
+          if (isFirstUserMessageWithResolverTrigger) {
+            return (
+              <div key={message.eventID?.toString() || `resolver-${index}`}>
+                <ExpandableMessage
+                  type="action"
+                  message={message.content}
+                  id={I18nKey.CHAT$RESOLVER_INSTRUCTIONS}
+                />
+                {message.imageUrls && message.imageUrls.length > 0 && (
+                  <ImageCarousel size="small" images={message.imageUrls} />
+                )}
+                {message.file_urls && message.file_urls.length > 0 && (
+                  <FileList files={message.file_urls} />
+                )}
+              </div>
+            );
+          }
 
           // Handle Plan Messages FIRST (check for planData)
           if (message.planData) {

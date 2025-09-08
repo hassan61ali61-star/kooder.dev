@@ -23,7 +23,7 @@ export function ChatInput({
   name,
   disabled,
   value,
-  maxRows = 15,
+  maxRows = 16,
   onSubmit,
   onChange,
   onFocus,

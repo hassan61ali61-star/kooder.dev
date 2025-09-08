@@ -87,7 +87,7 @@ from openhands.events.observation import (
 from openhands.events.observation.inter_agent import InterAgentDelegateObservation
 from openhands.events.serialization.event import event_to_trajectory, truncate_content
 from openhands.llm.llm import LLM
-from openhands.llm.metrics import Metrics, TokenUsage
+from openhands.llm.metrics import Metrics
 from openhands.events.tool import ToolCallMetadata
 
 if TYPE_CHECKING:

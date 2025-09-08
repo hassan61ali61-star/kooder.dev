@@ -254,7 +254,7 @@ class Session:
         executor_condenser_config = CondenserPipelineConfig(
                 condensers=[
                     ConversationWindowCondenserConfig(),
-                    # BrowserOutputCondenserConfig(attention_window=2),
+                    BrowserOutputCondenserConfig(attention_window=2),
                     LLMSummarizingCondenserConfig(            
             llm_config=executor_llm.config, keep_first=3, max_size=80
                     ),

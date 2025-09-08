@@ -51,6 +51,7 @@ export function handleObservationMessage(message: ObservationMessage) {
     case ObservationType.EDIT:
     case ObservationType.THINK:
     case ObservationType.NULL:
+    case ObservationType.ERROR:
     case ObservationType.MCP:
     case ObservationType.TASK_TRACKING:
       break; // We don't display the default message for these observations

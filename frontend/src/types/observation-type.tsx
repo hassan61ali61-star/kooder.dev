@@ -37,6 +37,9 @@ enum ObservationType {
 
   // A MCP tool call observation
   MCP = "mcp",
+
+  // An error observation
+  ERROR = "error",
 }
 
 export default ObservationType;

@@ -46,6 +46,7 @@ export function ExpandableMessage({
 
   useEffect(() => {
     if (id && i18n.exists(id)) {
+    // If we have a translation ID, process it
       setHeadline(t(id));
       setDetails(message);
       setShowDetails(false);

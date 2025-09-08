@@ -37,7 +37,7 @@ from openhands.server.shared import (
     get_supabase,
 )
 from openhands.server.types import LLMAuthenticationError, MissingSettingsError
-from openhands.storage.data_models.conversation_metadata import ConversationMetadata
+from openhands.storage.data_models.conversation_metadata import ConversationMetadata, ConversationTrigger
 from openhands.storage.data_models.conversation_status import ConversationStatus
 from openhands.utils.async_utils import wait_all
 
@@ -58,7 +58,8 @@ async def _create_new_conversation(
     selected_branch: str | None,
     initial_user_msg: str | None,
     image_urls: list[str] | None,
-    attach_convo_id: bool = False,
+    conversation_trigger: ConversationTrigger = ConversationTrigger.GUI,
+    attach_convo_id: bool = False
 ):
     # Generate correlation ID for tracking this conversation creation
     correlation_id = f"conv_create_{uuid.uuid4().hex[:8]}"
@@ -184,6 +185,7 @@ async def _create_new_conversation(
         logger.info(f'Saving metadata for conversation {conversation_id}')
         
         metadata = ConversationMetadata(
+            trigger=conversation_trigger,
             conversation_id=conversation_id,
             user_id=user_id,            
             title=conversation_title,
@@ -404,6 +406,7 @@ async def _get_conversation_info(
         if not title:
             title = get_default_conversation_title(conversation.conversation_id)
         return ConversationInfo(
+            trigger=conversation.trigger,
             conversation_id=conversation.conversation_id,
             title=title,
             last_updated_at=conversation.last_updated_at,

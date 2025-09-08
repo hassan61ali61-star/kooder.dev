@@ -1,8 +1,11 @@
 import { useTranslation } from "react-i18next";
+import { useSelector } from "react-redux";
 import { FileDiffViewer } from "#/components/features/diff-viewer/file-diff-viewer";
 import { retrieveAxiosErrorMessage } from "#/utils/retrieve-axios-error-message";
 import { useGetGitChanges } from "#/hooks/query/use-get-git-changes";
 import { I18nKey } from "#/i18n/declaration";
+import { RootState } from "#/store";
+import { RUNTIME_INACTIVE_STATES } from "#/types/agent-state";
 
 function StatusMessage({ children }: React.PropsWithChildren) {
   return (
@@ -17,6 +20,9 @@ function StatusMessage({ children }: React.PropsWithChildren) {
 function EditorScreen() {
   const { t } = useTranslation();
   const { data: gitChanges, isSuccess, isError, error } = useGetGitChanges();
+
+  const { curAgentState } = useSelector((state: RootState) => state.agent);
+  const runtimeIsActive = !RUNTIME_INACTIVE_STATES.includes(curAgentState);
 
   const isNotGitRepoError =
     error && retrieveAxiosErrorMessage(error) === "Not a git repository";
@@ -51,6 +57,12 @@ function EditorScreen() {
             )}
           </h2>
         </div>
+        
+        {!runtimeIsActive && (
+          <StatusMessage>
+            {t(I18nKey.DIFF_VIEWER$WAITING_FOR_RUNTIME)}
+          </StatusMessage>
+        )}
 
         {/* Error states */}
         {!isNotGitRepoError && error && (
@@ -80,7 +92,7 @@ function EditorScreen() {
         )}
 
         {/* No changes state */}
-        {!isError && gitChanges?.length === 0 && (
+        {runtimeIsActive && !isError && gitChanges?.length === 0 && (
           <StatusMessage>
             <div className="flex flex-col gap-2">
               <svg 
