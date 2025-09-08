@@ -18,7 +18,7 @@ class MCPClientTool(Tool):
         return {
             'type': 'function',
             'function': {
-                'name': self.name + self.postfix(),
+                'name': self.name,
                 'description': self.description,
                 'parameters': self.inputSchema,
             },
