@@ -13,6 +13,7 @@ from openhands.core.config.condenser_config import (
     ConversationWindowCondenserConfig,
     LLMSummarizingCondenserConfig,
 )
+from openhands.core.exceptions import MicroagentValidationError
 from openhands.core.logger import OpenHandsLoggerAdapter
 from openhands.core.config.mcp_config import OpenHandsMCPConfigImpl
 from openhands.core.schema import AgentState
@@ -308,19 +309,29 @@ class Session:
                 selected_branch=selected_branch,
                 initial_message=initial_message,
             )
-            # ========== END MODIFIED ==========
-            
-            logger.info(
-                f"🔍plan_debugging: agent_session.start completed successfully for SID {self.sid}"
-            )
-        except Exception as e:
-            logger.error(
-                f"🔍plan_debugging: agent_session.start failed for SID {self.sid}. "
-                f"Error: {e.__class__.__name__}: {str(e)}"
-            )
+        except MicroagentValidationError as e:
             self.logger.exception(f'Error creating agent_session: {e}')
-            err_class = e.__class__.__name__
-            await self.send_error(f'Failed to create agent session: {err_class}')
+            # For microagent validation errors, provide more helpful information
+            await self.send_error(f'Failed to create agent session: {str(e)}')
+            return
+        except ValueError as e:
+            self.logger.exception(f'Error creating agent_session: {e}')
+            error_message = str(e)
+            # For ValueError related to microagents, provide more helpful information
+            if 'microagent' in error_message.lower():
+                await self.send_error(
+                    f'Failed to create agent session: {error_message}'
+                )
+            else:
+                # For other ValueErrors, just show the error class
+                await self.send_error('Failed to create agent session: ValueError')
+            return
+        except Exception as e:
+            self.logger.exception(f'Error creating agent_session: {e}')
+            # For other errors, just show the error class to avoid exposing sensitive information
+            await self.send_error(
+                f'Failed to create agent session: {e.__class__.__name__}'
+            )
             return
 
     def _notify_on_llm_retry(self, retries: int, max_retries: int) -> None:
