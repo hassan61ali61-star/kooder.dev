@@ -46,8 +46,8 @@ export function PaymentForm() {
     if (amount?.trim()) {
       if (!amountIsValid(amount)) return;
 
-      const float = parseFloat(amount);
-      addBalance({ amount: Number(float.toFixed(2)) });
+      const intValue = parseInt(amount, 10);
+      addBalance({ amount: intValue });
     }
 
     setButtonIsDisabled(true);
@@ -103,10 +103,13 @@ export function PaymentForm() {
               testId="top-up-input"
               name="top-up-input"
               onChange={handleTopUpInputChange}
-              type="text"
+              type="number"
               label="Amount (USD)"
               placeholder="Enter amount (minimum $5.00)"
               className="w-full"
+              min={10}
+              max={25000}
+              step={1}
             />
 
             <div className="p-3 bg-primary/10 border border-primary/20 rounded-lg">

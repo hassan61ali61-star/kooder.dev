@@ -7,6 +7,9 @@ import { I18nKey } from "#/i18n/declaration";
 import { RootState } from "#/store";
 import { RUNTIME_INACTIVE_STATES } from "#/types/agent-state";
 
+// Error message patterns
+const GIT_REPO_ERROR_PATTERN = /not a git repository/i;
+
 function StatusMessage({ children }: React.PropsWithChildren) {
   return (
     <div className="w-full h-full flex items-center text-center justify-center">
@@ -25,7 +28,7 @@ function EditorScreen() {
   const runtimeIsActive = !RUNTIME_INACTIVE_STATES.includes(curAgentState);
 
   const isNotGitRepoError =
-    error && retrieveAxiosErrorMessage(error) === "Not a git repository";
+    error && GIT_REPO_ERROR_PATTERN.test(retrieveAxiosErrorMessage(error));
 
   return (
     <main className="h-full overflow-y-auto bg-background">
