@@ -1,8 +1,9 @@
 import asyncio
 import copy
 import os
+import time
 import traceback
-from typing import Callable, ClassVar, Type, TYPE_CHECKING, Dict
+from typing import Callable, ClassVar, Tuple, Type, TYPE_CHECKING, Dict
 import json
 import uuid
 
@@ -122,7 +123,7 @@ class AgentController:
     # Let's call this `other_agent_streams` for now, to be populated by AgentSession.
     other_agent_streams: Dict[str, "EventStreamType"]
 
-    _pending_action: Action | None = None
+    _pending_action_info: Tuple[Action, float] | None = None  # (action, timestamp)
     _pending_plan_action: PlanAction | None = None  # NEW: Track pending plan actions
     _pending_api_values_action: APIValuesRequestAction | None = None  # NEW
     _closed: bool = False
@@ -1738,15 +1739,20 @@ class AgentController:
             f'🔍plan_debugging: Entering _step. Agent state: {self.get_agent_state()}, waiting_on_delegate: {self._waiting_on_delegate}, pending_action: {self._pending_action is not None}'
         )
         if self.get_agent_state() != AgentState.RUNNING or self._waiting_on_delegate:
-            logger.info(
-                f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} skipping step. '
-                f'State: {self.get_agent_state()}, waiting_on_delegate: {self._waiting_on_delegate}'
+            self.log(
+                'info',
+                f'Agent not stepping because state is {self.get_agent_state()} (not RUNNING)',
+                extra={'msg_type': 'STEP_BLOCKED_STATE'},
             )
             return
 
         if self._pending_action:
-            logger.info(
-                f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} skipping step due to pending action: {type(self._pending_action).__name__}'
+            action_id = getattr(self._pending_action, 'id', 'unknown')
+            action_type = type(self._pending_action).__name__
+            self.log(
+                'info',
+                f'Agent not stepping because of pending action: {action_type} (id={action_id})',
+                extra={'msg_type': 'STEP_BLOCKED_PENDING_ACTION'},
             )
             return
 
@@ -1918,6 +1924,61 @@ class AgentController:
             await self._react_to_exception(RuntimeError(error_message))
             stop_step = True
         return stop_step
+    
+    @property
+    def _pending_action(self) -> Action | None:
+        """Get the current pending action with time tracking.
+
+        Returns:
+            Action | None: The current pending action, or None if there isn't one.
+        """
+        if self._pending_action_info is None:
+            return None
+
+        action, timestamp = self._pending_action_info
+        current_time = time.time()
+        elapsed_time = current_time - timestamp
+
+        # Log if the pending action has been active for a long time (but don't clear it)
+        if elapsed_time > 60.0:  # 1 minute - just for logging purposes
+            action_id = getattr(action, 'id', 'unknown')
+            action_type = type(action).__name__
+            self.log(
+                'warning',
+                f'Pending action active for {elapsed_time:.2f}s: {action_type} (id={action_id})',
+                extra={'msg_type': 'PENDING_ACTION_TIMEOUT'},
+            )
+
+        return action
+
+    @_pending_action.setter
+    def _pending_action(self, action: Action | None) -> None:
+        """Set or clear the pending action with timestamp and logging.
+
+        Args:
+            action: The action to set as pending, or None to clear.
+        """
+        if action is None:
+            if self._pending_action_info is not None:
+                prev_action, timestamp = self._pending_action_info
+                action_id = getattr(prev_action, 'id', 'unknown')
+                action_type = type(prev_action).__name__
+                elapsed_time = time.time() - timestamp
+                self.log(
+                    'info',
+                    f'Cleared pending action after {elapsed_time:.2f}s: {action_type} (id={action_id})',
+                    extra={'msg_type': 'PENDING_ACTION_CLEARED'},
+                )
+            self._pending_action_info = None
+        else:
+            action_id = getattr(action, 'id', 'unknown')
+            action_type = type(action).__name__
+            self.log(
+                'info',
+                f'Set pending action: {action_type} (id={action_id})',
+                extra={'msg_type': 'PENDING_ACTION_SET'},
+            )
+            self._pending_action_info = (action, time.time())
 
     def get_state(self) -> State:
         """Returns the current running state object.
@@ -2216,7 +2277,25 @@ class AgentController:
         )
 
     def __repr__(self):
-        return f'AgentController(id={self.id}, agent={self.agent.name}, event_stream_agent={self.event_stream.agent_name})'
+        pending_action_info = '<none>'
+        if (
+            hasattr(self, '_pending_action_info')
+            and self._pending_action_info is not None
+        ):
+            action, timestamp = self._pending_action_info
+            action_id = getattr(action, 'id', 'unknown')
+            action_type = type(action).__name__
+            elapsed_time = time.time() - timestamp
+            pending_action_info = (
+                f'{action_type}(id={action_id}, elapsed={elapsed_time:.2f}s)'
+            )
+
+        return (
+            f'AgentController(id={self.id}, '
+            f'agent={self.agent.name}, '
+            f'event_stream_agent={self.event_stream.agent_name}, '
+            f'pending_action={pending_action_info})'
+        )
 
     def _is_awaiting_observation(self):
         # This logic might need refinement for multi-agent if it looks at global stream state
