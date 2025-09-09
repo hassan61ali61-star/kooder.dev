@@ -13,6 +13,7 @@ export type OpenHandsEventType =
   | "think"
   | "finish"
   | "error"
+  | "recall"
   | "mcp"
   | "task_tracking"
   | "call_tool_mcp";

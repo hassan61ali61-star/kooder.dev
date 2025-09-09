@@ -134,6 +134,15 @@ export interface RejectAction extends OpenHandsActionEvent<"reject"> {
   };
 }
 
+export interface RecallAction extends OpenHandsActionEvent<"recall"> {
+  source: "agent";
+  args: {
+    recall_type: "workspace_context" | "knowledge";
+    query: string;
+    thought: string;
+  };
+}
+
 export interface MCPAction extends OpenHandsActionEvent<"call_tool_mcp"> {
   source: "agent";
   args: {
@@ -172,5 +181,6 @@ export type OpenHandsAction =
   | FileEditAction
   | FileWriteAction
   | RejectAction
+  | RecallAction
   | MCPAction
   | TaskTrackingAction;

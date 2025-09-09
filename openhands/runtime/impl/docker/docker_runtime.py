@@ -1,3 +1,4 @@
+import os
 from functools import lru_cache
 from typing import Callable, List, TYPE_CHECKING # Add List and TYPE_CHECKING
 from uuid import UUID
@@ -266,7 +267,6 @@ class DockerRuntime(ActionExecutionClient):
         environment.update(self.config.sandbox.runtime_startup_env_vars)
 
         # Create user-specific workspace path
-        import os
         user_workspace_path = f"/opt/workspace_base/{self.user_id}/{self.sid}"
         
         # Ensure the directory exists with proper error handling

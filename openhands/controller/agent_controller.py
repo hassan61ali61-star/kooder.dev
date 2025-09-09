@@ -1278,22 +1278,9 @@ class AgentController:
             if self._waiting_on_delegate and action.wait_for_response:
                 action.wait_for_response = False  # ← neutralise the flag
 
-            if not is_delegated_task:
-                recall_action = RecallAction(
-                    query=action.content, recall_type=RecallType.KNOWLEDGE
-                )
-                self._pending_action = recall_action
-
-                # Add logging after RecallAction creation:
-                logger.info(
-                    f'🔍 DELEGATION_DEBUG: Created RecallAction for {self.agent.name}. '
-                    f'Query: {action.content[:100]}..., '
-                    f'Recall type: {RecallType.KNOWLEDGE}, '
-                    f'Setting as pending: {self._pending_action is not None}'
-                )
-
-                self.event_stream.add_event(recall_action, EventSource.AGENT)
-
+            # REMOVED: No longer create RecallAction for agent messages
+            # Only handle wait_for_response flag
+            
             # Handle wait_for_response for all agent messages
             if action.wait_for_response:
                 await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)

@@ -23,6 +23,7 @@ from openhands.events.observation import (
     CmdOutputObservation,
     NullObservation,
 )
+from openhands.events.observation.agent import RecallObservation
 from openhands.events.observation.error import ErrorObservation
 from openhands.events.serialization import event_from_dict, event_to_dict
 from openhands.events.stream import EventStreamSubscriber, EventStream
@@ -360,7 +361,7 @@ class Session:
         if isinstance(event, NullObservation):
             return
         # If the event source is ENVIRONMENT and it's a CmdOutput or AgentStateChanged, UI expects AGENT source
-        if event.source == EventSource.ENVIRONMENT and isinstance(event, (CmdOutputObservation, AgentStateChangedObservation)):
+        if event.source == EventSource.ENVIRONMENT and isinstance(event, (CmdOutputObservation, AgentStateChangedObservation, RecallObservation)):
             event_dict_to_send['source'] = EventSource.AGENT.value # Ensure value for serialization
         # ErrorObservations are also presented as if from AGENT to UI
         elif isinstance(event, ErrorObservation):
