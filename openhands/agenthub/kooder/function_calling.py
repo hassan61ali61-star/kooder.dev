@@ -153,7 +153,7 @@ def response_to_actions(
                     task_input=arguments,
                     thought=arguments.get('thought', '')
                 )
-                logger.info(f"Delegating to ExecutorAgent as {arguments['role']} with context flags: {context_flags}")
+                logger.info(f"Delegating to ExecutorAgent with context flags: {context_flags}")
 
             # ================================================
             # CmdRunTool (Bash Commands)
