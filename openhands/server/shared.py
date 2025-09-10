@@ -198,7 +198,6 @@ code_seeker_executor_config = AgentConfig(
 # Set these agent configs
 config.agents["KooderAgent"] = agent2_config
 config.agents["ExecutorAgent"] = agent2_config
-config.agents["GeneralExecutorAgent"] = agent2_config
 config.agents["CodeSeekerAgent"] = code_seeker_executor_config
 config.agents["Operator"] = code_seeker_executor_config
 

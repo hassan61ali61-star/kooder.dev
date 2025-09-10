@@ -1484,13 +1484,6 @@ class AgentController:
                 if llm_config:
                     logger.info(f"Using Designer LLM config for role 'designer'")
             
-            # Special handling for GeneralExecutorAgent
-            elif action.agent == 'GeneralExecutorAgent' and self.agent_to_llm_config:
-                # GeneralExecutorAgent role - check for GeneralExecutorAgent agent config
-                llm_config = self.agent_to_llm_config.get('GeneralExecutorAgent')
-                if llm_config:
-                    logger.info(f"Using GeneralExecutorAgent LLM config")
-            
             # If no specific config found or action.model is specified, use the model from action
             if not llm_config and action.model:
                 # Try to get the model from shared config (for backward compatibility)
@@ -1521,7 +1514,7 @@ class AgentController:
             
             # ========== ADD CONDENSER CONFIGURATION HERE ==========
             # Configure condenser for specific delegated agents
-            if action.agent in ['CodeSeekerAgent', 'GeneralExecutorAgent']:
+            if action.agent in ['CodeSeekerAgent']:
                 agent_config.condenser = self._get_delegate_condenser(action.agent, llm_config)
                 logger.info(f"Applied condenser configuration to delegated agent {action.agent}")
             # ========== END CONDENSER CONFIGURATION ==========
@@ -1620,11 +1613,7 @@ class AgentController:
         
         # Customize per agent type
         if agent_name == 'CodeSeekerAgent':
-            base_condensers[1].max_size = 25  # Less context for code exploration
-        elif agent_name == 'GeneralExecutorAgent':
-            base_condensers[1].max_size = 50  # More context for general tasks
-        # Add more agent-specific configs here
-        
+            base_condensers[1].max_size = 25  # Less context for code exploration        
         return CondenserPipelineConfig(condensers=base_condensers)
         
     # For original AgentDelegateAction (sub-tasking)

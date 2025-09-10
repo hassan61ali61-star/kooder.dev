@@ -217,7 +217,6 @@ AGENT_IN_CONTEXT_EXAMPLES: Dict[str, Optional[str]] = {
     "KooderAgent": None,
     "ExecutorAgent": None,
     "Designer": None,  # Will use default
-    "GeneralExecutorAgent": GENERAL_EXECUTOR_AGENT_IN_CONTEXT_EXAMPLE,  # Will use default
     "CodeSeekerAgent": None,  # Will use default
 }
 

@@ -22,7 +22,7 @@ from openhands.agenthub.kooder.tools import (
     ForMediaDescriberTool,
     CodebaseDiscoveryTool,
     FinishTool,
-    Planner_For_ExecutorTool,
+    ExecutorTool,
     For_UserTool,
     CmdRunTool,
     LLMBasedFileEditTool,
@@ -121,9 +121,9 @@ def response_to_actions(
             #     )
 
             # ================================================
-            # Planner_For_ExecutorTool (Executor Delegation) - UPDATED
+            # ExecutorTool (Executor Delegation) - UPDATED
             # ================================================
-            elif tool_call.function.name == Planner_For_ExecutorTool['function']['name']:
+            elif tool_call.function.name == ExecutorTool['function']['name']:
                 # Extract context flags from arguments (works for ALL roles)
                 context_flags = arguments.get('context_flags', [])
 
@@ -138,22 +138,22 @@ def response_to_actions(
                         logger.info(f"Added context for flags: {context_flags} for role: {arguments['role']}")
 
                 # Route to appropriate action based on role
-                if arguments['role'] == 'General_Executor':
-                    # General Executor uses AgentDelegateAction
-                    action = AgentDelegateAction(
-                        agent='GeneralExecutorAgent',
-                        inputs=arguments,
-                        # role='General_Executor',
-                    )
-                    logger.info(f"Delegating to ExecutorAgent as General_Executor with context flags: {context_flags}")
-                else:
+                # if arguments['role'] == 'General_Executor':
+                #     # General Executor uses AgentDelegateAction
+                #     action = AgentDelegateAction(
+                #         agent='GeneralExecutorAgent',
+                #         inputs=arguments,
+                #         # role='General_Executor',
+                #     )
+                #     logger.info(f"Delegating to ExecutorAgent as General_Executor with context flags: {context_flags}")
+                # else:
                     # Other roles (including 'Executor') use DelegateToExistingAgentAction
-                    action = DelegateToExistingAgentAction(
-                        target_agent_name='ExecutorAgent',
-                        task_input=arguments,
-                        thought=arguments.get('thought', '')
-                    )
-                    logger.info(f"Delegating to ExecutorAgent as {arguments['role']} with context flags: {context_flags}")
+                action = DelegateToExistingAgentAction(
+                    target_agent_name='ExecutorAgent',
+                    task_input=arguments,
+                    thought=arguments.get('thought', '')
+                )
+                logger.info(f"Delegating to ExecutorAgent as {arguments['role']} with context flags: {context_flags}")
 
             # ================================================
             # CmdRunTool (Bash Commands)
@@ -404,7 +404,7 @@ def get_tools( llm: LLM | None = None, ) -> list[ChatCompletionToolParam]:
     tools = [
         # ForMediaDescriberTool,
         ForDesignAssistantTool,
-        Planner_For_ExecutorTool,
+        ExecutorTool,
         For_UserTool,
         FinishTool,
         APP_Is_Running,

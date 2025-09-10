@@ -69,30 +69,12 @@ export const MODEL_CATALOG: Record<ProviderId, ModelOption[]> = {
   ],
   openai: [
     {
-      id: "o3-2025-04-16",
-      name: "o3-2025-04-16",
-      info: "Great instruction following",
-      recommended: true,
-    },
-    {
-      id: "o4-mini-2025-04-16",
+      id: "gpt-5-nano",
       name: "o4-mini-2025-04-16",
       info: "Smaller, cheaper",
+      recommended: true,
     },
-    { id: "o4-mini", name: "o4-mini", info: "Mini variant" },
-    { id: "o3", name: "o3", info: "General reasoning" },
-    { id: "gpt-4o", name: "gpt-4o", info: "Multimodal" },
-    { id: "gpt-4o-mini", name: "gpt-4o-mini", info: "Cheaper multimodal" },
-    {
-      id: "gpt-4.1-2025-04-14",
-      name: "gpt-4.1-2025-04-14",
-      info: "Legacy 4.1",
-    },
-    {
-      id: "codex-mini-latest",
-      name: "codex-mini-latest",
-      info: "Code tasks on a budget",
-    },
+
   ],
   vertixai: [
     {
@@ -289,30 +271,11 @@ export const AGENT_MODEL_ALLOWLIST: Record<
       // qwen: ["dashscope/qwen3-coder-plus-2025-07-22"],
     },
   },
-  General_Executor: {
-    providers: ["anthropic", "moonshot", "openai", "vertixai", "qwen"],
-    modelsByProvider: {
-      anthropic: ["claude-opus-4-1-20250805", "claude-sonnet-4-20250514"],
-      openai: ["gpt-5", "o4-mini"],
-      mistral: ["devstral-small-2507"],
-      vertixai: [
-        "gemini/gemini-2.5-pro",
-        "gemini/gemini-2.5-flash",
-        "gemini/gemini-2.5-flash-lite",
-      ],
-      qwen: ["dashscope/qwen3-coder-plus-2025-07-22"],
-      moonshot: [
-        "moonshot/kimi-k2-0711-preview",
-        "moonshot/kimi-k2-instruct",
-        "moonshot/kimi-k2-turbo-preview",
-      ],
-    },
-  },
   CodeSeeker: {
     providers: ["anthropic", "openai", "vertixai"],
     modelsByProvider: {
       anthropic: ["claude-sonnet-4-20250514", "claude-opus-4-1-20250805"],
-      openai: ["gpt-5", "o4-mini"],
+      openai: ["gpt-5"],
       vertixai: ["gemini/gemini-2.5-pro", "gemini/gemini-2.5-flash"],
     },
   },

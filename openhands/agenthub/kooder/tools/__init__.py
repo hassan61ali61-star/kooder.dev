@@ -2,7 +2,7 @@ from .media import ForMediaDescriberTool
 from .for_code_discovery import CodebaseDiscoveryTool
 from .bash import CmdRunTool
 from .finish import FinishTool
-from .executor import Planner_For_ExecutorTool
+from .executor import ExecutorTool
 from .for_user import For_UserTool
 from .llm_based_edit import LLMBasedFileEditTool
 from .str_replace_editor import Create_str_replace_editor_tool
@@ -12,10 +12,12 @@ from .design_review import ForDesignReviewer
 from .condensation_request import CondensationRequestTool
 from .task_tracker import create_task_tracker_tool
 from .browser import BrowserTool
+from .think import ThinkTool
+from .request_api_values import Request_API_ValuesTool
 __all__ = [
     'CmdRunTool',
     'FinishTool',
-    'Planner_For_ExecutorTool',
+    'ExecutorTool',
     'For_UserTool',
     'ForMediaDescriberTool',
     'ForCodeRetrivalTool',
@@ -28,4 +30,6 @@ __all__ = [
     'CondensationRequestTool',
     'create_task_tracker_tool',
     'BrowserTool',
+    'ThinkTool',
+    'Request_API_ValuesTool'
 ]

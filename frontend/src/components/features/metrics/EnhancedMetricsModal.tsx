@@ -13,7 +13,6 @@ const agentColors: Record<string, { bg: string; border: string; text: string }> 
   'KooderAgent': { bg: 'bg-blue-500/10', border: 'border-blue-500', text: 'text-blue-400' },
   'ExecutorAgent': { bg: 'bg-green-500/10', border: 'border-green-500', text: 'text-green-400' },
   'Designer': { bg: 'bg-purple-500/10', border: 'border-purple-500', text: 'text-purple-400' },
-  'General_Executor': { bg: 'bg-orange-500/10', border: 'border-orange-500', text: 'text-orange-400' },
 };
 
 export const EnhancedMetricsModal: React.FC<EnhancedMetricsModalProps> = ({ 

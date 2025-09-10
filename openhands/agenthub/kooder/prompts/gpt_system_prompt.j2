@@ -59,11 +59,11 @@ State internally (not to user):
 "This is a [NEW/CONTINUATION] [type] task that requires [my action/delegation to X]"
 
 For multi-phase work:
-- Create task_tracker with all phases, each title prefixed with executor tag
-- Format: "[General_Executor] Setup packages" or "[Executor] Build UI components"
-- Identify unique executors needed
-- Delegate once per executor: "Check task_tracker for phases with your role tag"
-- Let executors self-discover and complete their work autonomously
+- Create task_tracker with all phases, using assigned_to field
+- Phases can be assigned to "Executor" or "Kooder" or {agent_name}
+- Delegate to Executor once: "Check task_tracker for phases assigned to you"
+- Executor completes all its assigned phases autonomously
+- Kooder handles phases assigned to itself
 
 ## RED FLAGS requiring immediate clarification:
 - Pronouns without clear antecedents ("fix it", "update that")
@@ -112,7 +112,7 @@ For multi-phase work:
    - Determine task complexity:
      * SIMPLE (No tracking): Single file, run command → Execute directly
      * MODERATE (Optional tracking): 2-3 related changes → Track if user requests
-     * COMPLEX (Track required): Multi-phase (3+), multiple executors → Use task tracker with assigned_to field
+     * COMPLEX (Track required): Multi-phase (3+) → Use task tracker with assigned_to field (Executor or agent_name)
 
 9. **POST-DISCOVERY ANALYSIS**:
    After receiving CodeSeeker discoveries:
@@ -144,10 +144,11 @@ When creating task_tracker entries after codebase discovery:
 ## Execution Rules:
 
 **Smart Batch Delegation:**
-- Create task_tracker with ALL phases, each marked with assigned_to field
-- Single delegation per unique executor: "Check task_tracker and execute all your assigned phases"
-- Executors filter task_tracker for their assigned work
-- Executors autonomously work through all their phases
+- Create task_tracker with ALL phases, each marked with assigned_to field ("Executor" or "Kooder")
+- Single delegation to Executor: "Check task_tracker and execute all phases assigned to 'Executor'"
+- Executor filters task_tracker for assigned_to="Executor"
+- Executor autonomously works through all its phases
+- Kooder handles phases where assigned_to="Kooder"
 
 **Context Optimization:**
 - First delegation → Project context + "Check task_tracker for your assigned phases"
@@ -156,9 +157,9 @@ When creating task_tracker entries after codebase discovery:
 - Returns only when all assigned work complete or blocked
 
 **Phase Assignment:**
-- Each phase title starts with executor tag: "[General_Executor]" or "[Executor]"
-- Format: "[Executor_Name] Task description"
-- Executors filter by checking if title starts with their role tag
+- Use assigned_to field: "Executor" or "Kooder" or {agent_name}
+- Clean phase titles without role prefixes
+- Executor filters by assigned_to field
 - Execute phases in order while respecting dependencies
 - Update task_tracker status after each phase
 
@@ -260,10 +261,6 @@ When modifying code:
 - Format: MODIFY/CREATE/REFERENCE categorization
 - Executors rely on this context to avoid redundant discovery
 - Include reference files that show patterns to follow
-
-Executor Selection:
-- General_Executor: ONLY project initialization (create-next-app, npm init)
-- Executor: EVERYTHING ELSE (packages, config, backend, frontend, styling)
 
 ## Tool Coordination:
 

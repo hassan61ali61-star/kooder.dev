@@ -15,19 +15,22 @@ from openhands.core.logger import openhands_logger as logger
 # Import the function-based context manager
 from openhands.memory.context_manager import load_context_for_triggers
 
-from openhands.agenthub.specilized_agents.executor.tools import (
-    FinishTool,
-    For_ExecutorTool,
+from openhands.agenthub.kooder.tools import (
+    Create_str_replace_editor_tool,
     LLMBasedFileEditTool,
     ThinkTool,
-    CmdRunTool,
-    Create_str_replace_editor_tool,
-    ExecutorReportTool,
     Request_API_ValuesTool,
-    CondensationRequestTool,
-    ExecutorTaskTrackerTool,
+    CmdRunTool,
     BrowserTool,
+    CondensationRequestTool,
 )
+
+from openhands.agenthub.specilized_agents.executor.tools import (
+    FinishTool,
+    ExecutorReportTool,
+    ExecutorTaskTrackerTool,
+)
+
 from openhands.core.exceptions import (
     FunctionCallNotExistsError,
     FunctionCallValidationError,
@@ -39,7 +42,6 @@ from openhands.events.action import (
     AgentFinishAction,
     AgentThinkAction,
     BrowseInteractiveAction,
-    BrowseURLAction,
     CmdRunAction,
     FileEditAction,
     FileReadAction,
@@ -99,29 +101,6 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                 # convert is_input to boolean
                 is_input = arguments.get('is_input', 'false') == 'true'
                 action = CmdRunAction(command=arguments['command'], is_input=is_input)
-
-            # ================================================
-            # For_ExecutorTool
-            # ================================================
-            elif tool_call.function.name == For_ExecutorTool['function']['name']:
-                # Extract context flags from arguments
-                context_flags = arguments.get('context_flags', [])
-
-                # Load context based on flags if provided
-                if context_flags:
-                    context_content = load_context_for_triggers(context_flags)
-
-                    # Append context to the task if found
-                    if context_content:
-                        original_task = arguments.get('task', '')
-                        arguments['task'] = f"{original_task}\n\n{context_content}"
-                        logger.info(f"Added context for flags: {context_flags}")
-
-                action = AgentDelegateAction(
-                        agent='ExecutorAgent',
-                        inputs=arguments,
-                        role='General_Executor'
-                    )
             
             # ================================================
             # AgentFinishAction
@@ -315,7 +294,6 @@ def get_tools(role: str, llm: LLM | None = None,) -> list[ChatCompletionToolPara
     #     )    
     tools = [
         CmdRunTool,
-        # LLMBasedFileEditTool,
         Create_str_replace_editor_tool,
         Request_API_ValuesTool,
         CondensationRequestTool,
@@ -323,7 +301,6 @@ def get_tools(role: str, llm: LLM | None = None,) -> list[ChatCompletionToolPara
         BrowserTool,
     ]
     if role != 'General_Executor':
-        # tools.append(For_ExecutorTool)
         tools.append(ExecutorReportTool)
     else:
         tools.append(FinishTool)
