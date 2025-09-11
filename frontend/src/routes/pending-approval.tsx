@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { useSearchParams } from "react-router-dom";
 
 interface PendingApprovalProps {
   userEmail?: string;
@@ -8,18 +9,15 @@ interface PendingApprovalProps {
 
 export const Route = createFileRoute("/pending-approval")({
   component: PendingApprovalComponent,
-  beforeLoad: ({ search }) => {
-    // Get email and message from URL search params if available
-    return {
-      userEmail: (search as any)?.email || null,
-      message: (search as any)?.message || "Your account is pending approval.",
-    };
-  },
 });
 
 function PendingApprovalComponent() {
   const router = useRouter();
-  const { userEmail, message } = Route.useLoaderData();
+  const [searchParams] = useSearchParams();
+  
+  // Get email and message from URL search params
+  const userEmail = searchParams.get('email') || '';
+  const message = searchParams.get('message') || 'Your account is pending approval.';
   const [countdown, setCountdown] = useState(30);
 
   useEffect(() => {

@@ -37,6 +37,33 @@ const AuthCallback: React.FC = () => {
         }
       }
       
+      // Check approval status before redirecting
+      try {
+        setMessage('Checking account approval...');
+        const response = await fetch('/api/conversations', {
+          method: 'GET',
+          headers: {
+            'Authorization': `Bearer ${session.access_token}`,
+            'Content-Type': 'application/json'
+          }
+        });
+
+        if (response.status === 403) {
+          // User is authenticated but not approved
+          const errorData = await response.json();
+          console.log('User not approved:', errorData);
+          
+          // Redirect to pending approval page with user info
+          navigate(`/pending-approval?email=${encodeURIComponent(session.user.email || '')}&message=${encodeURIComponent(errorData.message || 'Account pending approval')}`, { replace: true });
+          return;
+        } else if (!response.ok) {
+          console.warn('Approval check failed, allowing access (fail open)');
+        }
+      } catch (error) {
+        console.error('Error checking approval status:', error);
+        // Fail open - if we can't check approval, allow access
+      }
+      
       // Get redirect path
       const redirectPath = sessionStorage.getItem('authRedirectPath') || '/';
       sessionStorage.removeItem('authRedirectPath');
