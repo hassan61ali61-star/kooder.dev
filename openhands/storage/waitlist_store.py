@@ -112,6 +112,96 @@ class WaitlistStore:
         except Exception as e:
             logger.error(f"Error checking email {email}: {e}")
             raise
+    
+    async def is_email_approved(self, email: str) -> bool:
+        """Check if email is approved for access."""
+        try:
+            response = self.client.table('waitlist')\
+                .select('approved')\
+                .eq('email', email)\
+                .execute()
+            
+            if response.data and len(response.data) > 0:
+                # If approved column exists and is True
+                approved = response.data[0].get('approved', False)
+                logger.debug(f"Email {email} approval status: {approved}")
+                return approved
+            
+            logger.debug(f"Email {email} not found in waitlist")
+            return False
+            
+        except Exception as e:
+            logger.error(f"Error checking approval for email {email}: {e}")
+            # If there's an error (like column doesn't exist), allow access for now
+            return True
+    
+    async def approve_email(self, email: str) -> Dict[str, Any]:
+        """Approve an email for access."""
+        try:
+            response = self.client.table('waitlist')\
+                .update({'approved': True})\
+                .eq('email', email)\
+                .execute()
+            
+            if response.data and len(response.data) > 0:
+                logger.info(f"Approved email {email} for access")
+                return {
+                    'success': True,
+                    'message': f'Email {email} approved successfully',
+                    'data': response.data[0]
+                }
+            else:
+                logger.warning(f"Email {email} not found in waitlist for approval")
+                return {
+                    'success': False,
+                    'message': f'Email {email} not found in waitlist'
+                }
+            
+        except Exception as e:
+            logger.error(f"Error approving email {email}: {e}")
+            raise
+    
+    async def reject_email(self, email: str) -> Dict[str, Any]:
+        """Reject an email for access."""
+        try:
+            response = self.client.table('waitlist')\
+                .update({'approved': False})\
+                .eq('email', email)\
+                .execute()
+            
+            if response.data and len(response.data) > 0:
+                logger.info(f"Rejected email {email} for access")
+                return {
+                    'success': True,
+                    'message': f'Email {email} rejected successfully',
+                    'data': response.data[0]
+                }
+            else:
+                logger.warning(f"Email {email} not found in waitlist for rejection")
+                return {
+                    'success': False,
+                    'message': f'Email {email} not found in waitlist'
+                }
+            
+        except Exception as e:
+            logger.error(f"Error rejecting email {email}: {e}")
+            raise
+    
+    async def get_pending_approvals(self, limit: int = 100) -> list[Dict[str, Any]]:
+        """Get emails pending approval."""
+        try:
+            response = self.client.table('waitlist')\
+                .select('*')\
+                .is_('approved', 'null')\
+                .order('created_at', desc=True)\
+                .limit(limit)\
+                .execute()
+            
+            return response.data or []
+            
+        except Exception as e:
+            logger.error(f"Error getting pending approvals: {e}")
+            raise
 
 # Singleton instance
 _waitlist_store: Optional[WaitlistStore] = None
