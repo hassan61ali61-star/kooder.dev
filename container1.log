@@ -1,0 +1,343 @@
+agent_controller.py:2187 - 🔍Debug agent_metrics: Token usage for KooderAgent - prompt: 36247, completion: 115
+agent_controller.py:2207 - 🔍Debug agent_metrics: Attached to action - agent_name: KooderAgent, llm_metrics.agent_name: KooderAgent
+agent_controller.py:2212 - 🔍Debug agent_metrics: Complete metrics for KooderAgent: {'accumulated_cost': 1.822086449999999, 'accumulated_token_usage': {'model': 'claude-sonnet-4-20250514', 'prompt_tokens': 36247, 'completion_tokens': 115, 'cache_read_tokens': 36243, 'cache_write_tokens': 45, 'response_id': ''}, 'costs': [], 'response_latencies': [], 'token_usages': [{'model': 'claude-sonnet-4-20250514', 'prompt_tokens': 36247, 'completion_tokens': 115, 'cache_read_tokens': 36243, 'cache_write_tokens': 45, 'response_id': 'chatcmpl-b95ebbc3-99c6-4bce-af3a-32a85d458844'}], 'model_name': 'claude-sonnet-4-20250514', 'agent_name': 'KooderAgent'}
+agent_controller.py:2216 - [Agent Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent (KooderAgent)] [KooderAgent] Action metrics - cost: $1.8221, model: claude-sonnet-4-20250514, tokens (p/c/cr/cw): 36247/115/36243/45
+agent_controller.py:1840 - 🔍Debug agent_metrics: Action has llm_metrics attached
+agent_controller.py:1842 - 🔍Debug agent_metrics: llm_metrics.agent_name: KooderAgent
+agent_controller.py:1848 - 🔍plan_debugging: About to add AppIsRunning to event stream
+agent_controller.py:1849 - 🔍plan_debugging: Action details - id: -1, source: EventSource.AGENT
+stream.py:483 - 🔍plan_debugging: Adding AppIsRunning id=335 from AGENT to stream for agent KooderAgent
+stream.py:503 - 🔍plan_debugging: Writing AppIsRunning with id=335 to users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/35621694204e4985b4cfb2a6d0691e17/KooderAgent/events/335.json
+stream.py:509 - 🔍plan_debugging: Successfully wrote AppIsRunning to storage
+agent_controller.py:1857 - 🔍plan_debugging: Successfully added AppIsRunning to event stream
+agent_controller.py:515 - 🔍 DELEGATION_DEBUG: Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent on_event callback. Event type: AppIsRunning, Event ID: 335, Has delegate controller: False
+agent_controller.py:2237 - 🔍plan_debugging: VERIFY STATE at _on_event start for event AppIsRunning - Controller ID: 35621694204e4985b4cfb2a6d0691e17-KooderAgent, Agent: KooderAgent, Has pending plan: False, Pending plan ID: None
+agent_controller.py:554 - 🔍 DELEGATION_DEBUG: _on_event for KooderAgent. Event type: AppIsRunning, Event ID: 335, Source: EventSource.AGENT
+agent_controller.py:559 - 🔍plan_debugging: _on_event received AppIsRunning, hidden=False
+emitting event "oh_event" to room:35621694204e4985b4cfb2a6d0691e17 [/]
+INFO:socketio.server:emitting event "oh_event" to room:35621694204e4985b4cfb2a6d0691e17 [/]
+Ydcl9LqacmNFYMy9AAAO: Sending packet MESSAGE data 2["oh_event",{"id":335,"timestamp":"2025-09-11T20:52:38.821778","source":"agent","message":"","action":"app_is_running","tool_call_metadata":{"function_name":"run_apps","tool_call_id":"toolu_01Dsh2aAwKhGcayXSZHTLrmn","model_response":{"id":"chatcmpl-b95ebbc3-99c6-4bce-af3a-32a85d458844","created":1757623958,"model":"claude-sonnet-4-20250514","object":"chat.completion","system_fingerprint":null,"choices":[{"finish_reason":"tool_calls","index":0,"message":{"content":"I can see from your screenshot that there's a \"Network Error\" displayed in the application. Let me use the browser tools to investigate what's happening with the application at localhost:9000.","role":"assistant","tool_calls":[{"index":1,"function":{"arguments":"{\"app_is_running\": true, \"port\": 9000}","name":"run_apps"},"id":"toolu_01Dsh2aAwKhGcayXSZHTLrmn","type":"function"}],"function_call":null}}],"usage":{"completion_tokens":115,"prompt_tokens":36247,"total_tokens":36362,"completion_tokens_details":null,"prompt_tokens_details":{"audio_tokens":null,"cached_tokens":36243,"text_tokens":null,"image_tokens":null},"cache_creation_input_tokens":45,"cache_read_input_tokens":36243}},"total_calls_in_response":1},"llm_metrics":{"accumulated_cost":1.822086449999999,"accumulated_token_usage":{"model":"claude-sonnet-4-20250514","prompt_tokens":36247,"completion_tokens":115,"cache_read_tokens":36243,"cache_write_tokens":45,"response_id":""},"costs":[],"response_latencies":[],"token_usages":[{"model":"claude-sonnet-4-20250514","prompt_tokens":36247,"completion_tokens":115,"cache_read_tokens":36243,"cache_write_tokens":45,"response_id":"chatcmpl-b95ebbc3-99c6-4bce-af3a-32a85d458844"}],"model_name":"claude-sonnet-4-20250514","agent_name":"KooderAgent"},"args":{"app_is_running":true,"port":9000},"agent_name":"KooderAgent"}]
+INFO:engineio.server:Ydcl9LqacmNFYMy9AAAO: Sending packet MESSAGE data 2["oh_event",{"id":335,"timestamp":"2025-09-11T20:52:38.821778","source":"agent","message":"","action":"app_is_running","tool_call_metadata":{"function_name":"run_apps","tool_call_id":"toolu_01Dsh2aAwKhGcayXSZHTLrmn","model_response":{"id":"chatcmpl-b95ebbc3-99c6-4bce-af3a-32a85d458844","created":1757623958,"model":"claude-sonnet-4-20250514","object":"chat.completion","system_fingerprint":null,"choices":[{"finish_reason":"tool_calls","index":0,"message":{"content":"I can see from your screenshot that there's a \"Network Error\" displayed in the application. Let me use the browser tools to investigate what's happening with the application at localhost:9000.","role":"assistant","tool_calls":[{"index":1,"function":{"arguments":"{\"app_is_running\": true, \"port\": 9000}","name":"run_apps"},"id":"toolu_01Dsh2aAwKhGcayXSZHTLrmn","type":"function"}],"function_call":null}}],"usage":{"completion_tokens":115,"prompt_tokens":36247,"total_tokens":36362,"completion_tokens_details":null,"prompt_tokens_details":{"audio_tokens":null,"cached_tokens":36243,"text_tokens":null,"image_tokens":null},"cache_creation_input_tokens":45,"cache_read_input_tokens":36243}},"total_calls_in_response":1},"llm_metrics":{"accumulated_cost":1.822086449999999,"accumulated_token_usage":{"model":"claude-sonnet-4-20250514","prompt_tokens":36247,"completion_tokens":115,"cache_read_tokens":36243,"cache_write_tokens":45,"response_id":""},"costs":[],"response_latencies":[],"token_usages":[{"model":"claude-sonnet-4-20250514","prompt_tokens":36247,"completion_tokens":115,"cache_read_tokens":36243,"cache_write_tokens":45,"response_id":"chatcmpl-b95ebbc3-99c6-4bce-af3a-32a85d458844"}],"model_name":"claude-sonnet-4-20250514","agent_name":"KooderAgent"},"args":{"app_is_running":true,"port":9000},"agent_name":"KooderAgent"}]
+agent_controller.py:587 - 🔍plan_debugging: _handle_action called for KooderAgent. Action type: AppIsRunning, Action ID: 335
+agent_controller.py:1283 - [Agent Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent (KooderAgent)] Application started on port 9000
+agent_controller.py:1353 - 🔍plan_debugging: set_agent_state_to called for KooderAgent. Controller ID: 35621694204e4985b4cfb2a6d0691e17-KooderAgent, Current state: AgentState.RUNNING, New state: AgentState.AWAITING_USER_INPUT, Has pending plan: False
+agent_controller.py:1361 - 🔍 DELEGATION_DEBUG: Setting agent KooderAgent state from AgentState.RUNNING to AgentState.AWAITING_USER_INPUT. Delegated by: None, Waiting on delegate: False
+agent_controller.py:1367 - [Agent Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent (KooderAgent)] Setting agent(KooderAgent) state from AgentState.RUNNING to AgentState.AWAITING_USER_INPUT
+stream.py:483 - 🔍plan_debugging: Adding AgentStateChangedObservation id=336 from ENVIRONMENT to stream for agent KooderAgent
+stream.py:503 - 🔍plan_debugging: Writing AgentStateChangedObservation with id=336 to users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/35621694204e4985b4cfb2a6d0691e17/KooderAgent/events/336.json
+stream.py:509 - 🔍plan_debugging: Successfully wrote AgentStateChangedObservation to storage
+agent_controller.py:423 - 🔍 DELEGATION_DEBUG: should_step called for KooderAgent. Event type: AppIsRunning, Event ID: 335, Agent state: AgentState.AWAITING_USER_INPUT, Waiting on delegate: False, Has pending action: False
+agent_controller.py:477 - 🔍 DELEGATION_DEBUG: should_step returning False - reason: Action but no matching conditions
+agent_controller.py:515 - 🔍 DELEGATION_DEBUG: Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent on_event callback. Event type: AgentStateChangedObservation, Event ID: 336, Has delegate controller: False
+agent_controller.py:2237 - 🔍plan_debugging: VERIFY STATE at _on_event start for event AgentStateChangedObservation - Controller ID: 35621694204e4985b4cfb2a6d0691e17-KooderAgent, Agent: KooderAgent, Has pending plan: False, Pending plan ID: None
+agent_controller.py:554 - 🔍 DELEGATION_DEBUG: _on_event for KooderAgent. Event type: AgentStateChangedObservation, Event ID: 336, Source: EventSource.ENVIRONMENT
+agent_controller.py:559 - 🔍plan_debugging: _on_event received AgentStateChangedObservation, hidden=False
+agent_controller.py:1023 - 🔍 DELEGATION_DEBUG: _handle_observation for KooderAgent. Observation type: AgentStateChangedObservation, Cause: None, Has pending action: False
+agent_controller.py:423 - 🔍 DELEGATION_DEBUG: should_step called for KooderAgent. Event type: AgentStateChangedObservation, Event ID: 336, Agent state: AgentState.AWAITING_USER_INPUT, Waiting on delegate: False, Has pending action: False
+agent_controller.py:481 - 🔍 DELEGATION_DEBUG: should_step returning False - reason: awaiting user input
+emitting event "oh_event" to room:35621694204e4985b4cfb2a6d0691e17 [/]
+INFO:socketio.server:emitting event "oh_event" to room:35621694204e4985b4cfb2a6d0691e17 [/]
+Ydcl9LqacmNFYMy9AAAO: Sending packet MESSAGE data 2["oh_event",{"id":336,"timestamp":"2025-09-11T20:52:38.928367","source":"agent","message":"","observation":"agent_state_changed","content":"","extras":{"agent_state":"awaiting_user_input","reason":""}}]
+INFO:engineio.server:Ydcl9LqacmNFYMy9AAAO: Sending packet MESSAGE data 2["oh_event",{"id":336,"timestamp":"2025-09-11T20:52:38.928367","source":"agent","message":"","observation":"agent_state_changed","content":"","extras":{"agent_state":"awaiting_user_input","reason":""}}]
+Ydcl9LqacmNFYMy9AAAO: Received packet MESSAGE data 2["oh_user_action",{"action":"message","args":{"content":"why not help me with this:-\n'''\nnow I swited to preview and I see the Network error and this referet to a problem please use your browsing tools for this to see by your self\n'''","image_urls":[],"file_urls":[],"timestamp":"2025-09-11T20:52:44.174Z"}}]
+INFO:engineio.server:Ydcl9LqacmNFYMy9AAAO: Received packet MESSAGE data 2["oh_user_action",{"action":"message","args":{"content":"why not help me with this:-\n'''\nnow I swited to preview and I see the Network error and this referet to a problem please use your browsing tools for this to see by your self\n'''","image_urls":[],"file_urls":[],"timestamp":"2025-09-11T20:52:44.174Z"}}]
+received event "oh_user_action" from sw6KzOQqv1Q6cAlgAAAP [/]
+INFO:socketio.server:received event "oh_user_action" from sw6KzOQqv1Q6cAlgAAAP [/]
+session.py:443 - 🔍 Session.dispatch: type=unknown
+session.py:430 - 🔍 event_routing: Routing to planner (default)
+stream.py:483 - 🔍plan_debugging: Adding MessageAction id=337 from USER to stream for agent KooderAgent
+stream.py:503 - 🔍plan_debugging: Writing MessageAction with id=337 to users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/35621694204e4985b4cfb2a6d0691e17/KooderAgent/events/337.json
+stream.py:509 - 🔍plan_debugging: Successfully wrote MessageAction to storage
+session.py:485 - 🔍 event_routing: Routed to KooderAgent
+agent_controller.py:515 - 🔍 DELEGATION_DEBUG: Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent on_event callback. Event type: MessageAction, Event ID: 337, Has delegate controller: False
+agent_controller.py:2237 - 🔍plan_debugging: VERIFY STATE at _on_event start for event MessageAction - Controller ID: 35621694204e4985b4cfb2a6d0691e17-KooderAgent, Agent: KooderAgent, Has pending plan: False, Pending plan ID: None
+agent_controller.py:554 - 🔍 DELEGATION_DEBUG: _on_event for KooderAgent. Event type: MessageAction, Event ID: 337, Source: EventSource.USER
+agent_controller.py:559 - 🔍plan_debugging: _on_event received MessageAction, hidden=False
+agent_controller.py:587 - 🔍plan_debugging: _handle_action called for KooderAgent. Action type: MessageAction, Action ID: 337
+emitting event "oh_event" to room:35621694204e4985b4cfb2a6d0691e17 [/]
+INFO:socketio.server:emitting event "oh_event" to room:35621694204e4985b4cfb2a6d0691e17 [/]
+Ydcl9LqacmNFYMy9AAAO: Sending packet MESSAGE data 2["oh_event",{"id":337,"timestamp":"2025-09-11T20:52:44.067978","source":"user","message":"why not help me with this:-\n'''\nnow I swited to preview and I see the Network error and this referet to a problem please use your browsing tools for this to see by your self\n'''","action":"message","args":{"content":"why not help me with this:-\n'''\nnow I swited to preview and I see the Network error and this referet to a problem please use your browsing tools for this to see by your self\n'''","file_urls":[],"image_urls":[],"wait_for_response":false}}]
+INFO:engineio.server:Ydcl9LqacmNFYMy9AAAO: Sending packet MESSAGE data 2["oh_event",{"id":337,"timestamp":"2025-09-11T20:52:44.067978","source":"user","message":"why not help me with this:-\n'''\nnow I swited to preview and I see the Network error and this referet to a problem please use your browsing tools for this to see by your self\n'''","action":"message","args":{"content":"why not help me with this:-\n'''\nnow I swited to preview and I see the Network error and this referet to a problem please use your browsing tools for this to see by your self\n'''","file_urls":[],"image_urls":[],"wait_for_response":false}}]
+agent_controller.py:1941 - [Agent Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent (KooderAgent)] Set pending action: RecallAction (id=-1)
+agent_controller.py:1252 - 🔍 DELEGATION_DEBUG: Created RecallAction for KooderAgent. Query: why not help me with this:-
+'''
+now I swited to preview and I see the Network error and this referet..., Recall type: RecallType.KNOWLEDGE, Setting as pending: True
+stream.py:483 - 🔍plan_debugging: Adding RecallAction id=338 from USER to stream for agent KooderAgent
+stream.py:503 - 🔍plan_debugging: Writing RecallAction with id=338 to users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/35621694204e4985b4cfb2a6d0691e17/KooderAgent/events/338.json
+stream.py:509 - 🔍plan_debugging: Successfully wrote RecallAction to storage
+agent_controller.py:1353 - 🔍plan_debugging: set_agent_state_to called for KooderAgent. Controller ID: 35621694204e4985b4cfb2a6d0691e17-KooderAgent, Current state: AgentState.AWAITING_USER_INPUT, New state: AgentState.RUNNING, Has pending plan: False
+agent_controller.py:1361 - 🔍 DELEGATION_DEBUG: Setting agent KooderAgent state from AgentState.AWAITING_USER_INPUT to AgentState.RUNNING. Delegated by: None, Waiting on delegate: False
+agent_controller.py:1367 - [Agent Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent (KooderAgent)] Setting agent(KooderAgent) state from AgentState.AWAITING_USER_INPUT to AgentState.RUNNING
+stream.py:483 - 🔍plan_debugging: Adding AgentStateChangedObservation id=339 from ENVIRONMENT to stream for agent KooderAgent
+stream.py:503 - 🔍plan_debugging: Writing AgentStateChangedObservation with id=339 to users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/35621694204e4985b4cfb2a6d0691e17/KooderAgent/events/339.json
+emitting event "oh_event" to room:35621694204e4985b4cfb2a6d0691e17 [/]
+INFO:socketio.server:emitting event "oh_event" to room:35621694204e4985b4cfb2a6d0691e17 [/]
+Ydcl9LqacmNFYMy9AAAO: Sending packet MESSAGE data 2["oh_event",{"id":338,"timestamp":"2025-09-11T20:52:44.280927","source":"user","message":"Retrieving content for: why not help me with this:-\n'''\nnow I swited to pr","action":"recall","args":{"recall_type":"knowledge","query":"why not help me with this:-\n'''\nnow I swited to preview and I see the Network error and this referet to a problem please use your browsing tools for this to see by your self\n'''","thought":""}}]
+INFO:engineio.server:Ydcl9LqacmNFYMy9AAAO: Sending packet MESSAGE data 2["oh_event",{"id":338,"timestamp":"2025-09-11T20:52:44.280927","source":"user","message":"Retrieving content for: why not help me with this:-\n'''\nnow I swited to pr","action":"recall","args":{"recall_type":"knowledge","query":"why not help me with this:-\n'''\nnow I swited to preview and I see the Network error and this referet to a problem please use your browsing tools for this to see by your self\n'''","thought":""}}]
+stream.py:509 - 🔍plan_debugging: Successfully wrote AgentStateChangedObservation to storage
+agent_controller.py:423 - 🔍 DELEGATION_DEBUG: should_step called for KooderAgent. Event type: MessageAction, Event ID: 337, Agent state: AgentState.RUNNING, Waiting on delegate: False, Has pending action: True
+agent_controller.py:445 - 🔍 DELEGATION_DEBUG: should_step returning True - reason: user MessageAction
+agent_controller.py:1695 - 🔍 DELEGATION_DEBUG: Agent KooderAgent entering _step. State: AgentState.RUNNING, waiting_on_delegate: False, pending_action: True, delegated_by: None
+agent_controller.py:1703 - 🔍plan_debugging: Entering _step. Agent state: AgentState.RUNNING, waiting_on_delegate: False, pending_action: True
+agent_controller.py:1717 - [Agent Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent (KooderAgent)] Agent not stepping because of pending action: RecallAction (id=338)
+agent_controller.py:515 - 🔍 DELEGATION_DEBUG: Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent on_event callback. Event type: RecallAction, Event ID: 338, Has delegate controller: False
+agent_controller.py:2237 - 🔍plan_debugging: VERIFY STATE at _on_event start for event RecallAction - Controller ID: 35621694204e4985b4cfb2a6d0691e17-KooderAgent, Agent: KooderAgent, Has pending plan: False, Pending plan ID: None
+agent_controller.py:554 - 🔍 DELEGATION_DEBUG: _on_event for KooderAgent. Event type: RecallAction, Event ID: 338, Source: EventSource.USER
+agent_controller.py:559 - 🔍plan_debugging: _on_event received RecallAction, hidden=False
+agent_controller.py:587 - 🔍plan_debugging: _handle_action called for KooderAgent. Action type: RecallAction, Action ID: 338
+agent_controller.py:423 - 🔍 DELEGATION_DEBUG: should_step called for KooderAgent. Event type: RecallAction, Event ID: 338, Agent state: AgentState.RUNNING, Waiting on delegate: False, Has pending action: True
+agent_controller.py:477 - 🔍 DELEGATION_DEBUG: should_step returning False - reason: Action but no matching conditions
+agent_controller.py:515 - 🔍 DELEGATION_DEBUG: Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent on_event callback. Event type: AgentStateChangedObservation, Event ID: 339, Has delegate controller: False
+agent_controller.py:2237 - 🔍plan_debugging: VERIFY STATE at _on_event start for event AgentStateChangedObservation - Controller ID: 35621694204e4985b4cfb2a6d0691e17-KooderAgent, Agent: KooderAgent, Has pending plan: False, Pending plan ID: None
+agent_controller.py:554 - 🔍 DELEGATION_DEBUG: _on_event for KooderAgent. Event type: AgentStateChangedObservation, Event ID: 339, Source: EventSource.ENVIRONMENT
+agent_controller.py:559 - 🔍plan_debugging: _on_event received AgentStateChangedObservation, hidden=False
+agent_controller.py:1023 - 🔍 DELEGATION_DEBUG: _handle_observation for KooderAgent. Observation type: AgentStateChangedObservation, Cause: None, Has pending action: True
+agent_controller.py:423 - 🔍 DELEGATION_DEBUG: should_step called for KooderAgent. Event type: AgentStateChangedObservation, Event ID: 339, Agent state: AgentState.RUNNING, Waiting on delegate: False, Has pending action: True
+agent_controller.py:505 - 🔍 DELEGATION_DEBUG: should_step returning False - reason: AgentStateChangedObservation or NullObservation without cause
+emitting event "oh_event" to room:35621694204e4985b4cfb2a6d0691e17 [/]
+INFO:socketio.server:emitting event "oh_event" to room:35621694204e4985b4cfb2a6d0691e17 [/]
+Ydcl9LqacmNFYMy9AAAO: Sending packet MESSAGE data 2["oh_event",{"id":339,"timestamp":"2025-09-11T20:52:44.390713","source":"agent","message":"","observation":"agent_state_changed","content":"","extras":{"agent_state":"running","reason":""}}]
+INFO:engineio.server:Ydcl9LqacmNFYMy9AAAO: Sending packet MESSAGE data 2["oh_event",{"id":339,"timestamp":"2025-09-11T20:52:44.390713","source":"agent","message":"","observation":"agent_state_changed","content":"","extras":{"agent_state":"running","reason":""}}]
+stream.py:483 - 🔍plan_debugging: Adding NullObservation id=340 from ENVIRONMENT to stream for agent KooderAgent
+stream.py:503 - 🔍plan_debugging: Writing NullObservation with id=340 to users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/35621694204e4985b4cfb2a6d0691e17/KooderAgent/events/340.json
+stream.py:509 - 🔍plan_debugging: Successfully wrote NullObservation to storage
+agent_controller.py:515 - 🔍 DELEGATION_DEBUG: Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent on_event callback. Event type: NullObservation, Event ID: 340, Has delegate controller: False
+agent_controller.py:2237 - 🔍plan_debugging: VERIFY STATE at _on_event start for event NullObservation - Controller ID: 35621694204e4985b4cfb2a6d0691e17-KooderAgent, Agent: KooderAgent, Has pending plan: False, Pending plan ID: None
+agent_controller.py:554 - 🔍 DELEGATION_DEBUG: _on_event for KooderAgent. Event type: NullObservation, Event ID: 340, Source: EventSource.ENVIRONMENT
+agent_controller.py:559 - 🔍plan_debugging: _on_event received NullObservation, hidden=False
+agent_controller.py:1023 - 🔍 DELEGATION_DEBUG: _handle_observation for KooderAgent. Observation type: NullObservation, Cause: 338, Has pending action: True
+agent_controller.py:1051 - 🔍 DELEGATION_DEBUG: Observation matches pending action for KooderAgent. Pending action type: RecallAction, Agent state: AgentState.RUNNING
+agent_controller.py:1932 - [Agent Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent (KooderAgent)] Cleared pending action after 0.40s: RecallAction (id=338)
+agent_controller.py:1059 - 🔍 DELEGATION_DEBUG: Cleared pending action for KooderAgent
+agent_controller.py:423 - 🔍 DELEGATION_DEBUG: should_step called for KooderAgent. Event type: NullObservation, Event ID: 340, Agent state: AgentState.RUNNING, Waiting on delegate: False, Has pending action: False
+agent_controller.py:502 - 🔍 DELEGATION_DEBUG: should_step returning True - reason: NullObservation with cause
+agent_controller.py:1695 - 🔍 DELEGATION_DEBUG: Agent KooderAgent entering _step. State: AgentState.RUNNING, waiting_on_delegate: False, pending_action: False, delegated_by: None
+agent_controller.py:1703 - 🔍plan_debugging: Entering _step. Agent state: AgentState.RUNNING, waiting_on_delegate: False, pending_action: False
+[Agent Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent (KooderAgent)] LEVEL 0 LOCAL_STEP 113 GLOBAL_STEP 155
+kooder_agent.py:103 - 🔍plan_debugging: KooderAgent.step() called. Pending actions: 0
+view.py:73 - Inserting summary at offset 3
+conversation_memory.py:371 - ⚠️  _process_action encountered unhandled action type: <class 'openhands.events.action.agent.RecallAction'>
+conversation_memory.py:371 - ⚠️  _process_action encountered unhandled action type: <class 'openhands.events.action.agent.AppIsRunning'>
+conversation_memory.py:371 - ⚠️  _process_action encountered unhandled action type: <class 'openhands.events.action.agent.RecallAction'>
+conversation_memory.py:371 - ⚠️  _process_action encountered unhandled action type: <class 'openhands.events.action.agent.AppIsRunning'>
+conversation_memory.py:371 - ⚠️  _process_action encountered unhandled action type: <class 'openhands.events.action.agent.RecallAction'>
+conversation_memory.py:371 - ⚠️  _process_action encountered unhandled action type: <class 'openhands.events.action.agent.AppIsRunning'>
+conversation_memory.py:371 - ⚠️  _process_action encountered unhandled action type: <class 'openhands.events.action.agent.RecallAction'>
+conversation_memory.py:371 - ⚠️  _process_action encountered unhandled action type: <class 'openhands.events.action.agent.AppIsRunning'>
+conversation_memory.py:371 - ⚠️  _process_action encountered unhandled action type: <class 'openhands.events.action.agent.RecallAction'>
+conversation_memory.py:371 - ⚠️  _process_action encountered unhandled action type: <class 'openhands.events.action.agent.AppIsRunning'>
+conversation_memory.py:371 - ⚠️  _process_action encountered unhandled action type: <class 'openhands.events.action.agent.RecallAction'>
+conversation_memory.py:371 - ⚠️  _process_action encountered unhandled action type: <class 'openhands.events.action.agent.AppIsRunning'>
+conversation_memory.py:371 - ⚠️  _process_action encountered unhandled action type: <class 'openhands.events.action.agent.RecallAction'>
+kooder_agent.py:153 - 🔍plan_debugging: KooderAgent.step about to call LLM. Number of messages: 48. Last message role: user
+kooder_agent.py:175 - 🔍plan_debugging: Calling LLM with tools: ['DesignAssistant', 'For_User', 'Finish', 'run_apps', 'codebase_discovery', 'request_condensation', 'Request_API_Values', 'str_replace_editor', 'execute_bash', 'task_tracker', 'browser', 'fetch_fetch', 'figma_get_figma_data', 'figma_download_figma_images', 'create_pr', 'create_mr']
+Ydcl9LqacmNFYMy9AAAO: Sending packet PING data None
+INFO:engineio.server:Ydcl9LqacmNFYMy9AAAO: Sending packet PING data None
+Ydcl9LqacmNFYMy9AAAO: Received packet PONG data 
+INFO:engineio.server:Ydcl9LqacmNFYMy9AAAO: Received packet PONG data 
+kooder_agent.py:178 - 🔍plan_debugging: LLM response received. Response ID: chatcmpl-8ed9cdf7-0d8d-40c3-937f-89428f12c6fb
+kooder_agent.py:182 - 🔍plan_debugging: LLM response parsed into 1 actions: ['AppIsRunning']
+kooder_agent.py:186 - 🔍plan_debugging: Action 0: AppIsRunning
+kooder_agent.py:219 - 🔍plan_debugging: Appending non-AgentOneTask action to pending_actions: AppIsRunning
+kooder_agent.py:224 - 🔍plan_debugging: No AgentOneTask found, exiting micro-agent loop
+kooder_agent.py:245 - 🔍plan_debugging: End of step, returning pending action: AppIsRunning
+agent_controller.py:1770 - 🔍 DELEGATION_DEBUG: Agent KooderAgent generated action: AppIsRunning
+agent_controller.py:1825 - 🔍Debug agent_metrics: _step creating action for agent: KooderAgent
+agent_controller.py:1826 - 🔍Debug agent_metrics: Action type: AppIsRunning
+agent_controller.py:2143 - 🔍Debug agent_metrics: Preparing metrics for agent: KooderAgent
+agent_controller.py:2144 - 🔍Debug agent_metrics: Agent class: KooderAgent
+agent_controller.py:2145 - 🔍Debug agent_metrics: Action type: AppIsRunning
+agent_controller.py:2146 - 🔍Debug agent_metrics: Controller ID: 35621694204e4985b4cfb2a6d0691e17-KooderAgent
+agent_controller.py:2154 - 🔍Debug agent_metrics: Got agent name from agent.name: KooderAgent
+agent_controller.py:2181 - 🔍Debug agent_metrics: Accumulated cost for KooderAgent: $1.8348
+agent_controller.py:2187 - 🔍Debug agent_metrics: Token usage for KooderAgent - prompt: 36292, completion: 109
+agent_controller.py:2207 - 🔍Debug agent_metrics: Attached to action - agent_name: KooderAgent, llm_metrics.agent_name: KooderAgent
+agent_controller.py:2212 - 🔍Debug agent_metrics: Complete metrics for KooderAgent: {'accumulated_cost': 1.8347885999999989, 'accumulated_token_usage': {'model': 'claude-sonnet-4-20250514', 'prompt_tokens': 36292, 'completion_tokens': 109, 'cache_read_tokens': 36288, 'cache_write_tokens': 45, 'response_id': ''}, 'costs': [], 'response_latencies': [], 'token_usages': [{'model': 'claude-sonnet-4-20250514', 'prompt_tokens': 36292, 'completion_tokens': 109, 'cache_read_tokens': 36288, 'cache_write_tokens': 45, 'response_id': 'chatcmpl-8ed9cdf7-0d8d-40c3-937f-89428f12c6fb'}], 'model_name': 'claude-sonnet-4-20250514', 'agent_name': 'KooderAgent'}
+agent_controller.py:2216 - [Agent Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent (KooderAgent)] [KooderAgent] Action metrics - cost: $1.8348, model: claude-sonnet-4-20250514, tokens (p/c/cr/cw): 36292/109/36288/45
+agent_controller.py:1840 - 🔍Debug agent_metrics: Action has llm_metrics attached
+agent_controller.py:1842 - 🔍Debug agent_metrics: llm_metrics.agent_name: KooderAgent
+agent_controller.py:1848 - 🔍plan_debugging: About to add AppIsRunning to event stream
+agent_controller.py:1849 - 🔍plan_debugging: Action details - id: -1, source: EventSource.AGENT
+stream.py:483 - 🔍plan_debugging: Adding AppIsRunning id=341 from AGENT to stream for agent KooderAgent
+stream.py:503 - 🔍plan_debugging: Writing AppIsRunning with id=341 to users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/35621694204e4985b4cfb2a6d0691e17/KooderAgent/events/341.json
+stream.py:509 - 🔍plan_debugging: Successfully wrote AppIsRunning to storage
+agent_controller.py:1857 - 🔍plan_debugging: Successfully added AppIsRunning to event stream
+agent_controller.py:515 - 🔍 DELEGATION_DEBUG: Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent on_event callback. Event type: AppIsRunning, Event ID: 341, Has delegate controller: False
+agent_controller.py:2237 - 🔍plan_debugging: VERIFY STATE at _on_event start for event AppIsRunning - Controller ID: 35621694204e4985b4cfb2a6d0691e17-KooderAgent, Agent: KooderAgent, Has pending plan: False, Pending plan ID: None
+agent_controller.py:554 - 🔍 DELEGATION_DEBUG: _on_event for KooderAgent. Event type: AppIsRunning, Event ID: 341, Source: EventSource.AGENT
+agent_controller.py:559 - 🔍plan_debugging: _on_event received AppIsRunning, hidden=False
+agent_controller.py:587 - 🔍plan_debugging: _handle_action called for KooderAgent. Action type: AppIsRunning, Action ID: 341
+agent_controller.py:1283 - [Agent Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent (KooderAgent)] Application started on port 9000
+agent_controller.py:1353 - 🔍plan_debugging: set_agent_state_to called for KooderAgent. Controller ID: 35621694204e4985b4cfb2a6d0691e17-KooderAgent, Current state: AgentState.RUNNING, New state: AgentState.AWAITING_USER_INPUT, Has pending plan: False
+agent_controller.py:1361 - 🔍 DELEGATION_DEBUG: Setting agent KooderAgent state from AgentState.RUNNING to AgentState.AWAITING_USER_INPUT. Delegated by: None, Waiting on delegate: False
+agent_controller.py:1367 - [Agent Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent (KooderAgent)] Setting agent(KooderAgent) state from AgentState.RUNNING to AgentState.AWAITING_USER_INPUT
+stream.py:483 - 🔍plan_debugging: Adding AgentStateChangedObservation id=342 from ENVIRONMENT to stream for agent KooderAgent
+stream.py:503 - 🔍plan_debugging: Writing AgentStateChangedObservation with id=342 to users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/35621694204e4985b4cfb2a6d0691e17/KooderAgent/events/342.json
+emitting event "oh_event" to room:35621694204e4985b4cfb2a6d0691e17 [/]
+INFO:socketio.server:emitting event "oh_event" to room:35621694204e4985b4cfb2a6d0691e17 [/]
+Ydcl9LqacmNFYMy9AAAO: Sending packet MESSAGE data 2["oh_event",{"id":341,"timestamp":"2025-09-11T20:52:50.086280","source":"agent","message":"","action":"app_is_running","tool_call_metadata":{"function_name":"run_apps","tool_call_id":"toolu_01CdUGMDVSL4xaj2EoeXzVAK","model_response":{"id":"chatcmpl-8ed9cdf7-0d8d-40c3-937f-89428f12c6fb","created":1757623970,"model":"claude-sonnet-4-20250514","object":"chat.completion","system_fingerprint":null,"choices":[{"finish_reason":"tool_calls","index":0,"message":{"content":"You're absolutely right - I need to use the browser tools to see what's happening. Let me check the application directly and investigate the network error you're seeing.","role":"assistant","tool_calls":[{"index":1,"function":{"arguments":"{\"app_is_running\": true, \"port\": 9000}","name":"run_apps"},"id":"toolu_01CdUGMDVSL4xaj2EoeXzVAK","type":"function"}],"function_call":null}}],"usage":{"completion_tokens":109,"prompt_tokens":36292,"total_tokens":36401,"completion_tokens_details":null,"prompt_tokens_details":{"audio_tokens":null,"cached_tokens":36288,"text_tokens":null,"image_tokens":null},"cache_creation_input_tokens":45,"cache_read_input_tokens":36288}},"total_calls_in_response":1},"llm_metrics":{"accumulated_cost":1.8347885999999989,"accumulated_token_usage":{"model":"claude-sonnet-4-20250514","prompt_tokens":36292,"completion_tokens":109,"cache_read_tokens":36288,"cache_write_tokens":45,"response_id":""},"costs":[],"response_latencies":[],"token_usages":[{"model":"claude-sonnet-4-20250514","prompt_tokens":36292,"completion_tokens":109,"cache_read_tokens":36288,"cache_write_tokens":45,"response_id":"chatcmpl-8ed9cdf7-0d8d-40c3-937f-89428f12c6fb"}],"model_name":"claude-sonnet-4-20250514","agent_name":"KooderAgent"},"args":{"app_is_running":true,"port":9000},"agent_name":"KooderAgent"}]
+INFO:engineio.server:Ydcl9LqacmNFYMy9AAAO: Sending packet MESSAGE data 2["oh_event",{"id":341,"timestamp":"2025-09-11T20:52:50.086280","source":"agent","message":"","action":"app_is_running","tool_call_metadata":{"function_name":"run_apps","tool_call_id":"toolu_01CdUGMDVSL4xaj2EoeXzVAK","model_response":{"id":"chatcmpl-8ed9cdf7-0d8d-40c3-937f-89428f12c6fb","created":1757623970,"model":"claude-sonnet-4-20250514","object":"chat.completion","system_fingerprint":null,"choices":[{"finish_reason":"tool_calls","index":0,"message":{"content":"You're absolutely right - I need to use the browser tools to see what's happening. Let me check the application directly and investigate the network error you're seeing.","role":"assistant","tool_calls":[{"index":1,"function":{"arguments":"{\"app_is_running\": true, \"port\": 9000}","name":"run_apps"},"id":"toolu_01CdUGMDVSL4xaj2EoeXzVAK","type":"function"}],"function_call":null}}],"usage":{"completion_tokens":109,"prompt_tokens":36292,"total_tokens":36401,"completion_tokens_details":null,"prompt_tokens_details":{"audio_tokens":null,"cached_tokens":36288,"text_tokens":null,"image_tokens":null},"cache_creation_input_tokens":45,"cache_read_input_tokens":36288}},"total_calls_in_response":1},"llm_metrics":{"accumulated_cost":1.8347885999999989,"accumulated_token_usage":{"model":"claude-sonnet-4-20250514","prompt_tokens":36292,"completion_tokens":109,"cache_read_tokens":36288,"cache_write_tokens":45,"response_id":""},"costs":[],"response_latencies":[],"token_usages":[{"model":"claude-sonnet-4-20250514","prompt_tokens":36292,"completion_tokens":109,"cache_read_tokens":36288,"cache_write_tokens":45,"response_id":"chatcmpl-8ed9cdf7-0d8d-40c3-937f-89428f12c6fb"}],"model_name":"claude-sonnet-4-20250514","agent_name":"KooderAgent"},"args":{"app_is_running":true,"port":9000},"agent_name":"KooderAgent"}]
+stream.py:509 - 🔍plan_debugging: Successfully wrote AgentStateChangedObservation to storage
+agent_controller.py:423 - 🔍 DELEGATION_DEBUG: should_step called for KooderAgent. Event type: AppIsRunning, Event ID: 341, Agent state: AgentState.AWAITING_USER_INPUT, Waiting on delegate: False, Has pending action: False
+agent_controller.py:477 - 🔍 DELEGATION_DEBUG: should_step returning False - reason: Action but no matching conditions
+agent_controller.py:515 - 🔍 DELEGATION_DEBUG: Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent on_event callback. Event type: AgentStateChangedObservation, Event ID: 342, Has delegate controller: False
+agent_controller.py:2237 - 🔍plan_debugging: VERIFY STATE at _on_event start for event AgentStateChangedObservation - Controller ID: 35621694204e4985b4cfb2a6d0691e17-KooderAgent, Agent: KooderAgent, Has pending plan: False, Pending plan ID: None
+agent_controller.py:554 - 🔍 DELEGATION_DEBUG: _on_event for KooderAgent. Event type: AgentStateChangedObservation, Event ID: 342, Source: EventSource.ENVIRONMENT
+agent_controller.py:559 - 🔍plan_debugging: _on_event received AgentStateChangedObservation, hidden=False
+agent_controller.py:1023 - 🔍 DELEGATION_DEBUG: _handle_observation for KooderAgent. Observation type: AgentStateChangedObservation, Cause: None, Has pending action: False
+agent_controller.py:423 - 🔍 DELEGATION_DEBUG: should_step called for KooderAgent. Event type: AgentStateChangedObservation, Event ID: 342, Agent state: AgentState.AWAITING_USER_INPUT, Waiting on delegate: False, Has pending action: False
+agent_controller.py:481 - 🔍 DELEGATION_DEBUG: should_step returning False - reason: awaiting user input
+emitting event "oh_event" to room:35621694204e4985b4cfb2a6d0691e17 [/]
+INFO:socketio.server:emitting event "oh_event" to room:35621694204e4985b4cfb2a6d0691e17 [/]
+Ydcl9LqacmNFYMy9AAAO: Sending packet MESSAGE data 2["oh_event",{"id":342,"timestamp":"2025-09-11T20:52:50.203406","source":"agent","message":"","observation":"agent_state_changed","content":"","extras":{"agent_state":"awaiting_user_input","reason":""}}]
+INFO:engineio.server:Ydcl9LqacmNFYMy9AAAO: Sending packet MESSAGE data 2["oh_event",{"id":342,"timestamp":"2025-09-11T20:52:50.203406","source":"agent","message":"","observation":"agent_state_changed","content":"","extras":{"agent_state":"awaiting_user_input","reason":""}}]
+Ydcl9LqacmNFYMy9AAAO: Received packet MESSAGE data 2["oh_user_action",{"action":"message","args":{"content":"why not help me with this:-\n'''\nnow I swited to preview and I see the Network error and this referet to a problem please use your browsing tools for this to see by your self\n'''","image_urls":[],"file_urls":[],"timestamp":"2025-09-11T20:52:57.682Z"}}]
+INFO:engineio.server:Ydcl9LqacmNFYMy9AAAO: Received packet MESSAGE data 2["oh_user_action",{"action":"message","args":{"content":"why not help me with this:-\n'''\nnow I swited to preview and I see the Network error and this referet to a problem please use your browsing tools for this to see by your self\n'''","image_urls":[],"file_urls":[],"timestamp":"2025-09-11T20:52:57.682Z"}}]
+received event "oh_user_action" from sw6KzOQqv1Q6cAlgAAAP [/]
+INFO:socketio.server:received event "oh_user_action" from sw6KzOQqv1Q6cAlgAAAP [/]
+session.py:443 - 🔍 Session.dispatch: type=unknown
+session.py:430 - 🔍 event_routing: Routing to planner (default)
+stream.py:483 - 🔍plan_debugging: Adding MessageAction id=343 from USER to stream for agent KooderAgent
+stream.py:503 - 🔍plan_debugging: Writing MessageAction with id=343 to users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/35621694204e4985b4cfb2a6d0691e17/KooderAgent/events/343.json
+stream.py:509 - 🔍plan_debugging: Successfully wrote MessageAction to storage
+session.py:485 - 🔍 event_routing: Routed to KooderAgent
+agent_controller.py:515 - 🔍 DELEGATION_DEBUG: Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent on_event callback. Event type: MessageAction, Event ID: 343, Has delegate controller: False
+agent_controller.py:2237 - 🔍plan_debugging: VERIFY STATE at _on_event start for event MessageAction - Controller ID: 35621694204e4985b4cfb2a6d0691e17-KooderAgent, Agent: KooderAgent, Has pending plan: False, Pending plan ID: None
+agent_controller.py:554 - 🔍 DELEGATION_DEBUG: _on_event for KooderAgent. Event type: MessageAction, Event ID: 343, Source: EventSource.USER
+agent_controller.py:559 - 🔍plan_debugging: _on_event received MessageAction, hidden=False
+agent_controller.py:587 - 🔍plan_debugging: _handle_action called for KooderAgent. Action type: MessageAction, Action ID: 343
+emitting event "oh_event" to room:35621694204e4985b4cfb2a6d0691e17 [/]
+INFO:socketio.server:emitting event "oh_event" to room:35621694204e4985b4cfb2a6d0691e17 [/]
+Ydcl9LqacmNFYMy9AAAO: Sending packet MESSAGE data 2["oh_event",{"id":343,"timestamp":"2025-09-11T20:52:57.693177","source":"user","message":"why not help me with this:-\n'''\nnow I swited to preview and I see the Network error and this referet to a problem please use your browsing tools for this to see by your self\n'''","action":"message","args":{"content":"why not help me with this:-\n'''\nnow I swited to preview and I see the Network error and this referet to a problem please use your browsing tools for this to see by your self\n'''","file_urls":[],"image_urls":[],"wait_for_response":false}}]
+INFO:engineio.server:Ydcl9LqacmNFYMy9AAAO: Sending packet MESSAGE data 2["oh_event",{"id":343,"timestamp":"2025-09-11T20:52:57.693177","source":"user","message":"why not help me with this:-\n'''\nnow I swited to preview and I see the Network error and this referet to a problem please use your browsing tools for this to see by your self\n'''","action":"message","args":{"content":"why not help me with this:-\n'''\nnow I swited to preview and I see the Network error and this referet to a problem please use your browsing tools for this to see by your self\n'''","file_urls":[],"image_urls":[],"wait_for_response":false}}]
+agent_controller.py:1941 - [Agent Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent (KooderAgent)] Set pending action: RecallAction (id=-1)
+agent_controller.py:1252 - 🔍 DELEGATION_DEBUG: Created RecallAction for KooderAgent. Query: why not help me with this:-
+'''
+now I swited to preview and I see the Network error and this referet..., Recall type: RecallType.KNOWLEDGE, Setting as pending: True
+stream.py:483 - 🔍plan_debugging: Adding RecallAction id=344 from USER to stream for agent KooderAgent
+stream.py:503 - 🔍plan_debugging: Writing RecallAction with id=344 to users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/35621694204e4985b4cfb2a6d0691e17/KooderAgent/events/344.json
+stream.py:509 - 🔍plan_debugging: Successfully wrote RecallAction to storage
+agent_controller.py:1353 - 🔍plan_debugging: set_agent_state_to called for KooderAgent. Controller ID: 35621694204e4985b4cfb2a6d0691e17-KooderAgent, Current state: AgentState.AWAITING_USER_INPUT, New state: AgentState.RUNNING, Has pending plan: False
+agent_controller.py:1361 - 🔍 DELEGATION_DEBUG: Setting agent KooderAgent state from AgentState.AWAITING_USER_INPUT to AgentState.RUNNING. Delegated by: None, Waiting on delegate: False
+agent_controller.py:1367 - [Agent Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent (KooderAgent)] Setting agent(KooderAgent) state from AgentState.AWAITING_USER_INPUT to AgentState.RUNNING
+stream.py:483 - 🔍plan_debugging: Adding AgentStateChangedObservation id=345 from ENVIRONMENT to stream for agent KooderAgent
+stream.py:503 - 🔍plan_debugging: Writing AgentStateChangedObservation with id=345 to users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/35621694204e4985b4cfb2a6d0691e17/KooderAgent/events/345.json
+emitting event "oh_event" to room:35621694204e4985b4cfb2a6d0691e17 [/]
+INFO:socketio.server:emitting event "oh_event" to room:35621694204e4985b4cfb2a6d0691e17 [/]
+Ydcl9LqacmNFYMy9AAAO: Sending packet MESSAGE data 2["oh_event",{"id":344,"timestamp":"2025-09-11T20:52:57.930401","source":"user","message":"Retrieving content for: why not help me with this:-\n'''\nnow I swited to pr","action":"recall","args":{"recall_type":"knowledge","query":"why not help me with this:-\n'''\nnow I swited to preview and I see the Network error and this referet to a problem please use your browsing tools for this to see by your self\n'''","thought":""}}]
+INFO:engineio.server:Ydcl9LqacmNFYMy9AAAO: Sending packet MESSAGE data 2["oh_event",{"id":344,"timestamp":"2025-09-11T20:52:57.930401","source":"user","message":"Retrieving content for: why not help me with this:-\n'''\nnow I swited to pr","action":"recall","args":{"recall_type":"knowledge","query":"why not help me with this:-\n'''\nnow I swited to preview and I see the Network error and this referet to a problem please use your browsing tools for this to see by your self\n'''","thought":""}}]
+stream.py:509 - 🔍plan_debugging: Successfully wrote AgentStateChangedObservation to storage
+agent_controller.py:423 - 🔍 DELEGATION_DEBUG: should_step called for KooderAgent. Event type: MessageAction, Event ID: 343, Agent state: AgentState.RUNNING, Waiting on delegate: False, Has pending action: True
+agent_controller.py:445 - 🔍 DELEGATION_DEBUG: should_step returning True - reason: user MessageAction
+agent_controller.py:1695 - 🔍 DELEGATION_DEBUG: Agent KooderAgent entering _step. State: AgentState.RUNNING, waiting_on_delegate: False, pending_action: True, delegated_by: None
+agent_controller.py:1703 - 🔍plan_debugging: Entering _step. Agent state: AgentState.RUNNING, waiting_on_delegate: False, pending_action: True
+agent_controller.py:1717 - [Agent Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent (KooderAgent)] Agent not stepping because of pending action: RecallAction (id=344)
+agent_controller.py:515 - 🔍 DELEGATION_DEBUG: Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent on_event callback. Event type: RecallAction, Event ID: 344, Has delegate controller: False
+agent_controller.py:2237 - 🔍plan_debugging: VERIFY STATE at _on_event start for event RecallAction - Controller ID: 35621694204e4985b4cfb2a6d0691e17-KooderAgent, Agent: KooderAgent, Has pending plan: False, Pending plan ID: None
+agent_controller.py:554 - 🔍 DELEGATION_DEBUG: _on_event for KooderAgent. Event type: RecallAction, Event ID: 344, Source: EventSource.USER
+agent_controller.py:559 - 🔍plan_debugging: _on_event received RecallAction, hidden=False
+agent_controller.py:587 - 🔍plan_debugging: _handle_action called for KooderAgent. Action type: RecallAction, Action ID: 344
+agent_controller.py:423 - 🔍 DELEGATION_DEBUG: should_step called for KooderAgent. Event type: RecallAction, Event ID: 344, Agent state: AgentState.RUNNING, Waiting on delegate: False, Has pending action: True
+agent_controller.py:477 - 🔍 DELEGATION_DEBUG: should_step returning False - reason: Action but no matching conditions
+agent_controller.py:515 - 🔍 DELEGATION_DEBUG: Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent on_event callback. Event type: AgentStateChangedObservation, Event ID: 345, Has delegate controller: False
+agent_controller.py:2237 - 🔍plan_debugging: VERIFY STATE at _on_event start for event AgentStateChangedObservation - Controller ID: 35621694204e4985b4cfb2a6d0691e17-KooderAgent, Agent: KooderAgent, Has pending plan: False, Pending plan ID: None
+agent_controller.py:554 - 🔍 DELEGATION_DEBUG: _on_event for KooderAgent. Event type: AgentStateChangedObservation, Event ID: 345, Source: EventSource.ENVIRONMENT
+agent_controller.py:559 - 🔍plan_debugging: _on_event received AgentStateChangedObservation, hidden=False
+agent_controller.py:1023 - 🔍 DELEGATION_DEBUG: _handle_observation for KooderAgent. Observation type: AgentStateChangedObservation, Cause: None, Has pending action: True
+agent_controller.py:423 - 🔍 DELEGATION_DEBUG: should_step called for KooderAgent. Event type: AgentStateChangedObservation, Event ID: 345, Agent state: AgentState.RUNNING, Waiting on delegate: False, Has pending action: True
+agent_controller.py:505 - 🔍 DELEGATION_DEBUG: should_step returning False - reason: AgentStateChangedObservation or NullObservation without cause
+emitting event "oh_event" to room:35621694204e4985b4cfb2a6d0691e17 [/]
+INFO:socketio.server:emitting event "oh_event" to room:35621694204e4985b4cfb2a6d0691e17 [/]
+Ydcl9LqacmNFYMy9AAAO: Sending packet MESSAGE data 2["oh_event",{"id":345,"timestamp":"2025-09-11T20:52:58.023568","source":"agent","message":"","observation":"agent_state_changed","content":"","extras":{"agent_state":"running","reason":""}}]
+INFO:engineio.server:Ydcl9LqacmNFYMy9AAAO: Sending packet MESSAGE data 2["oh_event",{"id":345,"timestamp":"2025-09-11T20:52:58.023568","source":"agent","message":"","observation":"agent_state_changed","content":"","extras":{"agent_state":"running","reason":""}}]
+stream.py:483 - 🔍plan_debugging: Adding NullObservation id=346 from ENVIRONMENT to stream for agent KooderAgent
+stream.py:503 - 🔍plan_debugging: Writing NullObservation with id=346 to users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/35621694204e4985b4cfb2a6d0691e17/KooderAgent/events/346.json
+stream.py:509 - 🔍plan_debugging: Successfully wrote NullObservation to storage
+agent_controller.py:515 - 🔍 DELEGATION_DEBUG: Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent on_event callback. Event type: NullObservation, Event ID: 346, Has delegate controller: False
+agent_controller.py:2237 - 🔍plan_debugging: VERIFY STATE at _on_event start for event NullObservation - Controller ID: 35621694204e4985b4cfb2a6d0691e17-KooderAgent, Agent: KooderAgent, Has pending plan: False, Pending plan ID: None
+agent_controller.py:554 - 🔍 DELEGATION_DEBUG: _on_event for KooderAgent. Event type: NullObservation, Event ID: 346, Source: EventSource.ENVIRONMENT
+agent_controller.py:559 - 🔍plan_debugging: _on_event received NullObservation, hidden=False
+agent_controller.py:1023 - 🔍 DELEGATION_DEBUG: _handle_observation for KooderAgent. Observation type: NullObservation, Cause: 344, Has pending action: True
+agent_controller.py:1051 - 🔍 DELEGATION_DEBUG: Observation matches pending action for KooderAgent. Pending action type: RecallAction, Agent state: AgentState.RUNNING
+agent_controller.py:1932 - [Agent Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent (KooderAgent)] Cleared pending action after 0.71s: RecallAction (id=344)
+agent_controller.py:1059 - 🔍 DELEGATION_DEBUG: Cleared pending action for KooderAgent
+agent_controller.py:423 - 🔍 DELEGATION_DEBUG: should_step called for KooderAgent. Event type: NullObservation, Event ID: 346, Agent state: AgentState.RUNNING, Waiting on delegate: False, Has pending action: False
+agent_controller.py:502 - 🔍 DELEGATION_DEBUG: should_step returning True - reason: NullObservation with cause
+agent_controller.py:1695 - 🔍 DELEGATION_DEBUG: Agent KooderAgent entering _step. State: AgentState.RUNNING, waiting_on_delegate: False, pending_action: False, delegated_by: None
+agent_controller.py:1703 - 🔍plan_debugging: Entering _step. Agent state: AgentState.RUNNING, waiting_on_delegate: False, pending_action: False
+[Agent Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent (KooderAgent)] LEVEL 0 LOCAL_STEP 114 GLOBAL_STEP 156
+kooder_agent.py:103 - 🔍plan_debugging: KooderAgent.step() called. Pending actions: 0
+view.py:73 - Inserting summary at offset 3
+conversation_memory.py:371 - ⚠️  _process_action encountered unhandled action type: <class 'openhands.events.action.agent.RecallAction'>
+conversation_memory.py:371 - ⚠️  _process_action encountered unhandled action type: <class 'openhands.events.action.agent.AppIsRunning'>
+conversation_memory.py:371 - ⚠️  _process_action encountered unhandled action type: <class 'openhands.events.action.agent.RecallAction'>
+conversation_memory.py:371 - ⚠️  _process_action encountered unhandled action type: <class 'openhands.events.action.agent.AppIsRunning'>
+conversation_memory.py:371 - ⚠️  _process_action encountered unhandled action type: <class 'openhands.events.action.agent.RecallAction'>
+conversation_memory.py:371 - ⚠️  _process_action encountered unhandled action type: <class 'openhands.events.action.agent.AppIsRunning'>
+conversation_memory.py:371 - ⚠️  _process_action encountered unhandled action type: <class 'openhands.events.action.agent.RecallAction'>
+conversation_memory.py:371 - ⚠️  _process_action encountered unhandled action type: <class 'openhands.events.action.agent.AppIsRunning'>
+conversation_memory.py:371 - ⚠️  _process_action encountered unhandled action type: <class 'openhands.events.action.agent.RecallAction'>
+conversation_memory.py:371 - ⚠️  _process_action encountered unhandled action type: <class 'openhands.events.action.agent.AppIsRunning'>
+conversation_memory.py:371 - ⚠️  _process_action encountered unhandled action type: <class 'openhands.events.action.agent.RecallAction'>
+conversation_memory.py:371 - ⚠️  _process_action encountered unhandled action type: <class 'openhands.events.action.agent.AppIsRunning'>
+conversation_memory.py:371 - ⚠️  _process_action encountered unhandled action type: <class 'openhands.events.action.agent.RecallAction'>
+conversation_memory.py:371 - ⚠️  _process_action encountered unhandled action type: <class 'openhands.events.action.agent.AppIsRunning'>
+conversation_memory.py:371 - ⚠️  _process_action encountered unhandled action type: <class 'openhands.events.action.agent.RecallAction'>
+kooder_agent.py:153 - 🔍plan_debugging: KooderAgent.step about to call LLM. Number of messages: 49. Last message role: user
+kooder_agent.py:175 - 🔍plan_debugging: Calling LLM with tools: ['DesignAssistant', 'For_User', 'Finish', 'run_apps', 'codebase_discovery', 'request_condensation', 'Request_API_Values', 'str_replace_editor', 'execute_bash', 'task_tracker', 'browser', 'fetch_fetch', 'figma_get_figma_data', 'figma_download_figma_images', 'create_pr', 'create_mr']
+kooder_agent.py:178 - 🔍plan_debugging: LLM response received. Response ID: chatcmpl-cd6ed76b-9789-4137-8a43-07b02cab1e9d
+kooder_agent.py:182 - 🔍plan_debugging: LLM response parsed into 1 actions: ['AppIsRunning']
+kooder_agent.py:186 - 🔍plan_debugging: Action 0: AppIsRunning
+kooder_agent.py:219 - 🔍plan_debugging: Appending non-AgentOneTask action to pending_actions: AppIsRunning
+kooder_agent.py:224 - 🔍plan_debugging: No AgentOneTask found, exiting micro-agent loop
+kooder_agent.py:245 - 🔍plan_debugging: End of step, returning pending action: AppIsRunning
+agent_controller.py:1770 - 🔍 DELEGATION_DEBUG: Agent KooderAgent generated action: AppIsRunning
+agent_controller.py:1825 - 🔍Debug agent_metrics: _step creating action for agent: KooderAgent
+agent_controller.py:1826 - 🔍Debug agent_metrics: Action type: AppIsRunning
+agent_controller.py:2143 - 🔍Debug agent_metrics: Preparing metrics for agent: KooderAgent
+agent_controller.py:2144 - 🔍Debug agent_metrics: Agent class: KooderAgent
+agent_controller.py:2145 - 🔍Debug agent_metrics: Action type: AppIsRunning
+agent_controller.py:2146 - 🔍Debug agent_metrics: Controller ID: 35621694204e4985b4cfb2a6d0691e17-KooderAgent
+agent_controller.py:2154 - 🔍Debug agent_metrics: Got agent name from agent.name: KooderAgent
+agent_controller.py:2181 - 🔍Debug agent_metrics: Accumulated cost for KooderAgent: $1.8474
+agent_controller.py:2187 - 🔍Debug agent_metrics: Token usage for KooderAgent - prompt: 36337, completion: 104
+agent_controller.py:2207 - 🔍Debug agent_metrics: Attached to action - agent_name: KooderAgent, llm_metrics.agent_name: KooderAgent
+agent_controller.py:2212 - 🔍Debug agent_metrics: Complete metrics for KooderAgent: {'accumulated_cost': 1.847429249999999, 'accumulated_token_usage': {'model': 'claude-sonnet-4-20250514', 'prompt_tokens': 36337, 'completion_tokens': 104, 'cache_read_tokens': 36333, 'cache_write_tokens': 45, 'response_id': ''}, 'costs': [], 'response_latencies': [], 'token_usages': [{'model': 'claude-sonnet-4-20250514', 'prompt_tokens': 36337, 'completion_tokens': 104, 'cache_read_tokens': 36333, 'cache_write_tokens': 45, 'response_id': 'chatcmpl-cd6ed76b-9789-4137-8a43-07b02cab1e9d'}], 'model_name': 'claude-sonnet-4-20250514', 'agent_name': 'KooderAgent'}
+agent_controller.py:2216 - [Agent Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent (KooderAgent)] [KooderAgent] Action metrics - cost: $1.8474, model: claude-sonnet-4-20250514, tokens (p/c/cr/cw): 36337/104/36333/45
+agent_controller.py:1840 - 🔍Debug agent_metrics: Action has llm_metrics attached
+agent_controller.py:1842 - 🔍Debug agent_metrics: llm_metrics.agent_name: KooderAgent
+agent_controller.py:1848 - 🔍plan_debugging: About to add AppIsRunning to event stream
+agent_controller.py:1849 - 🔍plan_debugging: Action details - id: -1, source: EventSource.AGENT
+stream.py:483 - 🔍plan_debugging: Adding AppIsRunning id=347 from AGENT to stream for agent KooderAgent
+stream.py:503 - 🔍plan_debugging: Writing AppIsRunning with id=347 to users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/35621694204e4985b4cfb2a6d0691e17/KooderAgent/events/347.json
+stream.py:509 - 🔍plan_debugging: Successfully wrote AppIsRunning to storage
+agent_controller.py:1857 - 🔍plan_debugging: Successfully added AppIsRunning to event stream
+agent_controller.py:515 - 🔍 DELEGATION_DEBUG: Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent on_event callback. Event type: AppIsRunning, Event ID: 347, Has delegate controller: False
+agent_controller.py:2237 - 🔍plan_debugging: VERIFY STATE at _on_event start for event AppIsRunning - Controller ID: 35621694204e4985b4cfb2a6d0691e17-KooderAgent, Agent: KooderAgent, Has pending plan: False, Pending plan ID: None
+agent_controller.py:554 - 🔍 DELEGATION_DEBUG: _on_event for KooderAgent. Event type: AppIsRunning, Event ID: 347, Source: EventSource.AGENT
+agent_controller.py:559 - 🔍plan_debugging: _on_event received AppIsRunning, hidden=False
+emitting event "oh_event" to room:35621694204e4985b4cfb2a6d0691e17 [/]
+INFO:socketio.server:emitting event "oh_event" to room:35621694204e4985b4cfb2a6d0691e17 [/]
+Ydcl9LqacmNFYMy9AAAO: Sending packet MESSAGE data 2["oh_event",{"id":347,"timestamp":"2025-09-11T20:53:03.642159","source":"agent","message":"","action":"app_is_running","tool_call_metadata":{"function_name":"run_apps","tool_call_id":"toolu_01SsyJTnVh2gS8Cuv1NtAbYP","model_response":{"id":"chatcmpl-cd6ed76b-9789-4137-8a43-07b02cab1e9d","created":1757623983,"model":"claude-sonnet-4-20250514","object":"chat.completion","system_fingerprint":null,"choices":[{"finish_reason":"tool_calls","index":0,"message":{"content":"I understand you're seeing a network error. Let me use the browser to investigate what's happening with the application at localhost:9000.","role":"assistant","tool_calls":[{"index":1,"function":{"arguments":"{\"app_is_running\": true, \"port\": 9000}","name":"run_apps"},"id":"toolu_01SsyJTnVh2gS8Cuv1NtAbYP","type":"function"}],"function_call":null}}],"usage":{"completion_tokens":104,"prompt_tokens":36337,"total_tokens":36441,"completion_tokens_details":null,"prompt_tokens_details":{"audio_tokens":null,"cached_tokens":36333,"text_tokens":null,"image_tokens":null},"cache_creation_input_tokens":45,"cache_read_input_tokens":36333}},"total_calls_in_response":1},"llm_metrics":{"accumulated_cost":1.847429249999999,"accumulated_token_usage":{"model":"claude-sonnet-4-20250514","prompt_tokens":36337,"completion_tokens":104,"cache_read_tokens":36333,"cache_write_tokens":45,"response_id":""},"costs":[],"response_latencies":[],"token_usages":[{"model":"claude-sonnet-4-20250514","prompt_tokens":36337,"completion_tokens":104,"cache_read_tokens":36333,"cache_write_tokens":45,"response_id":"chatcmpl-cd6ed76b-9789-4137-8a43-07b02cab1e9d"}],"model_name":"claude-sonnet-4-20250514","agent_name":"KooderAgent"},"args":{"app_is_running":true,"port":9000},"agent_name":"KooderAgent"}]
+agent_controller.py:587 - 🔍plan_debugging: _handle_action called for KooderAgent. Action type: AppIsRunning, Action ID: 347
+INFO:engineio.server:Ydcl9LqacmNFYMy9AAAO: Sending packet MESSAGE data 2["oh_event",{"id":347,"timestamp":"2025-09-11T20:53:03.642159","source":"agent","message":"","action":"app_is_running","tool_call_metadata":{"function_name":"run_apps","tool_call_id":"toolu_01SsyJTnVh2gS8Cuv1NtAbYP","model_response":{"id":"chatcmpl-cd6ed76b-9789-4137-8a43-07b02cab1e9d","created":1757623983,"model":"claude-sonnet-4-20250514","object":"chat.completion","system_fingerprint":null,"choices":[{"finish_reason":"tool_calls","index":0,"message":{"content":"I understand you're seeing a network error. Let me use the browser to investigate what's happening with the application at localhost:9000.","role":"assistant","tool_calls":[{"index":1,"function":{"arguments":"{\"app_is_running\": true, \"port\": 9000}","name":"run_apps"},"id":"toolu_01SsyJTnVh2gS8Cuv1NtAbYP","type":"function"}],"function_call":null}}],"usage":{"completion_tokens":104,"prompt_tokens":36337,"total_tokens":36441,"completion_tokens_details":null,"prompt_tokens_details":{"audio_tokens":null,"cached_tokens":36333,"text_tokens":null,"image_tokens":null},"cache_creation_input_tokens":45,"cache_read_input_tokens":36333}},"total_calls_in_response":1},"llm_metrics":{"accumulated_cost":1.847429249999999,"accumulated_token_usage":{"model":"claude-sonnet-4-20250514","prompt_tokens":36337,"completion_tokens":104,"cache_read_tokens":36333,"cache_write_tokens":45,"response_id":""},"costs":[],"response_latencies":[],"token_usages":[{"model":"claude-sonnet-4-20250514","prompt_tokens":36337,"completion_tokens":104,"cache_read_tokens":36333,"cache_write_tokens":45,"response_id":"chatcmpl-cd6ed76b-9789-4137-8a43-07b02cab1e9d"}],"model_name":"claude-sonnet-4-20250514","agent_name":"KooderAgent"},"args":{"app_is_running":true,"port":9000},"agent_name":"KooderAgent"}]
+agent_controller.py:1283 - [Agent Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent (KooderAgent)] Application started on port 9000
+agent_controller.py:1353 - 🔍plan_debugging: set_agent_state_to called for KooderAgent. Controller ID: 35621694204e4985b4cfb2a6d0691e17-KooderAgent, Current state: AgentState.RUNNING, New state: AgentState.AWAITING_USER_INPUT, Has pending plan: False
+agent_controller.py:1361 - 🔍 DELEGATION_DEBUG: Setting agent KooderAgent state from AgentState.RUNNING to AgentState.AWAITING_USER_INPUT. Delegated by: None, Waiting on delegate: False
+agent_controller.py:1367 - [Agent Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent (KooderAgent)] Setting agent(KooderAgent) state from AgentState.RUNNING to AgentState.AWAITING_USER_INPUT
+stream.py:483 - 🔍plan_debugging: Adding AgentStateChangedObservation id=348 from ENVIRONMENT to stream for agent KooderAgent
+stream.py:503 - 🔍plan_debugging: Writing AgentStateChangedObservation with id=348 to users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/35621694204e4985b4cfb2a6d0691e17/KooderAgent/events/348.json
+stream.py:509 - 🔍plan_debugging: Successfully wrote AgentStateChangedObservation to storage
+agent_controller.py:423 - 🔍 DELEGATION_DEBUG: should_step called for KooderAgent. Event type: AppIsRunning, Event ID: 347, Agent state: AgentState.AWAITING_USER_INPUT, Waiting on delegate: False, Has pending action: False
+agent_controller.py:477 - 🔍 DELEGATION_DEBUG: should_step returning False - reason: Action but no matching conditions
+agent_controller.py:515 - 🔍 DELEGATION_DEBUG: Controller 35621694204e4985b4cfb2a6d0691e17-KooderAgent on_event callback. Event type: AgentStateChangedObservation, Event ID: 348, Has delegate controller: False
+agent_controller.py:2237 - 🔍plan_debugging: VERIFY STATE at _on_event start for event AgentStateChangedObservation - Controller ID: 35621694204e4985b4cfb2a6d0691e17-KooderAgent, Agent: KooderAgent, Has pending plan: False, Pending plan ID: None
+agent_controller.py:554 - 🔍 DELEGATION_DEBUG: _on_event for KooderAgent. Event type: AgentStateChangedObservation, Event ID: 348, Source: EventSource.ENVIRONMENT
+agent_controller.py:559 - 🔍plan_debugging: _on_event received AgentStateChangedObservation, hidden=False
+emitting event "oh_event" to room:35621694204e4985b4cfb2a6d0691e17 [/]
+INFO:socketio.server:emitting event "oh_event" to room:35621694204e4985b4cfb2a6d0691e17 [/]
+Ydcl9LqacmNFYMy9AAAO: Sending packet MESSAGE data 2["oh_event",{"id":348,"timestamp":"2025-09-11T20:53:03.746934","source":"agent","message":"","observation":"agent_state_changed","content":"","extras":{"agent_state":"awaiting_user_input","reason":""}}]
+INFO:engineio.server:Ydcl9LqacmNFYMy9AAAO: Sending packet MESSAGE data 2["oh_event",{"id":348,"timestamp":"2025-09-11T20:53:03.746934","source":"agent","message":"","observation":"agent_state_changed","content":"","extras":{"agent_state":"awaiting_user_input","reason":""}}]
+agent_controller.py:1023 - 🔍 DELEGATION_DEBUG: _handle_observation for KooderAgent. Observation type: AgentStateChangedObservation, Cause: None, Has pending action: False
+agent_controller.py:423 - 🔍 DELEGATION_DEBUG: should_step called for KooderAgent. Event type: AgentStateChangedObservation, Event ID: 348, Agent state: AgentState.AWAITING_USER_INPUT, Waiting on delegate: False, Has pending action: False
+agent_controller.py:481 - 🔍 DELEGATION_DEBUG: should_step returning False - reason: awaiting user input
