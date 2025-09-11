@@ -85,7 +85,7 @@ export default function Waitlist() {
             Join the Waitlist
           </h2>
           <p className="mt-2 text-sm text-gray-400">
-            Be the first to know when All Hands is fully available.
+            Get on the list. We're granting access to Kooder daily.
           </p>
         </div>
 
@@ -115,7 +115,7 @@ export default function Waitlist() {
               htmlFor="use-case"
               className="block text-sm font-medium text-gray-300"
             >
-              How do you plan to use All Hands? (Optional)
+              How do you plan to use Kooder? (Optional)
             </label>
             <textarea
               id="use-case"
