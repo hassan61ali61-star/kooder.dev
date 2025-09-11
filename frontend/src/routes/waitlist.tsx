@@ -3,8 +3,8 @@
  * Path: frontend/src/routes/waitlist.tsx
  * Action: CREATE
  */
-import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useState, useEffect } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import KooderLogo from "#/assets/branding/kooder.svg?react"; // Adjust path if needed
 import { BrandButton } from "#/components/features/settings/brand-button"; // Assuming this exists
 import {
@@ -15,10 +15,19 @@ import WaitlistService from "#/api/waitlist";
 
 export default function Waitlist() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [email, setEmail] = useState("");
   const [useCase, setUseCase] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showMessage, setShowMessage] = useState(false);
+
+  // Check if user came from auth callback
+  useEffect(() => {
+    if (searchParams.get('message') === 'access') {
+      setShowMessage(true);
+    }
+  }, [searchParams]);
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -87,6 +96,14 @@ export default function Waitlist() {
           <p className="mt-2 text-sm text-gray-400">
             Get on the list. We're granting access to Kooder daily.
           </p>
+          
+          {showMessage && (
+            <div className="mt-4 p-4 bg-blue-900/50 border border-blue-700 rounded-lg">
+              <p className="text-blue-300 text-sm text-center">
+                🎉 Thanks for signing up! Please join our waitlist and we'll send you access soon.
+              </p>
+            </div>
+          )}
         </div>
 
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
