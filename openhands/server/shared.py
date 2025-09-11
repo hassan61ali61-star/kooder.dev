@@ -195,11 +195,14 @@ code_seeker_executor_config = AgentConfig(
     enable_prompt_extensions=False,
     enable_history_truncation= True,
 )
-# Set these agent configs
+operator_executor_config = AgentConfig(
+    llm_config= "openai_model",
+    enable_prompt_extensions=False,
+)# Set these agent configs
 config.agents["KooderAgent"] = agent2_config
 config.agents["ExecutorAgent"] = agent2_config
 config.agents["CodeSeekerAgent"] = code_seeker_executor_config
-config.agents["Operator"] = code_seeker_executor_config
+config.agents["Operator"] = operator_executor_config
 
 
 file_store = get_file_store(config.file_store, config.file_store_path)

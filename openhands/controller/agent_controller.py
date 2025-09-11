@@ -43,7 +43,6 @@ from openhands.core.exceptions import (
     LLMNoActionError,
     LLMResponseError,
 )
-from openhands.core.logger import LOG_ALL_EVENTS
 from openhands.core.logger import openhands_logger as logger
 from openhands.core.schema import AgentState
 from openhands.events import (
@@ -156,12 +155,6 @@ class AgentController:
         self.id = sid or event_stream.sid  # sid should be unique controller ID
         self._instance_id = str(uuid.uuid4())[:8]  # Short unique ID for this instance
         logger.info(
-            f"🔍plan_debugging: CONTROLLER INSTANCE CREATED - "
-            f"Instance ID: {self._instance_id}, "
-            f"Controller ID: {self.id}, "
-            f"Agent: {agent.name}"
-        )
-        logger.info(
             f"🔍plan_debugging: AgentController.__init__ called. "
             f"Controller ID: {self.id}, Agent: {agent.name}, "
             f"Is delegate: {is_delegate}, Session: {sid}, "
@@ -260,11 +253,7 @@ class AgentController:
             f"Had pending plan: {self._pending_plan_action is not None}, "
             f"Had pending API values: {self._pending_api_values_action is not None}"  # NEW
         )
-        logger.info(
-            f"🔍plan_debugging: close() called for controller {self.id}. "
-            f"Agent: {self.agent.name}, _closed: {self._closed}, "
-            f"Has pending plan: {self._pending_plan_action is not None}"
-        )
+
         if self._closed:
             return  # Avoid double-closing
 

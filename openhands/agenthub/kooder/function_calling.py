@@ -33,6 +33,7 @@ from openhands.agenthub.kooder.tools import (
     CondensationRequestTool,
     create_task_tracker_tool,
     BrowserTool,
+    Request_API_ValuesTool,
 )
 from openhands.core.exceptions import (
     FunctionCallNotExistsError,
@@ -404,17 +405,18 @@ def get_tools( llm: LLM | None = None, ) -> list[ChatCompletionToolParam]:
     tools = [
         # ForMediaDescriberTool,
         ForDesignAssistantTool,
-        ExecutorTool,
+        # ExecutorTool,
         For_UserTool,
         FinishTool,
         APP_Is_Running,
         # ForDesignReviewer,
         CodebaseDiscoveryTool,
         CondensationRequestTool,
-        # LLMBasedFileEditTool,
+        Request_API_ValuesTool,
         Create_str_replace_editor_tool,
         CmdRunTool,
         create_task_tracker_tool(use_short_description=False),
         BrowserTool,
     ]    
     return tools
+
