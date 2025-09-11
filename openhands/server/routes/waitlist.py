@@ -147,6 +147,67 @@ async def auto_add_to_waitlist(waitlist_data: WaitlistDataModel, request: Reques
             }
         )
 
+@app.get('/waitlist/status')
+async def get_waitlist_status(email: str, request: Request) -> JSONResponse:
+    """Get waitlist status for a specific email.
+
+    Args:
+        email (str): The email address to check.
+        request (Request): The FastAPI request object containing auth info.
+
+    Returns:
+        JSONResponse: Response containing the waitlist status ('pending', 'approved') or 404 if not found.
+    """
+    try:
+        # Require authentication
+        user_id = getattr(request.state, 'user_id', None)
+        if not user_id:
+            return JSONResponse(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                content={'error': 'Authentication required'}
+            )
+        
+        waitlist_store = get_waitlist_store()
+        
+        # Check if user is approved
+        is_approved = await waitlist_store.is_email_approved(email)
+        
+        if is_approved:
+            return JSONResponse(
+                status_code=status.HTTP_200_OK,
+                content={'email': email, 'status': 'approved'}
+            )
+        
+        # Check if user exists in waitlist (pending)
+        from openhands.storage.database import get_database
+        db = await get_database()
+        
+        async with db.get_connection() as conn:
+            result = await conn.fetchrow(
+                "SELECT email, approval_status FROM waitlist WHERE email = $1", 
+                email
+            )
+            
+            if result:
+                return JSONResponse(
+                    status_code=status.HTTP_200_OK,
+                    content={'email': email, 'status': result['approval_status'] or 'pending'}
+                )
+            else:
+                # User not found in waitlist
+                return JSONResponse(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    content={'error': 'Email not found in waitlist', 'email': email}
+                )
+        
+    except Exception as e:
+        logger.error(f'Error checking waitlist status for {email}: {e}')
+        
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={'error': 'Failed to check waitlist status'}
+        )
+
 @app.get('/waitlist/count')
 async def get_waitlist_count() -> JSONResponse:
     """Get total number of emails in waitlist.

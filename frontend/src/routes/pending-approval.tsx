@@ -1,18 +1,13 @@
 import { useEffect, useState } from "react";
-import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
 interface PendingApprovalProps {
   userEmail?: string;
   message?: string;
 }
 
-export const Route = createFileRoute("/pending-approval")({
-  component: PendingApprovalComponent,
-});
-
-function PendingApprovalComponent() {
-  const router = useRouter();
+export default function PendingApprovalComponent() {
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   
   // Get email and message from URL search params
@@ -45,12 +40,12 @@ function PendingApprovalComponent() {
       // Sign out through Supabase auth
       const response = await fetch("/api/auth/signout", { method: "POST" });
       if (response.ok) {
-        router.navigate({ to: "/" });
+        navigate("/");
       }
     } catch (error) {
       console.error("Error signing out:", error);
       // Fallback: navigate to home
-      router.navigate({ to: "/" });
+      navigate("/");
     }
   };
 
@@ -138,5 +133,3 @@ function PendingApprovalComponent() {
     </div>
   );
 }
-
-export default PendingApprovalComponent;

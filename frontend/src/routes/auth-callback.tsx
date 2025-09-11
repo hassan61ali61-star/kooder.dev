@@ -37,37 +37,81 @@ const AuthCallback: React.FC = () => {
         }
       }
       
-      // Auto-add new users to waitlist
+      // Check waitlist status and handle appropriately
+      let waitlistStatus: 'not_found' | 'pending' | 'approved' = 'not_found';
+      
       try {
-        setMessage('Setting up your account...');
-        console.log('🔍 Auto-adding user to waitlist if needed:', session.user.email);
+        setMessage('Checking account status...');
+        console.log('🔍 Checking waitlist status for:', session.user.email);
         
-        const waitlistResponse = await fetch('/api/waitlist/auto-add', {
-          method: 'POST',
+        // First, check if user is in waitlist
+        const checkResponse = await fetch(`/api/waitlist/status?email=${encodeURIComponent(session.user.email)}`, {
+          method: 'GET',
           headers: {
             'Authorization': `Bearer ${session.access_token}`,
             'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            email: session.user.email,
-            use_case: 'New user signup'
-          })
+          }
         });
         
-        if (waitlistResponse.ok) {
-          const waitlistData = await waitlistResponse.json();
-          console.log('✅ Auto-waitlist result:', waitlistData);
+        if (checkResponse.ok) {
+          const statusData = await checkResponse.json();
+          waitlistStatus = statusData.status === 'approved' ? 'approved' : 'pending';
+          console.log('✅ User found in waitlist:', { status: waitlistStatus, email: session.user.email });
+        } else if (checkResponse.status === 404) {
+          // User not in waitlist - try to auto-add them
+          waitlistStatus = 'not_found';
+          console.log('User not in waitlist, auto-adding...');
+          
+          const waitlistResponse = await fetch('/api/waitlist/auto-add', {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${session.access_token}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              email: session.user.email,
+              use_case: 'New user signup'
+            })
+          });
+          
+          if (waitlistResponse.ok) {
+            const waitlistData = await waitlistResponse.json();
+            console.log('✅ Auto-waitlist result:', waitlistData);
+            waitlistStatus = 'pending'; // They're now pending after auto-add
+          } else {
+            console.warn('⚠️ Auto-waitlist failed');
+            // Redirect new users to join waitlist page
+            navigate(`/join-waitlist?email=${encodeURIComponent(session.user.email)}`);
+            return;
+          }
         } else {
-          console.warn('⚠️ Auto-waitlist failed, continuing...');
+          console.warn('Failed to check waitlist status');
         }
       } catch (error) {
-        console.error('Error auto-adding to waitlist:', error);
-        // Continue regardless - don't block auth flow
+        console.error('Error checking waitlist status:', error);
+        // If we can't check, assume they need to join waitlist
+        navigate(`/join-waitlist?email=${encodeURIComponent(session.user.email)}`);
+        return;
       }
       
-      // Check approval status before redirecting
+      // Handle based on waitlist status
+      if (waitlistStatus === 'approved') {
+        // User is approved - proceed to app
+        setMessage('Access approved! Redirecting...');
+      } else if (waitlistStatus === 'pending') {
+        // User is pending - redirect to pending approval page
+        console.log('User pending approval:', session.user.email);
+        navigate(`/pending-approval?email=${encodeURIComponent(session.user.email || '')}&message=${encodeURIComponent('Your account is authenticated but pending admin approval.')}`, { replace: true });
+        return;
+      } else {
+        // Should not reach here as we handle not_found above
+        navigate(`/join-waitlist?email=${encodeURIComponent(session.user.email)}`);
+        return;
+      }
+      
+      // Double-check approval status with API call for approved users
       try {
-        setMessage('Checking account approval...');
+        setMessage('Verifying access permissions...');
         const response = await fetch('/api/conversations', {
           method: 'GET',
           headers: {
@@ -77,19 +121,17 @@ const AuthCallback: React.FC = () => {
         });
 
         if (response.status === 403) {
-          // User is authenticated but not approved
+          // Even approved users getting 403 - something's wrong
           const errorData = await response.json();
-          console.log('User not approved:', errorData);
+          console.log('Approved user getting 403:', errorData);
           
-          // Redirect to pending approval page with user info
-          navigate(`/pending-approval?email=${encodeURIComponent(session.user.email || '')}&message=${encodeURIComponent(errorData.message || 'Account pending approval')}`, { replace: true });
+          navigate(`/pending-approval?email=${encodeURIComponent(session.user.email || '')}&message=${encodeURIComponent('There seems to be an issue with your account approval. Please contact support.')}`, { replace: true });
           return;
-        } else if (!response.ok) {
-          console.warn('Approval check failed, allowing access (fail open)');
         }
+        // If response is ok or any non-403 error, proceed to app
       } catch (error) {
-        console.error('Error checking approval status:', error);
-        // Fail open - if we can't check approval, allow access
+        console.error('Error verifying access:', error);
+        // For approved users, fail open - continue to app
       }
       
       // Get redirect path
