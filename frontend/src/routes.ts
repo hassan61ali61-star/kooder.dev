@@ -9,9 +9,9 @@ import {
 } from "@react-router/dev/routes";
 
 export default [
-  // Add top-level routes for login and waitlist outside the main authenticated layout
+  // Add top-level routes for login outside the main authenticated layout
   route("login", "routes/login.tsx"),
-  route("waitlist", "routes/waitlist.tsx"),
+  // WAITLIST DISABLED: route("waitlist", "routes/waitlist.tsx"),
 
   route("auth/callback", "routes/auth-callback.tsx"),
   route("github-app/callback", "routes/github-app-callback.tsx"),

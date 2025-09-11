@@ -69,35 +69,37 @@ export default function AuthCallback() {
           }
         }
 
-        // Try to access main app directly
-        setMessage("Checking access permissions...");
-        try {
-          const response = await fetch("/api/conversations", {
-            headers: { Authorization: `Bearer ${session.access_token}` },
-          });
-
-          if (response.ok) {
-            // User has access, redirect to main app
-            setStatus("success");
-            setMessage("Success! Redirecting...");
-            clearTimeout(timeoutId);
-            setTimeout(() => navigate("/"), 1000);
-            return;
-          } else {
-            // User doesn't have access, redirect to waitlist with message
-            setStatus("waitlist");
-            setMessage("Please join our waitlist for access");
-            clearTimeout(timeoutId);
-            setTimeout(() => navigate("/waitlist?message=access"), 1000);
-            return;
-          }
-        } catch (error) {
-          console.error("Error checking access:", error);
-          setStatus("waitlist");
-          setMessage("Please join our waitlist for access");
-          clearTimeout(timeoutId);
-          setTimeout(() => navigate("/waitlist?message=access"), 1000);
-        }
+        // Direct access - skip waitlist completely
+        setMessage("Success! Redirecting to app...");
+        setStatus("success");
+        clearTimeout(timeoutId);
+        setTimeout(() => navigate("/"), 1000);
+        
+        // COMMENTED OUT: Waitlist system disabled
+        // try {
+        //   const response = await fetch("/api/conversations", {
+        //     headers: { Authorization: `Bearer ${session.access_token}` },
+        //   });
+        //   if (response.ok) {
+        //     setStatus("success");
+        //     setMessage("Success! Redirecting...");
+        //     clearTimeout(timeoutId);
+        //     setTimeout(() => navigate("/"), 1000);
+        //     return;
+        //   } else {
+        //     setStatus("waitlist");
+        //     setMessage("Please join our waitlist for access");
+        //     clearTimeout(timeoutId);
+        //     setTimeout(() => navigate("/waitlist?message=access"), 1000);
+        //     return;
+        //   }
+        // } catch (error) {
+        //   console.error("Error checking access:", error);
+        //   setStatus("waitlist");
+        //   setMessage("Please join our waitlist for access");
+        //   clearTimeout(timeoutId);
+        //   setTimeout(() => navigate("/waitlist?message=access"), 1000);
+        // }
 
       } catch (error) {
         console.error("Auth callback error:", error);
