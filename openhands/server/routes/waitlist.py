@@ -33,10 +33,15 @@ async def submit_waitlist_email(waitlist_data: WaitlistDataModel) -> JSONRespons
     try:
         waitlist_store = get_waitlist_store()
         
+        # Prepare metadata with use_case if provided
+        metadata = waitlist_data.metadata or {}
+        if waitlist_data.use_case:
+            metadata['use_case'] = waitlist_data.use_case
+        
         result = await waitlist_store.add_email_to_waitlist(
             email=waitlist_data.email,
             source=waitlist_data.source or 'website',
-            metadata=waitlist_data.metadata
+            metadata=metadata if metadata else None
         )
         
         logger.info(f"Waitlist submission result: {result}")
@@ -55,6 +60,90 @@ async def submit_waitlist_email(waitlist_data: WaitlistDataModel) -> JSONRespons
                 'message': 'Failed to submit email to waitlist',
                 'already_exists': False,
                 'data': None
+            }
+        )
+
+@app.post('/waitlist/auto-add')
+async def auto_add_to_waitlist(waitlist_data: WaitlistDataModel, request: Request) -> JSONResponse:
+    """Auto-add authenticated users to waitlist if they're not already there.
+    
+    This endpoint is called during the authentication flow to ensure all new users
+    are added to the waitlist with 'pending' status by default.
+
+    Args:
+        waitlist_data (WaitlistDataModel): The waitlist data containing email and use_case.
+        request (Request): The FastAPI request object containing auth info.
+
+    Returns:
+        JSONResponse: Response indicating if user was added or already exists.
+    """
+    try:
+        # Get user info from request state (set by auth middleware)
+        user_id = getattr(request.state, 'user_id', None)
+        if not user_id:
+            logger.warning("Auto-add to waitlist called without authenticated user")
+            return JSONResponse(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                content={'error': 'Authentication required'}
+            )
+        
+        waitlist_store = get_waitlist_store()
+        
+        # Check if user is already in waitlist
+        is_approved = await waitlist_store.is_email_approved(waitlist_data.email)
+        
+        # If user is already approved, no need to add again
+        if is_approved:
+            logger.info(f"User {waitlist_data.email} is already approved - no waitlist action needed")
+            return JSONResponse(
+                status_code=status.HTTP_200_OK,
+                content={
+                    'message': 'User already approved',
+                    'added': False,
+                    'status': 'approved'
+                }
+            )
+        
+        # Try to add to waitlist (this will handle duplicates correctly)
+        result = await waitlist_store.add_email_to_waitlist(
+            email=waitlist_data.email,
+            source='auth_callback',
+            metadata={
+                'use_case': waitlist_data.use_case or 'New user signup',
+                'user_id': user_id
+            }
+        )
+        
+        if result.get('already_exists'):
+            logger.info(f"User {waitlist_data.email} already in waitlist with pending status")
+            return JSONResponse(
+                status_code=status.HTTP_200_OK,
+                content={
+                    'message': 'User already in waitlist',
+                    'added': False,
+                    'status': 'pending'
+                }
+            )
+        else:
+            logger.info(f"Auto-added {waitlist_data.email} to waitlist")
+            return JSONResponse(
+                status_code=status.HTTP_200_OK,
+                content={
+                    'message': 'User added to waitlist',
+                    'added': True,
+                    'status': 'pending'
+                }
+            )
+        
+    except Exception as e:
+        logger.error(f'Error auto-adding email to waitlist: {e}')
+        
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={
+                'message': 'Failed to auto-add email to waitlist',
+                'added': False,
+                'error': str(e)
             }
         )
 

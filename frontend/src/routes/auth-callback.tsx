@@ -37,6 +37,34 @@ const AuthCallback: React.FC = () => {
         }
       }
       
+      // Auto-add new users to waitlist
+      try {
+        setMessage('Setting up your account...');
+        console.log('🔍 Auto-adding user to waitlist if needed:', session.user.email);
+        
+        const waitlistResponse = await fetch('/api/waitlist/auto-add', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${session.access_token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            email: session.user.email,
+            use_case: 'New user signup'
+          })
+        });
+        
+        if (waitlistResponse.ok) {
+          const waitlistData = await waitlistResponse.json();
+          console.log('✅ Auto-waitlist result:', waitlistData);
+        } else {
+          console.warn('⚠️ Auto-waitlist failed, continuing...');
+        }
+      } catch (error) {
+        console.error('Error auto-adding to waitlist:', error);
+        // Continue regardless - don't block auth flow
+      }
+      
       // Check approval status before redirecting
       try {
         setMessage('Checking account approval...');
