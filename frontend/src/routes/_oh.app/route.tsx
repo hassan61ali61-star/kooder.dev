@@ -47,9 +47,10 @@ function AppContent() {
   const navigate = useNavigate();
 
   // Get authentication state and user information
-  const { user, isLoading: isAuthLoading } = useAuth();
+  const { user, isLoading: isAuthLoading, session } = useAuth();
 
   const [width, setWidth] = React.useState(window.innerWidth);
+  const [approvalChecked, setApprovalChecked] = React.useState(false);
 
   const secrets = React.useMemo(
     // secrets to filter go here
@@ -70,6 +71,46 @@ function AppContent() {
       navigate("/");
     }
   }, [user, isAuthLoading, navigate]);
+
+  // Check approval status for authenticated users
+  React.useEffect(() => {
+    const checkApprovalStatus = async () => {
+      // Only check if user is authenticated and we haven't checked approval yet
+      if (!isAuthLoading && user && session && !approvalChecked) {
+        try {
+          console.log("🔍 Checking user approval status for:", user.email);
+          const response = await fetch('/api/conversations', {
+            method: 'GET',
+            headers: {
+              'Authorization': `Bearer ${session.access_token}`,
+              'Content-Type': 'application/json'
+            }
+          });
+
+          if (response.status === 403) {
+            // User is authenticated but not approved
+            const errorData = await response.json();
+            console.warn('User not approved:', errorData);
+            
+            // Redirect to pending approval page
+            navigate(`/pending-approval?email=${encodeURIComponent(user.email || '')}&message=${encodeURIComponent(errorData.message || 'Account pending approval')}`);
+            return;
+          } 
+          
+          // If we get here, user is approved or approval check failed (fail open)
+          setApprovalChecked(true);
+          console.log("✅ User approval confirmed or approval check skipped");
+          
+        } catch (error) {
+          console.error('Error checking approval status:', error);
+          // Fail open - if we can't check approval, allow access
+          setApprovalChecked(true);
+        }
+      }
+    };
+
+    checkApprovalStatus();
+  }, [user, isAuthLoading, session, approvalChecked, navigate]);
 
   React.useEffect(() => {
     if (isFetched && !conversation) {
@@ -153,13 +194,32 @@ function AppContent() {
 
   // If authentication is loading, show a loading state
   if (isAuthLoading) {
-    return <div>Loading...</div>;
+    return (
+      <div className="flex items-center justify-center h-screen bg-black text-white">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white mx-auto mb-4"></div>
+          <p>Loading...</p>
+        </div>
+      </div>
+    );
   }
 
   // If user is not authenticated, don't render the app content
   // (the redirect will happen from the useEffect)
   if (!user) {
     return null;
+  }
+
+  // If approval hasn't been checked yet, show loading state
+  if (!approvalChecked) {
+    return (
+      <div className="flex items-center justify-center h-screen bg-black text-white">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white mx-auto mb-4"></div>
+          <p>Verifying account access...</p>
+        </div>
+      </div>
+    );
   }
 
   // Pass the user ID to the WebSocket provider
