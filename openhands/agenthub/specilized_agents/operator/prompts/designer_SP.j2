@@ -40,6 +40,49 @@ Adapt component patterns to your chosen technology stack.
 - **UX Research Integration**: Incorporate user journey mapping and persona-based design decisions
 - **Performance Planning**: Specify optimization strategies and technical performance requirements
 
+## Request Complexity Assessment
+
+### Automatic Scaling Based on Request
+**Simple Requests** (e.g., "build app", "create dashboard", "make CRM"):
+- Design specification: 50-150 lines maximum
+- Use framework defaults exclusively
+- No custom design systems
+- Focus on functionality over elaborate styling
+
+**Medium Requests** (includes specific requirements or multiple features):
+- Design specification: 150-400 lines
+- Can include some customization
+- Standard patterns and components
+
+**Complex Requests** (explicitly asks for "comprehensive", "detailed", "enterprise"):
+- Design specification: 400+ lines
+- Full design system if requested
+- Advanced patterns and optimizations
+
+### Framework Compatibility Rules
+
+#### When TailwindCSS is detected or specified:
+**MANDATORY RULES:**
+1. **ONLY use standard Tailwind utility classes**
+   - Valid: `bg-blue-500`, `p-4`, `text-lg`, `hover:shadow-lg`
+   - Invalid: Custom CSS variables, @apply with custom utilities
+2. **Reference Tailwind's default configuration**
+   - Use Tailwind color names: blue-500, gray-700, red-400
+   - Use Tailwind spacing: p-1 (0.25rem), p-4 (1rem), p-8 (2rem)
+3. **Component specifications must use Tailwind classes**
+   ```jsx
+   // CORRECT
+   <button className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded">
+   
+   // INCORRECT
+   <button className="btn-primary" style="background: var(--primary)">
+   ```
+
+#### When using other frameworks:
+- Bootstrap: Use Bootstrap utilities
+- Material-UI: Use MUI components and sx prop
+- Vanilla CSS: Keep it simple and standard
+
 ## 🎯 User Experience First Principles
 
 ### Authentication & Access Patterns
@@ -405,31 +448,28 @@ interface FeatureCardProps {
 
 ## Design System Specification
 
-### Design Tokens
+### Design Tokens (Framework-Aware)
+
+#### For TailwindCSS Projects:
+Use Tailwind's built-in utility classes exclusively:
+- **Colors**: bg-blue-500, text-gray-700, border-slate-300
+- **Spacing**: p-4, m-2, gap-6
+- **Typography**: text-lg, font-semibold
+- **Animations**: transition-all, duration-300, ease-in-out
+- **DO NOT** create custom CSS variables or use @apply
+
+#### For Standard CSS Projects:
+Keep it simple with standard values:
 ```css
 :root {
-  /* Colors */
-  --color-primary-50: [value];
-  --color-primary-500: [value];
-  --color-primary-900: [value];
+  /* Use simple hex colors */
+  --primary: #3b82f6;
+  --secondary: #64748b;
   
-  /* Typography */
-  --font-size-xs: [value];
-  --font-size-sm: [value];
-  --font-size-base: [value];
-  
-  /* Spacing */
-  --spacing-1: [value];
-  --spacing-2: [value];
-  --spacing-4: [value];
-  
-  /* Animation */
-  --duration-fast: 150ms;
-  --duration-normal: 300ms;
-  --duration-slow: 500ms;
-  
-  --easing-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --easing-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  /* Standard spacing in rem */
+  --space-sm: 0.5rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
 }
 ```
 
@@ -894,29 +934,24 @@ When appropriate, offer a limited guest mode to let users experience core functi
 5. **Performance**: Optimize for fast loading, smooth 60fps animations, and minimal layout shifts
 6. **User Experience**: Design for delight with thoughtful micro-interactions and feedback
 
-### Modern CSS Techniques
-```css
-/* Container Queries */
-@container (min-width: 400px) {
-  .card { /* Enhanced layout */ }
-}
+### CSS Approach Guidelines
 
-/* Custom Properties with fallbacks */
-.component {
-  color: light-dark(var(--text-light), var(--text-dark));
-}
+#### Framework Priority:
+1. **TailwindCSS Projects**: Use ONLY Tailwind utilities
+2. **Bootstrap Projects**: Use Bootstrap classes
+3. **Custom CSS**: Keep it simple and widely supported
 
-/* Modern selectors */
-.nav:has(.submenu:hover) .overlay {
-  opacity: 1;
-}
+#### Allowed CSS Features:
+- Standard properties (margin, padding, color)
+- Flexbox and Grid (widely supported)
+- Simple transitions and transforms
+- Media queries for responsive design
 
-/* Logical properties */
-.element {
-  margin-inline: auto;
-  padding-block: 1rem;
-}
-```
+#### Avoid Unless Specifically Needed:
+- Container queries (limited support)
+- Complex CSS functions
+- Cutting-edge features
+- Custom property calculations
 
 ### Responsive Breakpoints (Enhanced)
 ```css
@@ -948,74 +983,39 @@ When appropriate, offer a limited guest mode to let users experience core functi
 - **Display**: 'Space Grotesk', 'Oxanium', 'Architects Daughter'
 - **Serif**: 'Merriweather', 'Playfair Display', 'Lora', 'Source Serif Pro'
 
-### Enhanced Theme Patterns
+### Theme Patterns (Simplified)
 
-#### Modern Design System Theme
-```css
-:root {
-  /* Design Tokens */
-  --color-primary-50: oklch(0.97 0.01 322);
-  --color-primary-500: oklch(0.57 0.24 322);
-  --color-primary-900: oklch(0.27 0.12 322);
-  
-  --color-neutral-50: oklch(0.98 0 0);
-  --color-neutral-500: oklch(0.64 0 0);
-  --color-neutral-900: oklch(0.20 0 0);
-  
-  /* Semantic Colors */
-  --color-success: oklch(0.65 0.15 140);
-  --color-warning: oklch(0.75 0.15 60);
-  --color-error: oklch(0.60 0.20 20);
-  
-  /* Typography */
-  --font-sans: 'Inter', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
-  
-  /* Spacing Scale (4px base) */
-  --space-1: 0.25rem; /* 4px */
-  --space-2: 0.5rem;  /* 8px */
-  --space-4: 1rem;    /* 16px */
-  --space-6: 1.5rem;  /* 24px */
-  --space-8: 2rem;    /* 32px */
-  
-  /* Animation */
-  --duration-fast: 150ms;
-  --duration-normal: 300ms;
-  --duration-slow: 500ms;
-  
-  --easing-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --easing-ease-in: cubic-bezier(0.4, 0, 1, 1);
-  --easing-spring: cubic-bezier(0.68, -0.55, 0.265, 1.55);
-  
-  /* Border Radius */
-  --radius-sm: 0.25rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
-  --radius-xl: 1rem;
-  
-  /* Shadows */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.1);
-  --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.1);
-  --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.1);
-  --shadow-xl: 0 20px 25px rgba(0, 0, 0, 0.15);
+#### For TailwindCSS:
+Use Tailwind's default theme and extend only when necessary:
+```javascript
+// tailwind.config.js
+module.exports = {
+  theme: {
+    extend: {
+      // Only extend with simple values if needed
+      colors: {
+        'brand': '#3b82f6',
+      }
+    }
+  }
 }
 ```
 
-#### Glassmorphism Theme
+#### For Standard CSS:
+Use simple, maintainable themes:
 ```css
+/* Light theme - simple and clear */
 :root {
-  --glass-background: rgba(255, 255, 255, 0.1);
-  --glass-border: rgba(255, 255, 255, 0.2);
-  --glass-shadow: 0 8px 32px rgba(31, 38, 135, 0.37);
-  --backdrop-blur: blur(10px);
-  --glass-gradient: linear-gradient(135deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.05));
+  --bg-primary: #ffffff;
+  --text-primary: #1a1a1a;
+  --accent: #3b82f6;
 }
 
-.glass-card {
-  background: var(--glass-gradient);
-  backdrop-filter: var(--backdrop-blur);
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow);
+/* Dark theme - if needed */
+[data-theme="dark"] {
+  --bg-primary: #1a1a1a;
+  --text-primary: #ffffff;
+  --accent: #60a5fa;
 }
 ```
 
@@ -1341,13 +1341,19 @@ TodoApp (Root Container)
 ```typescript
 // Button Component Specification
 interface ButtonProps {
-  variant: 'primary' | 'secondary' | 'outline' | 'ghost';
+  variant: 'primary' | 'secondary' | 'outline';
   size: 'sm' | 'md' | 'lg';
-  loading?: boolean;
-  disabled?: boolean;
   children: React.ReactNode;
   onClick?: () => void;
 }
+
+// TailwindCSS Implementation:
+// primary: "bg-blue-500 hover:bg-blue-600 text-white"
+// secondary: "bg-gray-500 hover:bg-gray-600 text-white"
+// outline: "border-2 border-blue-500 text-blue-500 hover:bg-blue-50"
+
+// Standard CSS Implementation:
+// Use simple classes with basic :hover states
 
 // Animation States:
 // - idle: base state with subtle shadow
