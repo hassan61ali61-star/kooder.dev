@@ -4,14 +4,14 @@ FinishTool = ChatCompletionToolParam(
     type='function',
     function=ChatCompletionToolParamFunctionChunk(
         name='finish',
-        description="""Complete design task and return design details to the main agent.""",
+        description="""Complete design task after demo approval and design documentation.""",
         parameters={
             'type': 'object',
             'required': ['message'],
             'properties': {
                 'message': {
                     'type': 'string',
-                    'description': 'Design completion summary in format: "DESIGN_SAVED: [actual_file_path]\nSUMMARY: [brief 2-3 sentence summary of design approach]\nCOMPONENTS: [comma-separated list of main components]\nREADY_FOR: [implementation phase description]"'
+                    'description': 'Format: "DEMO: /workspace/demo.html\nDESIGN: /workspace/design.md\nSTATUS: Approved by user\nSUMMARY: [2-3 sentences]"'
                 }
             },
         },

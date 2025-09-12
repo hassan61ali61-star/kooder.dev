@@ -688,7 +688,7 @@ class AgentController:
 
         elif isinstance(action, AppIsRunning):
             await self._handle_app_is_running_action(action)
-            # await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)
+            await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)
             return
 
         # NEW: Handle APIValuesRequestAction  
@@ -1276,7 +1276,7 @@ class AgentController:
 
     async def _handle_app_is_running_action(self, action: AppIsRunning) -> None:
         """Handle AppIsRunning action from the agent."""
-        
+
         if action.app_is_running:
             # App is starting
             if action.port:
@@ -1306,7 +1306,7 @@ class AgentController:
             self.log('info', f'Application stopped {port_msg}')
             
             obs = AgentThinkObservation(
-                content=f'Application stopped{f" on port {action.port}" if action.port else ""}.'
+                content=f'App is not running{f" on port {action.port}" if action.port else ""}.'
             )
             obs._cause = action.id
             
