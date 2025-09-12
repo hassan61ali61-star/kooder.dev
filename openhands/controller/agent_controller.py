@@ -688,7 +688,7 @@ class AgentController:
 
         elif isinstance(action, AppIsRunning):
             await self._handle_app_is_running_action(action)
-            await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)
+            # await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)
             return
 
         # NEW: Handle APIValuesRequestAction  
@@ -1282,11 +1282,9 @@ class AgentController:
             if action.port:
                 self.log('info', f'Application started on port {action.port}')
                 
-                # Use AgentThinkObservation for providing guidance to the agent
+                # Simple confirmation - let the agent decide what to do next
                 obs = AgentThinkObservation(
-                    content=f'Application confirmed running on port {action.port}. '
-                        f'You should now use the browser tool to navigate to http://localhost:{action.port} '
-                        f'to inspect the application and investigate any issues such as network errors.'
+                    content=f'Application is now running on port {action.port} at http://localhost:{action.port}'
                 )
                 obs._cause = action.id  # Link to the action
                 
@@ -1297,10 +1295,8 @@ class AgentController:
                 self.event_stream.add_event(obs, EventSource.AGENT)
             else:
                 self.log('warning', 'AppIsRunning action for start received without port number')
-                # Create error observation for invalid actions
                 error_obs = ErrorObservation(
-                    content='Application start notification received but no port specified. '
-                        'Please specify the port number to proceed.'
+                    content='Application start notification received but no port specified.'
                 )
                 error_obs._cause = action.id
                 self.event_stream.add_event(error_obs, EventSource.AGENT)
@@ -1309,10 +1305,8 @@ class AgentController:
             port_msg = f'on port {action.port}' if action.port else ''
             self.log('info', f'Application stopped {port_msg}')
             
-            # Use AgentThinkObservation for app stop confirmation
             obs = AgentThinkObservation(
-                content=f'Application stopped {port_msg}. '
-                    f'The port is now free for other applications.'
+                content=f'Application stopped{f" on port {action.port}" if action.port else ""}.'
             )
             obs._cause = action.id
             
