@@ -1276,19 +1276,34 @@ class AgentController:
 
     async def _handle_app_is_running_action(self, action: AppIsRunning) -> None:
         """Handle AppIsRunning action from the agent."""
-
+        
         if action.app_is_running:
             # App is starting
             if action.port:
                 self.log('info', f'Application started on port {action.port}')
-                # Note: No observation created to avoid agent loop
-            else:
-                self.log(
-                    'warning', 'AppIsRunning action for start received without port number'
+                
+                # Create an observation that guides the agent to use browser tools
+                from openhands.events.observation import Observation
+                
+                # Create a custom observation with helpful message
+                obs = Observation(
+                    content=f'Application confirmed running on port {action.port}. '
+                        f'You can now use the browser tool to navigate to http://localhost:{action.port} '
+                        f'to inspect the application and investigate any issues.'
                 )
-                # Create error observation only for invalid actions
+                obs._cause = action.id  # Link to the action
+                
+                # Attach tool call metadata if present
+                if hasattr(action, 'tool_call_metadata') and action.tool_call_metadata:
+                    obs.tool_call_metadata = action.tool_call_metadata
+                
+                self.event_stream.add_event(obs, EventSource.ENVIRONMENT)
+            else:
+                self.log('warning', 'AppIsRunning action for start received without port number')
+                # Create error observation for invalid actions
                 error_obs = ErrorObservation(
-                    content='Application start notification received but no port specified'
+                    content='Application start notification received but no port specified. '
+                        'Please specify the port number to proceed.'
                 )
                 error_obs._cause = action.id
                 self.event_stream.add_event(error_obs, EventSource.AGENT)
@@ -1296,7 +1311,18 @@ class AgentController:
             # App is stopping
             port_msg = f'on port {action.port}' if action.port else ''
             self.log('info', f'Application stopped {port_msg}')
-            # Note: No observation created to avoid agent loop
+            
+            # Create observation confirming app stopped
+            obs = Observation(
+                content=f'Application stopped {port_msg}. '
+                    f'The port is now free for other applications.'
+            )
+            obs._cause = action.id
+            
+            if hasattr(action, 'tool_call_metadata') and action.tool_call_metadata:
+                obs.tool_call_metadata = action.tool_call_metadata
+            
+            self.event_stream.add_event(obs, EventSource.ENVIRONMENT)
 
     def _reset(self) -> None:
         logger.info(
