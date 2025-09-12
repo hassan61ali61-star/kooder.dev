@@ -5,6 +5,7 @@ interface RunningApp {
   port: number;
   isRunning: boolean;
   startedAt: string;
+  filePaths?: string[]; // NEW: Add file paths
 }
 
 interface PreviewState {
@@ -29,12 +30,17 @@ const previewSlice = createSlice({
       state.error = action.payload;
     },
     
-    appStarted: (state, action: PayloadAction<{ port: number; autoNavigate?: boolean }>) => {
-      const { port, autoNavigate = true } = action.payload;
+    appStarted: (state, action: PayloadAction<{ 
+      port: number; 
+      autoNavigate?: boolean;
+      filePaths?: string[]; // NEW: Add file paths parameter
+    }>) => {
+      const { port, autoNavigate = true, filePaths } = action.payload;
       state.runningApps[port] = {
         port,
         isRunning: true,
         startedAt: new Date().toISOString(),
+        filePaths, // NEW: Store file paths
       };
       
       // Auto-select first app if none selected

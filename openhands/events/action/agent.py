@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Any, Optional, List
 
 from openhands.core.schema import ActionType
 from openhands.events.action.action import Action
@@ -205,12 +205,14 @@ class AppIsRunning(Action):
     
     Attributes:
         app_is_running (bool): True when starting, False when stopping
-        port (Optional[int]): Port number (e.g., 3000)
-        action (str): The action type, namely ActionType.DELEGATE
+        port (Optional[int]): Port number (e.g., 52010)
+        file_paths (Optional[List[str]]): List of file paths to preview (e.g., ['demo.html'])
+        action (str): The action type, namely ActionType.APP_IS_RUNNING
     """
     app_is_running: bool = True
     port: Optional[int] = None
-    action: str = ActionType.APP_IS_RUNNING  
+    file_paths: Optional[List[str]] = None
+    action: str = ActionType.APP_IS_RUNNING
 
         
 @dataclass

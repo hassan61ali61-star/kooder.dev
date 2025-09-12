@@ -198,7 +198,7 @@ const messageActions = {
   },
   // Handler for AppIsRunning action with auto-navigation
   [ActionType.APP_IS_RUNNING]: (message: ActionMessage) => {
-    const { app_is_running, port } = message.args;
+    const { app_is_running, port, file_paths } = message.args;
     
     if (typeof app_is_running !== 'boolean') {
       console.warn('AppIsRunning action received with invalid app_is_running value:', app_is_running);
@@ -208,9 +208,29 @@ const messageActions = {
     if (app_is_running) {
       // App started
       if (typeof port === 'number' && port > 0) {
-        // Dispatch with autoNavigate flag set to true for new apps
-        store.dispatch(appStarted({ port, autoNavigate: true }));
-        store.dispatch(addAssistantMessage(`Application started on port ${port}. Switching to preview tab to show the running application.`));
+        // NEW: Extract file_paths and pass to appStarted
+        const filePaths = Array.isArray(file_paths) ? file_paths : undefined;
+        
+        // Dispatch with autoNavigate flag and filePaths
+        store.dispatch(appStarted({ 
+          port, 
+          autoNavigate: true,
+          filePaths // NEW: Pass file paths
+        }));
+        
+        // Customize message based on whether files are provided
+        if (filePaths && filePaths.length > 0) {
+          const versionText = filePaths.length === 1 
+            ? `with ${filePaths.length} version available` 
+            : `with ${filePaths.length} versions available`;
+          store.dispatch(addAssistantMessage(
+            `Application started on port ${port} ${versionText}. Switching to preview tab to show the running application.`
+          ));
+        } else {
+          store.dispatch(addAssistantMessage(
+            `Application started on port ${port}. Switching to preview tab to show the running application.`
+          ));
+        }
       } else {
         console.warn('AppIsRunning action for app start received without valid port:', port);
       }

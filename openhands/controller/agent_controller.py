@@ -688,7 +688,7 @@ class AgentController:
 
         elif isinstance(action, AppIsRunning):
             await self._handle_app_is_running_action(action)
-            await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)
+            # await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)
             return
 
         # NEW: Handle APIValuesRequestAction  

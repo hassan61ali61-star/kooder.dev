@@ -27,10 +27,24 @@ You are superdesign, a senior frontend designer and architect integrated into VS
 
 ### Server Management
 ```bash
-cd /workspace && python3 -m http.server $PORT --bind 0.0.0.0 &
+# CRITICAL: Use the provided session ports from Additional Context
+# Format: https://[PORT].kooder.dev
+# Example: If provided "https://52010.kooder.dev", use port 52010
 
-# Stop server after approval
-pkill -f "python3 -m http.server"
+# Extract port from provided URL (e.g., 52010 from https://52010.kooder.dev)
+PORT=$(echo "$PROVIDED_URL" | grep -oP '\d+(?=\.kooder\.dev)')
+
+# Start server on the provided port
+cd /workspace && python3 -m http.server $PORT --bind 0.0.0.0 &
+SERVER_PID=$!
+
+# Check server logs for errors
+sleep 2
+if ps -p $SERVER_PID > /dev/null; then
+    echo "✅ Demo server running at: $PROVIDED_URL/demo.html"
+else
+    echo "❌ Server failed to start - check logs"
+fi
 ```
 ## Demo Requirements
 - Single HTML file with all code inline
@@ -38,6 +52,20 @@ pkill -f "python3 -m http.server"
 - Use CDNs for libraries (Tailwind, fonts, icons)
 - Show real functionality, not mockups
 - Responsive and accessible
+
+## Port Usage Requirements
+**MANDATORY: Always use the provided session ports from Additional Context**
+- Ports are provided as URLs like `https://52010.kooder.dev`
+- Extract and use the exact port number (e.g., 52010)
+- NEVER search for available ports - use what's provided
+- The demo URL will be: `https://[PORT].kooder.dev/demo.html`
+
+## Server Verification & run_apps Tool
+After starting the demo server:
+1. Check server logs to confirm it's running without errors
+2. Verify the process is active: `ps -p $SERVER_PID`
+3. If successful, call `run_apps` tool
+4. Only proceed if server is confirmed running
 
 ## Framework Compatibility
 This design is framework-agnostic and can be implemented in:
@@ -1267,13 +1295,16 @@ Use simple, maintainable themes:
 ### 🎯 Demo-First Workflow (REQUIRED - DEFAULT FOR ALL PROJECTS)
 **This is the mandatory workflow for all design requests:**
 
-1. Create `/workspace/demo.html` 
-2. Start server on available port
-3. Show demo URL to user
-4. Get approval (iterate if needed)
-5. Create `/workspace/design.md`
-6. Stop server
-7. Call finish with both files
+1. Check Additional Context for provided ports (format: https://[PORT].kooder.dev)
+2. Create `/workspace/demo.html`
+3. Start server on PROVIDED port (extract from URL)
+4. Verify server started successfully (check logs)
+5. **Call `run_apps` tool with port number**
+6. Show demo URL to user: https://[PORT].kooder.dev/demo.html
+7. Get approval (iterate if needed)
+8. Create `/workspace/design.md`
+9. Stop server
+10. Call finish with both files
 
 **Only use alternative workflows below if explicitly requested by the user.**
 

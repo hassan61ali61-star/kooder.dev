@@ -18,6 +18,7 @@ from openhands.agenthub.specilized_agents.operator.tools import (
     CmdRunTool,
     Create_str_replace_editor_tool,
     CondensationRequestTool,
+    APP_Is_Running,
 )
 from openhands.core.exceptions import (
     FunctionCallNotExistsError,
@@ -31,6 +32,7 @@ from openhands.events.action import (
     FileEditAction,
     FileReadAction,
     MessageAction,
+    AppIsRunning,
 )
 from openhands.events.event import FileEditSource, FileReadSource
 from openhands.events.tool import ToolCallMetadata
@@ -145,6 +147,16 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
                         impl_source=FileEditSource.OH_ACI,
                         **other_kwargs,
                     )
+            
+            # ================================================
+            # APP_Is_Running (App Status)
+            # ================================================    
+            elif tool_call.function.name == APP_Is_Running['function']['name']:
+                action = AppIsRunning(
+                    app_is_running=arguments['app_is_running'],
+                    port=arguments.get('port', None)
+                )
+            
             # ================================================
             # CondensationRequestAction
             # ================================================
@@ -193,6 +205,7 @@ def get_tools(role: str) -> list[ChatCompletionToolParam]:
         # LLMBasedFileEditTool,
         Create_str_replace_editor_tool,
         CondensationRequestTool,
+        APP_Is_Running,
     ]
     return tools
 
