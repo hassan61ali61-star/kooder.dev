@@ -17,64 +17,72 @@ export function Preview() {
   const error = useSelector((state: RootState) => state.preview.error);
   
   const [isPortDropdownOpen, setIsPortDropdownOpen] = useState(false);
-  const [isVersionDropdownOpen, setIsVersionDropdownOpen] = useState(false); // NEW: Version dropdown state
+  const [isFileDropdownOpen, setIsFileDropdownOpen] = useState(false);
   const [canGoBack, setCanGoBack] = useState(false);
   const [canGoForward, setCanGoForward] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [route, setRoute] = useState<string>('/');
-  const [selectedFileIndex, setSelectedFileIndex] = useState<number>(0); // NEW: Selected file index
+  const [selectedFile, setSelectedFile] = useState<string>('');
 
-  // NEW: Check if active app has file paths
-  const hasFilePaths = activeApp && activeApp.filePaths && activeApp.filePaths.length > 0;
+  // Check if active app has file paths
+  const hasFilePaths = !!(activeApp?.filePaths && activeApp.filePaths.length > 0);
 
-  // Debug logging to identify the issue
+  // Debug logging
   useEffect(() => {
-    if (activeApp) {
-      console.log('Preview Debug - Active App:', {
-        port: activeApp.port,
-        filePaths: activeApp.filePaths,
-        hasFilePaths: hasFilePaths,
-        selectedFileIndex: selectedFileIndex
-      });
-    }
-  }, [activeApp, hasFilePaths, selectedFileIndex]);
+    console.log('Preview Component Debug:', {
+      activeApp: activeApp,
+      hasFilePaths: hasFilePaths,
+      filePaths: activeApp?.filePaths,
+      selectedFile: selectedFile,
+      runningApps: runningApps
+    });
+  }, [activeApp, hasFilePaths, selectedFile, runningApps]);
 
-  // Generate the preview URL using the kooder.dev format
-  const getPreviewUrl = (port: number, path: string = '/') => {
-    // NEW: If we have file paths, use the selected file as the path
+  // Initialize selected file when app changes or files become available
+  useEffect(() => {
     if (hasFilePaths && activeApp.filePaths) {
-      const selectedFile = activeApp.filePaths[selectedFileIndex];
-      // Ensure the path starts with /
+      // Set the first file as default if no file is selected
+      if (!selectedFile || !activeApp.filePaths.includes(selectedFile)) {
+        const firstFile = activeApp.filePaths[0];
+        setSelectedFile(firstFile);
+        console.log('Setting default file:', firstFile);
+      }
+    } else {
+      setSelectedFile('');
+    }
+  }, [activeApp, hasFilePaths]);
+
+  // Generate the preview URL
+  const getPreviewUrl = (port: number) => {
+    if (hasFilePaths && selectedFile) {
+      // Use selected file as the path
       const filePath = selectedFile.startsWith('/') ? selectedFile : `/${selectedFile}`;
+      console.log('Generated URL with file:', `https://${port}.kooder.dev${filePath}`);
       return `https://${port}.kooder.dev${filePath}`;
     }
+    // Use manual route
+    const path = route.startsWith('/') ? route : `/${route}`;
+    console.log('Generated URL with route:', `https://${port}.kooder.dev${path}`);
     return `https://${port}.kooder.dev${path}`;
   };
 
   // Get current iframe URL
-  const currentUrl = activeApp ? getPreviewUrl(activeApp.port, route) : '';
-
-  // Update route when active app changes
-  useEffect(() => {
-    if (!activeApp) {
-      setRoute('/');
-      setSelectedFileIndex(0); // Reset file selection
-    }
-  }, [activeApp]);
+  const currentUrl = activeApp ? getPreviewUrl(activeApp.port) : '';
 
   // Handle port selection
   const handlePortSelect = (port: number) => {
     dispatch(setActivePort(port));
     setIsPortDropdownOpen(false);
-    setRoute('/'); // Reset to root when switching apps
-    setSelectedFileIndex(0); // Reset file selection
+    setRoute('/');
+    setSelectedFile('');
   };
 
-  // NEW: Handle version/file selection
-  const handleFileSelect = (index: number) => {
-    setSelectedFileIndex(index);
-    setIsVersionDropdownOpen(false);
-    setRefreshKey(prev => prev + 1); // Refresh iframe with new file
+  // Handle file selection
+  const handleFileSelect = (fileName: string) => {
+    console.log('File selected:', fileName);
+    setSelectedFile(fileName);
+    setIsFileDropdownOpen(false);
+    setRefreshKey(prev => prev + 1); // Refresh iframe
   };
 
   // Navigation functions
@@ -108,12 +116,10 @@ export function Preview() {
       try {
         const frameWindow = iframeRef.current.contentWindow;
         if (frameWindow) {
-          // Try to detect navigation changes
           setCanGoBack(frameWindow.history.length > 1);
           setCanGoForward(false);
         }
       } catch (err) {
-        // Cross-origin restrictions might prevent access
         console.debug('Cannot access iframe history due to cross-origin restrictions');
       }
     }
@@ -132,8 +138,6 @@ export function Preview() {
 
   const handleRouteChange = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter' && activeApp && !hasFilePaths) {
-      // Only allow manual route changes when not using file paths
-      const newUrl = getPreviewUrl(activeApp.port, route);
       setRefreshKey(prev => prev + 1);
       inputRef.current?.blur();
     }
@@ -233,18 +237,21 @@ export function Preview() {
                 )}
               </div>
 
-              {/* NEW: Version/File Selector or Route Input */}
-              {hasFilePaths ? (
-                <div className="relative flex items-center">
+              {/* File Selector OR Route Input */}
+              {hasFilePaths && activeApp?.filePaths ? (
+                // File selector when files are available
+                <div className="relative flex items-center flex-1">
                   <span className="text-muted-foreground px-1">/</span>
                   <button
                     type="button"
-                    onClick={() => setIsVersionDropdownOpen(!isVersionDropdownOpen)}
-                    className="flex items-center px-2 py-1 bg-muted border border-border rounded-md text-foreground hover:bg-accent"
+                    onClick={() => setIsFileDropdownOpen(!isFileDropdownOpen)}
+                    className="flex items-center px-3 py-1.5 bg-blue-500 text-white rounded-md hover:bg-blue-600 transition-colors mx-1"
                   >
-                    Version {selectedFileIndex + 1}
+                    <span className="font-medium">
+                      {selectedFile || 'Select File'}
+                    </span>
                     <svg
-                      className="ml-1 h-4 w-4 text-muted-foreground"
+                      className="ml-2 h-4 w-4"
                       fill="none"
                       stroke="currentColor"
                       strokeWidth={2}
@@ -254,45 +261,51 @@ export function Preview() {
                     </svg>
                   </button>
                   
-                  {/* Version Dropdown */}
-                  {isVersionDropdownOpen && (
-                    <div className="absolute left-0 top-full mt-2 bg-background border border-border rounded shadow-lg min-w-[140px] z-50">
-                      <div className="px-4 py-2 border-b border-border text-sm font-semibold text-foreground">
-                        Select Version
+                  {/* File Dropdown */}
+                  {isFileDropdownOpen && (
+                    <div className="absolute left-0 top-full mt-2 bg-background border border-border rounded-lg shadow-xl min-w-[250px] max-h-[300px] overflow-y-auto z-50">
+                      <div className="px-4 py-2 border-b border-border text-sm font-semibold text-foreground bg-muted sticky top-0">
+                        Available Files ({activeApp.filePaths.length})
                       </div>
-                      {activeApp.filePaths!.map((filePath, index) => (
+                      {activeApp.filePaths.map((fileName, index) => (
                         <div
                           key={index}
-                          className="flex flex-col px-4 py-2 cursor-pointer hover:bg-accent hover:text-accent-foreground"
-                          onClick={() => handleFileSelect(index)}
+                          className="flex items-center justify-between px-4 py-3 cursor-pointer hover:bg-accent transition-colors"
+                          onClick={() => handleFileSelect(fileName)}
                         >
-                          <span
-                            className={
-                              selectedFileIndex === index
-                                ? 'text-blue-500 font-medium'
-                                : 'text-foreground'
-                            }
-                          >
-                            Version {index + 1}
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            {filePath}
-                          </span>
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={
+                                selectedFile === fileName
+                                  ? 'text-blue-500 font-semibold'
+                                  : 'text-foreground'
+                              }
+                            >
+                              {fileName}
+                            </span>
+                          </div>
+                          {selectedFile === fileName && (
+                            <svg className="w-5 h-5 text-blue-500" fill="currentColor" viewBox="0 0 20 20">
+                              <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                            </svg>
+                          )}
                         </div>
                       ))}
                     </div>
                   )}
                   
-                  {/* Show the actual file path for reference */}
-                  <span className="text-xs text-muted-foreground pl-2">
-                    ({activeApp.filePaths[selectedFileIndex]})
-                  </span>
+                  {/* Show file count */}
+                  {activeApp.filePaths.length > 1 && (
+                    <span className="text-xs text-muted-foreground ml-2">
+                      ({activeApp.filePaths.length} files)
+                    </span>
+                  )}
                 </div>
               ) : (
-                /* Original Route Input */
+                // Manual route input when no files
                 <input
                   ref={inputRef}
-                  className="bg-transparent outline-none pl-0 pr-1 py-1 text-sm flex-1"
+                  className="bg-transparent outline-none px-1 py-1 text-sm flex-1"
                   type="text"
                   value={route}
                   onChange={(e) => setRoute(e.target.value)}
@@ -312,12 +325,12 @@ export function Preview() {
       </div>
 
       {/* Click outside to close dropdowns */}
-      {(isPortDropdownOpen || isVersionDropdownOpen) && (
+      {(isPortDropdownOpen || isFileDropdownOpen) && (
         <div
           className="fixed inset-0 z-40"
           onClick={() => {
             setIsPortDropdownOpen(false);
-            setIsVersionDropdownOpen(false);
+            setIsFileDropdownOpen(false);
           }}
         />
       )}
@@ -356,7 +369,7 @@ export function Preview() {
         {/* Preview iframe */}
         {runningApps.length > 0 && activeApp && !error && (
           <iframe
-            key={`${activeApp.port}-${refreshKey}-${selectedFileIndex}`}
+            key={`${activeApp.port}-${refreshKey}-${selectedFile}`}
             ref={iframeRef}
             className="border-none w-full h-full bg-background"
             src={currentUrl}

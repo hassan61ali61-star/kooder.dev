@@ -200,12 +200,16 @@ const messageActions = {
   [ActionType.APP_IS_RUNNING]: (message: ActionMessage) => {
     const { app_is_running, port, file_paths } = message.args;
     
-    // Debug logging to see what's coming from backend
-    console.log('AppIsRunning Action Debug:', {
+    // Extensive debug logging to understand what's coming from backend
+    console.log('🔴 AppIsRunning Action Received:', {
       app_is_running,
       port,
       file_paths,
-      full_args: message.args
+      file_paths_type: typeof file_paths,
+      file_paths_is_array: Array.isArray(file_paths),
+      file_paths_length: Array.isArray(file_paths) ? file_paths.length : 'N/A',
+      full_message_args: message.args,
+      full_message: message
     });
     
     if (typeof app_is_running !== 'boolean') {
@@ -216,29 +220,45 @@ const messageActions = {
     if (app_is_running) {
       // App started
       if (typeof port === 'number' && port > 0) {
-        // NEW: Extract file_paths and pass to appStarted
-        const filePaths = Array.isArray(file_paths) ? file_paths : undefined;
+        // Extract file_paths - handle various formats
+        let filePaths: string[] | undefined = undefined;
         
-        console.log('Dispatching appStarted with:', { port, filePaths });
+        if (file_paths) {
+          if (Array.isArray(file_paths)) {
+            filePaths = file_paths;
+          } else if (typeof file_paths === 'string') {
+            // If it's a single string, convert to array
+            filePaths = [file_paths];
+          } else {
+            console.warn('file_paths is in unexpected format:', file_paths);
+          }
+        }
+        
+        console.log('🟢 Dispatching appStarted with:', { 
+          port, 
+          filePaths,
+          hasFiles: !!(filePaths && filePaths.length > 0),
+          fileCount: filePaths?.length || 0
+        });
         
         // Dispatch with autoNavigate flag and filePaths
+        // clearExisting defaults to true in the reducer, so it will clear previous apps
         store.dispatch(appStarted({ 
           port, 
           autoNavigate: true,
-          filePaths // NEW: Pass file paths
+          filePaths,
+          clearExisting: true // Explicitly clear existing apps (refresh behavior)
         }));
         
         // Customize message based on whether files are provided
         if (filePaths && filePaths.length > 0) {
-          const versionText = filePaths.length === 1 
-            ? `with ${filePaths.length} version available` 
-            : `with ${filePaths.length} versions available`;
+          const fileList = filePaths.join(', ');
           store.dispatch(addAssistantMessage(
-            `Application started on port ${port} ${versionText}. Switching to preview tab to show the running application.`
+            `Application started on port ${port} with ${filePaths.length} file(s): ${fileList}. The preview has been refreshed.`
           ));
         } else {
           store.dispatch(addAssistantMessage(
-            `Application started on port ${port}. Switching to preview tab to show the running application.`
+            `Application started on port ${port}. The preview has been refreshed.`
           ));
         }
       } else {
@@ -250,7 +270,6 @@ const messageActions = {
         store.dispatch(appStopped({ port }));
         store.dispatch(addAssistantMessage(`Application on port ${port} has been stopped.`));
       } else {
-        // If no port specified for stop, we could clear all apps, but that might be too aggressive
         console.warn('AppIsRunning action for app stop received without valid port:', port);
       }
     }

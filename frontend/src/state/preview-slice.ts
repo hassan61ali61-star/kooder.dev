@@ -5,7 +5,7 @@ interface RunningApp {
   port: number;
   isRunning: boolean;
   startedAt: string;
-  filePaths?: string[]; // NEW: Add file paths
+  filePaths?: string[]; // Add file paths
 }
 
 interface PreviewState {
@@ -33,20 +33,25 @@ const previewSlice = createSlice({
     appStarted: (state, action: PayloadAction<{ 
       port: number; 
       autoNavigate?: boolean;
-      filePaths?: string[]; // NEW: Add file paths parameter
+      filePaths?: string[]; // Add file paths parameter
+      clearExisting?: boolean; // Add option to clear existing apps
     }>) => {
-      const { port, autoNavigate = true, filePaths } = action.payload;
+      const { port, autoNavigate = true, filePaths, clearExisting = true } = action.payload;
+      
+      // IMPORTANT: Clear all existing apps when a new one starts (refresh behavior)
+      if (clearExisting) {
+        state.runningApps = {};
+      }
+      
       state.runningApps[port] = {
         port,
         isRunning: true,
         startedAt: new Date().toISOString(),
-        filePaths, // NEW: Store file paths
+        filePaths, // Store file paths
       };
       
-      // Auto-select first app if none selected
-      if (state.activePort === null) {
-        state.activePort = port;
-      }
+      // Always set the new app as active
+      state.activePort = port;
       
       // Trigger auto-navigation if requested
       if (autoNavigate) {
@@ -54,6 +59,14 @@ const previewSlice = createSlice({
       }
       
       state.error = null;
+      
+      // Debug logging
+      console.log('Preview Slice - App Started:', {
+        port,
+        filePaths,
+        hasFiles: !!(filePaths && filePaths.length > 0),
+        fileCount: filePaths?.length || 0,
+      });
     },
     
     appStopped: (state, action: PayloadAction<{ port: number }>) => {
