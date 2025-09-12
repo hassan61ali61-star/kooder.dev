@@ -200,6 +200,14 @@ const messageActions = {
   [ActionType.APP_IS_RUNNING]: (message: ActionMessage) => {
     const { app_is_running, port, file_paths } = message.args;
     
+    // Debug logging to see what's coming from backend
+    console.log('AppIsRunning Action Debug:', {
+      app_is_running,
+      port,
+      file_paths,
+      full_args: message.args
+    });
+    
     if (typeof app_is_running !== 'boolean') {
       console.warn('AppIsRunning action received with invalid app_is_running value:', app_is_running);
       return;
@@ -210,6 +218,8 @@ const messageActions = {
       if (typeof port === 'number' && port > 0) {
         // NEW: Extract file_paths and pass to appStarted
         const filePaths = Array.isArray(file_paths) ? file_paths : undefined;
+        
+        console.log('Dispatching appStarted with:', { port, filePaths });
         
         // Dispatch with autoNavigate flag and filePaths
         store.dispatch(appStarted({ 

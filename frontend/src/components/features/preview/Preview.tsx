@@ -27,6 +27,18 @@ export function Preview() {
   // NEW: Check if active app has file paths
   const hasFilePaths = activeApp && activeApp.filePaths && activeApp.filePaths.length > 0;
 
+  // Debug logging to identify the issue
+  useEffect(() => {
+    if (activeApp) {
+      console.log('Preview Debug - Active App:', {
+        port: activeApp.port,
+        filePaths: activeApp.filePaths,
+        hasFilePaths: hasFilePaths,
+        selectedFileIndex: selectedFileIndex
+      });
+    }
+  }, [activeApp, hasFilePaths, selectedFileIndex]);
+
   // Generate the preview URL using the kooder.dev format
   const getPreviewUrl = (port: number, path: string = '/') => {
     // NEW: If we have file paths, use the selected file as the path
