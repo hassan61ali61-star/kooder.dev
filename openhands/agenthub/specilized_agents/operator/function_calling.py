@@ -154,7 +154,8 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
             elif tool_call.function.name == APP_Is_Running['function']['name']:
                 action = AppIsRunning(
                     app_is_running=arguments['app_is_running'],
-                    port=arguments.get('port', None)
+                    port=arguments.get('port', None),
+                    file_paths=arguments.get('file_paths', None)
                 )
             
             # ================================================
