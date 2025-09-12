@@ -1282,14 +1282,11 @@ class AgentController:
             if action.port:
                 self.log('info', f'Application started on port {action.port}')
                 
-                # Create an observation that guides the agent to use browser tools
-                from openhands.events.observation import Observation
-                
-                # Create a custom observation with helpful message
-                obs = Observation(
+                # Use AgentThinkObservation for providing guidance to the agent
+                obs = AgentThinkObservation(
                     content=f'Application confirmed running on port {action.port}. '
-                        f'You can now use the browser tool to navigate to http://localhost:{action.port} '
-                        f'to inspect the application and investigate any issues.'
+                        f'You should now use the browser tool to navigate to http://localhost:{action.port} '
+                        f'to inspect the application and investigate any issues such as network errors.'
                 )
                 obs._cause = action.id  # Link to the action
                 
@@ -1297,7 +1294,7 @@ class AgentController:
                 if hasattr(action, 'tool_call_metadata') and action.tool_call_metadata:
                     obs.tool_call_metadata = action.tool_call_metadata
                 
-                self.event_stream.add_event(obs, EventSource.ENVIRONMENT)
+                self.event_stream.add_event(obs, EventSource.AGENT)
             else:
                 self.log('warning', 'AppIsRunning action for start received without port number')
                 # Create error observation for invalid actions
@@ -1312,8 +1309,8 @@ class AgentController:
             port_msg = f'on port {action.port}' if action.port else ''
             self.log('info', f'Application stopped {port_msg}')
             
-            # Create observation confirming app stopped
-            obs = Observation(
+            # Use AgentThinkObservation for app stop confirmation
+            obs = AgentThinkObservation(
                 content=f'Application stopped {port_msg}. '
                     f'The port is now free for other applications.'
             )
@@ -1322,7 +1319,7 @@ class AgentController:
             if hasattr(action, 'tool_call_metadata') and action.tool_call_metadata:
                 obs.tool_call_metadata = action.tool_call_metadata
             
-            self.event_stream.add_event(obs, EventSource.ENVIRONMENT)
+            self.event_stream.add_event(obs, EventSource.AGENT)
 
     def _reset(self) -> None:
         logger.info(
