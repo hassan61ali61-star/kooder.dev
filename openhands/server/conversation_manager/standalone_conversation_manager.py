@@ -878,17 +878,34 @@ class StandaloneConversationManager(ConversationManager):
         )
 
     def _create_conversation_update_callback(
-        self, user_id: str,  conversation_id: str, settings: Settings
+        self, user_id: str, conversation_id: str, settings: Settings
     ) -> Callable:
         def callback(event, *args, **kwargs):
-            call_async_from_sync(
-                self._update_conversation_for_event,
-                GENERAL_TIMEOUT,
-                user_id,
-                conversation_id,
-                settings,
-                event,
-            )
+            # Instead of creating a new event loop with call_async_from_sync,
+            # schedule the coroutine in the existing main event loop
+            try:
+                loop = asyncio.get_running_loop()
+                # We're already in an async context, schedule directly
+                asyncio.create_task(
+                    self._update_conversation_for_event(
+                        user_id,
+                        conversation_id,
+                        settings,
+                        event,
+                    )
+                )
+            except RuntimeError:
+                # No running loop, we need to get the main loop
+                loop = asyncio.get_event_loop()
+                asyncio.run_coroutine_threadsafe(
+                    self._update_conversation_for_event(
+                        user_id,
+                        conversation_id,
+                        settings,
+                        event,
+                    ),
+                    loop
+                )
         return callback
 
     async def _update_conversation_for_event(
