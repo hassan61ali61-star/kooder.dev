@@ -74,25 +74,25 @@ export const MODEL_CATALOG: Record<ProviderId, ModelOption[]> = {
       info: "Latest GPT-5 model",
       recommended: true,
     },
-    {
-      id: "gpt-5-mini",
-      name: "gpt-5-mini",
-      info: "Compact GPT-5 variant",
-    },
-    {
-      id: "gpt-5-nano",
-      name: "gpt-5-nano",
-      info: "Smallest GPT-5 variant",
-    },
+    // {
+    //   id: "gpt-5-mini",
+    //   name: "gpt-5-mini",
+    //   info: "Compact GPT-5 variant",
+    // },
+    // {
+    //   id: "gpt-5-nano",
+    //   name: "gpt-5-nano",
+    //   info: "Smallest GPT-5 variant",
+    // },
   ],
-  vertixai: [
-    {
-      id: "gemini/gemini-2.5-pro",
-      name: "gemini-2.5-pro",
-      info: "Latest Gemini Pro",
-      recommended: true,
-    },
-  ],
+  // vertixai: [
+  //   {
+  //     id: "gemini/gemini-2.5-pro",
+  //     name: "gemini-2.5-pro",
+  //     info: "Latest Gemini Pro",
+  //     recommended: true,
+  //   },
+  // ],
   // moonshot: [
   //   {
   //     id: "moonshot/kimi-k2-0711-preview",
@@ -203,8 +203,8 @@ export const VERIFIED_MODELS = Array.from(
 // For normalizing LiteLLM responses missing provider prefix
 export const VERIFIED_OPENAI_MODELS = [
   "gpt-5",
-  "gpt-5-mini",
-  "gpt-5-nano",
+  // "gpt-5-mini",
+  // "gpt-5-nano",
   // "gpt-4o",
   // "gpt-4o-mini",
   // "gpt-4.1",
@@ -261,7 +261,7 @@ export const AGENT_MODEL_ALLOWLIST: Record<
   Kooder: {
     providers: ["openai", "anthropic", "vertixai"], // Removed moonshot
     modelsByProvider: {
-      openai: ["gpt-5", "gpt-5-mini", "gpt-5-nano"], // Updated to use only specified GPT-5 models
+      openai: ["gpt-5"], // Updated to use only specified GPT-5 models
       anthropic: ["claude-sonnet-4-20250514", "claude-opus-4-1-20250805"], // Fixed typo
       vertixai: ["gemini/gemini-2.5-pro"], // Fixed: use full ID
       // moonshot: ["moonshot/kimi-k2-0711-preview", "moonshot/kimi-k2-instruct"],
@@ -270,7 +270,7 @@ export const AGENT_MODEL_ALLOWLIST: Record<
   Executor: {
     providers: ["anthropic", "openai"], // Removed moonshot
     modelsByProvider: {
-      openai: ["gpt-5", "gpt-5-mini", "gpt-5-nano"], // Updated to include all GPT-5 models
+      openai: ["gpt-5"], // Updated to include all GPT-5 models
       anthropic: ["claude-sonnet-4-20250514", "claude-opus-4-1-20250805"],
       // moonshot: ["moonshot/kimi-k2-0711-preview", "moonshot/kimi-k2-instruct"],
     },
@@ -287,7 +287,7 @@ export const AGENT_MODEL_ALLOWLIST: Record<
     providers: ["anthropic", "openai", "vertixai"],
     modelsByProvider: {
       anthropic: ["claude-sonnet-4-20250514", "claude-opus-4-1-20250805"],
-      openai: ["gpt-5", "gpt-5-mini", "gpt-5-nano"], // Updated to include all GPT-5 models
+      openai: ["gpt-5"], // Updated to include all GPT-5 models
       vertixai: ["gemini/gemini-2.5-pro"], // Simplified to only keep one model
     },
   },
