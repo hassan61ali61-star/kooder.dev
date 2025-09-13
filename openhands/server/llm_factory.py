@@ -25,26 +25,26 @@ PROVIDER_CONFIGS = {
         "api_version": None,
         "custom_llm_provider": None,
     },
-    "google": {
+    "google": {  # This is VertixAI (Google)
         "base_url": None,
         "api_version": None,
         "custom_llm_provider": "gemini",
     },
-    "moonshot": {
-        "base_url": "https://api.moonshot.ai/v1",
-        "api_version": None,
-        "custom_llm_provider": None,
-    },
-    "qwen": {
-        "base_url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
-        "api_version": None,
-        "custom_llm_provider": "dashscope",
-    },
-    "mistral": {
-        "base_url": None,
-        "api_version": None,
-        "custom_llm_provider": None,
-    },
+    # "moonshot": {
+    #     "base_url": "https://api.moonshot.ai/v1",
+    #     "api_version": None,
+    #     "custom_llm_provider": None,
+    # },
+    # "qwen": {
+    #     "base_url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+    #     "api_version": None,
+    #     "custom_llm_provider": "dashscope",
+    # },
+    # "mistral": {
+    #     "base_url": None,
+    #     "api_version": None,
+    #     "custom_llm_provider": None,
+    # },
     "custom": {
         "base_url": None,  # User must provide
         "api_version": None,

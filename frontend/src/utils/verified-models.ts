@@ -11,10 +11,10 @@ export type ProviderId =
   | "anthropic"
   | "openai"
   | "vertixai"
-  | "moonshot"
-  | "qwen"
-  | "mistral"
-  | "openhands"
+  // | "moonshot"
+  // | "qwen"
+  // | "mistral"
+  // | "openhands"
   | "custom";
 
 export interface ModelOption {
@@ -29,10 +29,10 @@ export const PROVIDER_LABELS: Record<ProviderId, string> = {
   anthropic: "Anthropic",
   openai: "OpenAI",
   vertixai: "VertixAI",
-  moonshot: "Moonshot",
-  qwen: "Qwen",
-  mistral: "Mistral",
-  openhands: "OpenHands",
+  // moonshot: "Moonshot",
+  // qwen: "Qwen",
+  // mistral: "Mistral",
+  // openhands: "OpenHands",
   custom: "Custom",
 };
 
@@ -69,12 +69,21 @@ export const MODEL_CATALOG: Record<ProviderId, ModelOption[]> = {
   ],
   openai: [
     {
-      id: "gpt-5-nano",
-      name: "o4-mini-2025-04-16",
-      info: "Smaller, cheaper",
+      id: "gpt-5",
+      name: "gpt-5",
+      info: "Latest GPT-5 model",
       recommended: true,
     },
-
+    {
+      id: "gpt-5-mini",
+      name: "gpt-5-mini",
+      info: "Compact GPT-5 variant",
+    },
+    {
+      id: "gpt-5-nano",
+      name: "gpt-5-nano",
+      info: "Smallest GPT-5 variant",
+    },
   ],
   vertixai: [
     {
@@ -84,95 +93,95 @@ export const MODEL_CATALOG: Record<ProviderId, ModelOption[]> = {
       recommended: true,
     },
   ],
-  moonshot: [
-    {
-      id: "moonshot/kimi-k2-0711-preview",
-      name: "kimi-k2-0711-preview",
-      info: "Kimi preview",
-      recommended: true,
-    },
-    {
-      id: "moonshot/kimi-k2-instruct",
-      name: "kimi-k2-instruct",
-      info: "Kimi Instruct",
-    },
-    {
-      id: "moonshot/kimi-k2-turbo-preview",
-      name: "kimi-k2-turbo-preview",
-      info: "smart, cheaper",
-    },
-  ],
-  qwen: [
-    {
-      id: "dashscope/qwen3-coder-plus-2025-07-22",
-      name: "qwen3-coder-plus-2025-07-22",
-      info: "Great coder+cost",
-      recommended: true,
-    },
-    { id: "qwen3-coder-480b", name: "qwen3-coder-480b", info: "Large coder" },
-  ],
-  mistral: [
-    {
-      id: "devstral-small-2507",
-      name: "devstral-small-2507",
-      info: "Small (July 2025)",
-      recommended: true,
-    },
-    {
-      id: "devstral-medium-2507",
-      name: "devstral-medium-2507",
-      info: "Medium (July 2025)",
-    },
-    {
-      id: "devstral-small-2505",
-      name: "devstral-small-2505",
-      info: "Small (May 2025)",
-    },
-  ],
-  openhands: [
-    {
-      id: "claude-sonnet-4-20250514",
-      name: "claude-sonnet-4-20250514",
-      info: "Anthropic via OpenHands",
-    },
-    {
-      id: "claude-opus-4-20250514",
-      name: "claude-opus-4-20250514",
-      info: "Anthropic via OpenHands",
-    },
-    {
-      id: "gemini/gemini-2.5-pro",
-      name: "gemini-2.5-pro",
-      info: "vertixai via OpenHands",
-    },
-    { id: "o3", name: "o3", info: "OpenAI via OpenHands" },
-    { id: "o4-mini", name: "o4-mini", info: "OpenAI via OpenHands" },
-    {
-      id: "devstral-small-2507",
-      name: "devstral-small-2507",
-      info: "Mistral via OpenHands",
-    },
-    {
-      id: "devstral-medium-2507",
-      name: "devstral-medium-2507",
-      info: "Mistral via OpenHands",
-    },
-    {
-      id: "devstral-small-2505",
-      name: "devstral-small-2505",
-      info: "Mistral via OpenHands",
-    },
-    {
-      id: "kimi-k2-0711-preview",
-      name: "kimi-k2-0711-preview",
-      info: "Moonshot via OpenHands",
-    },
-    {
-      id: "qwen3-coder-480b",
-      name: "qwen3-coder-480b",
-      info: "Qwen via OpenHands",
-    },
-  ],
+  // moonshot: [
+  //   {
+  //     id: "moonshot/kimi-k2-0711-preview",
+  //     name: "kimi-k2-0711-preview",
+  //     info: "Kimi preview",
+  //     recommended: true,
+  //   },
+  //   {
+  //     id: "moonshot/kimi-k2-instruct",
+  //     name: "kimi-k2-instruct",
+  //     info: "Kimi Instruct",
+  //   },
+  //   {
+  //     id: "moonshot/kimi-k2-turbo-preview",
+  //     name: "kimi-k2-turbo-preview",
+  //     info: "smart, cheaper",
+  //   },
+  // ],
+  // qwen: [
+  //   {
+  //     id: "dashscope/qwen3-coder-plus-2025-07-22",
+  //     name: "qwen3-coder-plus-2025-07-22",
+  //     info: "Great coder+cost",
+  //     recommended: true,
+  //   },
+  //   { id: "qwen3-coder-480b", name: "qwen3-coder-480b", info: "Large coder" },
+  // ],
+  // mistral: [
+  //   {
+  //     id: "devstral-small-2507",
+  //     name: "devstral-small-2507",
+  //     info: "Small (July 2025)",
+  //     recommended: true,
+  //   },
+  //   {
+  //     id: "devstral-medium-2507",
+  //     name: "devstral-medium-2507",
+  //     info: "Medium (July 2025)",
+  //   },
+  //   {
+  //     id: "devstral-small-2505",
+  //     name: "devstral-small-2505",
+  //     info: "Small (May 2025)",
+  //   },
+  // ],
+  // openhands: [
+  //   {
+  //     id: "claude-sonnet-4-20250514",
+  //     name: "claude-sonnet-4-20250514",
+  //     info: "Anthropic via OpenHands",
+  //   },
+  //   {
+  //     id: "claude-opus-4-20250514",
+  //     name: "claude-opus-4-20250514",
+  //     info: "Anthropic via OpenHands",
+  //   },
+  //   {
+  //     id: "gemini/gemini-2.5-pro",
+  //     name: "gemini-2.5-pro",
+  //     info: "vertixai via OpenHands",
+  //   },
+  //   { id: "o3", name: "o3", info: "OpenAI via OpenHands" },
+  //   { id: "o4-mini", name: "o4-mini", info: "OpenAI via OpenHands" },
+  //   {
+  //     id: "devstral-small-2507",
+  //     name: "devstral-small-2507",
+  //     info: "Mistral via OpenHands",
+  //   },
+  //   {
+  //     id: "devstral-medium-2507",
+  //     name: "devstral-medium-2507",
+  //     info: "Mistral via OpenHands",
+  //   },
+  //   {
+  //     id: "devstral-small-2505",
+  //     name: "devstral-small-2505",
+  //     info: "Mistral via OpenHands",
+  //   },
+  //   {
+  //     id: "kimi-k2-0711-preview",
+  //     name: "kimi-k2-0711-preview",
+  //     info: "Moonshot via OpenHands",
+  //   },
+  //   {
+  //     id: "qwen3-coder-480b",
+  //     name: "qwen3-coder-480b",
+  //     info: "Qwen via OpenHands",
+  //   },
+  // ],
   custom: [],
 };
 
@@ -193,15 +202,18 @@ export const VERIFIED_MODELS = Array.from(
 
 // For normalizing LiteLLM responses missing provider prefix
 export const VERIFIED_OPENAI_MODELS = [
-  "gpt-4o",
-  "gpt-4o-mini",
-  "gpt-4.1",
-  "gpt-4.1-2025-04-14",
-  "o3",
-  "o3-2025-04-16",
-  "o4-mini",
-  "o4-mini-2025-04-16",
-  "codex-mini-latest",
+  "gpt-5",
+  "gpt-5-mini",
+  "gpt-5-nano",
+  // "gpt-4o",
+  // "gpt-4o-mini",
+  // "gpt-4.1",
+  // "gpt-4.1-2025-04-14",
+  // "o3",
+  // "o3-2025-04-16",
+  // "o4-mini",
+  // "o4-mini-2025-04-16",
+  // "codex-mini-latest",
 ];
 
 export const VERIFIED_ANTHROPIC_MODELS = [
@@ -213,27 +225,27 @@ export const VERIFIED_ANTHROPIC_MODELS = [
   "claude-opus-4-1-20250805", // Fixed typo
 ];
 
-export const VERIFIED_MISTRAL_MODELS = [
-  "devstral-small-2507",
-  "devstral-medium-2507",
-  "devstral-small-2505",
-];
+// export const VERIFIED_MISTRAL_MODELS = [
+//   "devstral-small-2507",
+//   "devstral-medium-2507",
+//   "devstral-small-2505",
+// ];
 
-export const VERIFIED_OPENHANDS_MODELS = [
-  "claude-sonnet-4-20250514",
-  "claude-opus-4-20250514",
-  "gemini/gemini-2.5-pro", // Fixed: use full ID
-  "o3",
-  "o4-mini",
-  "devstral-small-2507",
-  "devstral-medium-2507",
-  "devstral-small-2505",
-  "kimi-k2-0711-preview",
-  "qwen3-coder-480b",
-];
+// export const VERIFIED_OPENHANDS_MODELS = [
+//   "claude-sonnet-4-20250514",
+//   "claude-opus-4-20250514",
+//   "gemini/gemini-2.5-pro", // Fixed: use full ID
+//   "o3",
+//   "o4-mini",
+//   "devstral-small-2507",
+//   "devstral-medium-2507",
+//   "devstral-small-2505",
+//   "kimi-k2-0711-preview",
+//   "qwen3-coder-480b",
+// ];
 
 // Default model for OpenHands provider
-export const DEFAULT_OPENHANDS_MODEL = "openhands/claude-sonnet-4-20250514";
+// export const DEFAULT_OPENHANDS_MODEL = "openhands/claude-sonnet-4-20250514";
 
 // -----------------------------
 // Per-agent allowlists
@@ -247,24 +259,24 @@ export const AGENT_MODEL_ALLOWLIST: Record<
   }
 > = {
   Kooder: {
-    providers: ["openai", "anthropic", "vertixai", "moonshot"],
+    providers: ["openai", "anthropic", "vertixai"], // Removed moonshot
     modelsByProvider: {
-      openai: ["gpt-5", "o3", "o4-mini"], // Removed non-existent "gpt-5"
+      openai: ["gpt-5", "gpt-5-mini", "gpt-5-nano"], // Updated to use only specified GPT-5 models
       anthropic: ["claude-sonnet-4-20250514", "claude-opus-4-1-20250805"], // Fixed typo
       vertixai: ["gemini/gemini-2.5-pro"], // Fixed: use full ID
-      moonshot: ["moonshot/kimi-k2-0711-preview", "moonshot/kimi-k2-instruct"],
+      // moonshot: ["moonshot/kimi-k2-0711-preview", "moonshot/kimi-k2-instruct"],
     },
   },
   Executor: {
-    providers: ["anthropic", "openai", "moonshot"],
+    providers: ["anthropic", "openai"], // Removed moonshot
     modelsByProvider: {
-      openai: ["gpt-5"],
+      openai: ["gpt-5", "gpt-5-mini", "gpt-5-nano"], // Updated to include all GPT-5 models
       anthropic: ["claude-sonnet-4-20250514", "claude-opus-4-1-20250805"],
-      moonshot: ["moonshot/kimi-k2-0711-preview", "moonshot/kimi-k2-instruct"],
+      // moonshot: ["moonshot/kimi-k2-0711-preview", "moonshot/kimi-k2-instruct"],
     },
   },
   Designer: {
-    providers: ["anthropic", "qwen"],
+    providers: ["anthropic"], // Removed qwen
     modelsByProvider: {
       anthropic: ["claude-sonnet-4-20250514"],
       // vertixai: ["gemini/gemini-2.5-flash", "gemini/gemini-2.5-flash-lite"],
@@ -275,8 +287,8 @@ export const AGENT_MODEL_ALLOWLIST: Record<
     providers: ["anthropic", "openai", "vertixai"],
     modelsByProvider: {
       anthropic: ["claude-sonnet-4-20250514", "claude-opus-4-1-20250805"],
-      openai: ["gpt-5"],
-      vertixai: ["gemini/gemini-2.5-pro", "gemini/gemini-2.5-flash"],
+      openai: ["gpt-5", "gpt-5-mini", "gpt-5-nano"], // Updated to include all GPT-5 models
+      vertixai: ["gemini/gemini-2.5-pro"], // Simplified to only keep one model
     },
   },
 };

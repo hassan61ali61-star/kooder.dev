@@ -8,7 +8,7 @@ export const MAP_PROVIDER = {
   anthropic: "Anthropic",
   sagemaker: "AWS SageMaker",
   bedrock: "AWS Bedrock",
-  mistral: "Mistral AI",
+  // mistral: "Mistral AI",
   anyscale: "Anyscale",
   databricks: "Databricks",
   ollama: "Ollama",

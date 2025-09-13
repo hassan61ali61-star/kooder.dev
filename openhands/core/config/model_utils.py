@@ -36,8 +36,8 @@ GPT_MODEL_SUBSTRS = [
     'gpt-5',
     
     # Moonshot models
-    'moonshot/kimi-k2-0711-preview',
-    'moonshot/kimi-k2-instruct',
+    # 'moonshot/kimi-k2-0711-preview',
+    # 'moonshot/kimi-k2-instruct',
 ]
 
 def get_model_name_from_llm(llm) -> str | None:

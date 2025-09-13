@@ -33,8 +33,8 @@ class AgentConfigService {
           anthropic: null,
           openai: null,
           google: null,
-          moonshot: null,
-          qwen: null,
+          // moonshot: null,
+          // qwen: null,
           custom: null
         }
       };
@@ -103,8 +103,8 @@ class AgentConfigService {
         anthropic: null,
         openai: null,
         google: null,
-        moonshot: null,
-        qwen: null,
+        // moonshot: null,
+        // qwen: null,
         custom: null
       }
     };

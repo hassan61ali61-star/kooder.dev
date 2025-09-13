@@ -121,20 +121,20 @@ azure_o4_mini = LLMConfig(
     reasoning_effort='high',
 )
 
-kimi_k2_model = LLMConfig(
-    model="moonshot/kimi-k2-0711-preview",
-    api_key=SecretStr(os.environ.get("KIMI_API_KEY", "")),
-    base_url="https://api.moonshot.ai/v1",
-    temperature=1.0,
-    reasoning_effort='high',
-)
+# kimi_k2_model = LLMConfig(
+#     model="moonshot/kimi-k2-0711-preview",
+#     api_key=SecretStr(os.environ.get("KIMI_API_KEY", "")),
+#     base_url="https://api.moonshot.ai/v1",
+#     temperature=1.0,
+#     reasoning_effort='high',
+# )
 
-qwen_model = LLMConfig(
-    model="dashscope/qwen3-coder-plus-2025-07-22",
-    api_key=SecretStr(os.environ.get("QWEN_API_KEY", "")),
-    temperature=1.0,
-    base_url="https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
-)
+# qwen_model = LLMConfig(
+#     model="dashscope/qwen3-coder-plus-2025-07-22",
+#     api_key=SecretStr(os.environ.get("QWEN_API_KEY", "")),
+#     temperature=1.0,
+#     base_url="https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+# )
 
 # Add these condenser configurations after your LLM configurations
 # and before the agent configurations
@@ -167,20 +167,20 @@ attention_condenser_premium = LLMAttentionCondenserConfig(
 
 
 # Add them to the config with unique names
-config.llms["llm1"] = llm1
-config.llms["llm2"] = llm2
-config.llms["draft_editor"] = draft_editor
-config.llms["sm_llm"] = sm_llm
-config.llms["anthropic_model"] = anthropic_model
-config.llms["openai_model"] = openai_model
-config.llms["bedrock_model"] = bedrock_model
-config.llms["azure_o4_mini"] = azure_o4_mini  
-config.llms["kimi_k2_model"] = kimi_k2_model  
-config.llms["qwen_model"] = qwen_model  
-config.llms["gpt_5"] = gpt_5
-config.llms["gpt_5_mini"] = gpt_5_mini
-config.llms["gpt_5_nano"] = gpt_5_nano
-config.llms["conversation_title_llm"] = conversation_title_llm
+config.llms["llm1"] = llm1  # VertixAI (Google)
+config.llms["llm2"] = llm2  # VertixAI (Google)
+config.llms["draft_editor"] = draft_editor  # VertixAI (Google)
+config.llms["sm_llm"] = sm_llm  # VertixAI (Google)
+config.llms["anthropic_model"] = anthropic_model  # Anthropic
+config.llms["openai_model"] = openai_model  # OpenAI
+config.llms["bedrock_model"] = bedrock_model  # Anthropic via AWS
+config.llms["azure_o4_mini"] = azure_o4_mini  # OpenAI via Azure
+# config.llms["kimi_k2_model"] = kimi_k2_model  # Disabled - Moonshot
+# config.llms["qwen_model"] = qwen_model  # Disabled - Qwen
+config.llms["gpt_5"] = gpt_5  # OpenAI GPT-5
+config.llms["gpt_5_mini"] = gpt_5_mini  # OpenAI GPT-5 Mini
+config.llms["gpt_5_nano"] = gpt_5_nano  # OpenAI GPT-5 Nano
+config.llms["conversation_title_llm"] = conversation_title_llm  # VertixAI (Google)
 
 # Configure agent configs to use specific LLMs
 agent2_config = AgentConfig(

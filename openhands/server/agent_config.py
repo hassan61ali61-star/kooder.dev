@@ -75,8 +75,8 @@ class MultiAgentConfig(BaseModel):
             "anthropic": None,
             "openai": None,
             "google": None,
-            "moonshot": None,
-            "qwen": None,
+            # "moonshot": None,
+            # "qwen": None,
             "custom": None
         },
         description="API keys for different providers"
