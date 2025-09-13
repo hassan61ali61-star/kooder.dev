@@ -152,11 +152,18 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
             # APP_Is_Running (App Status)
             # ================================================    
             elif tool_call.function.name == APP_Is_Running['function']['name']:
+                # Add debug logging
+                logger.info(f"🔴 Creating AppIsRunning action with arguments: {arguments}")
+                logger.info(f"🔴 file_paths from arguments: {arguments.get('file_paths')}")
+                
                 action = AppIsRunning(
                     app_is_running=arguments['app_is_running'],
                     port=arguments.get('port', None),
-                    file_paths=arguments.get('file_paths', None)
+                    file_paths=arguments.get('file_paths')
                 )
+                
+                # Verify what was created
+                logger.info(f"🔴 Created AppIsRunning action with file_paths: {action.file_paths}")
             
             # ================================================
             # CondensationRequestAction
