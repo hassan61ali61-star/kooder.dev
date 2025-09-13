@@ -309,15 +309,6 @@ export function handleActionMessage(message: ActionMessage) {
     
     const modelName = llmMetrics.model_name || 'unknown';
     
-    // Debug logging to trace the issue
-    console.log("🔍Debug agent_metrics: Processing metrics", {
-      agent_name_from_metrics: llmMetrics.agent_name,
-      agent_name_from_message: (message as any).agent_name,
-      final_agent_name: agentName,
-      cost: llmMetrics.accumulated_cost,
-      action: message.action,
-    });
-    
     // Prepare metrics payload
     const metricsPayload = {
       cost: llmMetrics.accumulated_cost ?? null,
@@ -343,7 +334,6 @@ export function handleActionMessage(message: ActionMessage) {
         },
       }));
       
-      console.log(`🔍Debug agent_metrics: Updated metrics for agent ${agentName} with cost ${llmMetrics.accumulated_cost}`);
     }
   }
   

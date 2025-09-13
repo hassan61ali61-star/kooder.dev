@@ -30,12 +30,19 @@ export function Header() {
         >
           Sign In
         </BrandButton>
-        <BrandButton
+        {/* <BrandButton
           type="button"
           variant="primary"
           onClick={() => navigate("/waitlist")}
         >
           Join Waitlist
+        </BrandButton> */}
+        <BrandButton
+          type="button"
+          variant="primary"
+          onClick={() => navigate("/login")}
+        >
+          Sign In
         </BrandButton>
       </div>
     </header>
