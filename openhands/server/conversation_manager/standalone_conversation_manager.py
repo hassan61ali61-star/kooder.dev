@@ -881,31 +881,53 @@ class StandaloneConversationManager(ConversationManager):
         self, user_id: str, conversation_id: str, settings: Settings
     ) -> Callable:
         def callback(event, *args, **kwargs):
-            # Instead of creating a new event loop with call_async_from_sync,
-            # schedule the coroutine in the existing main event loop
             try:
-                loop = asyncio.get_running_loop()
-                # We're already in an async context, schedule directly
-                asyncio.create_task(
-                    self._update_conversation_for_event(
-                        user_id,
-                        conversation_id,
-                        settings,
-                        event,
+                # First, let's see what context we're in
+                try:
+                    loop = asyncio.get_running_loop()
+                    logger.info(f"Callback executing in running loop for conversation {conversation_id}")
+                    # We're in an async context
+                    task = asyncio.create_task(
+                        self._update_conversation_for_event(
+                            user_id,
+                            conversation_id,
+                            settings,
+                            event,
+                        )
                     )
-                )
-            except RuntimeError:
-                # No running loop, we need to get the main loop
-                loop = asyncio.get_event_loop()
-                asyncio.run_coroutine_threadsafe(
-                    self._update_conversation_for_event(
-                        user_id,
-                        conversation_id,
-                        settings,
-                        event,
-                    ),
-                    loop
-                )
+                    # Add error handling to the task
+                    task.add_done_callback(lambda t: logger.error(f"Task failed: {t.exception()}") if t.exception() else None)
+                except RuntimeError as e:
+                    # No running loop - we're in a sync context
+                    logger.info(f"Callback executing in sync context for conversation {conversation_id}, scheduling in main loop")
+                    
+                    # Try to get the main loop where self.sio lives
+                    # This is the loop that was active when the manager was created
+                    try:
+                        # Use the loop from the sio server
+                        if hasattr(self.sio, '_loop'):
+                            loop = self.sio._loop
+                        else:
+                            loop = asyncio.get_event_loop()
+                        
+                        future = asyncio.run_coroutine_threadsafe(
+                            self._update_conversation_for_event(
+                                user_id,
+                                conversation_id,
+                                settings,
+                                event,
+                            ),
+                            loop
+                        )
+                        # Log any errors from the future
+                        future.add_done_callback(
+                            lambda f: logger.error(f"Future failed: {f.exception()}") if f.exception() else None
+                        )
+                    except Exception as loop_error:
+                        logger.error(f"Failed to schedule update in main loop: {loop_error}", exc_info=True)
+            except Exception as e:
+                logger.error(f"Error in conversation update callback: {e}", exc_info=True)
+        
         return callback
 
     async def _update_conversation_for_event(
