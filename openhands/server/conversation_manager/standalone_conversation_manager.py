@@ -880,103 +880,141 @@ class StandaloneConversationManager(ConversationManager):
     def _create_conversation_update_callback(
         self, user_id: str, conversation_id: str, settings: Settings
     ) -> Callable:
+        # Store reference to self for closure
+        manager = self
+        
         def callback(event, *args, **kwargs):
+            logger.info(f"📍 Update callback triggered for conversation {conversation_id}")
             try:
-                # First, let's see what context we're in
-                try:
-                    loop = asyncio.get_running_loop()
-                    logger.info(f"Callback executing in running loop for conversation {conversation_id}")
-                    # We're in an async context
-                    task = asyncio.create_task(
-                        self._update_conversation_for_event(
-                            user_id,
-                            conversation_id,
-                            settings,
-                            event,
-                        )
-                    )
-                    # Add error handling to the task
-                    task.add_done_callback(lambda t: logger.error(f"Task failed: {t.exception()}") if t.exception() else None)
-                except RuntimeError as e:
-                    # No running loop - we're in a sync context
-                    logger.info(f"Callback executing in sync context for conversation {conversation_id}, scheduling in main loop")
-                    
-                    # Try to get the main loop where self.sio lives
-                    # This is the loop that was active when the manager was created
+                # Create a new thread to handle the async operation
+                import threading
+                
+                def run_update():
+                    logger.info(f"📍 Update thread started for conversation {conversation_id}")
                     try:
-                        # Use the loop from the sio server
-                        if hasattr(self.sio, '_loop'):
-                            loop = self.sio._loop
-                        else:
-                            loop = asyncio.get_event_loop()
+                        # Create new event loop for this thread
+                        import asyncio
+                        loop = asyncio.new_event_loop()
+                        asyncio.set_event_loop(loop)
+                        logger.info(f"📍 Created new event loop in thread for conversation {conversation_id}")
                         
-                        future = asyncio.run_coroutine_threadsafe(
-                            self._update_conversation_for_event(
+                        # Run the update coroutine
+                        loop.run_until_complete(
+                            manager._update_conversation_for_event(
                                 user_id,
                                 conversation_id,
                                 settings,
                                 event,
-                            ),
-                            loop
+                            )
                         )
-                        # Log any errors from the future
-                        future.add_done_callback(
-                            lambda f: logger.error(f"Future failed: {f.exception()}") if f.exception() else None
+                        loop.close()
+                        logger.info(f"📍 Update thread completed successfully for conversation {conversation_id}")
+                    except Exception as e:
+                        logger.error(
+                            f"📍 Error in conversation update thread for {conversation_id}: {e}",
+                            exc_info=True
                         )
-                    except Exception as loop_error:
-                        logger.error(f"Failed to schedule update in main loop: {loop_error}", exc_info=True)
+                
+                # Start thread to run the update
+                thread = threading.Thread(target=run_update, daemon=True)
+                thread.start()
+                logger.info(f"📍 Update thread launched for conversation {conversation_id}")
+                
             except Exception as e:
-                logger.error(f"Error in conversation update callback: {e}", exc_info=True)
+                logger.error(
+                    f"📍 Error creating update thread for {conversation_id}: {e}",
+                    exc_info=True
+                )
         
         return callback
 
     async def _update_conversation_for_event(
         self, user_id: str, conversation_id: str, settings: Settings, event=None
     ):
-        conversation_store = await self._get_conversation_store(user_id)
-        conversation = await conversation_store.get_metadata(conversation_id)
-        conversation.last_updated_at = datetime.now(timezone.utc)
-        
-        # Update cost/token metrics if event has llm_metrics
-        if event and hasattr(event, 'llm_metrics') and event.llm_metrics:
-            metrics = event.llm_metrics
+        logger.info(f"📍 _update_conversation_for_event started for {conversation_id}")
+        try:
+            conversation_store = await self._get_conversation_store(user_id)
+            conversation = await conversation_store.get_metadata(conversation_id)
+            conversation.last_updated_at = datetime.now(timezone.utc)
+            logger.info(f"📍 Retrieved conversation metadata for {conversation_id}")
             
-            # Update accumulated cost
-            if hasattr(metrics, 'accumulated_cost'):
-                conversation.accumulated_cost = metrics.accumulated_cost
-            
-            # Update token usage
-            if hasattr(metrics, 'accumulated_token_usage'):
-                token_usage = metrics.accumulated_token_usage
-                conversation.prompt_tokens = token_usage.prompt_tokens
-                conversation.completion_tokens = token_usage.completion_tokens
-                conversation.total_tokens = (
-                    token_usage.prompt_tokens + token_usage.completion_tokens
-                )
-        default_title = get_default_conversation_title(conversation_id)
-        if conversation.title == default_title: # attempt to autogenerate if default title is in use
-            title = await auto_generate_title(conversation_id, user_id, self.file_store, settings)
-            if title and not title.isspace():
-                conversation.title = title
-                try:
-                    # Emit a status update to the client with the new title
-                    status_update_dict = {
-                        'status_update': True,
-                        'type': 'info',
-                        'message': conversation_id,
-                        'conversation_title': conversation.title,
-                    }
-                    await self.sio.emit(
-                        'oh_event',
-                        status_update_dict,
-                        to=ROOM_KEY.format(sid=conversation_id),
+            # Update cost/token metrics if event has llm_metrics
+            if event and hasattr(event, 'llm_metrics') and event.llm_metrics:
+                metrics = event.llm_metrics
+                logger.info(f"📍 Updating metrics for {conversation_id}")
+                
+                # Update accumulated cost
+                if hasattr(metrics, 'accumulated_cost'):
+                    conversation.accumulated_cost = metrics.accumulated_cost
+                
+                # Update token usage
+                if hasattr(metrics, 'accumulated_token_usage'):
+                    token_usage = metrics.accumulated_token_usage
+                    conversation.prompt_tokens = token_usage.prompt_tokens
+                    conversation.completion_tokens = token_usage.completion_tokens
+                    conversation.total_tokens = (
+                        token_usage.prompt_tokens + token_usage.completion_tokens
                     )
-                except Exception as e:
-                    logger.error(f'Error emitting title update event: {e}')
+            
+            from openhands.utils.conversation_summary import get_default_conversation_title, auto_generate_title
+            
+            default_title = get_default_conversation_title(conversation_id)
+            current_title = conversation.title
+            logger.info(f"📍 Current title for {conversation_id}: '{current_title}', Default: '{default_title}'")
+            
+            if conversation.title == default_title:
+                logger.info(f"📍 Title is default, attempting to auto-generate for {conversation_id}")
+                title = await auto_generate_title(conversation_id, user_id, self.file_store, settings)
+                logger.info(f"📍 Generated title for {conversation_id}: '{title}'")
+                
+                if title and not title.isspace():
+                    conversation.title = title
+                    logger.info(f"📍 Setting new title for {conversation_id}: '{title}'")
+                    
+                    # Instead of emitting directly, schedule the emit in the main loop
+                    try:
+                        status_update_dict = {
+                            'status_update': True,
+                            'type': 'info',
+                            'message': conversation_id,
+                            'conversation_title': conversation.title,
+                        }
+                        
+                        # Create a simple emit function
+                        async def emit_update():
+                            logger.info(f"📍 Emitting title update for {conversation_id}")
+                            await self.sio.emit(
+                                'oh_event',
+                                status_update_dict,
+                                to=ROOM_KEY.format(sid=conversation_id),
+                            )
+                            logger.info(f"📍 Title update emitted successfully for {conversation_id}")
+                        
+                        # Schedule the emit in the main event loop where sio lives
+                        import asyncio
+                        main_loop = asyncio.get_event_loop()
+                        future = asyncio.run_coroutine_threadsafe(emit_update(), main_loop)
+                        
+                        # Wait a bit to see if it completes
+                        try:
+                            future.result(timeout=1.0)
+                            logger.info(f"📍 Title update completed for {conversation_id}: {conversation.title}")
+                        except Exception as timeout_e:
+                            logger.warning(f"📍 Title emit didn't complete within timeout for {conversation_id}: {timeout_e}")
+                        
+                    except Exception as e:
+                        logger.error(f'📍 Error scheduling title update event for {conversation_id}: {e}', exc_info=True)
+                else:
+                    conversation.title = default_title
+                    logger.info(f"📍 No valid title generated, keeping default for {conversation_id}")
             else:
-                conversation.title = default_title
-        
-        await conversation_store.save_metadata(conversation)
+                logger.info(f"📍 Title already set for {conversation_id}, skipping generation")
+            
+            await conversation_store.save_metadata(conversation)
+            logger.info(f"📍 Conversation metadata saved successfully for {conversation_id}")
+            
+        except Exception as e:
+            logger.error(f"📍 Error in _update_conversation_for_event for {conversation_id}: {e}", exc_info=True)
 
 
 def _last_updated_at_key(conversation: ConversationMetadata) -> float:
