@@ -361,6 +361,20 @@ class Session:
         # UI might need enhancement to understand events from different agents if not already handled
         # For now, all AGENT/USER/ENV events are generically passed.
         event_dict_to_send = event_to_dict(event)
+    
+        # ========== ADD DEBUG LOGGING HERE ==========
+        # Check if this is an AppIsRunning action
+        if hasattr(event, 'action') and event.action == 'app_is_running':
+            logger.info(f"🔴 AppIsRunning Event Debug:")
+            logger.info(f"  - Original event object: {event}")
+            logger.info(f"  - Has file_paths attr: {hasattr(event, 'file_paths')}")
+            if hasattr(event, 'file_paths'):
+                logger.info(f"  - file_paths value: {event.file_paths}")
+            logger.info(f"  - Serialized to dict: {event_dict_to_send}")
+            logger.info(f"  - Args in dict: {event_dict_to_send.get('args', {})}")
+            logger.info(f"  - file_paths in args: {event_dict_to_send.get('args', {}).get('file_paths')}")
+        # ========== END DEBUG LOGGING ==========
+        
         if isinstance(event, NullAction):
             return
         if isinstance(event, NullObservation):
