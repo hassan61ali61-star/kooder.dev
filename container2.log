@@ -1,0 +1,278 @@
+
+middleware.py:379 - 🔍 REQUEST_TRACKING: [2f018710] GET / started
+openhands:WARNINGmiddleware.py:200 - [GET /] [Client: 172.18.0.1] Authorization header IS MISSING!
+openhands:WARNINGmiddleware.py:228 - [GET /] [Client: 172.18.0.1] No valid Authorization header found.
+middleware.py:387 - 🔍 REQUEST_TRACKING: [2f018710] GET / completed
+[32mINFO    172.18.0.1:43656 - "[1mGET / HTTP/1.1[0m" [32m200 OK[0m
+middleware.py:379 - 🔍 REQUEST_TRACKING: [f8d8c81d] GET /android-chrome-192x192.png started
+openhands:WARNINGmiddleware.py:200 - [GET /android-chrome-192x192.png] [Client: 172.18.0.1] Authorization header IS MISSING!
+openhands:WARNINGmiddleware.py:228 - [GET /android-chrome-192x192.png] [Client: 172.18.0.1] No valid Authorization header found.
+middleware.py:379 - 🔍 REQUEST_TRACKING: [2df66d8b] GET /locales/en/translation.json started
+openhands:WARNINGmiddleware.py:200 - [GET /locales/en/translation.json] [Client: 172.18.0.1] Authorization header IS MISSING!
+openhands:WARNINGmiddleware.py:228 - [GET /locales/en/translation.json] [Client: 172.18.0.1] No valid Authorization header found.
+middleware.py:387 - 🔍 REQUEST_TRACKING: [f8d8c81d] GET /android-chrome-192x192.png completed
+[32mINFO    172.18.0.1:43660 - "[1mGET /android-chrome-192x192.png HTTP/1.1[0m" [32m200 OK[0m
+middleware.py:387 - 🔍 REQUEST_TRACKING: [2df66d8b] GET /locales/en/translation.json completed
+[32mINFO    172.18.0.1:43662 - "[1mGET /locales/en/translation.json HTTP/1.1[0m" [32m200 OK[0m
+middleware.py:379 - 🔍 REQUEST_TRACKING: [9aad97a0] GET /api/options/config started
+middleware.py:387 - 🔍 REQUEST_TRACKING: [9aad97a0] GET /api/options/config completed
+[32mINFO    172.18.0.1:43674 - "[1mGET /api/options/config HTTP/1.1[0m" [32m200 OK[0m
+middleware.py:379 - 🔍 REQUEST_TRACKING: [41368f33] GET /site.webmanifest started
+openhands:WARNINGmiddleware.py:200 - [GET /site.webmanifest] [Client: 172.18.0.1] Authorization header IS MISSING!
+openhands:WARNINGmiddleware.py:228 - [GET /site.webmanifest] [Client: 172.18.0.1] No valid Authorization header found.
+middleware.py:387 - 🔍 REQUEST_TRACKING: [41368f33] GET /site.webmanifest completed
+[32mINFO    172.18.0.1:43690 - "[1mGET /site.webmanifest HTTP/1.1[0m" [32m200 OK[0m
+middleware.py:379 - 🔍 REQUEST_TRACKING: [d5a3faf3] GET /api/settings started
+openhands:WARNINGshared.py:298 - get_supabase called but global client is None. Attempting initialization...
+middleware.py:379 - 🔍 REQUEST_TRACKING: [bb3911a8] GET /api/github/installations started
+middleware.py:387 - 🔍 REQUEST_TRACKING: [d5a3faf3] GET /api/settings completed
+middleware.py:387 - 🔍 REQUEST_TRACKING: [bb3911a8] GET /api/github/installations completed
+middleware.py:379 - 🔍 REQUEST_TRACKING: [ef4db6e1] GET /api/github/repositories started
+middleware.py:379 - 🔍 REQUEST_TRACKING: [fdbe3c02] GET /api/conversations started
+file_conversation_store.py:119 - FileConversationStore.search: Searching within user directory: users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations
+file_conversation_store.py:130 - FileConversationStore.search: file_store.list returned 11 paths
+file_conversation_store.py:134 - Sample paths returned: ['users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/1c7bb56294084b5e81681f5186b1d7fd/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/283780e0dfae47eea386e23d53d8f03c/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/24483fae495340d1878fe4158fd9f440/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/2f3c286cbd4d4f8d8741b23f5ddbdfcb/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/1bb88b978cdf4f669f98aa7318e05f58/']...
+file_conversation_store.py:135 - Last few paths: ['users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/133560cf4c5948a889674ca940af2a3a/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/35621694204e4985b4cfb2a6d0691e17/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/294f7a8b3ca74bbab8355c8ebf9d8dab/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/273432e7c41c413b809edb39b7dc1941/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/211c984e75ae4300ad923e4b2a709633/']...
+file_conversation_store.py:150 - FileConversationStore.search: Found 11 unique conversation IDs
+file_conversation_store.py:158 - First character distribution of conversation IDs: {'1': 3, '2': 6, '3': 2}
+file_conversation_store.py:171 - Age filtering enabled: max_age_seconds=864000
+file_conversation_store.py:197 - FileConversationStore.search: Loaded 11 conversations (skipped 0 due to age, 0 errors) out of 11 total IDs
+file_conversation_store.py:213 - FileConversationStore.search: Returning 9 conversations. Next page ID: OQ==
+middleware.py:387 - 🔍 REQUEST_TRACKING: [fdbe3c02] GET /api/conversations completed
+[32mINFO    172.18.0.1:46122 - "[1mGET /api/conversations?limit=9 HTTP/1.1[0m" [32m200 OK[0m
+middleware.py:379 - 🔍 REQUEST_TRACKING: [422cdcd3] POST /api/conversations started
+manage_conversations.py:265 - Initializing new conversation for user aa756de0-2da6-410c-88bb-b8df870b26c5 with repository: None
+manage_conversations.py:80 - Creating conversation
+manage_conversations.py:171 - CREATE | sid=55869779aa494ba4b69c1cae81e213da user_id=aa756de0-2da6-410c-88bb-b8df870b26c5
+manage_conversations.py:176 - New conversation ID: 55869779aa494ba4b69c1cae81e213da
+manage_conversations.py:185 - Saving metadata for conversation 55869779aa494ba4b69c1cae81e213da
+manage_conversations.py:199 - Starting agent loop for conversation 55869779aa494ba4b69c1cae81e213da
+standalone_conversation_manager.py:500 - 🔍plan_debugging: is_agent_loop_running check. SID: 55869779aa494ba4b69c1cae81e213da, User ID: aa756de0-2da6-410c-88bb-b8df870b26c5, Result: False
+standalone_conversation_manager.py:527 - 🔍plan_debugging: maybe_start_agent_loop called. SID: 55869779aa494ba4b69c1cae81e213da, User ID: aa756de0-2da6-410c-88bb-b8df870b26c5, Agent loop running: False, Has initial message: True
+standalone_conversation_manager.py:500 - 🔍plan_debugging: is_agent_loop_running check. SID: 55869779aa494ba4b69c1cae81e213da, User ID: aa756de0-2da6-410c-88bb-b8df870b26c5, Result: False
+standalone_conversation_manager.py:539 - 🔍plan_debugging: Agent loop NOT running for SID 55869779aa494ba4b69c1cae81e213da. Creating new session.
+session.py:64 - 🔍plan_debugging: Session.__init__ called. SID: 55869779aa494ba4b69c1cae81e213da, User ID: aa756de0-2da6-410c-88bb-b8df870b26c5
+agent_session.py:100 - 🔍plan_debugging: AgentSession.__init__ called. SID: 55869779aa494ba4b69c1cae81e213da, User ID: aa756de0-2da6-410c-88bb-b8df870b26c5
+session.py:79 - 🔍plan_debugging: Created AgentSession for SID 55869779aa494ba4b69c1cae81e213da
+stream.py:440 - Subscribed server/server-KooderAgent to event stream for sid=55869779aa494ba4b69c1cae81e213da, agent=KooderAgent
+standalone_conversation_manager.py:596 - 🔍plan_debugging: Created new Session and stored in _local_agent_loops_by_sid. SID: 55869779aa494ba4b69c1cae81e213da, Total sessions: 1
+standalone_conversation_manager.py:604 - 🔍plan_debugging: About to call session.initialize_agent. SID: 55869779aa494ba4b69c1cae81e213da, Session object ID: 130186730958544
+stream.py:440 - Subscribed server/updated_at_callback_id to event stream for sid=55869779aa494ba4b69c1cae81e213da, agent=KooderAgent
+manage_conversations.py:226 - Finished initializing conversation 55869779aa494ba4b69c1cae81e213da
+stream.py:483 - 🔍plan_debugging: Adding AgentStateChangedObservation id=0 from ENVIRONMENT to stream for agent KooderAgent
+stream.py:503 - 🔍plan_debugging: Writing AgentStateChangedObservation with id=0 to users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/55869779aa494ba4b69c1cae81e213da/KooderAgent/events/0.json
+stream.py:509 - 🔍plan_debugging: Successfully wrote AgentStateChangedObservation to storage
+openhands:WARNINGmcp_config.py:182 - No search engine API key found, skipping search engine
+standalone_conversation_manager.py:886 - 🔍 EVENTLOOP_DEBUG: Callback triggered for conversation 55869779aa494ba4b69c1cae81e213da
+standalone_conversation_manager.py:887 - 🔍 EVENTLOOP_DEBUG: Current thread: EventStream-55869779aa494ba4b69c1cae81e213da-KooderAgent-server-updated_at_callback_id_0
+standalone_conversation_manager.py:888 - 🔍 EVENTLOOP_DEBUG: Event type: AgentStateChangedObservation
+openhands:WARNINGstandalone_conversation_manager.py:910 - 🔍 EVENTLOOP_DEBUG: No running loop found: no running event loop
+standalone_conversation_manager.py:911 - 🔍 EVENTLOOP_DEBUG: Attempting alternative approach...
+openhands:WARNINGstandalone_conversation_manager.py:928 - 🔍 EVENTLOOP_DEBUG: No main loop stored, falling back to call_async_from_sync
+conversation_summary.py:95 - Auto-generating title for conversation 55869779aa494ba4b69c1cae81e213da
+emitting event "oh_event" to room:55869779aa494ba4b69c1cae81e213da [/]
+INFO:socketio.server:emitting event "oh_event" to room:55869779aa494ba4b69c1cae81e213da [/]
+middleware.py:387 - 🔍 REQUEST_TRACKING: [422cdcd3] POST /api/conversations completed
+[32mINFO    172.18.0.1:46134 - "[1mPOST /api/conversations HTTP/1.1[0m" [32m200 OK[0m
+stream.py:440 - Subscribed runtime/runtime-KooderAgent to event stream for sid=55869779aa494ba4b69c1cae81e213da, agent=KooderAgent
+docker_runtime.py:164 - [runtime 55869779aa494ba4b69c1cae81e213da] Starting runtime with image: ghcr.io/all-hands-ai/runtime:oh_v0.31.0_cp6gsjxlp2vc5aqf_ewftws6udtuqcnez
+emitting event "oh_event" to room:55869779aa494ba4b69c1cae81e213da [/]
+INFO:socketio.server:emitting event "oh_event" to room:55869779aa494ba4b69c1cae81e213da [/]
+openhands:WARNINGdocker_runtime.py:252 - [runtime 55869779aa494ba4b69c1cae81e213da] Using host network mode. If you are using MacOS, please make sure you have the latest version of Docker Desktop and enabled host network feature: https://docs.docker.com/network/drivers/host/#docker-desktop
+middleware.py:379 - 🔍 REQUEST_TRACKING: [b2335cdc] GET /api/conversations started
+emitting event "oh_event" to room:55869779aa494ba4b69c1cae81e213da [/]
+INFO:socketio.server:emitting event "oh_event" to room:55869779aa494ba4b69c1cae81e213da [/]
+file_conversation_store.py:119 - FileConversationStore.search: Searching within user directory: users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations
+file_conversation_store.py:130 - FileConversationStore.search: file_store.list returned 11 paths
+file_conversation_store.py:134 - Sample paths returned: ['users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/1c7bb56294084b5e81681f5186b1d7fd/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/283780e0dfae47eea386e23d53d8f03c/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/24483fae495340d1878fe4158fd9f440/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/2f3c286cbd4d4f8d8741b23f5ddbdfcb/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/1bb88b978cdf4f669f98aa7318e05f58/']...
+file_conversation_store.py:135 - Last few paths: ['users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/133560cf4c5948a889674ca940af2a3a/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/35621694204e4985b4cfb2a6d0691e17/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/294f7a8b3ca74bbab8355c8ebf9d8dab/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/273432e7c41c413b809edb39b7dc1941/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/211c984e75ae4300ad923e4b2a709633/']...
+file_conversation_store.py:150 - FileConversationStore.search: Found 11 unique conversation IDs
+file_conversation_store.py:158 - First character distribution of conversation IDs: {'1': 3, '2': 6, '3': 2}
+file_conversation_store.py:171 - Age filtering enabled: max_age_seconds=864000
+file_conversation_store.py:197 - FileConversationStore.search: Loaded 11 conversations (skipped 0 due to age, 0 errors) out of 11 total IDs
+file_conversation_store.py:213 - FileConversationStore.search: Returning 9 conversations. Next page ID: OQ==
+middleware.py:387 - 🔍 REQUEST_TRACKING: [b2335cdc] GET /api/conversations completed
+middleware.py:379 - 🔍 REQUEST_TRACKING: [c0f475c6] GET /api/conversations started
+middleware.py:379 - 🔍 REQUEST_TRACKING: [03952fe1] GET /api/conversations/55869779aa494ba4b69c1cae81e213da started
+file_conversation_store.py:119 - FileConversationStore.search: Searching within user directory: users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations
+stream.py:440 - Subscribed runtime/runtime-KooderAgent to event stream for sid=55869779aa494ba4b69c1cae81e213da, agent=KooderAgent
+file_conversation_store.py:130 - FileConversationStore.search: file_store.list returned 11 paths
+file_conversation_store.py:134 - Sample paths returned: ['users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/1c7bb56294084b5e81681f5186b1d7fd/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/283780e0dfae47eea386e23d53d8f03c/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/24483fae495340d1878fe4158fd9f440/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/2f3c286cbd4d4f8d8741b23f5ddbdfcb/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/1bb88b978cdf4f669f98aa7318e05f58/']...
+file_conversation_store.py:135 - Last few paths: ['users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/133560cf4c5948a889674ca940af2a3a/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/35621694204e4985b4cfb2a6d0691e17/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/294f7a8b3ca74bbab8355c8ebf9d8dab/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/273432e7c41c413b809edb39b7dc1941/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/211c984e75ae4300ad923e4b2a709633/']...
+file_conversation_store.py:150 - FileConversationStore.search: Found 11 unique conversation IDs
+file_conversation_store.py:158 - First character distribution of conversation IDs: {'1': 3, '2': 6, '3': 2}
+file_conversation_store.py:171 - Age filtering enabled: max_age_seconds=864000
+file_conversation_store.py:197 - FileConversationStore.search: Loaded 11 conversations (skipped 0 due to age, 0 errors) out of 11 total IDs
+file_conversation_store.py:213 - FileConversationStore.search: Returning 11 conversations. Next page ID: None
+middleware.py:387 - 🔍 REQUEST_TRACKING: [c0f475c6] GET /api/conversations completed
+[32mINFO    172.18.0.1:49618 - "[1mGET /api/conversations HTTP/1.1[0m" [32m200 OK[0m
+vejnogXc45XjNjcSAAAA: Sending packet OPEN data {'sid': 'vejnogXc45XjNjcSAAAA', 'upgrades': [], 'pingTimeout': 25000, 'pingInterval': 15000, 'maxPayload': 1000000}
+INFO:engineio.server:vejnogXc45XjNjcSAAAA: Sending packet OPEN data {'sid': 'vejnogXc45XjNjcSAAAA', 'upgrades': [], 'pingTimeout': 25000, 'pingInterval': 15000, 'maxPayload': 1000000}
+aioredis backend initialized.
+INFO:socketio.server:aioredis backend initialized.
+vejnogXc45XjNjcSAAAA: Received request to upgrade to websocket
+INFO:engineio.server:vejnogXc45XjNjcSAAAA: Received request to upgrade to websocket
+[32mINFO    172.18.0.1:49644 - "WebSocket /socket.io/?latest_event_id=-1&conversation_id=55869779aa494ba4b69c1cae81e213da&user_id=aa756de0-2da6-410c-88bb-b8df870b26c5&EIO=4&transport=websocket" [accepted]
+vejnogXc45XjNjcSAAAA: Upgrade to websocket successful
+INFO:engineio.server:vejnogXc45XjNjcSAAAA: Upgrade to websocket successful
+[32mINFO    connection open
+vejnogXc45XjNjcSAAAA: Received packet MESSAGE data 0
+INFO:engineio.server:vejnogXc45XjNjcSAAAA: Received packet MESSAGE data 0
+listen_socket.py:38 - 🔍plan_debugging: WebSocket connect event. Connection ID: 5LAi27L8sRkYgn5MAAAB, Query string: latest_event_id=-1&conversation_id=55869779aa494ba4b69c1cae81e213da&user_id=aa756de0-2da6-410c-88bb-
+listen_socket.py:51 - 🔍plan_debugging: WebSocket connect for conversation 55869779aa494ba4b69c1cae81e213da, Connection ID: 5LAi27L8sRkYgn5MAAAB
+listen_socket.py:123 - 🔍plan_debugging: About to join conversation. Conversation ID: 55869779aa494ba4b69c1cae81e213da, Connection ID: 5LAi27L8sRkYgn5MAAAB, User ID: aa756de0-2da6-410c-88bb-b8df870b26c5
+listen_socket.py:128 - 🐬verify_fixes: WebSocket connection 5LAi27L8sRkYgn5MAAAB attempting to join conversation 55869779aa494ba4b69c1cae81e213da
+standalone_conversation_manager.py:177 - 🔍plan_debugging: join_conversation called. SID: 55869779aa494ba4b69c1cae81e213da, Connection ID: 5LAi27L8sRkYgn5MAAAB, User ID: aa756de0-2da6-410c-88bb-b8df870b26c5
+5LAi27L8sRkYgn5MAAAB is entering room room:55869779aa494ba4b69c1cae81e213da [/]
+INFO:socketio.server:5LAi27L8sRkYgn5MAAAB is entering room room:55869779aa494ba4b69c1cae81e213da [/]
+standalone_conversation_manager.py:223 - 🔍plan_debugging: About to call maybe_start_agent_loop. SID: 55869779aa494ba4b69c1cae81e213da, Existing session: True
+standalone_conversation_manager.py:500 - 🔍plan_debugging: is_agent_loop_running check. SID: 55869779aa494ba4b69c1cae81e213da, User ID: aa756de0-2da6-410c-88bb-b8df870b26c5, Result: True
+standalone_conversation_manager.py:527 - 🔍plan_debugging: maybe_start_agent_loop called. SID: 55869779aa494ba4b69c1cae81e213da, User ID: aa756de0-2da6-410c-88bb-b8df870b26c5, Agent loop running: True, Has initial message: False
+standalone_conversation_manager.py:500 - 🔍plan_debugging: is_agent_loop_running check. SID: 55869779aa494ba4b69c1cae81e213da, User ID: aa756de0-2da6-410c-88bb-b8df870b26c5, Result: True
+standalone_conversation_manager.py:636 - 🔍plan_debugging: Agent loop ALREADY running for SID 55869779aa494ba4b69c1cae81e213da. Reusing existing session.
+listen_socket.py:138 - 🐬verify_fixes: ✅ WebSocket 5LAi27L8sRkYgn5MAAAB successfully joined conversation 55869779aa494ba4b69c1cae81e213da
+emitting event "oh_event" to 5LAi27L8sRkYgn5MAAAB [/]
+INFO:socketio.server:emitting event "oh_event" to 5LAi27L8sRkYgn5MAAAB [/]
+vejnogXc45XjNjcSAAAA: Sending packet MESSAGE data 2["oh_event",{"id":0,"timestamp":"2025-09-14T01:21:21.685458","source":"environment","message":"","observation":"agent_state_changed","content":"","extras":{"agent_state":"loading","reason":""}}]
+INFO:engineio.server:vejnogXc45XjNjcSAAAA: Sending packet MESSAGE data 2["oh_event",{"id":0,"timestamp":"2025-09-14T01:21:21.685458","source":"environment","message":"","observation":"agent_state_changed","content":"","extras":{"agent_state":"loading","reason":""}}]
+vejnogXc45XjNjcSAAAA: Sending packet MESSAGE data 0{"sid":"5LAi27L8sRkYgn5MAAAB"}
+INFO:engineio.server:vejnogXc45XjNjcSAAAA: Sending packet MESSAGE data 0{"sid":"5LAi27L8sRkYgn5MAAAB"}
+vejnogXc45XjNjcSAAAA: Sending packet PING data None
+INFO:engineio.server:vejnogXc45XjNjcSAAAA: Sending packet PING data None
+vejnogXc45XjNjcSAAAA: Received packet PONG data 
+INFO:engineio.server:vejnogXc45XjNjcSAAAA: Received packet PONG data 
+agent_session.py:358 - [Performance] Runtime initialization finished in 26.447 seconds
+stream.py:440 - Subscribed memory/memory-KooderAgent to event stream for sid=55869779aa494ba4b69c1cae81e213da, agent=KooderAgent
+memory.py:68 - Memory subscribed to event stream for agent: KooderAgent with callback_id: memory-KooderAgent
+base.py:536 - [runtime 55869779aa494ba4b69c1cae81e213da] Selected repo: None, loading microagents from /workspace/.openhands/microagents (inside runtime)
+emitting event "oh_event" to room:55869779aa494ba4b69c1cae81e213da [/]
+INFO:socketio.server:emitting event "oh_event" to room:55869779aa494ba4b69c1cae81e213da [/]
+vejnogXc45XjNjcSAAAA: Sending packet MESSAGE data 2["oh_event",{"status_update":true,"type":"info","id":" ","message":""}]
+INFO:engineio.server:vejnogXc45XjNjcSAAAA: Sending packet MESSAGE data 2["oh_event",{"status_update":true,"type":"info","id":" ","message":""}]
+memory.py:242 - Loading user workspace microagents: []
+agent_session.py:639 - Created memory instance listening to event streams for agents: ['KooderAgent']
+utils.py:190 - Added microagent stdio server: fetch
+action_execution_client.py:500 - [runtime 55869779aa494ba4b69c1cae81e213da] Updated MCP config: []
+utils.py:99 - Creating MCP clients with config: sse_servers=[MCPSSEServerConfig(url='http://host.docker.internal:35319/mcp/sse', api_key='******')] stdio_servers=[] shttp_servers=[MCPSHTTPServerConfig(url='http://localhost:3000/mcp/mcp', api_key='******')]
+utils.py:66 - Initializing MCP agent for url='http://host.docker.internal:35319/mcp/sse' api_key='******' with SSE connection...
+[92m01:21:50 - standalone_conversation_manager.py:500 - 🔍plan_debugging: is_agent_loop_running check. SID: 55869779aa494ba4b69c1cae81e213da, User ID: aa756de0-2da6-410c-88bb-b8df870b26c5, Result: True
+[92m01:21:50 - middleware.py:407 - 🔍 REQUEST_TRACKING: [03952fe1] GET /api/conversations/55869779aa494ba4b69c1cae81e213da completed
+[32mINFO    172.18.0.1:49630 - "[1mGET /api/conversations/55869779aa494ba4b69c1cae81e213da HTTP/1.1[0m" [32m200 OK[0m
+[92m01:21:51 - middleware.py:379 - 🔍 REQUEST_TRACKING: [d9ed637d] GET /api/conversations started
+[92m01:21:51 - file_conversation_store.py:119 - FileConversationStore.search: Searching within user directory: users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations
+- file_conversation_store.py:130 - FileConversationStore.search: file_store.list returned 11 paths
+- file_conversation_store.py:134 - Sample paths returned: ['users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/1c7bb56294084b5e81681f5186b1d7fd/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/283780e0dfae47eea386e23d53d8f03c/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/24483fae495340d1878fe4158fd9f440/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/2f3c286cbd4d4f8d8741b23f5ddbdfcb/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/1bb88b978cdf4f669f98aa7318e05f58/']...
+- file_conversation_store.py:135 - Last few paths: ['users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/133560cf4c5948a889674ca940af2a3a/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/35621694204e4985b4cfb2a6d0691e17/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/294f7a8b3ca74bbab8355c8ebf9d8dab/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/273432e7c41c413b809edb39b7dc1941/', 'users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/211c984e75ae4300ad923e4b2a709633/']...
+- file_conversation_store.py:150 - FileConversationStore.search: Found 11 unique conversation IDs
+- file_conversation_store.py:158 - First character distribution of conversation IDs: {'1': 3, '2': 6, '3': 2}
+- file_conversation_store.py:171 - Age filtering enabled: max_age_seconds=864000
+- state.py:146 - No state file found for session 55869779aa494ba4b69c1cae81e213da. A new state will be created.
+- file_conversation_store.py:197 - FileConversationStore.search: Loaded 11 conversations (skipped 0 due to age, 0 errors) out of 11 total IDs
+- file_conversation_store.py:213 - FileConversationStore.search: Returning 9 conversations. Next page ID: OQ==
+- middleware.py:387 - 🔍 REQUEST_TRACKING: [d9ed637d] GET /api/conversations completed
+[32mINFO    172.18.0.1:38920 - "[1mGET /api/conversations?limit=9 HTTP/1.1[0m" [32m200 OK[0m
+- stream.py:483 - 🔍plan_debugging: Adding SystemMessageAction id=1 from AGENT to stream for agent KooderAgent
+- stream.py:503 - 🔍plan_debugging: Writing SystemMessageAction with id=1 to users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/55869779aa494ba4b69c1cae81e213da/KooderAgent/events/1.json
+- stream.py:509 - 🔍plan_debugging: Successfully wrote SystemMessageAction to storage
+- agent_session.py:609 - 🔍plan_debugging: Created controller 55869779aa494ba4b69c1cae81e213da-KooderAgent for agent KooderAgent. Event stream: KooderAgent
+- standalone_conversation_manager.py:886 - 🔍 EVENTLOOP_DEBUG: Callback triggered for conversation 55869779aa494ba4b69c1cae81e213da
+- agent_session.py:613 - Created controller (55869779aa494ba4b69c1cae81e213da-KooderAgent) for agent: KooderAgent using its event stream (agent: KooderAgent)
+- standalone_conversation_manager.py:887 - 🔍 EVENTLOOP_DEBUG: Current thread: EventStream-55869779aa494ba4b69c1cae81e213da-KooderAgent-server-updated_at_callback_id_0
+- standalone_conversation_manager.py:888 - 🔍 EVENTLOOP_DEBUG: Event type: SystemMessageAction
+emitting event "oh_event" to room:55869779aa494ba4b69c1cae81e213da [/]
+INFO:socketio.server:emitting event "oh_event" to room:55869779aa494ba4b69c1cae81e213da [/]
+- openhands:WARNINGstandalone_conversation_manager.py:910 - 🔍 EVENTLOOP_DEBUG: No running loop found: no running event loop
+- agent_session.py:403 - 🔍plan_debugging: Planner controller assigned. Controller ID: 55869779aa494ba4b69c1cae81e213da-KooderAgent
+- standalone_conversation_manager.py:911 - 🔍 EVENTLOOP_DEBUG: Attempting alternative approach...
+- agent_session.py:411 - 🔍 DELEGATION_DEBUG: Set session reference on planner controller
+- openhands:WARNINGstandalone_conversation_manager.py:928 - 🔍 EVENTLOOP_DEBUG: No main loop stored, falling back to call_async_from_sync
+- stream.py:483 - 🔍plan_debugging: Adding MessageAction id=2 from USER to stream for agent KooderAgent
+- stream.py:503 - 🔍plan_debugging: Writing MessageAction with id=2 to users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/55869779aa494ba4b69c1cae81e213da/KooderAgent/events/2.json
+- stream.py:509 - 🔍plan_debugging: Successfully wrote MessageAction to storage
+- stream.py:483 - 🔍plan_debugging: Adding ChangeAgentStateAction id=3 from ENVIRONMENT to stream for agent KooderAgent
+- stream.py:503 - 🔍plan_debugging: Writing ChangeAgentStateAction with id=3 to users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/55869779aa494ba4b69c1cae81e213da/KooderAgent/events/3.json
+- conversation_summary.py:95 - Auto-generating title for conversation 55869779aa494ba4b69c1cae81e213da
+stream.py:509 - 🔍plan_debugging: Successfully wrote ChangeAgentStateAction to storage
+agent_session.py:448 - [Performance] AgentSession start complete | success=True | total=30.007 seconds
+emitting event "oh_event" to room:55869779aa494ba4b69c1cae81e213da [/]
+INFO:socketio.server:emitting event "oh_event" to room:55869779aa494ba4b69c1cae81e213da [/]
+emitting event "oh_event" to room:55869779aa494ba4b69c1cae81e213da [/]
+INFO:socketio.server:emitting event "oh_event" to room:55869779aa494ba4b69c1cae81e213da [/]
+vejnogXc45XjNjcSAAAA: Sending packet MESSAGE data 2["oh_event",{"id":2,"timestamp":"2025-09-14T01:21:52.891477","source":"user","message":"hi","action":"message","args":{"content":"hi","file_urls":null,"image_urls":[],"wait_for_response":false}}]
+INFO:engineio.server:vejnogXc45XjNjcSAAAA: Sending packet MESSAGE data 2["oh_event",{"id":2,"timestamp":"2025-09-14T01:21:52.891477","source":"user","message":"hi","action":"message","args":{"content":"hi","file_urls":null,"image_urls":[],"wait_for_response":false}}]
+vejnogXc45XjNjcSAAAA: Sending packet MESSAGE data 2["oh_event",{"id":3,"timestamp":"2025-09-14T01:21:52.975452","source":"environment","message":"Agent state changed to AgentState.RUNNING","action":"change_agent_state","args":{"agent_state":"running","thought":""}}]
+INFO:engineio.server:vejnogXc45XjNjcSAAAA: Sending packet MESSAGE data 2["oh_event",{"id":3,"timestamp":"2025-09-14T01:21:52.975452","source":"environment","message":"Agent state changed to AgentState.RUNNING","action":"change_agent_state","args":{"agent_state":"running","thought":""}}]
+stream.py:483 - 🔍plan_debugging: Adding RecallAction id=4 from USER to stream for agent KooderAgent
+stream.py:503 - 🔍plan_debugging: Writing RecallAction with id=4 to users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/55869779aa494ba4b69c1cae81e213da/KooderAgent/events/4.json
+stream.py:509 - 🔍plan_debugging: Successfully wrote RecallAction to storage
+stream.py:483 - 🔍plan_debugging: Adding AgentStateChangedObservation id=5 from ENVIRONMENT to stream for agent KooderAgent
+stream.py:503 - 🔍plan_debugging: Writing AgentStateChangedObservation with id=5 to users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/55869779aa494ba4b69c1cae81e213da/KooderAgent/events/5.json
+emitting event "oh_event" to room:55869779aa494ba4b69c1cae81e213da [/]
+emitting event "oh_event" to room:55869779aa494ba4b69c1cae81e213da [/]
+INFO:socketio.server:emitting event "oh_event" to room:55869779aa494ba4b69c1cae81e213da [/]
+vejnogXc45XjNjcSAAAA: Sending packet MESSAGE data 2["oh_event",{"id":5,"timestamp":"2025-09-14T01:21:53.287432","source":"agent","message":"","observation":"agent_state_changed","content":"","extras":{"agent_state":"running","reason":""}}]
+INFO:engineio.server:vejnogXc45XjNjcSAAAA: Sending packet MESSAGE data 2["oh_event",{"id":5,"timestamp":"2025-09-14T01:21:53.287432","source":"agent","message":"","observation":"agent_state_changed","content":"","extras":{"agent_state":"running","reason":""}}]
+stream.py:483 - 🔍plan_debugging: Adding RecallObservation id=6 from ENVIRONMENT to stream for agent KooderAgent
+stream.py:503 - 🔍plan_debugging: Writing RecallObservation with id=6 to users/aa756de0-2da6-410c-88bb-b8df870b26c5/conversations/55869779aa494ba4b69c1cae81e213da/KooderAgent/events/6.json
+stream.py:509 - 🔍plan_debugging: Successfully wrote RecallObservation to storage
+emitting event "oh_event" to room:55869779aa494ba4b69c1cae81e213da [/]
+INFO:socketio.server:emitting event "oh_event" to room:55869779aa494ba4b69c1cae81e213da [/]
+conversation_memory.py:373 - ⚠️  _process_action encountered unhandled action type: <class 'openhands.events.action.agent.RecallAction'>
+middleware.py:379 - 🔍 REQUEST_TRACKING: [fb8fd678] GET /api/conversations/55869779aa494ba4b69c1cae81e213da/list-files started
+middleware.py:379 - 🔍 REQUEST_TRACKING: [49bcd88d] GET /api/conversations/55869779aa494ba4b69c1cae81e213da/vscode-url started
+ middleware.py:407 - 🔍 REQUEST_TRACKING: [fb8fd678] GET /api/conversations/55869779aa494ba4b69c1cae81e213da/list-files completed
+[32mINFO    172.18.0.1:38936 - "[1mGET /api/conversations/55869779aa494ba4b69c1cae81e213da/list-files HTTP/1.1[0m" [32m200 OK[0m
+ middleware.py:407 - 🔍 REQUEST_TRACKING: [49bcd88d] GET /api/conversations/55869779aa494ba4b69c1cae81e213da/vscode-url completed
+[32mINFO    172.18.0.1:38942 - "[1mGET /api/conversations/55869779aa494ba4b69c1cae81e213da/vscode-url HTTP/1.1[0m" [32m200 OK[0m
+conversation_summary.py:133 - Generated title using LLM: Getting Started with Kooder
+emitting event "oh_event" to room:55869779aa494ba4b69c1cae81e213da [/]
+INFO:socketio.server:emitting event "oh_event" to room:55869779aa494ba4b69c1cae81e213da [/]
+vejnogXc45XjNjcSAAAA: Sending packet MESSAGE data 2["oh_event",{"status_update":true,"type":"info","message":"55869779aa494ba4b69c1cae81e213da","conversation_title":"Getting Started with Kooder"}]
+INFO:engineio.server:vejnogXc45XjNjcSAAAA: Sending packet MESSAGE data 2["oh_event",{"status_update":true,"type":"info","message":"55869779aa494ba4b69c1cae81e213da","conversation_title":"Getting Started with Kooder"}]
+openhands:ERRORstandalone_conversation_manager.py:987 - Error emitting title update event: Task <Task pending name='Task-304' coro=<call_async_from_sync.<locals>.arun() running at /app/openhands/utils/async_utils.py:37> cb=[_run_until_complete_cb() at /usr/local/lib/python3.12/asyncio/base_events.py:182]> got Future <Future pending> attached to a different loop
+standalone_conversation_manager.py:886 - 🔍 EVENTLOOP_DEBUG: Callback triggered for conversation 55869779aa494ba4b69c1cae81e213da
+standalone_conversation_manager.py:887 - 🔍 EVENTLOOP_DEBUG: Current thread: EventStream-55869779aa494ba4b69c1cae81e213da-KooderAgent-server-updated_at_callback_id_0
+standalone_conversation_manager.py:888 - 🔍 EVENTLOOP_DEBUG: Event type: MessageAction
+openhands:WARNINGstandalone_conversation_manager.py:910 - 🔍 EVENTLOOP_DEBUG: No running loop found: no running event loop
+standalone_conversation_manager.py:911 - 🔍 EVENTLOOP_DEBUG: Attempting alternative approach...
+openhands:WARNINGstandalone_conversation_manager.py:928 - 🔍 EVENTLOOP_DEBUG: No main loop stored, falling back to call_async_from_sync
+middleware.py:379 - 🔍 REQUEST_TRACKING: [6a6d4300] GET /api/conversations/55869779aa494ba4b69c1cae81e213da started
+standalone_conversation_manager.py:886 - 🔍 EVENTLOOP_DEBUG: Callback triggered for conversation 55869779aa494ba4b69c1cae81e213da
+standalone_conversation_manager.py:887 - 🔍 EVENTLOOP_DEBUG: Current thread: EventStream-55869779aa494ba4b69c1cae81e213da-KooderAgent-server-updated_at_callback_id_0
+standalone_conversation_manager.py:888 - 🔍 EVENTLOOP_DEBUG: Event type: ChangeAgentStateAction
+openhands:WARNINGstandalone_conversation_manager.py:910 - 🔍 EVENTLOOP_DEBUG: No running loop found: no running event loop
+standalone_conversation_manager.py:911 - 🔍 EVENTLOOP_DEBUG: Attempting alternative approach...
+openhands:WARNINGstandalone_conversation_manager.py:928 - 🔍 EVENTLOOP_DEBUG: No main loop stored, falling back to call_async_from_sync
+standalone_conversation_manager.py:886 - 🔍 EVENTLOOP_DEBUG: Callback triggered for conversation 55869779aa494ba4b69c1cae81e213da
+standalone_conversation_manager.py:887 - 🔍 EVENTLOOP_DEBUG: Current thread: EventStream-55869779aa494ba4b69c1cae81e213da-KooderAgent-server-updated_at_callback_id_0
+standalone_conversation_manager.py:888 - 🔍 EVENTLOOP_DEBUG: Event type: RecallAction
+openhands:WARNINGstandalone_conversation_manager.py:910 - 🔍 EVENTLOOP_DEBUG: No running loop found: no running event loop
+standalone_conversation_manager.py:911 - 🔍 EVENTLOOP_DEBUG: Attempting alternative approach...
+openhands:WARNINGstandalone_conversation_manager.py:928 - 🔍 EVENTLOOP_DEBUG: No main loop stored, falling back to call_async_from_sync
+standalone_conversation_manager.py:886 - 🔍 EVENTLOOP_DEBUG: Callback triggered for conversation 55869779aa494ba4b69c1cae81e213da
+standalone_conversation_manager.py:887 - 🔍 EVENTLOOP_DEBUG: Current thread: EventStream-55869779aa494ba4b69c1cae81e213da-KooderAgent-server-updated_at_callback_id_0
+standalone_conversation_manager.py:888 - 🔍 EVENTLOOP_DEBUG: Event type: AgentStateChangedObservation
+openhands:WARNINGstandalone_conversation_manager.py:910 - 🔍 EVENTLOOP_DEBUG: No running loop found: no running event loop
+standalone_conversation_manager.py:911 - 🔍 EVENTLOOP_DEBUG: Attempting alternative approach...
+openhands:WARNINGstandalone_conversation_manager.py:928 - 🔍 EVENTLOOP_DEBUG: No main loop stored, falling back to call_async_from_sync
+standalone_conversation_manager.py:886 - 🔍 EVENTLOOP_DEBUG: Callback triggered for conversation 55869779aa494ba4b69c1cae81e213da
+standalone_conversation_manager.py:887 - 🔍 EVENTLOOP_DEBUG: Current thread: EventStream-55869779aa494ba4b69c1cae81e213da-KooderAgent-server-updated_at_callback_id_0
+standalone_conversation_manager.py:888 - 🔍 EVENTLOOP_DEBUG: Event type: RecallObservation
+openhands:WARNINGstandalone_conversation_manager.py:910 - 🔍 EVENTLOOP_DEBUG: No running loop found: no running event loop
+standalone_conversation_manager.py:911 - 🔍 EVENTLOOP_DEBUG: Attempting alternative approach...
+openhands:WARNINGstandalone_conversation_manager.py:928 - 🔍 EVENTLOOP_DEBUG: No main loop stored, falling back to call_async_from_sync
+standalone_conversation_manager.py:500 - 🔍plan_debugging: is_agent_loop_running check. SID: 55869779aa494ba4b69c1cae81e213da, User ID: aa756de0-2da6-410c-88bb-b8df870b26c5, Result: True
+middleware.py:407 - 🔍 REQUEST_TRACKING: [6a6d4300] GET /api/conversations/55869779aa494ba4b69c1cae81e213da completed
+[32mINFO    172.18.0.1:32902 - "[1mGET /api/conversations/55869779aa494ba4b69c1cae81e213da HTTP/1.1[0m" [32m200 OK[0m
+vejnogXc45XjNjcSAAAA: Sending packet PING data None
+INFO:engineio.server:vejnogXc45XjNjcSAAAA: Sending packet PING data None
+emitting event "oh_event" to room:55869779aa494ba4b69c1cae81e213da [/]
+INFO:socketio.server:emitting event "oh_event" to room:55869779aa494ba4b69c1cae81e213da [/]
+standalone_conversation_manager.py:886 - 🔍 EVENTLOOP_DEBUG: Callback triggered for conversation 55869779aa494ba4b69c1cae81e213da
+standalone_conversation_manager.py:887 - 🔍 EVENTLOOP_DEBUG: Current thread: EventStream-55869779aa494ba4b69c1cae81e213da-KooderAgent-server-updated_at_callback_id_0
+standalone_conversation_manager.py:888 - 🔍 EVENTLOOP_DEBUG: Event type: MessageAction
+openhands:WARNINGstandalone_conversation_manager.py:910 - 🔍 EVENTLOOP_DEBUG: No running loop found: no running event loop
+standalone_conversation_manager.py:911 - 🔍 EVENTLOOP_DEBUG: Attempting alternative approach...
+openhands:WARNINGstandalone_conversation_manager.py:928 - 🔍 EVENTLOOP_DEBUG: No main loop stored, falling back to call_async_from_sync
+vejnogXc45XjNjcSAAAA: Received packet PONG data 
+INFO:engineio.server:vejnogXc45XjNjcSAAAA: Received packet PONG data 

@@ -60,30 +60,35 @@ class StandaloneConversationManager(ConversationManager):
 
     async def __aenter__(self):
         logger.debug("StandaloneConversationManager: Entering context, starting cleanup task.")
+        
+        # Store the main event loop
+        self._main_loop = asyncio.get_running_loop()
+        logger.info(
+            f"🔍 SOLUTION_VERIFY: Stored main event loop. "
+            f"Loop ID: {id(self._main_loop)}, "
+            f"Is running: {self._main_loop.is_running()}, "
+            f"Thread: {threading.current_thread().name}"
+        )
+        
         self._cleanup_task = asyncio.create_task(self._cleanup_stale())
         return self
 
     async def __aexit__(self, exc_type, exc_value, traceback):
-        logger.debug("StandaloneConversationManager: Exiting context, cancelling cleanup task.")
-        if exc_type:
-            logger.error(
-                f"StandaloneConversationManager: Exiting due to exception: {exc_type.__name__} - {exc_value}",
-                exc_info=(exc_type, exc_value, traceback)
-            )
+        logger.info("🔍 SOLUTION_VERIFY: Cleaning up StandaloneConversationManager")
+        
+        # Clear the loop reference on exit
+        if hasattr(self, '_main_loop'):
+            logger.info(f"🔍 SOLUTION_VERIFY: Clearing main loop reference (was ID: {id(self._main_loop)})")
+            self._main_loop = None
+        
         if self._cleanup_task:
             self._cleanup_task.cancel()
             try:
                 await self._cleanup_task
             except asyncio.CancelledError:
-                logger.debug("StandaloneConversationManager: Cleanup task successfully cancelled.")
-            except Exception as e:
-                logger.error(
-                    f"StandaloneConversationManager: Error during cleanup task cancellation wait: {e}",
-                    exc_info=True
-                )
+                logger.debug("🔍 SOLUTION_VERIFY: Cleanup task cancelled successfully")
             self._cleanup_task = None
-        logger.debug("StandaloneConversationManager: Cleanup task stopped.")
-
+        
     async def attach_to_conversation(
         self, sid: str, user_id: str
     ) -> Conversation | None:
@@ -880,71 +885,120 @@ class StandaloneConversationManager(ConversationManager):
     def _create_conversation_update_callback(
         self, user_id: str, conversation_id: str, settings: Settings
     ) -> Callable:
+        import threading
+        
         def callback(event, *args, **kwargs):
-            import threading
+            logger.info(
+                f"🔍 SOLUTION_VERIFY: Callback triggered. "
+                f"Conversation: {conversation_id}, "
+                f"Thread: {threading.current_thread().name}, "
+                f"Event type: {type(event).__name__}"
+            )
             
-            logger.info(f"🔍 EVENTLOOP_DEBUG: Callback triggered for conversation {conversation_id}")
-            logger.info(f"🔍 EVENTLOOP_DEBUG: Current thread: {threading.current_thread().name}")
-            logger.info(f"🔍 EVENTLOOP_DEBUG: Event type: {type(event).__name__}")
+            # Check if we're in a thread with an event loop
+            try:
+                current_loop = asyncio.get_running_loop()
+                logger.warning(
+                    f"🔍 SOLUTION_VERIFY: Unexpected - found running loop in callback thread! "
+                    f"Loop ID: {id(current_loop)}"
+                )
+            except RuntimeError:
+                logger.info("🔍 SOLUTION_VERIFY: No event loop in callback thread (expected)")
             
             try:
-                # Check if there's a running event loop
-                try:
-                    loop = asyncio.get_running_loop()
-                    logger.info(f"🔍 EVENTLOOP_DEBUG: Found running loop: {id(loop)}")
-                    logger.info(f"🔍 EVENTLOOP_DEBUG: Loop is running: {loop.is_running()}")
-                    logger.info(f"🔍 EVENTLOOP_DEBUG: Loop is closed: {loop.is_closed()}")
-                    
-                    # Try the proposed fix
-                    task = loop.create_task(
-                        self._update_conversation_for_event(
-                            user_id,
-                            conversation_id,
-                            settings,
-                            event,
-                        )
+                # Check if main loop is available
+                if not hasattr(self, '_main_loop'):
+                    logger.error(
+                        f"🔍 SOLUTION_VERIFY: FAILED - No _main_loop attribute! "
+                        f"Cannot update conversation {conversation_id}"
                     )
-                    logger.info(f"🔍 EVENTLOOP_DEBUG: Successfully created task: {task}")
-                    
-                except RuntimeError as e:
-                    logger.warning(f"🔍 EVENTLOOP_DEBUG: No running loop found: {e}")
-                    logger.info(f"🔍 EVENTLOOP_DEBUG: Attempting alternative approach...")
-                    
-                    # Alternative approach - check if we have a main loop stored
-                    if hasattr(self, '_main_loop'):
-                        logger.info(f"🔍 EVENTLOOP_DEBUG: Using stored main loop: {id(self._main_loop)}")
-                        future = asyncio.run_coroutine_threadsafe(
-                            self._update_conversation_for_event(
-                                user_id,
-                                conversation_id,
-                                settings,
-                                event,
-                            ),
-                            self._main_loop
-                        )
-                        logger.info(f"🔍 EVENTLOOP_DEBUG: Created future with run_coroutine_threadsafe: {future}")
-                    else:
-                        # Fallback to original problematic approach for comparison
-                        logger.warning(f"🔍 EVENTLOOP_DEBUG: No main loop stored, falling back to call_async_from_sync")
-                        call_async_from_sync(
-                            self._update_conversation_for_event,
-                            GENERAL_TIMEOUT,
-                            user_id,
-                            conversation_id,
-                            settings,
-                            event,
-                        )
-                        
-            except Exception as e:
-                logger.error(f"🔍 EVENTLOOP_DEBUG: CRITICAL ERROR in callback: {e}")
-                logger.error(f"🔍 EVENTLOOP_DEBUG: Exception type: {type(e).__name__}")
-                logger.error(f"🔍 EVENTLOOP_DEBUG: Full traceback:", exc_info=True)
+                    return
                 
+                if self._main_loop is None:
+                    logger.error(
+                        f"🔍 SOLUTION_VERIFY: FAILED - _main_loop is None! "
+                        f"Cannot update conversation {conversation_id}"
+                    )
+                    return
+                
+                if self._main_loop.is_closed():
+                    logger.error(
+                        f"🔍 SOLUTION_VERIFY: FAILED - Main loop is closed! "
+                        f"Cannot update conversation {conversation_id}"
+                    )
+                    return
+                
+                logger.info(
+                    f"🔍 SOLUTION_VERIFY: Main loop available and valid. "
+                    f"Loop ID: {id(self._main_loop)}, "
+                    f"Is running: {self._main_loop.is_running()}, "
+                    f"Is closed: {self._main_loop.is_closed()}"
+                )
+                
+                # Schedule the coroutine on the main loop
+                logger.info(
+                    f"🔍 SOLUTION_VERIFY: Scheduling coroutine with run_coroutine_threadsafe..."
+                )
+                
+                future = asyncio.run_coroutine_threadsafe(
+                    self._update_conversation_for_event(
+                        user_id,
+                        conversation_id,
+                        settings,
+                        event,
+                    ),
+                    self._main_loop
+                )
+                
+                logger.info(
+                    f"🔍 SOLUTION_VERIFY: ✅ Successfully scheduled! "
+                    f"Future: {future}, "
+                    f"Done: {future.done()}"
+                )
+                
+                # Optional: Check if the future completes (non-blocking check)
+                # This adds a callback to log when the coroutine finishes
+                def log_completion(fut):
+                    try:
+                        fut.result()
+                        logger.info(
+                            f"🔍 SOLUTION_VERIFY: ✅ Coroutine completed successfully for {conversation_id}"
+                        )
+                    except Exception as e:
+                        logger.error(
+                            f"🔍 SOLUTION_VERIFY: ❌ Coroutine failed for {conversation_id}: {e}"
+                        )
+                
+                future.add_done_callback(log_completion)
+                
+            except Exception as e:
+                logger.error(
+                    f"🔍 SOLUTION_VERIFY: ❌ EXCEPTION in callback for {conversation_id}: {e}",
+                    exc_info=True
+                )
+        
         return callback
 
     async def _update_conversation_for_event(
         self, user_id: str, conversation_id: str, settings: Settings, event=None
     ):
+        import threading
+        
+        logger.info(
+            f"🔍 SOLUTION_VERIFY: _update_conversation_for_event started. "
+            f"Thread: {threading.current_thread().name}, "
+            f"Conversation: {conversation_id}"
+        )
+        
+        # Verify we're in the main loop
+        try:
+            current_loop = asyncio.get_running_loop()
+            logger.info(
+                f"🔍 SOLUTION_VERIFY: Running in event loop ID: {id(current_loop)}"
+            )
+        except RuntimeError:
+            logger.error("🔍 SOLUTION_VERIFY: ERROR - No running loop in _update_conversation_for_event!")
+        
         conversation_store = await self._get_conversation_store(user_id)
         conversation = await conversation_store.get_metadata(conversation_id)
         conversation.last_updated_at = datetime.now(timezone.utc)
@@ -965,11 +1019,18 @@ class StandaloneConversationManager(ConversationManager):
                 conversation.total_tokens = (
                     token_usage.prompt_tokens + token_usage.completion_tokens
                 )
+        
         default_title = get_default_conversation_title(conversation_id)
-        if conversation.title == default_title: # attempt to autogenerate if default title is in use
+        if conversation.title == default_title:  # attempt to autogenerate if default title is in use
             title = await auto_generate_title(conversation_id, user_id, self.file_store, settings)
             if title and not title.isspace():
                 conversation.title = title
+                
+                logger.info(
+                    f"🔍 SOLUTION_VERIFY: About to emit Socket.IO event for title update. "
+                    f"Conversation: {conversation_id}, New title: {title}"
+                )
+                
                 try:
                     # Emit a status update to the client with the new title
                     status_update_dict = {
@@ -978,17 +1039,31 @@ class StandaloneConversationManager(ConversationManager):
                         'message': conversation_id,
                         'conversation_title': conversation.title,
                     }
+                    
                     await self.sio.emit(
                         'oh_event',
                         status_update_dict,
                         to=ROOM_KEY.format(sid=conversation_id),
                     )
+                    
+                    logger.info(
+                        f"🔍 SOLUTION_VERIFY: ✅ Socket.IO emit successful for {conversation_id}"
+                    )
                 except Exception as e:
+                    logger.error(
+                        f"🔍 SOLUTION_VERIFY: ❌ Socket.IO emit failed: {e}",
+                        exc_info=True
+                    )
                     logger.error(f'Error emitting title update event: {e}')
             else:
                 conversation.title = default_title
         
         await conversation_store.save_metadata(conversation)
+        
+        logger.info(
+            f"🔍 SOLUTION_VERIFY: _update_conversation_for_event completed successfully. "
+            f"Conversation: {conversation_id}"
+        )
 
 
 def _last_updated_at_key(conversation: ConversationMetadata) -> float:
