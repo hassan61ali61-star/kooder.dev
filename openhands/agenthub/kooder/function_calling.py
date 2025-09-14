@@ -15,6 +15,7 @@ from litellm import ( # type: ignore
 from openhands.core.logger import openhands_logger as logger
 
 # Import the function-based context manager
+from openhands.events.action.api_values import APIValuesRequestAction
 from openhands.llm import LLM
 from openhands.memory.context_manager import load_context_for_triggers
 
@@ -114,12 +115,12 @@ def response_to_actions(
             # ================================================
             # Request_API_ValuesTool (User Communication)
             # ================================================
-            # elif tool_call.function.name == Request_API_ValuesTool['function']['name']:
-            #     action = APIValuesRequestAction(
-            #         instructions=arguments['instructions'],
-            #         required_values=arguments['required_values'],
-            #         wait_for_response=True,
-            #     )
+            elif tool_call.function.name == Request_API_ValuesTool['function']['name']:
+                action = APIValuesRequestAction(
+                    instructions=arguments['instructions'],
+                    required_values=arguments['required_values'],
+                    wait_for_response=True,
+                )
 
             # ================================================
             # ExecutorTool (Executor Delegation) - UPDATED
