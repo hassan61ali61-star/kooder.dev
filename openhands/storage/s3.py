@@ -5,6 +5,7 @@ import boto3
 import botocore
 
 from openhands.storage.files import FileStore
+from openhands.core.logger import openhands_logger as logger
 
 
 class S3ObjectDict(TypedDict):
@@ -17,6 +18,8 @@ class GetObjectOutputDict(TypedDict):
 
 class ListObjectsV2OutputDict(TypedDict):
     Contents: List[S3ObjectDict] | None
+    IsTruncated: bool | None
+    NextContinuationToken: str | None
     
     
 class S3FileStore(FileStore):
@@ -88,32 +91,56 @@ class S3FileStore(FileStore):
             path = ''
         elif not path.endswith('/'):
             path += '/'
-        # The delimiter logic screens out directories, so we can't use it. :(
-        # For example, given a structure:
-        #   foo/bar/zap.txt
-        #   foo/bar/bang.txt
-        #   ping.txt
-        # prefix=None, delimiter="/"   yields  ["ping.txt"]  # :(
-        # prefix="foo", delimiter="/"  yields  []  # :(
+        
         results: set[str] = set()
         prefix_len = len(path)
-        response: ListObjectsV2OutputDict = self.client.list_objects_v2(
-            Bucket=self.bucket, Prefix=path
-        )
-        contents = response.get('Contents')
-        if not contents:
-            return []
-        paths = [obj['Key'] for obj in contents]
-        for sub_path in paths:
-            if sub_path == path:
-                continue
-            try:
-                index = sub_path.index('/', prefix_len + 1)
-                if index != prefix_len:
-                    results.add(sub_path[: index + 1])
-            except ValueError:
-                results.add(sub_path)
-        return list(results)
+        
+        # Add pagination handling
+        continuation_token = None
+        logger.info(f"🔍S3_FIX: Starting S3 list for path: {path}")
+        
+        while True:
+            # Build request parameters
+            params = {
+                'Bucket': self.bucket,
+                'Prefix': path
+            }
+            
+            # Add continuation token if we have one
+            if continuation_token:
+                params['ContinuationToken'] = continuation_token
+                logger.info(f"🔍S3_FIX: Fetching next page with token: {continuation_token[:20]}...")
+            
+            # Make the S3 request
+            response: ListObjectsV2OutputDict = self.client.list_objects_v2(**params)
+            
+            # Process contents
+            contents = response.get('Contents')
+            if contents:
+                paths = [obj['Key'] for obj in contents]
+                logger.info(f"🔍S3_FIX: Retrieved {len(paths)} objects in this page")
+                
+                for sub_path in paths:
+                    if sub_path == path:
+                        continue
+                    try:
+                        index = sub_path.index('/', prefix_len + 1)
+                        if index != prefix_len:
+                            results.add(sub_path[: index + 1])
+                    except ValueError:
+                        results.add(sub_path)
+            
+            # Check if there are more results
+            if response.get('IsTruncated', False):
+                continuation_token = response.get('NextContinuationToken')
+                logger.info(f"🔍S3_FIX: More results available, will fetch next page")
+            else:
+                logger.info(f"🔍S3_FIX: No more pages. Total unique results: {len(results)}")
+                break
+        
+        sorted_results = sorted(list(results))
+        logger.info(f"🔍S3_FIX: Returning {len(sorted_results)} paths")
+        return sorted_results
 
     def delete(self, path: str) -> None:
         try:
