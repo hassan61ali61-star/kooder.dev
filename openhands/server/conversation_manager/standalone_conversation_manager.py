@@ -4,6 +4,7 @@
 # Changes: [Verify user_id handling originates correctly from WS connect, Added conversation creation in attach_to_conversation, Fixed join_conversation method signature and enter_room handling, Updated _cleanup_stale to immediately disconnect detached conversations]
 
 import asyncio
+import threading
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -859,8 +860,8 @@ class StandaloneConversationManager(ConversationManager):
         """Call this to analyze timing patterns"""
         logger.info(
             f"🔍plan_debugging: TIMING ANALYSIS - "
-            f"Active API requests: {len(_active_api_requests)}, "
-            f"Active WS connections: {len(_ws_connection_times)}, "
+            # f"Active API requests: {len(_active_api_requests)}, "
+            # f"Active WS connections: {len(_ws_connection_times)}, "
             f"Active manager requests: {len(self._active_requests)}"
         )
 
