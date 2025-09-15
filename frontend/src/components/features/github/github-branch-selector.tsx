@@ -33,20 +33,22 @@ export function GitHubBranchSelector({
     staleTime: 1000 * 60 * 5, // 5 minutes
   });
   
-  // Auto-select default branch when branches are loaded
+  // Clear local state when branch is cleared from Redux
   React.useEffect(() => {
-    if (branches && branches.length > 0 && !selectedBranch) {
-      // Try to find main or master as default
-      const defaultBranch = branches.find(b => b.name === "main" || b.name === "master");
-      if (defaultBranch) {
-        dispatch(setSelectedBranch(defaultBranch.name));
-        setSelectedKey(defaultBranch.name);
-      } else {
-        // Select first branch if no main/master
-        dispatch(setSelectedBranch(branches[0].name));
-        setSelectedKey(branches[0].name);
+    if (!selectedBranch) {
+      setSelectedKey(null);
+    }
+  }, [selectedBranch]);
+
+  // Clear branch selection when repository changes  
+  React.useEffect(() => {
+    if (branches && branches.length > 0) {
+      // Don't auto-select any branch - let user choose
+      // Reset selection if previous selection is not in current branches
+      if (selectedBranch && !branches.find(b => b.name === selectedBranch)) {
+        dispatch(setSelectedBranch(null));
+        setSelectedKey(null);
       }
-      // DON'T call onSelect here - wait for explicit user selection
     }
   }, [branches, selectedBranch, dispatch]);
   
@@ -54,7 +56,7 @@ export function GitHubBranchSelector({
     if (key) {
       dispatch(setSelectedBranch(key));
       setSelectedKey(key);
-      onSelect?.();  // Trigger submission after branch is explicitly selected
+      onSelect?.();  // Only call if provided - no automatic submission
     }
   };
   

@@ -8,7 +8,7 @@ import {
 import { useDispatch } from "react-redux";
 import posthog from "posthog-js";
 import { I18nKey } from "#/i18n/declaration";
-import { setSelectedRepository } from "#/state/initial-query-slice";
+import { setSelectedRepository, setSelectedBranch } from "#/state/initial-query-slice";
 import { useConfig } from "#/hooks/query/use-config";
 import { sanitizeQuery } from "#/utils/sanitize-query";
 import { GitHubRepository } from "#/api/open-hands.types";
@@ -43,6 +43,7 @@ export function GitHubRepositorySelector({
     const repo = allRepositories.find((r) => r.id.toString() === id);
     if (repo) {
       dispatch(setSelectedRepository(repo.full_name));
+      dispatch(setSelectedBranch(null)); // Clear branch when repo changes
       posthog.capture("repository_selected");
       onSelect();  // Now this just shows the branch selector, doesn't submit
       setSelectedKey(id);
@@ -51,6 +52,7 @@ export function GitHubRepositorySelector({
 
   const handleClearSelection = () => {
     dispatch(setSelectedRepository(null));
+    dispatch(setSelectedBranch(null)); // Also clear branch when clearing repo
     setSelectedKey(null);  // IMPORTANT: Also clear the local state
   };
 

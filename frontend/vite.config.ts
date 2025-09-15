@@ -32,6 +32,8 @@ export default defineConfig(({ mode }) => {
     ],
     server: {
       port: FE_PORT,
+      host: '0.0.0.0',
+      allowedHosts: ['localhost', '127.0.0.1', '.kooder.dev'],
       proxy: {
         "/api": {
           target: API_URL,

@@ -161,7 +161,6 @@ export function GitHubRepositoriesSuggestionBox({
                 <GitHubBranchSelector
                   repository={selectedRepository}
                   installationId={selectedInstallationId}
-                  onSelect={handleSubmit}
                 />
               )}
             </>
