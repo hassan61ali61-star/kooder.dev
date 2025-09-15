@@ -66,6 +66,23 @@ function EnhancePromptIcon({ className }: { className?: string }) {
   );
 }
 
+function AgentToolsIcon() {
+  return (
+    <svg
+      height="16"
+      width="16"
+      viewBox="0 0 16 16"
+      className="h-4 w-4"
+      style={{ color: "#e5e7eb" }} // Match other icons
+    >
+      <path
+        d="M5.25 9.25C6.64761 9.25 7.81905 10.2065 8.15234 11.5H16V13H8.15234C7.81905 14.2935 6.64761 15.25 5.25 15.25C3.85239 15.25 2.68095 14.2935 2.34766 13H0V11.5H2.34766C2.68095 10.2065 3.85239 9.25 5.25 9.25ZM5.25 10.75C4.42157 10.75 3.75 11.4216 3.75 12.25C3.75 13.0784 4.42157 13.75 5.25 13.75C6.07843 13.75 6.75 13.0784 6.75 12.25C6.75 11.4216 6.07843 10.75 5.25 10.75ZM10.75 0.75C12.1476 0.75 13.319 1.70646 13.6523 3H16V4.5H13.6523C13.319 5.79354 12.1476 6.75 10.75 6.75C9.35239 6.75 8.18095 5.79354 7.84766 4.5H0V3H7.84766C8.18095 1.70646 9.35239 0.75 10.75 0.75ZM10.75 2.25C9.92157 2.25 9.25 2.92157 9.25 3.75C9.25 4.57843 9.92157 5.25 10.75 5.25C11.5784 5.25 12.25 4.57843 12.25 3.75C12.25 2.92157 11.5784 2.25 10.75 2.25Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
 interface InteractiveChatBoxProps {
   isDisabled?: boolean;
   mode?: "stop" | "submit";
@@ -227,7 +244,37 @@ export function InteractiveChatBox({
             <div className="flex items-center gap-1">
               {mode === "submit" ? (
                 <>
-                  {/* Enhancement button - only show when prompt hasn't been enhanced */}
+                  {/* Agent Tools button - leftmost position */}
+                  <div title="Agent Tools">
+                    <button
+                      type="button"
+                      className="inline-flex items-center justify-center rounded-md h-7 w-7 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring hover:[&_svg]:text-white"
+                      onClick={() => {
+                        // TODO: Implement agent tools functionality
+                        console.log("Agent tools clicked");
+                      }}
+                      onMouseEnter={(e) => {
+                        const svg = e.currentTarget.querySelector("svg");
+                        if (svg) svg.style.color = "#ffffff";
+                      }}
+                      onMouseLeave={(e) => {
+                        const svg = e.currentTarget.querySelector("svg");
+                        if (svg) svg.style.color = "#e5e7eb";
+                      }}
+                    >
+                      <AgentToolsIcon />
+                    </button>
+                  </div>
+
+                  {/* Attach/Upload button - moved to second position */}
+                  <UploadImageInput
+                    onUpload={handleUpload}
+                    disabled={effectiveDisabled}
+                    label={<AttachImageLabel />}
+                    className="inline-flex items-center justify-center rounded-md h-7 w-7 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring hover:[&_svg]:text-white"
+                  />
+
+                  {/* Enhancement button - moved to third position, only show when prompt hasn't been enhanced */}
                   {!promptEnhanced && (
                     <div title={getEnhancementTooltip()}>
                       <button
@@ -287,12 +334,7 @@ export function InteractiveChatBox({
                     </div>
                   )}
 
-                  <UploadImageInput
-                    onUpload={handleUpload}
-                    disabled={effectiveDisabled}
-                    label={<AttachImageLabel />}
-                    className="inline-flex items-center justify-center rounded-md h-7 w-7 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring hover:[&_svg]:text-white"
-                  />
+                  {/* Submit button - stays in rightmost position */}
                   <SubmitButton
                     isDisabled={
                       effectiveDisabled ||
