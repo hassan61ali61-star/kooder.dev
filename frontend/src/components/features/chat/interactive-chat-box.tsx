@@ -240,7 +240,6 @@ export function InteractiveChatBox({
             placeholder={getPlaceholder()}
           />
           <div className="flex items-center gap-1 p-3 pt-0">
-            <div className="flex-grow" />
             <div className="flex items-center gap-1">
               {mode === "submit" ? (
                 <>
@@ -348,6 +347,7 @@ export function InteractiveChatBox({
                 <StopButton isDisabled={effectiveDisabled} onClick={onStop} />
               )}
             </div>
+            <div className="flex-grow" />
           </div>
         </div>
       </div>

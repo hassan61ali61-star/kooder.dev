@@ -18,6 +18,29 @@ import { usePromptEnhancer } from "#/hooks/usePromptEnhancer";
 import { isFileImage } from "#/utils/is-file-image";
 import { FileList } from "../features/files/file-list";
 
+// Agent Tools Icon component
+function AgentToolsIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      style={{ color: "#e5e7eb" }}
+    >
+      <line x1="4" x2="20" y1="9" y2="9" />
+      <line x1="4" x2="20" y1="15" y2="15" />
+      <line x1="10" x2="14" y1="3" y2="21" />
+      <line x1="16" x2="20" y1="5" y2="7" />
+      <line x1="4" x2="8" y1="17" y2="19" />
+    </svg>
+  );
+}
+
 interface TaskFormProps {
   ref: React.RefObject<HTMLFormElement | null>;
   text: string;
@@ -150,10 +173,28 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
               </div>
             )}
             <div className="flex items-center gap-1 p-3">
-              <div className="flex items-end gap-1">
-                {/* This is where v0 has its left side buttons. We leave it empty. */}
-              </div>
-              <div className="ml-auto flex items-center gap-1">
+              <div className="flex items-center gap-1">
+                {/* Agent Tools button - leftmost position */}
+                <div title="Agent Tools">
+                  <button
+                    type="button"
+                    className="inline-flex items-center justify-center rounded-md h-7 w-7 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring hover:[&_svg]:text-white"
+                    onClick={() => {
+                      // TODO: Implement agent tools functionality
+                      console.log("Agent tools clicked");
+                    }}
+                    onMouseEnter={(e) => {
+                      const svg = e.currentTarget.querySelector("svg");
+                      if (svg) svg.style.color = "#ffffff";
+                    }}
+                    onMouseLeave={(e) => {
+                      const svg = e.currentTarget.querySelector("svg");
+                      if (svg) svg.style.color = "#e5e7eb";
+                    }}
+                  >
+                    <AgentToolsIcon />
+                  </button>
+                </div>
                 {/* Enhancement button - only show when prompt hasn't been enhanced */}
                 {!promptEnhanced && (
                   <div title={getEnhancementTooltip()}>
@@ -235,6 +276,7 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
                   </BrandButton>
                 )}
               </div>
+              <div className="flex-grow" />
             </div>
             {!isAuthenticated && (text.trim() || files.length > 0) && (
               <div className="px-3 pb-3">
