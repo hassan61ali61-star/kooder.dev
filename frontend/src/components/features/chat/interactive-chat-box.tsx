@@ -6,7 +6,6 @@ import { AttachImageLabel } from "../images/attach-image-label";
 import { ImageCarousel } from "../images/image-carousel";
 import { UploadImageInput } from "../images/upload-image-input";
 import { useAuth } from "#/context/auth-context";
-import { AuthPromptModal } from "#/components/shared/modals/auth-prompt-modal";
 import { EnhancePromptIcon } from "#/icons/EnhancePromptIcon";
 import { usePromptEnhancer } from "#/hooks/usePromptEnhancer";
 
@@ -97,17 +96,12 @@ export function InteractiveChatBox({
   const handleEnhancePrompt = () => {
     if (enhancingPrompt || !value?.trim() || isPromptTooShort || !user) return;
 
-    enhancePrompt(
-      value.trim(),
-      (enhancedText: string) => {
-        if (onChange) {
-          onChange(enhancedText);
-        }
-      },
-      (error: Error) => {
-        console.error("Enhancement failed:", error);
-      },
-    );
+    enhancePrompt(value.trim(), (enhancedText: string) => {
+      if (onChange) {
+        onChange(enhancedText);
+      }
+    });
+
   };
 
   const handleUpload = (newFiles: File[]) => {
@@ -150,7 +144,11 @@ export function InteractiveChatBox({
         <div className="relative">
           {images.length > 0 && (
             <div className="p-3">
-              <ImageCarousel images={images} onRemove={removeImage} />
+              <ImageCarousel
+                size="small"
+                images={images.map((image) => URL.createObjectURL(image))}
+                onRemove={removeImage}
+              />
             </div>
           )}
           {files.length > 0 && (
@@ -291,11 +289,6 @@ export function InteractiveChatBox({
           </div>
         </div>
       </div>
-
-      <AuthPromptModal
-        isOpen={isAuthModalOpen}
-        onClose={() => setIsAuthModalOpen(false)}
-      />
     </>
   );
 }
