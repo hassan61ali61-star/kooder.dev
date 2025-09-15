@@ -310,9 +310,9 @@ class ActionExecutor:
 
     async def _init_bash_commands(self):
         INIT_COMMANDS = [
-            'git config --file ./.git_config user.name "openhands" && git config --file ./.git_config user.email "openhands@all-hands.dev" && alias git="git --no-pager" && export GIT_CONFIG=$(pwd)/.git_config'
+            'git config --file ./.git_config user.name "kooder" && git config --file ./.git_config user.email "kooder@kooder.dev" && alias git="git --no-pager" && export GIT_CONFIG=$(pwd)/.git_config'
             if os.environ.get('LOCAL_RUNTIME_MODE') == '1'
-            else 'git config --global user.name "openhands" && git config --global user.email "openhands@all-hands.dev" && alias git="git --no-pager"'
+            else 'git config --global user.name "kooder" && git config --global user.email "kooder@kooder.dev" && alias git="git --no-pager"'
         ]
         logger.debug(f'Initializing by running {len(INIT_COMMANDS)} bash commands...')
         for command_idx, command in enumerate(INIT_COMMANDS):
@@ -573,7 +573,7 @@ if __name__ == '__main__':
     parser.add_argument('--working-dir', type=str, help='Working directory')
     parser.add_argument('--plugins', type=str, help='Plugins to initialize', nargs='+')
     parser.add_argument(
-        '--username', type=str, help='User to run as', default='openhands'
+        '--username', type=str, help='User to run as', default='kooder'
     )
     parser.add_argument('--user-id', type=int, help='User ID to run as', default=1000)
     parser.add_argument(
