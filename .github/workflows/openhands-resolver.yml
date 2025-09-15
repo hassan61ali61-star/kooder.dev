@@ -104,11 +104,11 @@ jobs:
             github.event.label.name == 'fix-me-experimental' ||
             (
               (github.event_name == 'issue_comment' || github.event_name == 'pull_request_review_comment') &&
-              contains(github.event.comment.body, '@openhands-agent-exp')
+              contains(github.event.comment.body, '@kooder-agent-exp')
             ) ||
             (
               github.event_name == 'pull_request_review' &&
-              contains(github.event.review.body, '@openhands-agent-exp')
+              contains(github.event.review.body, '@kooder-agent-exp')
             )
           )
         uses: actions/cache@v4
@@ -215,9 +215,9 @@ jobs:
             const isExperimentalLabel = labelName === "fix-me-experimental";
             const isIssueCommentExperimental =
               (eventName === "issue_comment" || eventName === "pull_request_review_comment") &&
-              commentBody.includes("@openhands-agent-exp");
+              commentBody.includes("@kooder-agent-exp");
             const isReviewCommentExperimental =
-              eventName === "pull_request_review" && reviewBody.includes("@openhands-agent-exp");
+              eventName === "pull_request_review" && reviewBody.includes("@kooder-agent-exp");
 
             // Set output variable
             core.setOutput('isExperimental', isExperimentalLabel || isIssueCommentExperimental || isReviewCommentExperimental);
