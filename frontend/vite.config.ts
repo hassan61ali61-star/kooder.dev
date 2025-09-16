@@ -55,6 +55,8 @@ export default defineConfig(({ mode }) => {
         },
       },
       watch: {
+        usePolling: true,  // Add this
+        interval: 1000,    // Check every second
         ignored: ['**/node_modules/**', '**/.git/**'],
       },
     },

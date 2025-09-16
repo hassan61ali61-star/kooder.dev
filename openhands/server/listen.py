@@ -3,6 +3,7 @@
 # Action: REPLACE
 # Changes: [Updated Socket.IO initialization and import order]
 
+import os
 import socketio # type: ignore
 
 from openhands.server.app import app as base_app
@@ -20,6 +21,7 @@ from openhands.core.logger import openhands_logger as logger
 # This is critical - we now use the pre-initialized sio from shared.py 
 # instead of creating a new one here
 from openhands.server.shared import sio
+from fastapi.middleware.cors import CORSMiddleware
 
 # Add debug ping handler
 @sio.event
@@ -28,6 +30,20 @@ async def debug_ping(sid, data):
     # logger.info(f"Received ping from {sid}")
     return {"status": "ok", "message": "pong", "sid": sid}
 
+cors_origins_str = os.environ.get("CORS_ALLOWED_ORIGINS", "")
+if cors_origins_str:
+    cors_origins = [origin.strip() for origin in cors_origins_str.split(",")]
+    
+    base_app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cors_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+else:
+    # No CORS in production if not explicitly set
+    pass
 # Mount static files
 try:
     base_app.mount(

@@ -235,6 +235,11 @@ allowed_origins = [
     "https://kooder.dev",
     "https://www.kooder.dev",
     "https://*.kooder.dev",
+    "http://localhost:3000",
+    "http://localhost:3001",
+    "http://*.localhost:3001",
+    "http://*.localhost:3000",
+    "http://127.0.0.1:3000",
 ]
 
 # Create Socket.IO server with proper configuration
