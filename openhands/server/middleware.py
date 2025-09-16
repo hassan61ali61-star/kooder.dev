@@ -35,7 +35,7 @@ from openhands.core.logger import openhands_logger as logger
 from openhands.server import shared
 from openhands.server.types import SessionMiddlewareInterface
 from openhands.integrations.provider import ProviderToken, ProviderType, PROVIDER_TOKEN_TYPE
-# WAITLIST DISABLED: from openhands.storage.waitlist_store import get_waitlist_store
+from openhands.storage.waitlist_store import get_waitlist_store  # WAITLIST ENABLED
 
 
 # ---------------------------------------------------------------------------
@@ -267,36 +267,32 @@ class SupabaseAuthMiddleware(BaseHTTPMiddleware):
             request.state.user_id = user_id
 
             # --------------------------------------------------------------
-            # WAITLIST SYSTEM DISABLED - ALLOWING DIRECT ACCESS
+            # Waitlist approval check - ENABLED
             # --------------------------------------------------------------
-            # Temporarily disabled waitlist approval check - all authenticated users can access
-            logger.debug(f"{log_prefix} Waitlist approval check DISABLED - allowing direct access for user {user_email}")
-            
-            # COMMENTED OUT: Waitlist approval system
-            # if user_email and requires_auth:
-            #     try:
-            #         waitlist_store = get_waitlist_store()
-            #         is_approved = await waitlist_store.is_email_approved(user_email)
-            #         
-            #         if not is_approved:
-            #             logger.warning(f"{log_prefix} User {user_email} authenticated but not approved in waitlist")
-            #             return JSONResponse(
-            #                 status_code=status.HTTP_403_FORBIDDEN,
-            #                 content={
-            #                     "error": "Account pending approval",
-            #                     "message": "Your account is authenticated but pending approval. Please wait for admin approval.",
-            #                     "user_email": user_email,
-            #                     "approval_status": "pending"
-            #                 }
-            #             )
-            #         
-            #         logger.debug(f"{log_prefix} User {user_email} is approved for access")
-            #         
-            #     except Exception as e:
-            #         logger.error(f"{log_prefix} Error checking waitlist approval for {user_email}: {e}")
-            #         # If there's an error checking approval, allow access (fail open)
-            #         # This prevents breaking the system if DB is down
-            #         pass
+            if user_email and requires_auth:
+                try:
+                    waitlist_store = get_waitlist_store()
+                    is_approved = await waitlist_store.is_email_approved(user_email)
+                    
+                    if not is_approved:
+                        logger.warning(f"{log_prefix} User {user_email} authenticated but not approved in waitlist")
+                        return JSONResponse(
+                            status_code=status.HTTP_403_FORBIDDEN,
+                            content={
+                                "error": "Account pending approval",
+                                "message": "Your account is authenticated but pending approval. Please wait for admin approval.",
+                                "user_email": user_email,
+                                "approval_status": "pending"
+                            }
+                        )
+                    
+                    logger.debug(f"{log_prefix} User {user_email} is approved for access")
+                    
+                except Exception as e:
+                    logger.error(f"{log_prefix} Error checking waitlist approval for {user_email}: {e}")
+                    # If there's an error checking approval, allow access (fail open)
+                    # This prevents breaking the system if DB is down
+                    pass
 
             # --------------------------------------------------------------
             #  Provider tokens passed via custom headers
