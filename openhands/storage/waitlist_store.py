@@ -8,7 +8,8 @@ from openhands.core.logger import openhands_logger as logger
 class WaitlistStore:
     """Handles all waitlist-related database operations."""
 
-    def init(self):
+    def __init__(self):
+        """Initialize the WaitlistStore with Supabase client."""
         self.supabase_url = os.environ.get('SUPABASE_URL', '')
         self.supabase_key = os.environ.get('SUPABASE_SERVICE_ROLE_KEY', '')
 
@@ -16,7 +17,9 @@ class WaitlistStore:
             logger.error("Supabase credentials not configured for waitlist")
             raise ValueError("Waitlist system requires Supabase configuration")
 
+        # FIXED: Actually create the client
         self.client: Client = create_client(self.supabase_url, self.supabase_key)
+        logger.info(f"WaitlistStore initialized with Supabase URL: {self.supabase_url[:30]}...")
 
     async def add_email_to_waitlist(
         self,
@@ -48,8 +51,10 @@ class WaitlistStore:
             # Insert new email - match the database schema
             waitlist_data = {
                 'email': email,
-                'use_case': use_case,  # Changed from metadata to use_case
-                'created_at': datetime.utcnow().isoformat()
+                'use_case': use_case,
+                'created_at': datetime.utcnow().isoformat(),
+                'approved': False,  # Default to not approved
+                'approval_status': 'pending'  # Explicit status
             }
 
             response = self.client.table('waitlist').insert(waitlist_data).execute()
@@ -117,23 +122,51 @@ class WaitlistStore:
         """Check if email is approved for access."""
         try:
             response = self.client.table('waitlist')\
-                .select('approved')\
+                .select('approved, approval_status')\
                 .eq('email', email)\
                 .execute()
 
             if response.data and len(response.data) > 0:
-                # CRITICAL: Only return True if approved is explicitly TRUE
-                # Not NULL, not missing, but TRUE
-                approved = response.data[0].get('approved', False)
-                logger.debug(f"Email {email} approval status: {approved}")
-                return approved is True  # Explicit True check
+                # Check both approved flag and approval_status
+                record = response.data[0]
+                approved = record.get('approved', False)
+                approval_status = record.get('approval_status', 'pending')
+                
+                # Only return True if explicitly approved
+                is_approved = approved is True or approval_status == 'approved'
+                logger.debug(f"Email {email} approval check: approved={approved}, status={approval_status}, result={is_approved}")
+                return is_approved
 
             logger.debug(f"Email {email} not found in waitlist")
             return False  # Not in waitlist = not approved
 
         except Exception as e:
             logger.error(f"Error checking approval for email {email}: {e}")
-            return False  # CRITICAL FIX: Fail closed on errors, not open!
+            return False  # Fail closed on errors
+
+    async def get_email_status(self, email: str) -> Optional[Dict[str, Any]]:
+        """Get complete status for an email."""
+        try:
+            response = self.client.table('waitlist')\
+                .select('*')\
+                .eq('email', email)\
+                .execute()
+
+            if response.data and len(response.data) > 0:
+                record = response.data[0]
+                return {
+                    'email': email,
+                    'approved': record.get('approved', False),
+                    'approval_status': record.get('approval_status', 'pending'),
+                    'created_at': record.get('created_at'),
+                    'use_case': record.get('use_case')
+                }
+
+            return None
+
+        except Exception as e:
+            logger.error(f"Error getting status for email {email}: {e}")
+            return None
 
 # Singleton instance
 _waitlist_store: Optional[WaitlistStore] = None
