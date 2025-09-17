@@ -63,110 +63,113 @@ async def submit_waitlist_email(waitlist_data: WaitlistDataModel) -> JSONRespons
             }
         )
 
-@app.post('/waitlist/auto-add')
-async def auto_add_to_waitlist(waitlist_data: WaitlistDataModel, request: Request) -> JSONResponse:
-    """Auto-add authenticated users to waitlist if they're not already there.
-
-    This endpoint is called during the authentication flow to ensure all new users
-    are added to the waitlist with 'pending' status by default.
-
+@app.post('/waitlist/check-approval')
+async def check_approval_before_auth(email: str) -> JSONResponse:
+    """Check if email is approved BEFORE allowing authentication.
+    
+    This endpoint should be called BEFORE showing OAuth buttons to users.
+    Only approved emails should be allowed to authenticate.
+    
     Args:
-        waitlist_data (WaitlistDataModel): The waitlist data containing email and use_case.
-        request (Request): The FastAPI request object containing auth info.
-
+        email (str): Email to check
+        
     Returns:
-        JSONResponse: Response indicating if user was added or already exists.
+        JSONResponse: {
+            "approved": bool,
+            "message": str,
+            "can_authenticate": bool
+        }
     """
     try:
-        # Get user info from request state (set by auth middleware)
-        user_id = getattr(request.state, 'user_id', None)
-        if not user_id:
-            logger.warning("Auto-add to waitlist called without authenticated user")
-            return JSONResponse(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                content={'error': 'Authentication required'}
-            )
-
         waitlist_store = get_waitlist_store()
-
-        # Check if user is already in waitlist
-        is_approved = await waitlist_store.is_email_approved(waitlist_data.email)
-
-        # If user is already approved, no need to add again
+        
+        # Check if email is approved
+        is_approved = await waitlist_store.is_email_approved(email)
+        
         if is_approved:
-            logger.info(f"User {waitlist_data.email} is already approved - no waitlist action needed")
+            logger.info(f"Email {email} is approved for authentication")
             return JSONResponse(
                 status_code=status.HTTP_200_OK,
                 content={
-                    'message': 'User already approved',
-                    'added': False,
-                    'status': 'approved'
+                    'approved': True,
+                    'message': 'Email is approved. You can sign in.',
+                    'can_authenticate': True
                 }
             )
-
-        # Try to add to waitlist (this will handle duplicates correctly)
-        result = await waitlist_store.add_email_to_waitlist(
-            email=waitlist_data.email,
-            source='auth_callback',
-            metadata={
-                'use_case': waitlist_data.use_case or 'New user signup',
-                'user_id': user_id
-            }
-        )
-
-        if result.get('already_exists'):
-            logger.info(f"User {waitlist_data.email} already in waitlist with pending status")
-            return JSONResponse(
-                status_code=status.HTTP_200_OK,
-                content={
-                    'message': 'User already in waitlist',
-                    'added': False,
-                    'status': 'pending'
-                }
+        
+        # Check if email is in waitlist but pending
+        from openhands.storage.database import get_database
+        db = await get_database()
+        
+        async with db.get_connection() as conn:
+            result = await conn.fetchrow(
+                "SELECT email, approval_status FROM waitlist WHERE email = $1",
+                email
             )
-        else:
-            logger.info(f"Auto-added {waitlist_data.email} to waitlist")
-            return JSONResponse(
-                status_code=status.HTTP_200_OK,
-                content={
-                    'message': 'User added to waitlist',
-                    'added': True,
-                    'status': 'pending'
-                }
-            )
-
+            
+            if result:
+                # Email is in waitlist but not approved
+                logger.info(f"Email {email} is in waitlist but not approved")
+                return JSONResponse(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    content={
+                        'approved': False,
+                        'message': 'Your request is pending approval. Please wait for admin approval.',
+                        'can_authenticate': False,
+                        'status': 'pending'
+                    }
+                )
+            else:
+                # Email not in waitlist at all
+                logger.info(f"Email {email} not found in waitlist")
+                return JSONResponse(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    content={
+                        'approved': False,
+                        'message': 'Please join the waitlist first.',
+                        'can_authenticate': False,
+                        'status': 'not_found'
+                    }
+                )
+                
     except Exception as e:
-        logger.error(f'Error auto-adding email to waitlist: {e}')
-
+        logger.error(f'Error checking approval for {email}: {e}')
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             content={
-                'message': 'Failed to auto-add email to waitlist',
-                'added': False,
-                'error': str(e)
+                'approved': False,
+                'message': 'Error checking approval status',
+                'can_authenticate': False
             }
         )
 
+@app.post('/waitlist/auto-add')
+async def auto_add_to_waitlist(waitlist_data: WaitlistDataModel, request: Request) -> JSONResponse:
+    """This endpoint should be REMOVED or modified.
+    
+    We should NOT auto-add users to waitlist after they authenticate.
+    They should be in the waitlist and approved BEFORE authentication.
+    """
+    # Return error - this endpoint shouldn't be used anymore
+    return JSONResponse(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        content={
+            'error': 'Auto-add is deprecated. Users must be approved before authentication.',
+            'message': 'Please join waitlist and get approved before signing in.'
+        }
+    )
+
 @app.get('/waitlist/status')
-async def get_waitlist_status(email: str, request: Request) -> JSONResponse:
-    """Get waitlist status for a specific email.
+async def get_waitlist_status(email: str) -> JSONResponse:
+    """Get waitlist status for a specific email (public endpoint).
 
     Args:
         email (str): The email address to check.
-        request (Request): The FastAPI request object containing auth info.
 
     Returns:
-        JSONResponse: Response containing the waitlist status ('pending', 'approved') or 404 if not found.
+        JSONResponse: Response containing the waitlist status.
     """
     try:
-        # Require authentication
-        user_id = getattr(request.state, 'user_id', None)
-        if not user_id:
-            return JSONResponse(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                content={'error': 'Authentication required'}
-            )
-
         waitlist_store = get_waitlist_store()
 
         # Check if user is approved
@@ -175,7 +178,7 @@ async def get_waitlist_status(email: str, request: Request) -> JSONResponse:
         if is_approved:
             return JSONResponse(
                 status_code=status.HTTP_200_OK,
-                content={'email': email, 'status': 'approved'}
+                content={'email': email, 'status': 'approved', 'can_sign_in': True}
             )
 
         # Check if user exists in waitlist (pending)
@@ -191,13 +194,21 @@ async def get_waitlist_status(email: str, request: Request) -> JSONResponse:
             if result:
                 return JSONResponse(
                     status_code=status.HTTP_200_OK,
-                    content={'email': email, 'status': result['approval_status'] or 'pending'}
+                    content={
+                        'email': email, 
+                        'status': result['approval_status'] or 'pending',
+                        'can_sign_in': False
+                    }
                 )
             else:
                 # User not found in waitlist
                 return JSONResponse(
                     status_code=status.HTTP_404_NOT_FOUND,
-                    content={'error': 'Email not found in waitlist', 'email': email}
+                    content={
+                        'error': 'Email not found in waitlist', 
+                        'email': email,
+                        'can_sign_in': False
+                    }
                 )
 
     except Exception as e:
