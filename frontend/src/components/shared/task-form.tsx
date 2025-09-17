@@ -1,4 +1,6 @@
-import React from "react";
+// frontend/src/components/shared/task-form.tsx
+
+import React, { useState, useRef } from "react";
 import { useNavigation, useNavigate } from "react-router";
 import { useDispatch, useSelector } from "react-redux";
 import { RootState } from "#/store";
@@ -17,8 +19,9 @@ import { BrandButton } from "#/components/features/settings/brand-button";
 import { usePromptEnhancer } from "#/hooks/usePromptEnhancer";
 import { isFileImage } from "#/utils/is-file-image";
 import { FileList } from "../features/files/file-list";
+import { AgentToolsDropdown } from "../features/agent-tools/agent-tools-dropdown";
 
-// Agent Tools Icon component - matching the one from interactive-chat-box.tsx
+// Agent Tools Icon component
 function AgentToolsIcon() {
   return (
     <svg
@@ -26,7 +29,7 @@ function AgentToolsIcon() {
       width="16"
       viewBox="0 0 16 16"
       className="h-4 w-4"
-      style={{ color: "#e5e7eb" }} // Match other icons
+      style={{ color: "#e5e7eb" }}
     >
       <path
         d="M5.25 9.25C6.64761 9.25 7.81905 10.2065 8.15234 11.5H16V13H8.15234C7.81905 14.2935 6.64761 15.25 5.25 15.25C3.85239 15.25 2.68095 14.2935 2.34766 13H0V11.5H2.34766C2.68095 10.2065 3.85239 9.25 5.25 9.25ZM5.25 10.75C4.42157 10.75 3.75 11.4216 3.75 12.25C3.75 13.0784 4.42157 13.75 5.25 13.75C6.07843 13.75 6.75 13.0784 6.75 12.25C6.75 11.4216 6.07843 10.75 5.25 10.75ZM10.75 0.75C12.1476 0.75 13.319 1.70646 13.6523 3H16V4.5H13.6523C13.319 5.79354 12.1476 6.75 10.75 6.75C9.35239 6.75 8.18095 5.79354 7.84766 4.5H0V3H7.84766C8.18095 1.70646 9.35239 0.75 10.75 0.75ZM10.75 2.25C9.92157 2.25 9.25 2.92157 9.25 3.75C9.25 4.57843 9.92157 5.25 10.75 5.25C11.5784 5.25 12.25 4.57843 12.25 3.75C12.25 2.92157 11.5784 2.25 10.75 2.25Z"
@@ -47,6 +50,10 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
   const navigation = useNavigation();
   const navigate = useNavigate();
   const { user } = useAuth();
+  
+  // State for Agent Tools dropdown
+  const [isAgentToolsOpen, setIsAgentToolsOpen] = useState(false);
+  const agentToolsButtonRef = useRef<HTMLButtonElement>(null);
 
   const { files } = useSelector((state: RootState) => state.initialQuery);
   const { mutate: createConversation, isPending } = useCreateConversation();
@@ -72,27 +79,21 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
 
     if (text.trim() || files.length > 0) {
       createConversation({ q: text });
-      resetEnhancer(); // Reset enhancement state after submission
+      resetEnhancer();
     }
   };
 
-  // Updated to handle all types of files, not just images
   const handleFilesUpload = async (uploadedFiles: File[]) => {
     if (!isAuthenticated) {
       navigate("/login");
       return;
     }
 
-    // Process files based on their type
     for (const file of uploadedFiles) {
       if (isFileImage(file)) {
-        // Convert images to base64 and add to state
         const base64 = await convertImageToBase64(file);
         dispatch(addFile(base64));
       } else {
-        // For non-image files, you might want to handle them differently
-        // This depends on your backend implementation
-        // For now, we'll skip non-image files in this form
         console.warn(`File ${file.name} is not an image and will be skipped in task form`);
       }
     }
@@ -116,7 +117,6 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
   const iconButtonClass =
     "inline-flex items-center justify-center rounded-md h-7 w-7 text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50 disabled:cursor-not-allowed";
 
-  // Helper function to get tooltip text for enhancement button
   const getEnhancementTooltip = () => {
     if (!isAuthenticated) return "Sign in to enhance prompts";
     if (enhancingPrompt) return "Enhancing prompt...";
@@ -125,7 +125,6 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
     return "Enhance prompt with AI";
   };
 
-  // Helper function to get placeholder text
   const getPlaceholder = () =>
     isAuthenticated
       ? "Tell Kooder what to create"
@@ -167,7 +166,7 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
                 />
               </div>
             )}
-            <div className="flex items-center gap-1 p-3">
+            <div className="flex items-center gap-1 p-3 relative">
               {/* Left side: ONLY Attach and Agent Tools icons */}
               <div className="flex items-center gap-1">
                 {/* Attach/Upload button - FIRST on left */}
@@ -179,14 +178,12 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
                 />
 
                 {/* Agent Tools button - SECOND on left */}
-                <div title="Agent Tools">
+                <div className="relative">
                   <button
+                    ref={agentToolsButtonRef}
                     type="button"
                     className="inline-flex items-center justify-center rounded-md h-7 w-7 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring hover:[&_svg]:text-white"
-                    onClick={() => {
-                      // TODO: Implement agent tools functionality
-                      console.log("Agent tools clicked");
-                    }}
+                    onClick={() => setIsAgentToolsOpen(!isAgentToolsOpen)}
                     onMouseEnter={(e) => {
                       const svg = e.currentTarget.querySelector("svg");
                       if (svg) {
@@ -201,18 +198,26 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
                         if (path) path.style.fill = "currentColor";
                       }
                     }}
+                    title="Agent Tools"
                   >
                     <AgentToolsIcon />
                   </button>
+                  
+                  {/* Agent Tools Dropdown */}
+                  <AgentToolsDropdown
+                    isOpen={isAgentToolsOpen}
+                    onClose={() => setIsAgentToolsOpen(false)}
+                    anchorRef={agentToolsButtonRef}
+                  />
                 </div>
               </div>
 
-              {/* Spacer to push right side icons to the right */}
+              {/* Spacer */}
               <div className="flex-grow" />
 
               {/* Right side: Enhancement and Submit icons */}
               <div className="flex items-center gap-1">
-                {/* Enhancement button - only show when prompt hasn't been enhanced */}
+                {/* Enhancement button */}
                 {!promptEnhanced && (
                   <div title={getEnhancementTooltip()}>
                     <button
@@ -235,7 +240,7 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
                   </div>
                 )}
 
-                {/* Undo button - only show when prompt has been enhanced */}
+                {/* Undo button */}
                 {promptEnhanced && originalPrompt && (
                   <div className="flex items-center gap-2">
                     <button

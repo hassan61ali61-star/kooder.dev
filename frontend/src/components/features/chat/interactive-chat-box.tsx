@@ -1,4 +1,6 @@
-import React from "react";
+// frontend/src/components/features/chat/interactive-chat-box.tsx
+
+import React, { useState, useRef } from "react";
 import { ChatInput } from "./chat-input";
 import { SubmitButton } from "#/components/shared/buttons/submit-button";
 import { StopButton } from "#/components/shared/buttons/stop-button";
@@ -8,6 +10,7 @@ import { UploadImageInput } from "../images/upload-image-input";
 import { useAuth } from "#/context/auth-context";
 import { EnhancePromptIcon } from "#/icons/EnhancePromptIcon";
 import { usePromptEnhancer } from "#/hooks/usePromptEnhancer";
+import { AgentToolsDropdown } from "../agent-tools/agent-tools-dropdown";
 
 const iconButtonClass =
   "inline-flex items-center justify-center rounded-md h-7 w-7 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 hover:bg-muted/50";
@@ -29,7 +32,7 @@ function UndoIcon() {
   );
 }
 
-// Agent Tools Icon - same as interactive-chat-box.tsx
+// Agent Tools Icon
 function AgentToolsIcon() {
   return (
     <svg
@@ -37,7 +40,7 @@ function AgentToolsIcon() {
       width="16"
       viewBox="0 0 16 16"
       className="h-4 w-4"
-      style={{ color: "#e5e7eb" }} // Match other icons
+      style={{ color: "#e5e7eb" }}
     >
       <path
         d="M5.25 9.25C6.64761 9.25 7.81905 10.2065 8.15234 11.5H16V13H8.15234C7.81905 14.2935 6.64761 15.25 5.25 15.25C3.85239 15.25 2.68095 14.2935 2.34766 13H0V11.5H2.34766C2.68095 10.2065 3.85239 9.25 5.25 9.25ZM5.25 10.75C4.42157 10.75 3.75 11.4216 3.75 12.25C3.75 13.0784 4.42157 13.75 5.25 13.75C6.07843 13.75 6.75 13.0784 6.75 12.25C6.75 11.4216 6.07843 10.75 5.25 10.75ZM10.75 0.75C12.1476 0.75 13.319 1.70646 13.6523 3H16V4.5H13.6523C13.319 5.79354 12.1476 6.75 10.75 6.75C9.35239 6.75 8.18095 5.79354 7.84766 4.5H0V3H7.84766C8.18095 1.70646 9.35239 0.75 10.75 0.75ZM10.75 2.25C9.92157 2.25 9.25 2.92157 9.25 3.75C9.25 4.57843 9.92157 5.25 10.75 5.25C11.5784 5.25 12.25 4.57843 12.25 3.75C12.25 2.92157 11.5784 2.25 10.75 2.25Z"
@@ -66,10 +69,12 @@ export function InteractiveChatBox({
   onChange,
   placeholder,
 }: InteractiveChatBoxProps) {
-  const [images, setImages] = React.useState<File[]>([]);
-  const [files, setFiles] = React.useState<File[]>([]);
+  const [images, setImages] = useState<File[]>([]);
+  const [files, setFiles] = useState<File[]>([]);
+  const [isAgentToolsOpen, setIsAgentToolsOpen] = useState(false);
+  const agentToolsButtonRef = useRef<HTMLButtonElement>(null);
   const { user, isLoading: isAuthLoading } = useAuth();
-  const [isAuthModalOpen, setIsAuthModalOpen] = React.useState(false);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
   const {
     enhancingPrompt,
@@ -101,7 +106,6 @@ export function InteractiveChatBox({
         onChange(enhancedText);
       }
     });
-
   };
 
   const handleUpload = (newFiles: File[]) => {
@@ -175,7 +179,7 @@ export function InteractiveChatBox({
             className="pb-1.5"
             placeholder={getPlaceholder()}
           />
-          <div className="flex items-center gap-1 p-3 pt-0">
+          <div className="flex items-center gap-1 p-3 pt-0 relative">
             {/* Left side: ONLY Attach and Agent Tools icons */}
             <div className="flex items-center gap-1">
               {mode === "submit" && (
@@ -189,14 +193,12 @@ export function InteractiveChatBox({
                   />
 
                   {/* Agent Tools button - SECOND on left */}
-                  <div title="Agent Tools">
+                  <div className="relative">
                     <button
+                      ref={agentToolsButtonRef}
                       type="button"
                       className="inline-flex items-center justify-center rounded-md h-7 w-7 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring hover:[&_svg]:text-white"
-                      onClick={() => {
-                        // TODO: Implement agent tools functionality
-                        console.log("Agent tools clicked");
-                      }}
+                      onClick={() => setIsAgentToolsOpen(!isAgentToolsOpen)}
                       onMouseEnter={(e) => {
                         const svg = e.currentTarget.querySelector("svg");
                         if (svg) {
@@ -211,9 +213,17 @@ export function InteractiveChatBox({
                           if (path) path.style.fill = "currentColor";
                         }
                       }}
+                      title="Agent Tools"
                     >
                       <AgentToolsIcon />
                     </button>
+                    
+                    {/* Agent Tools Dropdown */}
+                    <AgentToolsDropdown
+                      isOpen={isAgentToolsOpen}
+                      onClose={() => setIsAgentToolsOpen(false)}
+                      anchorRef={agentToolsButtonRef}
+                    />
                   </div>
                 </>
               )}
