@@ -145,7 +145,7 @@ export function AgentToolsDropdown({
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-medium text-popover-foreground">High power model</span>
-                    <LockIcon className="h-3 w-3 text-muted-foreground opacity-60" />
+                    <LockIcon className="h-4 w-4 text-muted-foreground opacity-60" />
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">
                     Uses a higher accuracy model{" "}
@@ -315,7 +315,7 @@ function ChipIcon({ className }: { className?: string }) {
       fill="currentColor"
       className={className}
     >
-      <path fillRule="evenodd" clipRule="evenodd" d="M9 .25a.75.75 0 0 1 .75.75v2.25h4.5V1a.75.75 0 0 1 1.5 0v2.25H18A2.75 2.75 0 0 1 20.75 6v2.25H23a.75.75 0 0 1 0 1.5h-2.25v3.5H23a.75.75 0 0 1 0 1.5h-2.25V18A2.75 2.75 0 0 1 18 20.75h-2.25V23a.75.75 0 0 1-1.5 0v-2.25h-4.5V23a.75.75 0 0 1-1.5 0v-2.25H6A2.75 2.75 0 0 1 3.25 18v-3.25H1a.75.75 0 0 1 0-1.5h2.25v-3.5H1a.75.75 0 0 1 0-1.5h2.25V6A2.75 2.75 0 0 1 6 3.25h2.25V1A.75.75 0 0 1 9 .25Zm-3 4.5c-.69 0-1.25.56-1.25 1.25v12c0 .69.56 1.25 1.25 1.25h12c.69 0 1.25-.56 1.25-1.25V6c0-.69-.56-1.25-1.25-1.25H6ZM8.25 9A.75.75 0 0 1 9 8.25h6a.75.75 0 0 1 .75.75v6a.75.75 0 0 1-.75.75H9a.75.75 0 0 1-.75-.75V9Zm1.5.75v4.5h4.5v-4.5h-4.5Z" />
+      <path fillRule="evenodd" clipRule="evenodd" d="M9.5 2a.75.75 0 0 1 .75.75V4h3.5V2.75a.75.75 0 0 1 1.5 0V4H17a3 3 0 0 1 3 3v1.75h1.25a.75.75 0 0 1 0 1.5H20v3.5h1.25a.75.75 0 0 1 0 1.5H20V17a3 3 0 0 1-3 3h-1.75v1.25a.75.75 0 0 1-1.5 0V20h-3.5v1.25a.75.75 0 0 1-1.5 0V20H7a3 3 0 0 1-3-3v-1.75H2.75a.75.75 0 0 1 0-1.5H4v-3.5H2.75a.75.75 0 0 1 0-1.5H4V7a3 3 0 0 1 3-3h1.75V2.75A.75.75 0 0 1 9.5 2ZM7 5.5A1.5 1.5 0 0 0 5.5 7v10A1.5 1.5 0 0 0 7 18.5h10a1.5 1.5 0 0 0 1.5-1.5V7A1.5 1.5 0 0 0 17 5.5H7ZM9 9a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1V9Z" />
     </svg>
   );
 }
@@ -323,13 +323,13 @@ function ChipIcon({ className }: { className?: string }) {
 function LockIcon({ className }: { className?: string }) {
   return (
     <svg
-      width="12"
-      height="12"
+      width="16"
+      height="16"
       viewBox="0 0 24 24"
       fill="currentColor"
       className={className}
     >
-      <path fillRule="evenodd" clipRule="evenodd" d="M12 2.75c-1.154 0-2.245.408-3.037 1.112-.79.702-1.213 1.633-1.213 2.582V9.25h8.5V6.444c0-.949-.424-1.88-1.213-2.582C14.245 3.158 13.154 2.75 12 2.75Zm5.75 6.525v-2.83c0-1.409-.63-2.738-1.716-3.704C14.95 1.778 13.498 1.25 12 1.25c-1.498 0-2.95.528-4.034 1.491C6.88 3.707 6.25 5.036 6.25 6.444v2.83c-.595.098-1.078.471-1.405.93-.382.536-.595 1.237-.595 1.978v7.636c0 .74.213 1.442.595 1.978.38.535.975.954 1.71.954h10.89c.735 0 1.33-.42 1.71-.954.382-.536.595-1.237.595-1.978v-7.636c0-.74-.213-1.442-.595-1.978-.327-.459-.81-.832-1.405-.93Z" />
+      <path fillRule="evenodd" clipRule="evenodd" d="M12 3.5A3.5 3.5 0 0 0 8.5 7v3h7V7A3.5 3.5 0 0 0 12 3.5ZM17 10V7a5 5 0 0 0-10 0v3a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2Z" />
     </svg>
   );
 }
