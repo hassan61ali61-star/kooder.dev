@@ -1,8 +1,23 @@
 import { useNavigate } from "react-router-dom";
 import KooderLogo from "#/assets/branding/kooder.svg?react";
+import { useAuth } from "#/context/auth-context";
 
 export default function WaitlistPending() {
   const navigate = useNavigate();
+  const { signOut } = useAuth();
+
+  const handleSignOut = async () => {
+    try {
+      // Sign out the user first to clear session
+      await signOut();
+      // Then navigate to home
+      navigate('/');
+    } catch (error) {
+      console.error("Error signing out:", error);
+      // Even if signout fails, navigate to home
+      navigate('/');
+    }
+  };
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-black px-4">
@@ -25,10 +40,10 @@ export default function WaitlistPending() {
         </div>
         
         <button
-          onClick={() => navigate('/')}  // FIXED: Go to home, not login
+          onClick={handleSignOut}
           className="mt-6 text-sm text-gray-400 hover:text-white transition-colors"
         >
-          Return to Home
+          Sign Out and Return Home
         </button>
       </div>
     </div>

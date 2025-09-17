@@ -6,7 +6,7 @@ import { cn } from "#/utils/utils";
 
 export default function AuthCallback() {
   const navigate = useNavigate();
-  const { user, session } = useAuth();
+  const { user, session, signOut } = useAuth();
   const [status, setStatus] = useState<
     | "loading"
     | "linking"
@@ -89,44 +89,14 @@ export default function AuthCallback() {
             const errorData = await response.json();
             console.log("User not approved:", errorData);
             
-            // Check if user is already in waitlist
-            try {
-              const userEmail = session.user.email || user?.email || '';
-              const statusResponse = await fetch(
-                `/api/waitlist/status?email=${encodeURIComponent(userEmail)}`,
-                { headers: { Authorization: `Bearer ${session.access_token}` }}
-              );
-              
-              if (statusResponse.ok) {
-                const statusData = await statusResponse.json();
-                
-                if (statusData.status === 'pending') {
-                  // Already in waitlist and pending - go to pending page
-                  setStatus("pending");
-                  setMessage("Your account is pending approval");
-                  clearTimeout(timeoutId);
-                  setTimeout(() => navigate("/waitlist-pending"), 1000);
-                  return;
-                }
-              } else if (statusResponse.status === 404) {
-                // Not in waitlist yet - send to waitlist form
-                setStatus("waitlist");
-                setMessage("Please join our waitlist for access");
-                clearTimeout(timeoutId);
-                setTimeout(() => navigate("/waitlist?message=access"), 1000);
-                return;
-              }
-            } catch (statusError) {
-              console.error("Error checking waitlist status:", statusError);
-              // If we can't check status, send to waitlist form
-              setStatus("waitlist");
-              setMessage("Please join our waitlist for access");
-              clearTimeout(timeoutId);
-              setTimeout(() => navigate("/waitlist?message=access"), 1000);
-              return;
-            }
+            // Send to pending page directly
+            setStatus("pending");
+            setMessage("Your account is pending approval");
+            clearTimeout(timeoutId);
+            setTimeout(() => navigate("/waitlist-pending"), 1000);
+            return;
           } else {
-            // Other error - assume needs waitlist
+            // Other error - send to waitlist
             console.error("Unexpected response status:", response.status);
             setStatus("waitlist");
             setMessage("Please join our waitlist for access");
@@ -158,6 +128,16 @@ export default function AuthCallback() {
       if (timeoutId) clearTimeout(timeoutId);
     };
   }, [user, session, navigate]);
+
+  const handleBackToLogin = async () => {
+    // CRITICAL: Sign out first to clear session
+    try {
+      await signOut();
+    } catch (error) {
+      console.error("Error signing out:", error);
+    }
+    navigate("/login");
+  };
 
   const getStatusColor = () => {
     switch (status) {
@@ -207,12 +187,12 @@ export default function AuthCallback() {
           <div className="text-center space-y-4">
             <div className="text-red-600 text-lg font-semibold">❌ Authentication Failed</div>
             <p>{message}</p>
-            <Link 
-              to="/login" 
+            <button
+              onClick={handleBackToLogin}
               className="inline-block px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
             >
               Try Again
-            </Link>
+            </button>
           </div>
         );
 
@@ -221,12 +201,12 @@ export default function AuthCallback() {
           <div className="text-center space-y-4">
             <div className="text-red-600 text-lg font-semibold">⏰ Timeout</div>
             <p>Authentication took too long. Please try again.</p>
-            <Link 
-              to="/login" 
+            <button
+              onClick={handleBackToLogin}
               className="inline-block px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
             >
               Back to Login
-            </Link>
+            </button>
           </div>
         );
 
