@@ -276,3 +276,59 @@ async def check_approval_status(email: str) -> JSONResponse:
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             content={'error': 'Failed to check status'}
         )
+        
+@app.get('/waitlist/check-access')
+async def check_access(email: str, request: Request) -> JSONResponse:
+    """Check if user has access to the application.
+    
+    Returns:
+        - has_access: True if user can access app
+        - in_waitlist: True if user is in waitlist
+        - approved: True if user is approved
+    """
+    try:
+        # Require authentication
+        user_id = getattr(request.state, 'user_id', None)
+        if not user_id:
+            return JSONResponse(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                content={'error': 'Authentication required'}
+            )
+        
+        waitlist_store = get_waitlist_store()
+        
+        # Check if email exists in waitlist
+        exists = await waitlist_store.check_email_exists(email)
+        
+        if not exists:
+            # Not in waitlist - no access
+            return JSONResponse(
+                status_code=status.HTTP_200_OK,
+                content={
+                    'has_access': False,
+                    'in_waitlist': False,
+                    'approved': False,
+                    'message': 'Email not in waitlist'
+                }
+            )
+        
+        # Check if approved
+        is_approved = await waitlist_store.is_email_approved(email)
+        
+        return JSONResponse(
+            status_code=status.HTTP_200_OK,
+            content={
+                'has_access': is_approved,
+                'in_waitlist': True,
+                'approved': is_approved,
+                'message': 'Approved' if is_approved else 'Pending approval'
+            }
+        )
+        
+    except Exception as e:
+        logger.error(f'Error checking access for {email}: {e}')
+        
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={'error': 'Failed to check access'}
+        )

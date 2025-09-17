@@ -1,23 +1,8 @@
 import { useNavigate } from "react-router-dom";
 import KooderLogo from "#/assets/branding/kooder.svg?react";
-import { useAuth } from "#/context/auth-context";
 
 export default function WaitlistPending() {
   const navigate = useNavigate();
-  const { signOut } = useAuth();
-
-  const handleSignOut = async () => {
-    try {
-      // Sign out the user first to clear session
-      await signOut();
-      // Then navigate to home
-      navigate('/');
-    } catch (error) {
-      console.error("Error signing out:", error);
-      // Even if signout fails, navigate to home
-      navigate('/');
-    }
-  };
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-black px-4">
@@ -39,12 +24,18 @@ export default function WaitlistPending() {
           </div>
         </div>
         
-        <button
-          onClick={handleSignOut}
-          className="mt-6 text-sm text-gray-400 hover:text-white transition-colors"
-        >
-          Sign Out and Return Home
-        </button>
+        <div className="space-y-3">
+          <button
+            onClick={() => navigate('/')}
+            className="w-full py-2 px-4 bg-neutral-800 text-white rounded hover:bg-neutral-700 transition-colors"
+          >
+            Return to Home
+          </button>
+          
+          <p className="text-xs text-gray-500 mt-4">
+            You've been signed out for security. Once approved, you can sign in normally.
+          </p>
+        </div>
       </div>
     </div>
   );

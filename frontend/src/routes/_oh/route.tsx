@@ -3,7 +3,7 @@
 /* FILE STATUS: PARTIAL
  * Path: frontend/src/routes/_oh/route.tsx
  * Action: UPDATE
- * Changes: [Use new AuthContext, conditional Header/Sidebar, remove old WaitlistModal, add useGithubToken hook]
+ * Changes: [Use new AuthContext, conditional Header/Sidebar, remove old WaitlistModal, add useGithubToken hook, add access verification]
  */
 import React from "react";
 import {
@@ -129,6 +129,48 @@ export default function MainAppLayout() {
       navigate(pathname, { replace: true });
     }
   }, [balanceError, pathname, isFetchingBalance, navigate, searchParams, t]);
+
+  // Access verification for authenticated users
+  React.useEffect(() => {
+    const verifyAccess = async () => {
+      // Only check if user is authenticated and we have a session
+      if (user && session && !isAuthLoading) {
+        try {
+          const response = await fetch('/api/conversations', {
+            headers: { 
+              'Authorization': `Bearer ${session.access_token}`,
+              'Content-Type': 'application/json'
+            }
+          });
+          
+          if (response.status === 403) {
+            // User is authenticated but not approved
+            console.warn('User authenticated but not approved, redirecting to pending page');
+            
+            // Get the error details
+            const errorData = await response.json();
+            console.log('Access denied details:', errorData);
+            
+            // Redirect to waitlist-pending page
+            navigate('/waitlist-pending', { replace: true });
+          } else if (!response.ok && response.status !== 404) {
+            console.error('Access check failed with status:', response.status);
+          }
+        } catch (error) {
+          console.error('Failed to verify access:', error);
+          // Don't redirect on network errors - let user continue
+        }
+      }
+    };
+    
+    // Only run verification if we're not on public pages
+    const publicPaths = ['/login', '/waitlist', '/waitlist-pending', '/auth/callback'];
+    const isPublicPath = publicPaths.some(path => pathname.startsWith(path));
+    
+    if (!isPublicPath) {
+      verifyAccess();
+    }
+  }, [user, session, isAuthLoading, navigate, pathname]);
 
   const isAuthenticated = !!user && !!session;
 
