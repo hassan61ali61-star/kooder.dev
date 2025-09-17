@@ -17,7 +17,6 @@ class WaitlistStore:
             logger.error("Supabase credentials not configured for waitlist")
             raise ValueError("Waitlist system requires Supabase configuration")
 
-        # FIXED: Actually create the client
         self.client: Client = create_client(self.supabase_url, self.supabase_key)
         logger.info(f"WaitlistStore initialized with Supabase URL: {self.supabase_url[:30]}...")
 
@@ -48,13 +47,12 @@ class WaitlistStore:
             if metadata and isinstance(metadata, dict):
                 use_case = metadata.get('use_case')
 
-            # Insert new email - match the database schema
+            # Insert new email - match YOUR exact schema
             waitlist_data = {
                 'email': email,
                 'use_case': use_case,
-                'created_at': datetime.utcnow().isoformat(),
-                'approved': False,  # Default to not approved
-                'approval_status': 'pending'  # Explicit status
+                'approved': False  # Default to not approved
+                # Let Supabase handle created_at with its default
             }
 
             response = self.client.table('waitlist').insert(waitlist_data).execute()
@@ -122,19 +120,17 @@ class WaitlistStore:
         """Check if email is approved for access."""
         try:
             response = self.client.table('waitlist')\
-                .select('approved, approval_status')\
+                .select('approved')\
                 .eq('email', email)\
                 .execute()
 
             if response.data and len(response.data) > 0:
-                # Check both approved flag and approval_status
-                record = response.data[0]
-                approved = record.get('approved', False)
-                approval_status = record.get('approval_status', 'pending')
+                # Only check approved flag
+                approved = response.data[0].get('approved', False)
                 
                 # Only return True if explicitly approved
-                is_approved = approved is True or approval_status == 'approved'
-                logger.debug(f"Email {email} approval check: approved={approved}, status={approval_status}, result={is_approved}")
+                is_approved = approved is True
+                logger.debug(f"Email {email} approval check: approved={approved}, result={is_approved}")
                 return is_approved
 
             logger.debug(f"Email {email} not found in waitlist")
@@ -154,10 +150,11 @@ class WaitlistStore:
 
             if response.data and len(response.data) > 0:
                 record = response.data[0]
+                approved = record.get('approved', False)
                 return {
                     'email': email,
-                    'approved': record.get('approved', False),
-                    'approval_status': record.get('approval_status', 'pending'),
+                    'approved': approved,
+                    'approval_status': 'approved' if approved else 'pending',  # Derive status from approved field
                     'created_at': record.get('created_at'),
                     'use_case': record.get('use_case')
                 }
