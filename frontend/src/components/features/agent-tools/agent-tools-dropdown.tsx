@@ -1,7 +1,7 @@
 // frontend/src/components/features/agent-tools/agent-tools-dropdown.tsx
 
 import React, { useState, useRef, useEffect } from "react";
-import { cn } from "#/utils/cn"; // Assuming you have a cn utility for classnames
+import { cn } from "#/utils/utils"; // Assuming you have a cn utility for classnames
 
 interface AgentToolsDropdownProps {
   isOpen: boolean;
