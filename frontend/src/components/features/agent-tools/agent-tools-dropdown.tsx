@@ -91,7 +91,7 @@ export function AgentToolsDropdown({
       <div
         ref={dropdownRef}
         className={cn(
-          "fixed z-50 w-80 rounded-xl bg-gray-900 border border-gray-800 shadow-2xl",
+          "fixed z-50 w-80 rounded-xl bg-white border border-gray-200 shadow-2xl",
           "animate-in fade-in-0 zoom-in-95",
           className
         )}
@@ -103,7 +103,7 @@ export function AgentToolsDropdown({
         <div className="p-3">
           {/* Header */}
           <div className="flex items-center justify-between mb-3">
-            <span className="text-sm font-medium text-gray-100">Agent Tools</span>
+            <span className="text-sm font-medium text-gray-900">Agent Tools</span>
             <span className="text-xs text-gray-500">
               These options may result in higher costs.
             </span>
@@ -115,20 +115,17 @@ export function AgentToolsDropdown({
               {/* App Testing Option */}
               <div className="flex items-start gap-3">
                 <div className="mt-1">
-                  <CursorIcon className="h-4 w-4 text-gray-400" />
+                  <CursorIcon className="h-4 w-4 text-gray-500" />
                 </div>
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium text-gray-100">App testing</span>
-                    <span className="px-1.5 py-0.5 text-[10px] font-medium bg-yellow-500/20 text-yellow-400 rounded">
+                    <span className="text-sm font-medium text-gray-900">App testing</span>
+                    <span className="px-1.5 py-0.5 text-[10px] font-medium bg-yellow-100 text-yellow-700 rounded">
                       New
                     </span>
                   </div>
-                  <p className="text-xs text-gray-400 mt-1">
+                  <p className="text-xs text-gray-600 mt-1">
                     Runs autonomous tests to verify app functionality. Keep enabled for optimal results.{" "}
-                    <button className="text-blue-400 hover:text-blue-300 hover:underline">
-                      (Learn more)
-                    </button>
                   </p>
                 </div>
                 <ToggleSwitch 
@@ -140,18 +137,15 @@ export function AgentToolsDropdown({
               {/* High Power Model Option */}
               <div className="flex items-start gap-3">
                 <div className="mt-1">
-                  <ChipIcon className="h-4 w-4 text-gray-400" />
+                  <ChipIcon className="h-4 w-4 text-gray-500" />
                 </div>
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium text-gray-100">High power model</span>
-                    <LockIcon className="h-3 w-3 text-gray-500" />
+                    <span className="text-sm font-medium text-gray-900">High power model</span>
+                    <LockIcon className="h-3 w-3 text-gray-400" />
                   </div>
-                  <p className="text-xs text-gray-400 mt-1">
+                  <p className="text-xs text-gray-600 mt-1">
                     Uses a higher accuracy model{" "}
-                    <button className="text-blue-400 hover:text-blue-300 hover:underline">
-                      (Learn more)
-                    </button>
                   </p>
                 </div>
                 <ToggleSwitch 
@@ -164,11 +158,11 @@ export function AgentToolsDropdown({
               {/* Other Options Button */}
               <button
                 onClick={() => setView("other")}
-                className="w-full flex items-center justify-between p-2 rounded-lg hover:bg-gray-800 transition-colors"
+                className="w-full flex items-center justify-between p-2 rounded-lg hover:bg-gray-100 transition-colors"
               >
-                <span className="text-sm font-medium text-gray-100">Other</span>
+                <span className="text-sm font-medium text-gray-900">Other</span>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-gray-400">
+                  <span className="text-xs text-gray-500">
                     Web search, Image generation
                   </span>
                   <ChevronRightIcon className="h-4 w-4 text-gray-400" />
@@ -183,20 +177,17 @@ export function AgentToolsDropdown({
               {/* Max Autonomy Option */}
               <div className="flex items-start gap-3">
                 <div className="mt-1">
-                  <TargetIcon className="h-4 w-4 text-gray-400" />
+                  <TargetIcon className="h-4 w-4 text-gray-500" />
                 </div>
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium text-gray-100">Max autonomy</span>
-                    <span className="px-1.5 py-0.5 text-[10px] font-medium bg-blue-500/20 text-blue-400 rounded">
+                    <span className="text-sm font-medium text-gray-900">Max autonomy</span>
+                    <span className="px-1.5 py-0.5 text-[10px] font-medium bg-blue-100 text-blue-700 rounded">
                       Beta
                     </span>
                   </div>
-                  <p className="text-xs text-gray-400 mt-1">
+                  <p className="text-xs text-gray-600 mt-1">
                     Experimental long-running autonomy. Works best with thorough, detailed prompts.{" "}
-                    <button className="text-blue-400 hover:text-blue-300 hover:underline">
-                      (Learn more)
-                    </button>
                   </p>
                 </div>
                 <ToggleSwitch 
@@ -208,13 +199,13 @@ export function AgentToolsDropdown({
               {/* Web Search Option */}
               <div className="flex items-start gap-3">
                 <div className="mt-1">
-                  <GlobeIcon className="h-4 w-4 text-gray-400" />
+                  <GlobeIcon className="h-4 w-4 text-gray-500" />
                 </div>
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium text-gray-100">Web search</span>
+                    <span className="text-sm font-medium text-gray-900">Web search</span>
                   </div>
-                  <p className="text-xs text-gray-400 mt-1">
+                  <p className="text-xs text-gray-600 mt-1">
                     Searches across the internet
                   </p>
                 </div>
@@ -227,13 +218,13 @@ export function AgentToolsDropdown({
               {/* Image Generation Option */}
               <div className="flex items-start gap-3">
                 <div className="mt-1">
-                  <ImageIcon className="h-4 w-4 text-gray-400" />
+                  <ImageIcon className="h-4 w-4 text-gray-500" />
                 </div>
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium text-gray-100">Image generation</span>
+                    <span className="text-sm font-medium text-gray-900">Image generation</span>
                   </div>
-                  <p className="text-xs text-gray-400 mt-1">
+                  <p className="text-xs text-gray-600 mt-1">
                     Generates images with AI
                   </p>
                 </div>
@@ -246,7 +237,7 @@ export function AgentToolsDropdown({
               {/* Back Button */}
               <button
                 onClick={() => setView("main")}
-                className="flex items-center gap-2 px-2 py-1.5 text-sm text-gray-400 hover:text-gray-100 transition-colors"
+                className="flex items-center gap-2 px-2 py-1.5 text-sm text-gray-600 hover:text-gray-900 transition-colors"
               >
                 <ChevronLeftIcon className="h-4 w-4" />
                 Back
@@ -275,14 +266,14 @@ function ToggleSwitch({ enabled, disabled, onChange }: ToggleSwitchProps) {
       disabled={disabled}
       onClick={() => !disabled && onChange(!enabled)}
       className={cn(
-        "relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-gray-900",
-        enabled ? "bg-blue-600" : "bg-gray-700",
+        "relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-white",
+        enabled ? "bg-blue-600" : "bg-gray-300",
         disabled && "opacity-50 cursor-not-allowed"
       )}
     >
       <span
         className={cn(
-          "inline-block h-4 w-4 transform rounded-full bg-white transition-transform",
+          "inline-block h-4 w-4 transform rounded-full bg-white transition-transform shadow-sm",
           enabled ? "translate-x-6" : "translate-x-1",
           disabled && "opacity-70"
         )}
