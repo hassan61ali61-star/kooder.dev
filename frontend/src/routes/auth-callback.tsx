@@ -13,7 +13,6 @@ export default function AuthCallback() {
     | "success"
     | "failure"
     | "timeout"
-    | "waitlist"
   >("loading");
   const [message, setMessage] = useState("Finalizing authentication...");
 
@@ -65,61 +64,21 @@ export default function AuthCallback() {
             sessionStorage.removeItem("github_app_pending_installation");
           } catch (error) {
             console.error("Failed to bind installation:", error);
-            setMessage("Failed to bind installation: " + (error as Error).message);
+            // Don't fail the whole auth process for this
           }
         }
 
-        // WAITLIST CHECK: Check if user has access
-        setMessage("Checking access permissions...");
-        try {
-          const response = await fetch("/api/conversations", {
-            headers: { Authorization: `Bearer ${session.access_token}` },
-          });
-
-          if (response.ok) {
-            // User has access, redirect to main app
-            setStatus("success");
-            setMessage("Success! Redirecting...");
-            clearTimeout(timeoutId);
-            setTimeout(() => navigate("/"), 1000);
-            return;
-          } else if (response.status === 403) {
-            // User is authenticated but not approved
-            const data = await response.json().catch(() => ({}));
-            
-            // Store user info for better UX in waitlist form
-            if (session.user?.email) {
-              sessionStorage.setItem("pending_user_email", session.user.email);
-            }
-            
-            // Check if user is already in waitlist
-            if (data.approval_status === "pending") {
-              // User already submitted waitlist, go to pending page
-              setStatus("waitlist");
-              setMessage("Your account is pending approval");
-              clearTimeout(timeoutId);
-              setTimeout(() => navigate("/waitlist-pending"), 1000);
-              return;
-            } else {
-              // User needs to join waitlist
-              setStatus("waitlist");
-              setMessage("Please join our waitlist for access");
-              clearTimeout(timeoutId);
-              setTimeout(() => navigate("/waitlist?message=authenticated"), 1000);
-              return;
-            }
-          } else {
-            // Other error
-            throw new Error(`Unexpected response: ${response.status}`);
-          }
-        } catch (error) {
-          console.error("Error checking access:", error);
-          // Default to waitlist for any errors
-          setStatus("waitlist");
-          setMessage("Please join our waitlist for access");
-          clearTimeout(timeoutId);
-          setTimeout(() => navigate("/waitlist?message=error"), 1000);
-        }
+        // SIMPLIFIED: If we got here, user was already approved at login
+        // No need to check permissions again - just go to the app
+        setStatus("success");
+        setMessage("Success! Redirecting...");
+        clearTimeout(timeoutId);
+        
+        // Clear any stored email from the approval process
+        sessionStorage.removeItem("approved_email");
+        
+        // Go directly to the app
+        setTimeout(() => navigate("/"), 1000);
 
       } catch (error) {
         console.error("Auth callback error:", error);
@@ -145,8 +104,6 @@ export default function AuthCallback() {
       case "failure":
       case "timeout":
         return "text-red-600";
-      case "waitlist":
-        return "text-blue-600";
       default:
         return "text-gray-600";
     }
@@ -158,20 +115,7 @@ export default function AuthCallback() {
         return (
           <div className="text-center space-y-4">
             <div className="text-green-600 text-lg font-semibold">✅ Success!</div>
-            <p>Redirecting to your dashboard...</p>
-          </div>
-        );
-
-      case "waitlist":
-        return (
-          <div className="text-center space-y-4">
-            <div className="text-blue-600 text-lg font-semibold">📝 Account Created</div>
-            <p>Your account has been created successfully!</p>
-            <p className="text-sm text-gray-500">
-              {message === "Your account is pending approval" 
-                ? "Your waitlist request is being processed. We'll notify you once approved."
-                : "Please complete the waitlist form to request access."}
-            </p>
+            <p>Welcome to Kooder! Redirecting to your dashboard...</p>
           </div>
         );
 
@@ -219,7 +163,7 @@ export default function AuthCallback() {
         <div className="text-center">
           <KooderLogo className="mx-auto h-12 w-auto text-white" />
           <h2 className="mt-6 text-3xl font-extrabold text-white">
-            Setting Up Your Account
+            Welcome Back!
           </h2>
         </div>
         <div className={cn("bg-gray-800 rounded-lg p-6 text-white", getStatusColor())}>

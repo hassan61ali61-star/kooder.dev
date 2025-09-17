@@ -270,29 +270,40 @@ class SupabaseAuthMiddleware(BaseHTTPMiddleware):
             # Waitlist approval check - ENABLED
             # --------------------------------------------------------------
             if user_email and requires_auth:
-                try:
-                    waitlist_store = get_waitlist_store()
-                    is_approved = await waitlist_store.is_email_approved(user_email)
-                    
-                    if not is_approved:
-                        logger.warning(f"{log_prefix} User {user_email} authenticated but not approved in waitlist")
-                        return JSONResponse(
-                            status_code=status.HTTP_403_FORBIDDEN,
-                            content={
-                                "error": "Account pending approval",
-                                "message": "Your account is authenticated but pending approval. Please wait for admin approval.",
-                                "user_email": user_email,
-                                "approval_status": "pending"
-                            }
-                        )
-                    
-                    logger.debug(f"{log_prefix} User {user_email} is approved for access")
-                    
-                except Exception as e:
-                    logger.error(f"{log_prefix} Error checking waitlist approval for {user_email}: {e}")
-                    # If there's an error checking approval, allow access (fail open)
-                    # This prevents breaking the system if DB is down
+                # Skip heavy endpoints that don't need approval check
+                if path.startswith("/api/conversations/") and request.method == "GET":
+                    # Conversation endpoints have their own access control
                     pass
+                elif path.startswith("/api/github/installation"):
+                    # GitHub installation binding doesn't need approval check
+                    pass
+                else:
+                    try:
+                        waitlist_store = get_waitlist_store()
+                        is_approved = await waitlist_store.is_email_approved(user_email)
+
+                        if not is_approved:
+                            # This should rarely happen if login page is working correctly
+                            # It's a safety net for direct API access attempts
+                            logger.warning(f"{log_prefix} User {user_email} authenticated but not approved in waitlist (shouldn't happen with proper login flow)")
+                            return JSONResponse(
+                                status_code=status.HTTP_403_FORBIDDEN,
+                                content={
+                                    "error": "Account pending approval",
+                                    "message": "Your account needs approval. This shouldn't happen - please contact support.",
+                                    "user_email": user_email,
+                                    "approval_status": "pending"
+                                }
+                            )
+
+                        # User is approved, continue normally
+                        logger.debug(f"{log_prefix} User {user_email} is approved for access")
+
+                    except Exception as e:
+                        logger.error(f"{log_prefix} Error checking waitlist approval for {user_email}: {e}")
+                        # If there's an error checking approval, allow access (fail open)
+                        # This prevents breaking the system if DB is down
+                        pass
 
             # --------------------------------------------------------------
             #  Provider tokens passed via custom headers
