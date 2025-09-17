@@ -1,166 +1,229 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, Link } from "react-router";
 import { useAuth } from "#/context/auth-context";
 import KooderLogo from "#/assets/branding/kooder.svg?react";
 import { cn } from "#/utils/utils";
 
 export default function AuthCallback() {
   const navigate = useNavigate();
-  const { user, session, signOut } = useAuth();
+  const { user, session } = useAuth();
   const [status, setStatus] = useState<
     | "loading"
-    | "checking"
+    | "linking"
     | "success"
-    | "not-in-waitlist"
-    | "pending-approval"
     | "failure"
+    | "timeout"
+    | "waitlist"
   >("loading");
   const [message, setMessage] = useState("Finalizing authentication...");
 
   useEffect(() => {
-    let mounted = true;
+    let timeoutId: NodeJS.Timeout;
 
     const handleAuth = async () => {
-      // Wait for session to be available
-      if (!session?.user?.email) {
-        return;
-      }
-
       try {
-        setStatus("checking");
-        setMessage("Verifying access permissions...");
+        // Set timeout for the entire auth process
+        timeoutId = setTimeout(() => {
+          setStatus("timeout");
+          setMessage("Authentication timeout");
+        }, 30000);
 
-        // CRITICAL: Check waitlist approval FIRST
-        const userEmail = session.user.email;
-        
-        // Check if user is in waitlist and approved
-        const checkResponse = await fetch(`/api/waitlist/check-access?email=${encodeURIComponent(userEmail)}`, {
-          headers: { 
-            'Authorization': `Bearer ${session.access_token}`,
+        // Wait for auth to settle
+        if (!session) {
+          return;
+        }
+
+        if (!session.user) {
+          setStatus("failure");
+          setMessage("Failed to establish session");
+          clearTimeout(timeoutId);
+          return;
+        }
+
+        // Check for pending GitHub installation
+        const pendingInstallation = sessionStorage.getItem("github_app_pending_installation");
+        if (pendingInstallation) {
+          setStatus("linking");
+          setMessage("Linking GitHub installation...");
+
+          const { installationId } = JSON.parse(pendingInstallation);
+
+          try {
+            const response = await fetch("/api/github/installation", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${session.access_token}`,
+              },
+              body: JSON.stringify({ installation_id: installationId }),
+            });
+
+            if (!response.ok) {
+              throw new Error(`HTTP ${response.status}`);
+            }
+
+            sessionStorage.removeItem("github_app_pending_installation");
+          } catch (error) {
+            console.error("Failed to bind installation:", error);
+            setMessage("Failed to bind installation: " + (error as Error).message);
           }
-        });
-
-        if (!checkResponse.ok) {
-          throw new Error("Failed to check access status");
         }
 
-        const accessData = await checkResponse.json();
-        
-        if (accessData.has_access) {
-          // User is approved - allow access
-          setStatus("success");
-          setMessage("Access granted! Redirecting...");
-          setTimeout(() => {
-            if (mounted) navigate("/");
-          }, 1000);
-        } else if (accessData.in_waitlist) {
-          // User is in waitlist but not approved
-          setStatus("pending-approval");
-          setMessage("Your account is pending approval");
-          
-          // CRITICAL: Sign out the user
-          await signOut();
-          
-          setTimeout(() => {
-            if (mounted) navigate("/waitlist-pending");
-          }, 2000);
-        } else {
-          // User is not in waitlist
-          setStatus("not-in-waitlist");
-          setMessage("Please join our waitlist first");
-          
-          // CRITICAL: Sign out the user
-          await signOut();
-          
-          setTimeout(() => {
-            if (mounted) navigate("/waitlist");
-          }, 2000);
-        }
-      } catch (error) {
-        console.error("Auth check error:", error);
-        setStatus("failure");
-        setMessage("Authentication verification failed");
-        
-        // Sign out on any error
+        // WAITLIST CHECK: Check if user has access
+        setMessage("Checking access permissions...");
         try {
-          await signOut();
-        } catch {}
-        
-        setTimeout(() => {
-          if (mounted) navigate("/login");
-        }, 2000);
+          const response = await fetch("/api/conversations", {
+            headers: { Authorization: `Bearer ${session.access_token}` },
+          });
+
+          if (response.ok) {
+            // User has access, redirect to main app
+            setStatus("success");
+            setMessage("Success! Redirecting...");
+            clearTimeout(timeoutId);
+            setTimeout(() => navigate("/"), 1000);
+            return;
+          } else if (response.status === 403) {
+            // User is authenticated but not approved
+            const data = await response.json().catch(() => ({}));
+            
+            // Store user info for better UX in waitlist form
+            if (session.user?.email) {
+              sessionStorage.setItem("pending_user_email", session.user.email);
+            }
+            
+            // Check if user is already in waitlist
+            if (data.approval_status === "pending") {
+              // User already submitted waitlist, go to pending page
+              setStatus("waitlist");
+              setMessage("Your account is pending approval");
+              clearTimeout(timeoutId);
+              setTimeout(() => navigate("/waitlist-pending"), 1000);
+              return;
+            } else {
+              // User needs to join waitlist
+              setStatus("waitlist");
+              setMessage("Please join our waitlist for access");
+              clearTimeout(timeoutId);
+              setTimeout(() => navigate("/waitlist?message=authenticated"), 1000);
+              return;
+            }
+          } else {
+            // Other error
+            throw new Error(`Unexpected response: ${response.status}`);
+          }
+        } catch (error) {
+          console.error("Error checking access:", error);
+          // Default to waitlist for any errors
+          setStatus("waitlist");
+          setMessage("Please join our waitlist for access");
+          clearTimeout(timeoutId);
+          setTimeout(() => navigate("/waitlist?message=error"), 1000);
+        }
+
+      } catch (error) {
+        console.error("Auth callback error:", error);
+        setStatus("failure");
+        setMessage("Authentication failed: " + (error as Error).message);
+        clearTimeout(timeoutId);
       }
     };
 
-    handleAuth();
+    if (user && session) {
+      handleAuth();
+    }
 
     return () => {
-      mounted = false;
+      if (timeoutId) clearTimeout(timeoutId);
     };
-  }, [session, navigate, signOut]);
-
-  const getStatusIcon = () => {
-    switch (status) {
-      case "success":
-        return "✅";
-      case "not-in-waitlist":
-        return "📝";
-      case "pending-approval":
-        return "⏳";
-      case "failure":
-        return "❌";
-      case "checking":
-        return "🔍";
-      default:
-        return "⚡";
-    }
-  };
+  }, [user, session, navigate]);
 
   const getStatusColor = () => {
     switch (status) {
       case "success":
-        return "text-green-500";
+        return "text-green-600";
       case "failure":
-        return "text-red-500";
-      case "not-in-waitlist":
-      case "pending-approval":
-        return "text-yellow-500";
+      case "timeout":
+        return "text-red-600";
+      case "waitlist":
+        return "text-blue-600";
       default:
-        return "text-blue-500";
+        return "text-gray-600";
+    }
+  };
+
+  const renderStatusContent = () => {
+    switch (status) {
+      case "success":
+        return (
+          <div className="text-center space-y-4">
+            <div className="text-green-600 text-lg font-semibold">✅ Success!</div>
+            <p>Redirecting to your dashboard...</p>
+          </div>
+        );
+
+      case "waitlist":
+        return (
+          <div className="text-center space-y-4">
+            <div className="text-blue-600 text-lg font-semibold">📝 Account Created</div>
+            <p>Your account has been created successfully!</p>
+            <p className="text-sm text-gray-500">
+              {message === "Your account is pending approval" 
+                ? "Your waitlist request is being processed. We'll notify you once approved."
+                : "Please complete the waitlist form to request access."}
+            </p>
+          </div>
+        );
+
+      case "failure":
+        return (
+          <div className="text-center space-y-4">
+            <div className="text-red-600 text-lg font-semibold">❌ Authentication Failed</div>
+            <p>{message}</p>
+            <Link 
+              to="/login" 
+              className="inline-block px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+            >
+              Try Again
+            </Link>
+          </div>
+        );
+
+      case "timeout":
+        return (
+          <div className="text-center space-y-4">
+            <div className="text-red-600 text-lg font-semibold">⏰ Timeout</div>
+            <p>Authentication took too long. Please try again.</p>
+            <Link 
+              to="/login" 
+              className="inline-block px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+            >
+              Back to Login
+            </Link>
+          </div>
+        );
+
+      default:
+        return (
+          <div className="text-center space-y-4">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white mx-auto"></div>
+            <p>{message}</p>
+          </div>
+        );
     }
   };
 
   return (
-    <div className="min-h-screen bg-black flex items-center justify-center px-4">
+    <div className="min-h-screen bg-gray-900 flex flex-col items-center justify-center px-4">
       <div className="max-w-md w-full space-y-8">
         <div className="text-center">
-          <KooderLogo className="mx-auto h-12 w-auto" />
-          <h2 className="mt-6 text-3xl font-bold text-white">
-            Verifying Access
+          <KooderLogo className="mx-auto h-12 w-auto text-white" />
+          <h2 className="mt-6 text-3xl font-extrabold text-white">
+            Setting Up Your Account
           </h2>
         </div>
-        
-        <div className="bg-neutral-900 rounded-lg p-8 text-center">
-          <div className={`text-4xl mb-4 ${getStatusColor()}`}>
-            {getStatusIcon()}
-          </div>
-          
-          <p className={`text-lg font-semibold mb-2 ${getStatusColor()}`}>
-            {status === "loading" ? "Loading..." : 
-             status === "checking" ? "Checking Access..." :
-             status === "success" ? "Access Granted!" :
-             status === "not-in-waitlist" ? "Waitlist Required" :
-             status === "pending-approval" ? "Pending Approval" :
-             "Verification Failed"}
-          </p>
-          
-          <p className="text-gray-400 text-sm">{message}</p>
-          
-          {status === "loading" || status === "checking" ? (
-            <div className="mt-4">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white mx-auto"></div>
-            </div>
-          ) : null}
+        <div className={cn("bg-gray-800 rounded-lg p-6 text-white", getStatusColor())}>
+          {renderStatusContent()}
         </div>
       </div>
     </div>

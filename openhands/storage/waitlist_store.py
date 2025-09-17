@@ -7,17 +7,17 @@ from openhands.core.logger import openhands_logger as logger
 
 class WaitlistStore:
     """Handles all waitlist-related database operations."""
-    
-    def __init__(self):
+
+    def init(self):
         self.supabase_url = os.environ.get('SUPABASE_URL', '')
         self.supabase_key = os.environ.get('SUPABASE_SERVICE_ROLE_KEY', '')
-        
+
         if not self.supabase_url or not self.supabase_key:
             logger.error("Supabase credentials not configured for waitlist")
             raise ValueError("Waitlist system requires Supabase configuration")
-        
+
         self.client: Client = create_client(self.supabase_url, self.supabase_key)
-    
+
     async def add_email_to_waitlist(
         self,
         email: str,
@@ -31,7 +31,7 @@ class WaitlistStore:
                 .select('*')\
                 .eq('email', email)\
                 .execute()
-            
+
             if existing_response.data and len(existing_response.data) > 0:
                 logger.info(f"Email {email} already exists in waitlist")
                 return {
@@ -39,46 +39,46 @@ class WaitlistStore:
                     'already_exists': True,
                     'data': existing_response.data[0]
                 }
-            
+
             # Extract use_case from metadata if provided
             use_case = None
             if metadata and isinstance(metadata, dict):
                 use_case = metadata.get('use_case')
-            
+
             # Insert new email - match the database schema
             waitlist_data = {
                 'email': email,
                 'use_case': use_case,  # Changed from metadata to use_case
                 'created_at': datetime.utcnow().isoformat()
             }
-            
+
             response = self.client.table('waitlist').insert(waitlist_data).execute()
-            
+
             logger.info(f"Added email {email} to waitlist from source {source}")
-            
+
             return {
                 'message': 'Successfully added to waitlist',
                 'already_exists': False,
                 'data': response.data[0] if response.data else waitlist_data
             }
-            
+
         except Exception as e:
             logger.error(f"Error adding email {email} to waitlist: {e}")
             raise
-    
+
     async def get_waitlist_count(self) -> int:
         """Get total number of emails in waitlist."""
         try:
             response = self.client.table('waitlist')\
                 .select('id', count='exact')\
                 .execute()
-            
+
             return response.count or 0
-            
+
         except Exception as e:
             logger.error(f"Error getting waitlist count: {e}")
             raise
-    
+
     async def get_waitlist_emails(
         self,
         limit: int = 100,
@@ -92,13 +92,13 @@ class WaitlistStore:
                 .limit(limit)\
                 .offset(offset)\
                 .execute()
-            
+
             return response.data or []
-            
+
         except Exception as e:
             logger.error(f"Error getting waitlist emails: {e}")
             raise
-    
+
     async def check_email_exists(self, email: str) -> bool:
         """Check if email exists in waitlist."""
         try:
@@ -106,13 +106,13 @@ class WaitlistStore:
                 .select('id')\
                 .eq('email', email)\
                 .execute()
-            
+
             return bool(response.data and len(response.data) > 0)
-            
+
         except Exception as e:
             logger.error(f"Error checking email {email}: {e}")
             raise
-    
+
     async def is_email_approved(self, email: str) -> bool:
         """Check if email is approved for access."""
         try:
@@ -120,21 +120,21 @@ class WaitlistStore:
                 .select('approved')\
                 .eq('email', email)\
                 .execute()
-            
+
             if response.data and len(response.data) > 0:
                 # CRITICAL: Only return True if approved is explicitly TRUE
                 # Not NULL, not missing, but TRUE
                 approved = response.data[0].get('approved', False)
                 logger.debug(f"Email {email} approval status: {approved}")
                 return approved is True  # Explicit True check
-            
+
             logger.debug(f"Email {email} not found in waitlist")
             return False  # Not in waitlist = not approved
-        
+
         except Exception as e:
             logger.error(f"Error checking approval for email {email}: {e}")
             return False  # CRITICAL FIX: Fail closed on errors, not open!
-    
+
 # Singleton instance
 _waitlist_store: Optional[WaitlistStore] = None
 

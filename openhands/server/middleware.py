@@ -37,7 +37,6 @@ from openhands.server.types import SessionMiddlewareInterface
 from openhands.integrations.provider import ProviderToken, ProviderType, PROVIDER_TOKEN_TYPE
 from openhands.storage.waitlist_store import get_waitlist_store  # WAITLIST ENABLED
 
-
 # ---------------------------------------------------------------------------
 #  Supabase client helper
 # ---------------------------------------------------------------------------
@@ -61,8 +60,6 @@ async def _get_supabase() -> AsyncClient:
     # logger.debug("_get_supabase (middleware): Retrieved valid global Supabase client.")
     return client
 
-
-
 # ---------------------------------------------------------------------------
 #  Cache‑control middleware
 # ---------------------------------------------------------------------------
@@ -83,14 +80,13 @@ class CacheControlMiddleware(BaseHTTPMiddleware):
             # logger.debug(f"CacheControlMiddleware: Applied no-cache policy for path: {path}")
         return response
 
-
 # ---------------------------------------------------------------------------
 #  Simple in‑memory rate‑limiter
 # ---------------------------------------------------------------------------
 class InMemoryRateLimiter:
     """Basic in‑memory rate limiter."""
 
-    def __init__(self, requests: int = 50, seconds: int = 5, sleep_seconds: int = 0):
+    def init(self, requests: int = 50, seconds: int = 5, sleep_seconds: int = 0):
         self.requests = requests
         self.seconds = seconds
         self.sleep_seconds = sleep_seconds
@@ -107,7 +103,7 @@ class InMemoryRateLimiter:
                 f"InMemoryRateLimiter: Cleaned {initial_count-cleaned_count} old requests for key: {key}"
             )
 
-    async def __call__(self, request: Request) -> bool:
+    async def call(self, request: Request) -> bool:
         key = request.client.host if request.client else "unknown_client"
         now = datetime.now()
         self._clean_old_requests(key)
@@ -133,12 +129,11 @@ class InMemoryRateLimiter:
                 return False
         return True
 
-
 class RateLimitMiddleware(BaseHTTPMiddleware):
     """Applies rate limiting."""
 
-    def __init__(self, app: ASGIApp, rate_limiter: InMemoryRateLimiter):
-        super().__init__(app)
+    def init(self, app: ASGIApp, rate_limiter: InMemoryRateLimiter):
+        super().init(app)
         self.rate_limiter = rate_limiter
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
@@ -172,7 +167,6 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         return not (
             path.startswith(("/assets", "/favicon.ico")) or request.method == "OPTIONS"
         )
-
 
 # ---------------------------------------------------------------------------
 #  Supabase authentication middleware (extended logging)
@@ -273,7 +267,7 @@ class SupabaseAuthMiddleware(BaseHTTPMiddleware):
                 try:
                     waitlist_store = get_waitlist_store()
                     is_approved = await waitlist_store.is_email_approved(user_email)
-                    
+
                     if not is_approved:
                         logger.warning(f"{log_prefix} User {user_email} authenticated but not approved in waitlist")
                         return JSONResponse(
@@ -285,9 +279,9 @@ class SupabaseAuthMiddleware(BaseHTTPMiddleware):
                                 "approval_status": "pending"
                             }
                         )
-                    
+
                     logger.debug(f"{log_prefix} User {user_email} is approved for access")
-                    
+
                 except Exception as e:
                     logger.error(f"{log_prefix} Error checking waitlist approval for {user_email}: {e}")
                     # If there's an error checking approval, allow access (fail open)
@@ -371,9 +365,9 @@ class AttachConversationMiddleware(SessionMiddlewareInterface, BaseHTTPMiddlewar
         path = request.url.path
         method = request.method
         log_prefix = f"[{method} {path}]"
-        
+
         logger.info(f"🔍 REQUEST_TRACKING: [{request_id}] {method} {path} started")
-        
+
         # Add verification log
         logger.debug(f"🐬verify_fixes: AttachConversationMiddleware processing {method} {path}")
 
@@ -384,24 +378,24 @@ class AttachConversationMiddleware(SessionMiddlewareInterface, BaseHTTPMiddlewar
             return response
 
         sid = getattr(request.state, "sid", "N/A")
-        
+
         # CRITICAL FIX: NO DETACHING FOR HTTP REQUESTS
         # Only WebSocket disconnect should detach conversations
         response: Response | None = None
         try:
             # Try to attach the conversation
             attachment_success = await self._attach_conversation(request)
-            
+
             if attachment_success:
                 logger.debug(f"🐬verify_fixes: Successfully attached conversation {sid} for {method} request")
             else:
                 logger.warning(f"🐬verify_fixes: Failed to attach conversation {sid} for {method} request")
                 # Allow downstream handlers to run (for container creation)
-            
+
             # Call next handler
             response = await call_next(request)
             logger.info(f"🔍 REQUEST_TRACKING: [{request_id}] {method} {path} completed")
-            
+
             # CRITICAL VERIFICATION LOG
             logger.debug(f"🐬verify_fixes: {method} request completed for {sid} - NOT DETACHING (fix applied)")
 
@@ -440,20 +434,20 @@ class AttachConversationMiddleware(SessionMiddlewareInterface, BaseHTTPMiddlewar
 
         # Try to get user_id from different sources
         user_id = None
-        
+
         # 1. First try user_id from state (set by SupabaseAuthMiddleware)
         user_id_from_state = getattr(request.state, "user_id", None)
         if user_id_from_state:
             user_id = user_id_from_state
-        
+
         # 2. Try to get from query params (for GET requests)
         elif method == "GET" and "user_id" in request.query_params:
             user_id = request.query_params.get("user_id")
-        
+
         # Store in request state for later use
         request.state.sid = conversation_id
         request.state.attach_user_id = user_id
-        
+
         return True
 
     async def _attach_conversation(self, request: Request) -> bool:
@@ -465,17 +459,17 @@ class AttachConversationMiddleware(SessionMiddlewareInterface, BaseHTTPMiddlewar
 
         # Get user_id from multiple sources
         user_id = getattr(request.state, "attach_user_id", None)
-        
+
         if not user_id:
             user_id = getattr(request.state, "user_id", None)
-            
+
         # If still no user_id, try Authorization header
         if not user_id and "authorization" in request.headers:
             try:
                 auth_header = request.headers.get("authorization")
                 if auth_header and auth_header.startswith("Bearer "):
                     token = auth_header.split(" ")[1]
-                    
+
                     from openhands.server.shared import get_supabase
                     supabase = await get_supabase()
                     if supabase:
