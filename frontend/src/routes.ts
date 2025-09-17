@@ -12,6 +12,7 @@ export default [
   // Add top-level routes for login outside the main authenticated layout
   route("login", "routes/login.tsx"),
   route("waitlist", "routes/waitlist.tsx"),
+  route("waitlist-pending", "routes/waitlist-pending.tsx"),
 
   route("auth/callback", "routes/auth-callback.tsx"),
   route("github-app/callback", "routes/github-app-callback.tsx"),

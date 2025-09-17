@@ -122,18 +122,18 @@ class WaitlistStore:
                 .execute()
             
             if response.data and len(response.data) > 0:
-                # If approved column exists and is True
+                # CRITICAL: Only return True if approved is explicitly TRUE
+                # Not NULL, not missing, but TRUE
                 approved = response.data[0].get('approved', False)
                 logger.debug(f"Email {email} approval status: {approved}")
-                return approved
+                return approved is True  # Explicit True check
             
             logger.debug(f"Email {email} not found in waitlist")
-            return False
-            
+            return False  # Not in waitlist = not approved
+        
         except Exception as e:
             logger.error(f"Error checking approval for email {email}: {e}")
-            # If there's an error (like column doesn't exist), allow access for now
-            return True
+            return False  # CRITICAL FIX: Fail closed on errors, not open!
     
 # Singleton instance
 _waitlist_store: Optional[WaitlistStore] = None

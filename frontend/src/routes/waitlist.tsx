@@ -47,23 +47,24 @@ export default function Waitlist() {
     }
 
     try {
-      // Submit to actual waitlist API
       const response = await WaitlistService.submitToWaitlist(email, useCase.trim() || undefined);
 
       if (response.already_exists) {
-        displaySuccessToast(
-          "You're already on the waitlist! We'll keep you updated.",
-        );
+        displaySuccessToast("You're already on the waitlist! We'll keep you updated.");
       } else {
-        displaySuccessToast(
-          "Successfully joined the waitlist! We will be in touch.",
-        );
+        displaySuccessToast("Successfully joined the waitlist! We will be in touch.");
       }
       
       setEmail("");
       setUseCase("");
-      // Optional: Redirect after success
-      // navigate('/');
+      
+      // CRITICAL: Redirect to a pending page or login after submission
+      setTimeout(() => {
+        navigate('/waitlist-pending'); // Create this page
+        // OR force logout and redirect to login
+        // await supabase.auth.signOut();
+        // navigate('/login');
+      }, 2000);
     } catch (error) {
       let message = "Failed to join the waitlist. Please try again.";
       if (error instanceof Error) {
