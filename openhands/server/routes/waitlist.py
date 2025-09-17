@@ -231,3 +231,48 @@ async def get_waitlist_count() -> JSONResponse:
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             content={'error': 'Failed to get waitlist count'}
         )
+        
+# openhands/server/routes/waitlist.py - Add this endpoint
+@app.get('/waitlist/check-approval')
+async def check_approval_status(email: str) -> JSONResponse:
+    """Check if an email is approved before allowing signup."""
+    try:
+        waitlist_store = get_waitlist_store()
+        
+        # Check if email exists and is approved
+        is_approved = await waitlist_store.is_email_approved(email)
+        
+        if is_approved:
+            return JSONResponse(
+                status_code=status.HTTP_200_OK,
+                content={'approved': True, 'message': 'Email is approved for signup'}
+            )
+        
+        # Check if email is in waitlist but pending
+        exists = await waitlist_store.check_email_exists(email)
+        
+        if exists:
+            return JSONResponse(
+                status_code=status.HTTP_200_OK,
+                content={
+                    'approved': False, 
+                    'in_waitlist': True,
+                    'message': 'Email is pending approval'
+                }
+            )
+        
+        return JSONResponse(
+            status_code=status.HTTP_200_OK,
+            content={
+                'approved': False,
+                'in_waitlist': False,
+                'message': 'Please join the waitlist first'
+            }
+        )
+        
+    except Exception as e:
+        logger.error(f'Error checking approval status: {e}')
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={'error': 'Failed to check status'}
+        )

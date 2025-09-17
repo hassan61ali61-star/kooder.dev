@@ -14,6 +14,7 @@ export default function AuthCallback() {
     | "failure"
     | "timeout"
     | "waitlist"
+    | "pending"
   >("loading");
   const [message, setMessage] = useState("Finalizing authentication...");
 
@@ -69,7 +70,7 @@ export default function AuthCallback() {
           }
         }
 
-        // WAITLIST ENABLED: Check access permissions
+        // Check access permissions
         setMessage("Checking access permissions...");
         try {
           const response = await fetch("/api/conversations", {
@@ -83,8 +84,50 @@ export default function AuthCallback() {
             clearTimeout(timeoutId);
             setTimeout(() => navigate("/"), 1000);
             return;
+          } else if (response.status === 403) {
+            // User is authenticated but not approved
+            const errorData = await response.json();
+            console.log("User not approved:", errorData);
+            
+            // Check if user is already in waitlist
+            try {
+              const userEmail = session.user.email || user?.email || '';
+              const statusResponse = await fetch(
+                `/api/waitlist/status?email=${encodeURIComponent(userEmail)}`,
+                { headers: { Authorization: `Bearer ${session.access_token}` }}
+              );
+              
+              if (statusResponse.ok) {
+                const statusData = await statusResponse.json();
+                
+                if (statusData.status === 'pending') {
+                  // Already in waitlist and pending - go to pending page
+                  setStatus("pending");
+                  setMessage("Your account is pending approval");
+                  clearTimeout(timeoutId);
+                  setTimeout(() => navigate("/waitlist-pending"), 1000);
+                  return;
+                }
+              } else if (statusResponse.status === 404) {
+                // Not in waitlist yet - send to waitlist form
+                setStatus("waitlist");
+                setMessage("Please join our waitlist for access");
+                clearTimeout(timeoutId);
+                setTimeout(() => navigate("/waitlist?message=access"), 1000);
+                return;
+              }
+            } catch (statusError) {
+              console.error("Error checking waitlist status:", statusError);
+              // If we can't check status, send to waitlist form
+              setStatus("waitlist");
+              setMessage("Please join our waitlist for access");
+              clearTimeout(timeoutId);
+              setTimeout(() => navigate("/waitlist?message=access"), 1000);
+              return;
+            }
           } else {
-            // User doesn't have access, redirect to waitlist with message
+            // Other error - assume needs waitlist
+            console.error("Unexpected response status:", response.status);
             setStatus("waitlist");
             setMessage("Please join our waitlist for access");
             clearTimeout(timeoutId);
@@ -124,6 +167,7 @@ export default function AuthCallback() {
       case "timeout":
         return "text-red-600";
       case "waitlist":
+      case "pending":
         return "text-blue-600";
       default:
         return "text-gray-600";
@@ -144,7 +188,17 @@ export default function AuthCallback() {
         return (
           <div className="text-center space-y-4">
             <div className="text-blue-600 text-lg font-semibold">📝 Join Waitlist</div>
-            <p>Thanks for signing up! Please join our waitlist and we'll send you access soon.</p>
+            <p>Thanks for signing up! Please join our waitlist to get access.</p>
+            <p className="text-sm text-gray-400">Redirecting to waitlist form...</p>
+          </div>
+        );
+
+      case "pending":
+        return (
+          <div className="text-center space-y-4">
+            <div className="text-blue-600 text-lg font-semibold">⏳ Pending Approval</div>
+            <p>Your account is pending approval. We'll notify you once approved.</p>
+            <p className="text-sm text-gray-400">Redirecting to pending page...</p>
           </div>
         );
 

@@ -25,10 +25,10 @@ export default function WaitlistPending() {
         </div>
         
         <button
-          onClick={() => navigate('/login')}
+          onClick={() => navigate('/')}  // FIXED: Go to home, not login
           className="mt-6 text-sm text-gray-400 hover:text-white transition-colors"
         >
-          Return to Login
+          Return to Home
         </button>
       </div>
     </div>
