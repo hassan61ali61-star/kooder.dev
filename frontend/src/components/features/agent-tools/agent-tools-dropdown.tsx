@@ -126,9 +126,6 @@ export function AgentToolsDropdown({
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">
                     Runs autonomous tests to verify app functionality. Keep enabled for optimal results.{" "}
-                    <button className="text-blue-500 hover:text-blue-400 hover:underline">
-                      (Learn more)
-                    </button>
                   </p>
                 </div>
                 <ToggleSwitch 
@@ -149,9 +146,6 @@ export function AgentToolsDropdown({
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">
                     Uses a higher accuracy model{" "}
-                    <button className="text-blue-500 hover:text-blue-400 hover:underline">
-                      (Learn more)
-                    </button>
                   </p>
                 </div>
                 <ToggleSwitch 
@@ -194,9 +188,6 @@ export function AgentToolsDropdown({
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">
                     Experimental long-running autonomy. Works best with thorough, detailed prompts.{" "}
-                    <button className="text-blue-500 hover:text-blue-400 hover:underline">
-                      (Learn more)
-                    </button>
                   </p>
                 </div>
                 <ToggleSwitch 
