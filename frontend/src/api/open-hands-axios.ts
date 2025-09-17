@@ -99,13 +99,21 @@ openHands.interceptors.response.use(
         return openHands(originalConfig);
         
       } catch (refreshError) {
-        // Refresh failed - logout
-        refreshQueue.forEach(cb => cb(undefined));
-        refreshQueue = [];
-        await supabase.auth.signOut();
-        window.location.href = '/login';
-        return Promise.reject(refreshError);
-      } finally {
+    // Refresh failed - but don't auto-redirect
+    refreshQueue.forEach(cb => cb(undefined));
+    refreshQueue = [];
+    
+    // Only sign out if user was previously authenticated
+    const { data } = await supabase.auth.getSession();
+    if (data.session) {
+      await supabase.auth.signOut();
+    }
+    
+    // Don't redirect - let the component handle the 401
+    console.warn('Auth refresh failed:', refreshError);
+    
+    return Promise.reject(refreshError);
+  } finally {
         isRefreshing = false;
       }
     }
