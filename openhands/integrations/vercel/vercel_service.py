@@ -69,9 +69,20 @@ class VercelServiceImpl:
                     timeout=60.0
                 )
                 
-                # Handle 409 as "exists"
+                # Store project info for later use
+                project_data = None
                 if project_response.status_code == 409:
                     logger.info(f"Project '{project_name}' already exists")
+                    # Try to get existing project info
+                    get_project_response = await client.get(
+                        f"{base}/v9/projects/{project_name}",
+                        headers=headers,
+                        params=params,
+                        timeout=30.0
+                    )
+                    if get_project_response.status_code == 200:
+                        project_data = get_project_response.json()
+                        logger.info(f"Retrieved existing project data")
                 elif project_response.status_code not in [200, 201]:
                     try:
                         project_response.raise_for_status()
@@ -79,6 +90,10 @@ class VercelServiceImpl:
                         error_detail = e.response.text
                         logger.error(f"Project creation failed: {error_detail}")
                         return f"❌ Failed to create project: {error_detail}"
+                else:
+                    # Project created successfully
+                    project_data = project_response.json()
+                    logger.info(f"Project created successfully")
                 
                 # Step 2: Set environment variables if provided using v10/projects/{idOrName}/env
                 if env_vars:
@@ -112,8 +127,10 @@ class VercelServiceImpl:
                             logger.warning(f"Environment variables failed: {e.response.text}")
                             # Continue with deployment even if env vars fail
                 
-                # Step 3: Auto-detect branch if not provided and GitHub token available
+                # Step 3: Handle branch selection properly
                 deploy_branch = branch
+                logger.info(f"Branch parameter received: '{branch}'")
+                
                 if not deploy_branch and github_token:
                     logger.info(f"Auto-detecting default branch for {repo_name}")
                     
@@ -152,12 +169,20 @@ class VercelServiceImpl:
                 if framework:
                     deploy_payload["projectSettings"]["framework"] = framework
                 
-                # Force a branch only when user provided it or we detected one
-                if deploy_branch:
-                    deploy_payload["gitSource"] = {
-                        "type": "github",
-                        "ref": deploy_branch
-                    }
+                # For project-based deployments, we can specify the Git reference directly
+                # Only add gitSource if user explicitly provided a branch
+                if branch:  # Use the original branch parameter, not deploy_branch
+                    logger.info(f"Using user-specified branch: {branch}")
+                    git_source = {"type": "github", "ref": branch}
+                    
+                    # Try to get repoId from project data if available
+                    if project_data and "link" in project_data:
+                        link = project_data["link"]
+                        if "repoId" in link:
+                            git_source["repoId"] = link["repoId"]
+                            logger.info(f"Using repoId: {link['repoId']}")
+                    
+                    deploy_payload["gitSource"] = git_source
                 
                 deploy_response = await client.post(
                     f"{base}/v13/deployments",

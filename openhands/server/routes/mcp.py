@@ -162,6 +162,7 @@ async def deploy_to_vercel(
     """Deploy a GitHub repository to Vercel"""
 
     logger.info('Calling OpenHands MCP deploy_to_vercel')
+    logger.info(f'MCP Parameters - repo: {repo_name}, project: {project_name}, branch: {branch}, target: {target}')
 
     request = get_http_request()
     headers = request.headers
