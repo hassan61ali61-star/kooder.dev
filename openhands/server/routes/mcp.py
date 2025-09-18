@@ -185,8 +185,7 @@ async def deploy_to_vercel(
         user_id=vercel_token.user_id or user_id,
         external_auth_id=user_id,
         external_auth_token=access_token,
-        token=vercel_token.token,
-        base_domain=vercel_token.host or 'api.vercel.com'
+        token=vercel_token.token
     )
 
     try:
