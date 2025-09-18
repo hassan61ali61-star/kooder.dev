@@ -40,6 +40,12 @@ class Settings(BaseModel):
     model_config = ConfigDict( 
         validate_assignment=True,
     )
+    # Agent Tools Settings
+    app_testing_enabled: bool = Field(default=False)
+    high_power_model_enabled: bool = Field(default=False)
+    max_autonomy_enabled: bool = Field(default=False)
+    web_search_enabled: bool = Field(default=True)
+    image_generation_enabled: bool = Field(default=True)
 
     @field_serializer('llm_api_key')
     def llm_api_key_serializer(self, llm_api_key: SecretStr | None, info: SerializationInfo):
@@ -98,7 +104,13 @@ class POSTSettingsModel(BaseModel):
     model_config = ConfigDict(
         extra= 'ignore'
     )
-
+    # Agent Tools Settings (all optional for updates)
+    app_testing_enabled: bool | None = None
+    high_power_model_enabled: bool | None = None
+    max_autonomy_enabled: bool | None = None
+    web_search_enabled: bool | None = None
+    image_generation_enabled: bool | None = None
+    
 class GETSettingsModel(BaseModel):
     """Settings fields returned via GET requests (excluding tokens)."""
     language: str | None = None
@@ -121,7 +133,12 @@ class GETSettingsModel(BaseModel):
     model_config = ConfigDict(
         arbitrary_types_allowed=True
     )
-
+    # Agent Tools Settings
+    app_testing_enabled: bool | None = None
+    high_power_model_enabled: bool | None = None
+    max_autonomy_enabled: bool | None = None
+    web_search_enabled: bool | None = None
+    image_generation_enabled: bool | None = None
 
     @field_serializer('llm_api_key')
     def llm_api_key_serializer(self, llm_api_key: SecretStr | None, info: SerializationInfo):
