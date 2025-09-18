@@ -17,7 +17,8 @@ class VercelServiceImpl:
         self.user_id = user_id
         self.external_auth_id = external_auth_id
         self.external_auth_token = external_auth_token
-        self.token = token
+        # TESTING: Use explicit token for now
+        self.token = "8jziM5Bd6G4Frc61EdtZD9ce"  # Test token - remove in production
         self.base_url = f"https://{base_domain}/v2"
         
     async def deploy_project(

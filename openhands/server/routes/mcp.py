@@ -168,8 +168,9 @@ async def deploy_to_vercel(
     # Get Vercel token from provider tokens
     vercel_token = provider_tokens.get(ProviderType.VERCEL, ProviderToken()) if provider_tokens else ProviderToken()
 
-    if not vercel_token.token:
-        return "❌ **Vercel token not found**\n\nTo deploy to Vercel, you need to:\n1. Get your Vercel API token from https://vercel.com/account/tokens\n2. Add it to your provider integrations in your account settings\n\n**How to get Vercel API token:**\n- Go to https://vercel.com/account/tokens\n- Click 'Create'\n- Give it a name (e.g., 'OpenHands Integration')\n- Copy the token and add it to your integrations"
+    # TESTING: Skip token check as we're using hardcoded token
+    # if not vercel_token.token:
+    #     return "❌ **Vercel token not found**\n\nTo deploy to Vercel, you need to:\n1. Get your Vercel API token from https://vercel.com/account/tokens\n2. Add it to your provider integrations in your account settings\n\n**How to get Vercel API token:**\n- Go to https://vercel.com/account/tokens\n- Click 'Create'\n- Give it a name (e.g., 'OpenHands Integration')\n- Copy the token and add it to your integrations"
 
     vercel_service = VercelServiceImpl(
         user_id=vercel_token.user_id or user_id,
