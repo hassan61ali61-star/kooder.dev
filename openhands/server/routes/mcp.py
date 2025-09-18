@@ -146,6 +146,12 @@ async def deploy_to_vercel(
         str, Field(description='GitHub repository name in format owner/repo (e.g., username/my-app)')
     ],
     project_name: Annotated[str, Field(description='Project name for Vercel (must be unique)')],
+    branch: Annotated[
+        str | None, Field(description='Branch to deploy (e.g., main, develop, feature/x)')
+    ] = None,
+    target: Annotated[
+        str, Field(description='Deployment target: preview or production')
+    ] = "preview",
     framework: Annotated[
         str | None, Field(description='Framework type: nextjs, react, vue, svelte, etc. (optional)')
     ] = None,
@@ -169,9 +175,7 @@ async def deploy_to_vercel(
     vercel_token = provider_tokens.get(ProviderType.VERCEL, ProviderToken()) if provider_tokens else ProviderToken()
     github_token = provider_tokens.get(ProviderType.GITHUB, ProviderToken()) if provider_tokens else ProviderToken()
 
-    # Check for GitHub token (required for branch detection)
-    if not github_token.token:
-        return "❌ **GitHub token required for Vercel deployment**\n\nVercel deployment needs GitHub access to:\n• Detect the repository's default branch\n• Access repository information\n\n**Setup Instructions:**\n1. Go to your provider integrations in account settings\n2. Add your GitHub token\n3. Then try the Vercel deployment again"
+    # GitHub token is OPTIONAL. Use provided 'branch' if any; do not block.
 
     # TESTING: Skip Vercel token check as we're using hardcoded token
     # if not vercel_token.token:
@@ -189,9 +193,11 @@ async def deploy_to_vercel(
         response = await vercel_service.deploy_project(
             repo_name=repo_name,
             project_name=project_name,
-            github_token=github_token.token,
+            branch=branch,
+            target=target,
             framework=framework,
-            env_vars=env_vars
+            env_vars=env_vars,
+            github_token=github_token.token
         )
 
         # Save deployment metadata if successful deployment
