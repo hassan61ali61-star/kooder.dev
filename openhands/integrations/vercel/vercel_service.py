@@ -131,49 +131,70 @@ class VercelServiceImpl:
                 deploy_branch = branch
                 logger.info(f"Branch parameter received: '{branch}'")
                 
-                if not deploy_branch and github_token:
-                    logger.info(f"Auto-detecting default branch for {repo_name}")
+                if not deploy_branch:
+                    # Try to get default branch from project data first
+                    if project_data and "link" in project_data:
+                        link = project_data["link"]
+                        # Check if project has a production branch configured
+                        if "productionBranch" in link:
+                            deploy_branch = link["productionBranch"]
+                            logger.info(f"Using project's production branch: {deploy_branch}")
+                        
+                    # If still no branch and we have GitHub token, auto-detect
+                    if not deploy_branch and github_token:
+                        logger.info(f"Auto-detecting default branch for {repo_name}")
+                        
+                        github_headers = {
+                            "Authorization": f"Bearer {github_token}",
+                            "Accept": "application/vnd.github.v3+json"
+                        }
+                        
+                        owner, repo = repo_name.split('/')
+                        repo_response = await client.get(
+                            f"https://api.github.com/repos/{owner}/{repo}",
+                            headers=github_headers,
+                            timeout=30.0
+                        )
+                        
+                        if repo_response.status_code == 200:
+                            repo_data = repo_response.json()
+                            deploy_branch = repo_data.get("default_branch", "main")
+                            logger.info(f"Detected default branch from GitHub: {deploy_branch}")
+                        else:
+                            logger.warning(f"Could not detect default branch, using 'main' as fallback")
+                            deploy_branch = "main"
                     
-                    github_headers = {
-                        "Authorization": f"Bearer {github_token}",
-                        "Accept": "application/vnd.github.v3+json"
-                    }
-                    
-                    owner, repo = repo_name.split('/')
-                    repo_response = await client.get(
-                        f"https://api.github.com/repos/{owner}/{repo}",
-                        headers=github_headers,
-                        timeout=30.0
-                    )
-                    
-                    if repo_response.status_code == 200:
-                        repo_data = repo_response.json()
-                        deploy_branch = repo_data.get("default_branch", "main")
-                        logger.info(f"Detected default branch: {deploy_branch}")
-                    else:
-                        logger.warning(f"Could not detect default branch, using 'main' as fallback")
+                    # Final fallback
+                    if not deploy_branch:
                         deploy_branch = "main"
-                elif not deploy_branch:
-                    # Fallback when no branch provided and no GitHub token
-                    deploy_branch = "main"
-                    logger.info(f"Using fallback branch: {deploy_branch}")
+                        logger.info(f"Using final fallback branch: {deploy_branch}")
+                
+                # IMPORTANT: Use the detected/fallback branch for deployment when no branch was specified
+                effective_branch = branch or deploy_branch
+                logger.info(f"Effective branch for deployment: {effective_branch}")
                 
                 # Step 4: Create deployment using v13/deployments endpoint
                 logger.info(f"Creating deployment for branch: {deploy_branch}, target: {target}")
                 
+                # Generate deployment name using timestamp
+                import time
+                deployment_name = f"{project_name}-{int(time.time())}"
+                
                 deploy_payload = {
+                    "name": deployment_name,  # Required field
                     "project": project_name,
-                    "target": target,
-                    "projectSettings": {}
+                    "target": target
                 }
+                
+                # Add framework if specified
                 if framework:
-                    deploy_payload["projectSettings"]["framework"] = framework
+                    deploy_payload["projectSettings"] = {"framework": framework}
                 
                 # For project-based deployments, we can specify the Git reference directly
-                # Only add gitSource if user explicitly provided a branch
-                if branch:  # Use the original branch parameter, not deploy_branch
-                    logger.info(f"Using user-specified branch: {branch}")
-                    git_source = {"type": "github", "ref": branch}
+                # Use effective_branch (either user-provided or detected branch)
+                if effective_branch:
+                    logger.info(f"Adding gitSource for branch: {effective_branch}")
+                    git_source = {"type": "github", "ref": effective_branch}
                     
                     # Try to get repoId from project data if available
                     if project_data and "link" in project_data:
@@ -199,9 +220,9 @@ class VercelServiceImpl:
                     dep_id = data.get("id", "")
                     
                     logger.info(f"Deployment created successfully: {dep_id}")
-                    logger.info(f"Deployed branch: {deploy_branch}, target: {target}")
+                    logger.info(f"Deployed branch: {effective_branch}, target: {target}")
                     
-                    return f"✅ Deployed https://{url} (id: {dep_id})\n\n🚀 **Project**: {project_name}\n🌿 **Branch**: {deploy_branch}\n🎯 **Target**: {target}"
+                    return f"✅ Deployed https://{url} (id: {dep_id})\n\n🚀 **Project**: {project_name}\n🌿 **Branch**: {effective_branch}\n🎯 **Target**: {target}"
                 else:
                     try:
                         deploy_response.raise_for_status()
