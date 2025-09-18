@@ -28,7 +28,7 @@ class VercelServiceImpl:
         repo_name: str,
         project_name: str,
         branch: str | None = None,
-        target: str = "production",  # "production" | "staging" | custom environment
+        target: str | None = None,  # None=preview | "production" | "staging" | custom environment
         framework: str | None = None,
         env_vars: dict[str, str] | None = None,
         github_token: str | None = None
@@ -103,7 +103,7 @@ class VercelServiceImpl:
                         {
                             "key": key,
                             "value": value, 
-                            "target": ["production", "staging", "development"],
+                            "target": ["production", "preview", "development"],
                             "type": "encrypted"
                         }
                         for key, value in env_vars.items()
@@ -127,21 +127,27 @@ class VercelServiceImpl:
                             logger.warning(f"Environment variables failed: {e.response.text}")
                             # Continue with deployment even if env vars fail
                 
-                # Step 3: Handle branch selection properly
-                deploy_branch = branch
-                logger.info(f"Branch parameter received: '{branch}'")
+                # Step 3: Handle branch selection properly  
+                # Priority: user-specified branch > project production branch > GitHub default > "main"
+                effective_branch = None
                 
-                if not deploy_branch:
-                    # Try to get default branch from project data first
+                if branch and branch.strip():
+                    # User specified a branch - this always wins
+                    effective_branch = branch.strip()
+                    logger.info(f"Using user-specified branch: {effective_branch}")
+                else:
+                    # No user branch specified, use fallback hierarchy
+                    logger.info("No branch specified by user, using fallback logic")
+                    
+                    # Try project's production branch first
                     if project_data and "link" in project_data:
                         link = project_data["link"]
-                        # Check if project has a production branch configured
                         if "productionBranch" in link:
-                            deploy_branch = link["productionBranch"]
-                            logger.info(f"Using project's production branch: {deploy_branch}")
-                        
+                            effective_branch = link["productionBranch"]
+                            logger.info(f"Using project's production branch: {effective_branch}")
+                    
                     # If still no branch and we have GitHub token, auto-detect
-                    if not deploy_branch and github_token:
+                    if not effective_branch and github_token:
                         logger.info(f"Auto-detecting default branch for {repo_name}")
                         
                         github_headers = {
@@ -158,23 +164,21 @@ class VercelServiceImpl:
                         
                         if repo_response.status_code == 200:
                             repo_data = repo_response.json()
-                            deploy_branch = repo_data.get("default_branch", "main")
-                            logger.info(f"Detected default branch from GitHub: {deploy_branch}")
+                            effective_branch = repo_data.get("default_branch", "main")
+                            logger.info(f"Detected default branch from GitHub: {effective_branch}")
                         else:
                             logger.warning(f"Could not detect default branch, using 'main' as fallback")
-                            deploy_branch = "main"
+                            effective_branch = "main"
                     
                     # Final fallback
-                    if not deploy_branch:
-                        deploy_branch = "main"
-                        logger.info(f"Using final fallback branch: {deploy_branch}")
+                    if not effective_branch:
+                        effective_branch = "main"
+                        logger.info(f"Using final fallback branch: {effective_branch}")
                 
-                # IMPORTANT: Use the detected/fallback branch for deployment when no branch was specified
-                effective_branch = branch or deploy_branch
-                logger.info(f"Effective branch for deployment: {effective_branch}")
+                logger.info(f"Final effective branch for deployment: {effective_branch}")
                 
                 # Step 4: Create deployment using v13/deployments endpoint
-                logger.info(f"Creating deployment for branch: {deploy_branch}, target: {target}")
+                logger.info(f"Creating deployment for branch: {effective_branch}, target: {target}")
                 
                 # Generate deployment name using timestamp
                 import time
@@ -182,9 +186,12 @@ class VercelServiceImpl:
                 
                 deploy_payload = {
                     "name": deployment_name,  # Required field
-                    "project": project_name,
-                    "target": target
+                    "project": project_name
                 }
+                
+                # Only set target if it's not None (for preview, we omit the field entirely)
+                if target is not None:
+                    deploy_payload["target"] = target
                 
                 # Add framework if specified
                 if framework:

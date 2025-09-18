@@ -150,8 +150,8 @@ async def deploy_to_vercel(
         str | None, Field(description='Branch to deploy (e.g., main, develop, feature/x)')
     ] = None,
     target: Annotated[
-        str, Field(description='Deployment target: production, staging, or custom environment identifier')
-    ] = "production",
+        str | None, Field(description='Deployment target: preview (default), production, staging, or custom environment identifier')
+    ] = None,
     framework: Annotated[
         str | None, Field(description='Framework type: nextjs, react, vue, svelte, etc. (optional)')
     ] = None,
@@ -162,12 +162,16 @@ async def deploy_to_vercel(
     """Deploy a GitHub repository to Vercel"""
 
     logger.info('Calling OpenHands MCP deploy_to_vercel')
-    logger.info(f'MCP Parameters - repo: {repo_name}, project: {project_name}, branch: {branch}, target: {target}')
     
-    # Validate target parameter against Vercel API requirements
-    if target == "preview":
-        logger.warning(f"Invalid target 'preview' provided, changing to 'production'")
-        target = "production"
+    # Normalize target according to Vercel API:
+    # - None or "preview" -> None (Vercel defaults to preview when omitted)
+    # - "production" -> "production" 
+    # - "staging" or custom -> pass through
+    normalized_target = None
+    if target and target.lower() not in ["preview", ""]:
+        normalized_target = target.lower()
+    
+    logger.info(f'MCP Parameters - repo: {repo_name}, project: {project_name}, branch: {branch}, target: {target} (normalized: {normalized_target})')
 
     request = get_http_request()
     headers = request.headers
@@ -199,7 +203,7 @@ async def deploy_to_vercel(
             repo_name=repo_name,
             project_name=project_name,
             branch=branch,
-            target=target,
+            target=normalized_target,
             framework=framework,
             env_vars=env_vars,
             github_token=github_token.token
