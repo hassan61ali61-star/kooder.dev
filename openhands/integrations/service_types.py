@@ -7,6 +7,7 @@ from pydantic import BaseModel, SecretStr
 class ProviderType(Enum):
     GITHUB = 'github'
     GITLAB = 'gitlab'
+    VERCEL = 'vercel'
 
 class TaskType(str, Enum):
     MERGE_CONFLICTS = 'MERGE_CONFLICTS'

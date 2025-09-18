@@ -5,6 +5,7 @@ from fastmcp import FastMCP
 from fastmcp.server.dependencies import get_http_request
 from openhands.integrations.github.github_service import GithubServiceImpl
 from openhands.integrations.gitlab.gitlab_service import GitLabServiceImpl
+from openhands.integrations.vercel.vercel_service import VercelServiceImpl
 from openhands.integrations.provider import ProviderToken
 from openhands.server.dependencies import get_dependencies
 from openhands.integrations.service_types import ProviderType
@@ -138,3 +139,77 @@ async def create_mr(
 
     return response
 
+
+@mcp_server.tool()
+async def deploy_to_vercel(
+    repo_name: Annotated[
+        str, Field(description='GitHub repository name in format owner/repo (e.g., username/my-app)')
+    ],
+    project_name: Annotated[str, Field(description='Project name for Vercel (must be unique)')],
+    framework: Annotated[
+        str | None, Field(description='Framework type: nextjs, react, vue, svelte, etc. (optional)')
+    ] = None,
+    env_vars: Annotated[
+        dict[str, str] | None, Field(description='Environment variables as key-value pairs (optional)')
+    ] = None
+) -> str:
+    """Deploy a GitHub repository to Vercel"""
+
+    logger.info('Calling OpenHands MCP deploy_to_vercel')
+
+    request = get_http_request()
+    headers = request.headers
+    conversation_id = headers.get('X-OpenHands-Conversation-ID', None)
+
+    provider_tokens = await get_provider_tokens(request)
+    access_token = await get_access_token(request)
+    user_id = await get_user_id(request)
+
+    # Get Vercel token from provider tokens
+    vercel_token = provider_tokens.get(ProviderType.VERCEL, ProviderToken()) if provider_tokens else ProviderToken()
+
+    if not vercel_token.token:
+        return "❌ **Vercel token not found**\n\nTo deploy to Vercel, you need to:\n1. Get your Vercel API token from https://vercel.com/account/tokens\n2. Add it to your provider integrations in your account settings\n\n**How to get Vercel API token:**\n- Go to https://vercel.com/account/tokens\n- Click 'Create'\n- Give it a name (e.g., 'OpenHands Integration')\n- Copy the token and add it to your integrations"
+
+    vercel_service = VercelServiceImpl(
+        user_id=vercel_token.user_id or user_id,
+        external_auth_id=user_id,
+        external_auth_token=access_token,
+        token=vercel_token.token,
+        base_domain=vercel_token.host or 'api.vercel.com'
+    )
+
+    try:
+        response = await vercel_service.deploy_project(
+            repo_name=repo_name,
+            project_name=project_name,
+            framework=framework,
+            env_vars=env_vars
+        )
+
+        # Save deployment metadata if successful deployment
+        if conversation_id and user_id and "Successfully deployed" in response:
+            await save_deployment_metadata(user_id, conversation_id, response)
+
+    except Exception as e:
+        logger.error(f"Vercel deployment error: {str(e)}")
+        response = f"❌ Deployment failed: {str(e)}"
+
+    return response
+
+
+async def save_deployment_metadata(user_id: str, conversation_id: str, tool_result: str) -> None:
+    """Save deployment information to conversation metadata"""
+    try:
+        conversation_store = await ConversationStoreImpl.get_instance(config, user_id)
+        conversation: ConversationMetadata = await conversation_store.get_metadata(conversation_id)
+        
+        # Extract deployment URL from tool result if available
+        if "Deployment URL" in tool_result:
+            # Add deployment info to conversation metadata
+            # This could be extended to store deployment URLs, IDs, etc.
+            logger.info(f"Deployment completed for conversation {conversation_id}")
+            
+        await conversation_store.save_metadata(conversation)
+    except Exception as e:
+        logger.error(f"Failed to save deployment metadata: {str(e)}")

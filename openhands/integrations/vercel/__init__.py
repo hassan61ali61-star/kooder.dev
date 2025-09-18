@@ -1,0 +1,1 @@
+# Vercel integration module
