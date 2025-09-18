@@ -1,15 +1,9 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
-/* eslint-disable no-nested-ternary */
-/* eslint-disable prettier/prettier */
-/* FILE STATUS: COMPLETE
- * Path: frontend/src/hooks/mutation/use-save-settings.ts
- * Action: REPLACE
- * Changes: [Simplified MCP tracking without comparison]
- */
+// frontend/src/hooks/mutation/use-save-settings.ts
+// Update the mapFrontendToApi function to include agent tools fields
+
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import posthog from "posthog-js";
 import OpenHands from '#/api/open-hands';
-// Import frontend type (uppercase keys) and API type (snake_case keys)
 import { PostSettings, PostApiSettings } from '#/types/settings';
 
 // Helper function maps frontend structure to API structure
@@ -20,7 +14,6 @@ const mapFrontendToApi = (frontendSettings: Partial<PostSettings>): Partial<Post
             ? frontendSettings.LLM_API_KEY.trim()
             : undefined;
 
-    // Explicitly define the target type
     const apiSettings: Partial<PostApiSettings> = {
         llm_model: frontendSettings.LLM_MODEL,
         llm_base_url: frontendSettings.LLM_BASE_URL,
@@ -29,12 +22,17 @@ const mapFrontendToApi = (frontendSettings: Partial<PostSettings>): Partial<Post
         confirmation_mode: frontendSettings.CONFIRMATION_MODE,
         security_analyzer: frontendSettings.SECURITY_ANALYZER,
         llm_api_key: llmApiKeyToSend,
-        // Ensure type compatibility: remoteRuntimeResourceFactor is number | undefined
         remote_runtime_resource_factor: frontendSettings.REMOTE_RUNTIME_RESOURCE_FACTOR,
         enable_default_condenser: frontendSettings.ENABLE_DEFAULT_CONDENSER,
         enable_sound_notifications: frontendSettings.ENABLE_SOUND_NOTIFICATIONS,
         user_consents_to_analytics: frontendSettings.USER_CONSENTS_TO_ANALYTICS,
         mcp_config: frontendSettings.mcp_config, // Note: PostSettings uses lowercase
+        // ADD: Agent Tools Settings mapping
+        app_testing_enabled: frontendSettings.APP_TESTING_ENABLED,
+        high_power_model_enabled: frontendSettings.HIGH_POWER_MODEL_ENABLED,
+        max_autonomy_enabled: frontendSettings.MAX_AUTONOMY_ENABLED,
+        web_search_enabled: frontendSettings.WEB_SEARCH_ENABLED,
+        image_generation_enabled: frontendSettings.IMAGE_GENERATION_ENABLED,
     };
 
     // Clean undefined values from the API payload
@@ -49,20 +47,39 @@ const mapFrontendToApi = (frontendSettings: Partial<PostSettings>): Partial<Post
 export const useSaveSettings = () => {
   const queryClient = useQueryClient();
 
-  // Expose a mutate function that accepts the frontend type (Partial<PostSettings>)
   return useMutation<void, Error, Partial<PostSettings>>({
     mutationFn: async (settings: Partial<PostSettings>) => {
-      // Track MCP configuration changes with posthog (simplified - just track when MCP is being saved)
+      // Track MCP configuration changes
       if (settings.mcp_config !== undefined) {
         const hasMcpConfig = !!settings.mcp_config;
         const sseServersCount = settings.mcp_config?.sse_servers?.length || 0;
         const stdioServersCount = settings.mcp_config?.stdio_servers?.length || 0;
 
-        // Track MCP configuration usage
         posthog.capture("mcp_config_updated", {
           has_mcp_config: hasMcpConfig,
           sse_servers_count: sseServersCount,
           stdio_servers_count: stdioServersCount,
+        });
+      }
+
+      // Track Agent Tools configuration changes
+      const agentToolsFields = [
+        'APP_TESTING_ENABLED',
+        'HIGH_POWER_MODEL_ENABLED', 
+        'MAX_AUTONOMY_ENABLED',
+        'WEB_SEARCH_ENABLED',
+        'IMAGE_GENERATION_ENABLED'
+      ] as const;
+
+      const agentToolsUpdated = agentToolsFields.some(field => settings[field] !== undefined);
+      
+      if (agentToolsUpdated) {
+        posthog.capture("agent_tools_updated", {
+          app_testing: settings.APP_TESTING_ENABLED,
+          high_power_model: settings.HIGH_POWER_MODEL_ENABLED,
+          max_autonomy: settings.MAX_AUTONOMY_ENABLED,
+          web_search: settings.WEB_SEARCH_ENABLED,
+          image_generation: settings.IMAGE_GENERATION_ENABLED,
         });
       }
 

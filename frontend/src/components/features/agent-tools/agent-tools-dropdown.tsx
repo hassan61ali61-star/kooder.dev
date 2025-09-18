@@ -1,7 +1,15 @@
 // frontend/src/components/features/agent-tools/agent-tools-dropdown.tsx
 
 import React, { useState, useRef, useEffect } from "react";
-import { cn } from "#/utils/utils"; // Assuming you have a cn utility for classnames
+import { cn } from "#/utils/utils";
+import { useSettings } from "#/hooks/query/use-settings";
+import { useSaveSettings } from "#/hooks/mutation/use-save-settings";
+import { PostSettings } from "#/types/settings";
+import { LoadingSpinner } from "#/components/shared/loading-spinner";
+import {
+  displaySuccessToast,
+  displayErrorToast,
+} from "#/utils/custom-toast-handlers";
 
 interface AgentToolsDropdownProps {
   isOpen: boolean;
@@ -19,12 +27,27 @@ export function AgentToolsDropdown({
   const [view, setView] = useState<"main" | "other">("main");
   const dropdownRef = useRef<HTMLDivElement>(null);
   
-  // State for toggles
+  // Get settings from database
+  const { data: settings, isLoading: isLoadingSettings } = useSettings();
+  const { mutate: saveSettings, isPending: isSavingSettings } = useSaveSettings();
+  
+  // Local state for toggles (initialized from database settings)
   const [appTesting, setAppTesting] = useState(false);
   const [highPowerModel, setHighPowerModel] = useState(false);
   const [maxAutonomy, setMaxAutonomy] = useState(false);
   const [webSearch, setWebSearch] = useState(true);
   const [imageGeneration, setImageGeneration] = useState(false);
+
+  // Initialize local state from database settings when they load
+  useEffect(() => {
+    if (settings) {
+      setAppTesting(settings.APP_TESTING_ENABLED ?? false);
+      setHighPowerModel(settings.HIGH_POWER_MODEL_ENABLED ?? false);
+      setMaxAutonomy(settings.MAX_AUTONOMY_ENABLED ?? false);
+      setWebSearch(settings.WEB_SEARCH_ENABLED ?? true);
+      setImageGeneration(settings.IMAGE_GENERATION_ENABLED ?? false);
+    }
+  }, [settings]);
 
   // Reset view when dropdown closes
   useEffect(() => {
@@ -60,15 +83,12 @@ export function AgentToolsDropdown({
       const rect = anchorRef.current.getBoundingClientRect();
       const dropdownWidth = 320; // w-80 = 20rem = 320px
       
-      // Calculate left position to center dropdown on button or adjust if it goes off screen
       let left = rect.left + (rect.width / 2) - (dropdownWidth / 2);
       
-      // Ensure dropdown doesn't go off the right edge of the screen
       if (left + dropdownWidth > window.innerWidth) {
         left = window.innerWidth - dropdownWidth - 10;
       }
       
-      // Ensure dropdown doesn't go off the left edge of the screen
       if (left < 10) {
         left = 10;
       }
@@ -80,7 +100,48 @@ export function AgentToolsDropdown({
     }
   }, [isOpen, anchorRef]);
 
+  // Handle toggle change with database save
+  const handleToggleChange = (
+    settingKey: keyof PostSettings,
+    newValue: boolean,
+    setterFunction: (value: boolean) => void
+  ) => {
+    // Update local state immediately for responsiveness
+    setterFunction(newValue);
+    
+    // Save to database
+    const settingsUpdate: PostSettings = {
+      [settingKey]: newValue,
+    };
+    
+    saveSettings(settingsUpdate, {
+      onSuccess: () => {
+        displaySuccessToast("Setting updated");
+      },
+      onError: (error) => {
+        // Revert the local state on error
+        setterFunction(!newValue);
+        displayErrorToast("Failed to update setting");
+        console.error("Failed to save agent tool setting:", error);
+      },
+    });
+  };
+
   if (!isOpen) return null;
+
+  if (isLoadingSettings) {
+    return (
+      <div className="fixed z-50 w-80 rounded-xl bg-popover border border-border shadow-2xl p-6"
+           style={{
+             bottom: `${dropdownPosition.bottom}px`,
+             left: `${dropdownPosition.left}px`,
+           }}>
+        <div className="flex justify-center items-center">
+          <LoadingSpinner size="small" />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>
@@ -125,12 +186,13 @@ export function AgentToolsDropdown({
                     </span>
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">
-                    Runs autonomous tests to verify app functionality. Keep enabled for optimal results.{" "}
+                    Runs autonomous tests to verify app functionality. Keep enabled for optimal results.
                   </p>
                 </div>
                 <ToggleSwitch 
                   enabled={appTesting} 
-                  onChange={setAppTesting} 
+                  onChange={(value) => handleToggleChange('APP_TESTING_ENABLED', value, setAppTesting)}
+                  disabled={isSavingSettings}
                 />
               </div>
 
@@ -149,7 +211,8 @@ export function AgentToolsDropdown({
                 </div>
                 <ToggleSwitch 
                   enabled={webSearch} 
-                  onChange={setWebSearch} 
+                  onChange={(value) => handleToggleChange('WEB_SEARCH_ENABLED', value, setWebSearch)}
+                  disabled={isSavingSettings}
                 />
               </div>
 
@@ -189,8 +252,8 @@ export function AgentToolsDropdown({
                   </p>
                 </div>
                 <ToggleSwitch 
-                  enabled={false} 
-                  disabled={true} 
+                  enabled={highPowerModel} 
+                  disabled={true} // Disabled for now
                   onChange={() => {}} 
                 />
               </div>
@@ -208,12 +271,12 @@ export function AgentToolsDropdown({
                     </span>
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">
-                    Experimental long-running autonomy. Stay tuned for this powerful feature.{" "}
+                    Experimental long-running autonomy. Stay tuned for this powerful feature.
                   </p>
                 </div>
                 <ToggleSwitch 
-                  enabled={false} 
-                  disabled={true} 
+                  enabled={maxAutonomy} 
+                  disabled={true} // Disabled for now
                   onChange={() => {}} 
                 />
               </div>
@@ -235,8 +298,8 @@ export function AgentToolsDropdown({
                   </p>
                 </div>
                 <ToggleSwitch 
-                  enabled={false} 
-                  disabled={true} 
+                  enabled={imageGeneration} 
+                  disabled={true} // Disabled for now
                   onChange={() => {}} 
                 />
               </div>
@@ -249,6 +312,13 @@ export function AgentToolsDropdown({
                 <ChevronLeftIcon className="h-4 w-4" />
                 Back
               </button>
+            </div>
+          )}
+          
+          {/* Saving indicator */}
+          {isSavingSettings && (
+            <div className="mt-2 text-center">
+              <span className="text-xs text-muted-foreground">Saving...</span>
             </div>
           )}
         </div>
@@ -289,7 +359,7 @@ function ToggleSwitch({ enabled, disabled, onChange }: ToggleSwitchProps) {
   );
 }
 
-// Icon Components
+// Icon Components (same as before)
 function CursorIcon({ className }: { className?: string }) {
   return (
     <svg

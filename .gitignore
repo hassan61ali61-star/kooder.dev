@@ -236,14 +236,7 @@ containers/runtime/code
 .qodo
 
 
-# files that I use for the app
-Task_1.md
-Task_2.md
-Task_3.md
-Task_4.md
-Task_5.md
-Task_6.md
-Task_7.md
-Task_8.md
-Task_9.md
-Task_10.md
+# Ignore task markdown files
+Task_*.md
+task_store.md
+test_tasks.md
