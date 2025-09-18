@@ -118,28 +118,24 @@ export function ChatMessage({
               : "pt-1",
           )}
         >
-          {type === "assistant" ? (
-            <div
-              className={cn(
-                "text-sm overflow-auto break-words prose prose-sm dark:prose-invert leading-normal prose-p:my-0 prose-headings:my-2 prose-ul:my-0 prose-ol:my-0 prose-pre:my-0",
-                "[--tw-prose-body:hsl(var(--foreground))] [--tw-prose-invert-body:hsl(var(--foreground))]",
-              )}
+          <div
+            className={cn(
+              "text-sm overflow-auto break-words prose prose-sm dark:prose-invert leading-normal prose-p:my-0 prose-headings:my-2 prose-ul:my-0 prose-ol:my-0 prose-pre:my-0",
+              "[--tw-prose-body:hsl(var(--foreground))] [--tw-prose-invert-body:hsl(var(--foreground))]",
+            )}
+          >
+            <Markdown
+              components={{
+                code,
+                ul,
+                ol,
+                a: anchor,
+              }}
+              remarkPlugins={[remarkGfm]}
             >
-              <Markdown
-                components={{
-                  code,
-                  ul,
-                  ol,
-                  a: anchor,
-                }}
-                remarkPlugins={[remarkGfm]}
-              >
-                {message}
-              </Markdown>
-            </div>
-          ) : (
-            <div className="text-sm overflow-auto break-words">{message}</div>
-          )}
+              {message}
+            </Markdown>
+          </div>
           {children}
         </article>
 

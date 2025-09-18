@@ -143,7 +143,7 @@ export function ExpandableMessage({
                 headline
               )
             ) : (
-              details.split('\n')[0].substring(0, 40) + (details.length > 40 ? '...' : '')
+              details.split('\n')[0].substring(0, 200) + (details.length > 200 ? '...' : '')
             )}
           </h3>
         </div>
