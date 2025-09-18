@@ -138,7 +138,7 @@ export function ChatMessage({
               </Markdown>
             </div>
           ) : (
-            <div className="text-sm overflow-auto break-words whitespace-pre-wrap">{message}</div>
+            <div className="text-sm overflow-auto break-words">{message}</div>
           )}
           {children}
         </article>
