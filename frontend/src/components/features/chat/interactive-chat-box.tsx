@@ -134,6 +134,10 @@ export function InteractiveChatBox({
     onSubmit(message, images, files);
     setImages([]);
     setFiles([]);
+    // Clear the input field after successful submission
+    if (onChange) {
+      onChange("");
+    }
   };
 
   const getPlaceholder = () => {
