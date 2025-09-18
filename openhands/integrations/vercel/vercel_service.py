@@ -27,7 +27,7 @@ class VercelServiceImpl:
         framework: Optional[str] = None,
         env_vars: Optional[Dict[str, str]] = None
     ) -> str:
-        """Deploy a GitHub repository to Vercel"""
+        """Deploy a GitHub repository to Vercel using correct two-step API flow"""
         
         try:
             headers = {
@@ -35,50 +35,95 @@ class VercelServiceImpl:
                 "Content-Type": "application/json"
             }
             
-            # Prepare deployment payload
-            payload = {
+            # Step 1: Create or get project using v9/projects endpoint
+            project_payload = {
                 "name": project_name,
+                "framework": framework or "nextjs",
                 "gitRepository": {
-                    "repo": repo_name,
-                    "type": "github"
+                    "type": "github",
+                    "repo": repo_name  # e.g., "username/repo"
                 }
             }
             
-            # Add framework if specified
-            if framework:
-                payload["framework"] = framework
-                
             # Add environment variables if specified
             if env_vars:
-                payload["env"] = [
-                    {"key": key, "value": value, "type": "encrypted"}
+                project_payload["environmentVariables"] = [
+                    {"key": key, "value": value, "target": ["production"], "type": "encrypted"}
                     for key, value in env_vars.items()
                 ]
             
             async with httpx.AsyncClient() as client:
-                # Create deployment
-                response = await client.post(
-                    f"{self.base_url}/deployments",
-                    json=payload,
+                logger.info(f"Creating/getting Vercel project: {project_name}")
+                
+                # Create project first
+                project_response = await client.post(
+                    "https://api.vercel.com/v9/projects",
+                    json=project_payload,
                     headers=headers,
                     timeout=60.0
                 )
                 
-                if response.status_code == 200:
-                    data = response.json()
-                    deployment_url = data.get("url", "")
-                    deployment_id = data.get("id", "")
+                if project_response.status_code not in [200, 201, 409]:
+                    error_detail = project_response.text
+                    logger.error(f"Vercel project creation failed: {project_response.status_code} - {error_detail}")
+                    return f"❌ Failed to create project: {error_detail}"
+                
+                project_data = project_response.json()
+                
+                # Handle case where project already exists (409)
+                if project_response.status_code == 409:
+                    logger.info(f"Project '{project_name}' already exists, proceeding with deployment")
+                    # For existing projects, we need to get the project details
+                    get_project_response = await client.get(
+                        f"https://api.vercel.com/v9/projects/{project_name}",
+                        headers=headers,
+                        timeout=30.0
+                    )
+                    if get_project_response.status_code == 200:
+                        project_data = get_project_response.json()
+                    else:
+                        return f"❌ Could not retrieve existing project details: {get_project_response.text}"
+                
+                # Extract repoId from project data
+                repo_id = project_data.get("link", {}).get("repoId")
+                if not repo_id:
+                    logger.error("No repoId found in project data")
+                    return f"❌ Failed to get repository ID from project. Project data: {project_data}"
+                
+                logger.info(f"Got repoId: {repo_id}, proceeding with deployment")
+                
+                # Step 2: Deploy the project using v13/deployments endpoint
+                deploy_payload = {
+                    "gitSource": {
+                        "ref": "main",  # Deploy from main branch
+                        "repoId": repo_id,
+                        "type": "github"
+                    },
+                    "name": project_name,
+                    "projectSettings": {
+                        "framework": framework or "nextjs"
+                    }
+                }
+                
+                deploy_response = await client.post(
+                    "https://api.vercel.com/v13/deployments",
+                    json=deploy_payload,
+                    headers=headers,
+                    timeout=60.0
+                )
+                
+                if deploy_response.status_code in [200, 201]:
+                    deploy_data = deploy_response.json()
+                    deployment_url = deploy_data.get("url", "")
+                    deployment_id = deploy_data.get("id", "")
                     
                     logger.info(f"Vercel deployment created: {deployment_id}")
                     
-                    return f"✅ Successfully deployed to Vercel!\n\n🌐 **Deployment URL**: https://{deployment_url}\n📋 **Deployment ID**: {deployment_id}\n\n**Note**: Your deployment may take 1-2 minutes to build and become available."
-                
-                elif response.status_code == 409:
-                    return f"⚠️ Project '{project_name}' already exists on Vercel. Please use a different project name or check your existing deployments."
+                    return f"✅ Successfully deployed to Vercel!\n\n🌐 **Deployment URL**: https://{deployment_url}\n📋 **Deployment ID**: {deployment_id}\n🚀 **Project**: {project_name}\n\n**Note**: Your deployment may take 1-2 minutes to build and become available."
                 
                 else:
-                    error_detail = response.text
-                    logger.error(f"Vercel deployment failed: {response.status_code} - {error_detail}")
+                    error_detail = deploy_response.text
+                    logger.error(f"Vercel deployment failed: {deploy_response.status_code} - {error_detail}")
                     return f"❌ Deployment failed: {error_detail}"
                     
         except httpx.TimeoutException:
