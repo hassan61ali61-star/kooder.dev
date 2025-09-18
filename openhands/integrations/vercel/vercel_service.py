@@ -97,7 +97,8 @@ class VercelServiceImpl:
                 
                 # Step 2: Set environment variables if provided using v10/projects/{idOrName}/env
                 if env_vars:
-                    logger.info(f"Setting environment variables for project: {project_name}")
+                    env_keys = list(env_vars.keys())
+                    logger.info(f"Setting {len(env_keys)} environment variables for project: {project_name} (keys: {env_keys})")
                     
                     env_payload = [
                         {
@@ -199,6 +200,7 @@ class VercelServiceImpl:
                 
                 # For project-based deployments, we can specify the Git reference directly
                 # Use effective_branch (either user-provided or detected branch)
+                # TODO: Add optional branch existence validation here in future
                 if effective_branch:
                     logger.info(f"Adding gitSource for branch: {effective_branch}")
                     git_source = {"type": "github", "ref": effective_branch}

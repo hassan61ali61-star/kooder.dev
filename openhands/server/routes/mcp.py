@@ -167,11 +167,12 @@ async def deploy_to_vercel(
     # - None or "preview" -> None (Vercel defaults to preview when omitted)
     # - "production" -> "production" 
     # - "staging" or custom -> pass through
-    normalized_target = None
-    if target and target.lower() not in ["preview", ""]:
-        normalized_target = target.lower()
+    clean_target = (target or "").strip().lower()
+    normalized_target = None if clean_target in ("", "preview") else clean_target
     
-    logger.info(f'MCP Parameters - repo: {repo_name}, project: {project_name}, branch: {branch}, target: {target} (normalized: {normalized_target})')
+    # Safe logging - don't expose environment variable values
+    env_keys = list(env_vars.keys()) if env_vars else []
+    logger.info(f'MCP Parameters - repo: {repo_name}, project: {project_name}, branch: {branch}, target: {target} (normalized: {normalized_target}), env_vars: {len(env_keys)} keys: {env_keys}')
 
     request = get_http_request()
     headers = request.headers
