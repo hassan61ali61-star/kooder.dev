@@ -25,6 +25,7 @@ class VercelServiceImpl:
         self,
         repo_name: str,  # e.g., "username/repo"
         project_name: str,
+        github_token: str,  # Required for branch detection
         framework: Optional[str] = None,
         env_vars: Optional[Dict[str, str]] = None
     ) -> str:
@@ -35,6 +36,30 @@ class VercelServiceImpl:
                 "Authorization": f"Bearer {self.token}",
                 "Content-Type": "application/json"
             }
+            
+            github_headers = {
+                "Authorization": f"Bearer {github_token}",
+                "Accept": "application/vnd.github.v3+json"
+            }
+            
+            async with httpx.AsyncClient() as client:
+                # Step 0: Get repository default branch from GitHub API
+                logger.info(f"Detecting default branch for {repo_name}")
+                
+                owner, repo = repo_name.split('/')
+                repo_response = await client.get(
+                    f"https://api.github.com/repos/{owner}/{repo}",
+                    headers=github_headers,
+                    timeout=30.0
+                )
+                
+                if repo_response.status_code == 200:
+                    repo_data = repo_response.json()
+                    default_branch = repo_data.get("default_branch", "main")
+                    logger.info(f"Detected default branch: {default_branch}")
+                else:
+                    logger.warning(f"Could not detect default branch (status: {repo_response.status_code}), using 'main' as fallback")
+                    default_branch = "main"  # fallback
             
             # Step 1: Create or get project using v9/projects endpoint
             project_payload = {
@@ -53,7 +78,6 @@ class VercelServiceImpl:
                     for key, value in env_vars.items()
                 ]
             
-            async with httpx.AsyncClient() as client:
                 logger.info(f"Creating/getting Vercel project: {project_name}")
                 
                 # Create project first
@@ -73,7 +97,7 @@ class VercelServiceImpl:
                 
                 # Handle case where project already exists (409)
                 if project_response.status_code == 409:
-                    logger.info(f"Project '{project_name}' already exists, proceeding with deployment")
+                    logger.info(f"Project '{project_name}' already exists, retrieving project details")
                     # For existing projects, we need to get the project details
                     get_project_response = await client.get(
                         f"https://api.vercel.com/v9/projects/{project_name}",
@@ -82,8 +106,11 @@ class VercelServiceImpl:
                     )
                     if get_project_response.status_code == 200:
                         project_data = get_project_response.json()
+                        logger.info(f"Successfully retrieved existing project details")
                     else:
-                        return f"❌ Could not retrieve existing project details: {get_project_response.text}"
+                        error_detail = get_project_response.text
+                        logger.error(f"Failed to get existing project details: {get_project_response.status_code} - {error_detail}")
+                        return f"❌ Could not retrieve existing project '{project_name}': {error_detail}\n\n💡 **Tip**: Try using a different project name or check your Vercel dashboard."
                 
                 # Extract repoId from project data
                 repo_id = project_data.get("link", {}).get("repoId")
@@ -96,7 +123,7 @@ class VercelServiceImpl:
                 # Step 2: Deploy the project using v13/deployments endpoint
                 deploy_payload = {
                     "gitSource": {
-                        "ref": "main",  # Deploy from main branch
+                        "ref": default_branch,  # Use detected default branch
                         "repoId": repo_id,
                         "type": "github"
                     },
@@ -120,7 +147,7 @@ class VercelServiceImpl:
                     
                     logger.info(f"Vercel deployment created: {deployment_id}")
                     
-                    return f"✅ Successfully deployed to Vercel!\n\n🌐 **Deployment URL**: https://{deployment_url}\n📋 **Deployment ID**: {deployment_id}\n🚀 **Project**: {project_name}\n\n**Note**: Your deployment may take 1-2 minutes to build and become available."
+                    return f"✅ Successfully deployed to Vercel!\n\n🌐 **Deployment URL**: https://{deployment_url}\n📋 **Deployment ID**: {deployment_id}\n🚀 **Project**: {project_name}\n🌿 **Branch**: {default_branch}\n\n**Note**: Your deployment may take 1-2 minutes to build and become available."
                 
                 else:
                     error_detail = deploy_response.text

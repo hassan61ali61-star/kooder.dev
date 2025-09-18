@@ -165,10 +165,15 @@ async def deploy_to_vercel(
     access_token = await get_access_token(request)
     user_id = await get_user_id(request)
 
-    # Get Vercel token from provider tokens
+    # Get both Vercel and GitHub tokens from provider tokens
     vercel_token = provider_tokens.get(ProviderType.VERCEL, ProviderToken()) if provider_tokens else ProviderToken()
+    github_token = provider_tokens.get(ProviderType.GITHUB, ProviderToken()) if provider_tokens else ProviderToken()
 
-    # TESTING: Skip token check as we're using hardcoded token
+    # Check for GitHub token (required for branch detection)
+    if not github_token.token:
+        return "❌ **GitHub token required for Vercel deployment**\n\nVercel deployment needs GitHub access to:\n• Detect the repository's default branch\n• Access repository information\n\n**Setup Instructions:**\n1. Go to your provider integrations in account settings\n2. Add your GitHub token\n3. Then try the Vercel deployment again"
+
+    # TESTING: Skip Vercel token check as we're using hardcoded token
     # if not vercel_token.token:
     #     return "❌ **Vercel token not found**\n\nTo deploy to Vercel, you need to:\n1. Get your Vercel API token from https://vercel.com/account/tokens\n2. Add it to your provider integrations in your account settings\n\n**How to get Vercel API token:**\n- Go to https://vercel.com/account/tokens\n- Click 'Create'\n- Give it a name (e.g., 'OpenHands Integration')\n- Copy the token and add it to your integrations"
 
@@ -184,6 +189,7 @@ async def deploy_to_vercel(
         response = await vercel_service.deploy_project(
             repo_name=repo_name,
             project_name=project_name,
+            github_token=github_token.token,
             framework=framework,
             env_vars=env_vars
         )
