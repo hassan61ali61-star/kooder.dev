@@ -122,7 +122,7 @@ export function ExpandableMessage({
             </button>
           )}
           <h3 className={cn(
-            "text-xs font-medium truncate",
+            "text-xs font-medium truncate break-all",
             isError ? "text-destructive" : "text-card-foreground"
           )}>
             {headline ? (
@@ -177,7 +177,7 @@ export function ExpandableMessage({
 
       {(!headline || showDetails) && (
         <div className="px-2 py-2">
-          <div className="text-xs text-muted-foreground overflow-auto">
+          <div className="text-xs text-muted-foreground overflow-auto break-words break-all">
             <Markdown
               components={{
                 code: ({ children, className, ...props }) => {

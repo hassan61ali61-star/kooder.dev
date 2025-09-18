@@ -120,7 +120,7 @@ export function ChatMessage({
         >
           <div
             className={cn(
-              "text-sm overflow-auto break-words prose prose-sm dark:prose-invert leading-normal prose-p:my-0 prose-headings:my-2 prose-ul:my-0 prose-ol:my-0 prose-pre:my-0",
+              "text-sm overflow-auto break-words break-all prose prose-sm dark:prose-invert leading-normal prose-p:my-0 prose-headings:my-2 prose-ul:my-0 prose-ol:my-0 prose-pre:my-0",
               "[--tw-prose-body:hsl(var(--foreground))] [--tw-prose-invert-body:hsl(var(--foreground))]",
             )}
           >
