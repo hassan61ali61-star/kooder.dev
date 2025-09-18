@@ -28,7 +28,7 @@ class VercelServiceImpl:
         repo_name: str,
         project_name: str,
         branch: str | None = None,
-        target: str = "preview",  # "preview" | "production"
+        target: str = "production",  # "production" | "staging" | custom environment
         framework: str | None = None,
         env_vars: dict[str, str] | None = None,
         github_token: str | None = None
@@ -103,7 +103,7 @@ class VercelServiceImpl:
                         {
                             "key": key,
                             "value": value, 
-                            "target": ["production", "preview", "development"],
+                            "target": ["production", "staging", "development"],
                             "type": "encrypted"
                         }
                         for key, value in env_vars.items()

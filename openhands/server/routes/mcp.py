@@ -150,8 +150,8 @@ async def deploy_to_vercel(
         str | None, Field(description='Branch to deploy (e.g., main, develop, feature/x)')
     ] = None,
     target: Annotated[
-        str, Field(description='Deployment target: preview or production')
-    ] = "preview",
+        str, Field(description='Deployment target: production, staging, or custom environment identifier')
+    ] = "production",
     framework: Annotated[
         str | None, Field(description='Framework type: nextjs, react, vue, svelte, etc. (optional)')
     ] = None,
@@ -163,6 +163,11 @@ async def deploy_to_vercel(
 
     logger.info('Calling OpenHands MCP deploy_to_vercel')
     logger.info(f'MCP Parameters - repo: {repo_name}, project: {project_name}, branch: {branch}, target: {target}')
+    
+    # Validate target parameter against Vercel API requirements
+    if target == "preview":
+        logger.warning(f"Invalid target 'preview' provided, changing to 'production'")
+        target = "production"
 
     request = get_http_request()
     headers = request.headers
