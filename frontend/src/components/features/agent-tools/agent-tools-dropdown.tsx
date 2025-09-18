@@ -134,24 +134,22 @@ export function AgentToolsDropdown({
                 />
               </div>
 
-              {/* High Power Model Option */}
+              {/* Web Search Option */}
               <div className="flex items-start gap-3">
                 <div className="mt-1">
-                  <ChipIcon className="h-4 w-4 text-muted-foreground" />
+                  <GlobeIcon className="h-4 w-4 text-muted-foreground" />
                 </div>
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium text-popover-foreground">High power model</span>
-                    <LockIcon className="h-3 w-3 text-muted-foreground opacity-60" />
+                    <span className="text-sm font-medium text-popover-foreground">Web search</span>
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">
-                    Uses a higher accuracy model{" "}
+                    Searches across the internet
                   </p>
                 </div>
                 <ToggleSwitch 
-                  enabled={highPowerModel} 
-                  disabled={true} 
-                  onChange={setHighPowerModel} 
+                  enabled={webSearch} 
+                  onChange={setWebSearch} 
                 />
               </div>
 
@@ -163,7 +161,7 @@ export function AgentToolsDropdown({
                 <span className="text-sm font-medium text-popover-foreground">Other</span>
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-muted-foreground">
-                    Web search, Image generation
+                    Advanced features
                   </span>
                   <ChevronRightIcon className="h-4 w-4 text-muted-foreground" />
                 </div>
@@ -174,6 +172,29 @@ export function AgentToolsDropdown({
           {/* Other View */}
           {view === "other" && (
             <div className="space-y-3">
+              {/* High Power Model Option */}
+              <div className="flex items-start gap-3">
+                <div className="mt-1">
+                  <ChipIcon className="h-4 w-4 text-muted-foreground" />
+                </div>
+                <div className="flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium text-popover-foreground">High power model</span>
+                    <span className="px-1.5 py-0.5 text-[10px] font-medium bg-gray-500/20 text-gray-400 rounded">
+                      Coming soon
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Enhanced accuracy model for complex tasks
+                  </p>
+                </div>
+                <ToggleSwitch 
+                  enabled={false} 
+                  disabled={true} 
+                  onChange={() => {}} 
+                />
+              </div>
+
               {/* Max Autonomy Option */}
               <div className="flex items-start gap-3">
                 <div className="mt-1">
@@ -194,25 +215,6 @@ export function AgentToolsDropdown({
                   enabled={false} 
                   disabled={true} 
                   onChange={() => {}} 
-                />
-              </div>
-
-              {/* Web Search Option */}
-              <div className="flex items-start gap-3">
-                <div className="mt-1">
-                  <GlobeIcon className="h-4 w-4 text-muted-foreground" />
-                </div>
-                <div className="flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium text-popover-foreground">Web search</span>
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Searches across the internet
-                  </p>
-                </div>
-                <ToggleSwitch 
-                  enabled={webSearch} 
-                  onChange={setWebSearch} 
                 />
               </div>
 
@@ -312,20 +314,6 @@ function ChipIcon({ className }: { className?: string }) {
       className={className}
     >
       <path fillRule="evenodd" clipRule="evenodd" d="M9 .25a.75.75 0 0 1 .75.75v2.25h4.5V1a.75.75 0 0 1 1.5 0v2.25H18A2.75 2.75 0 0 1 20.75 6v2.25H23a.75.75 0 0 1 0 1.5h-2.25v3.5H23a.75.75 0 0 1 0 1.5h-2.25V18A2.75 2.75 0 0 1 18 20.75h-2.25V23a.75.75 0 0 1-1.5 0v-2.25h-4.5V23a.75.75 0 0 1-1.5 0v-2.25H6A2.75 2.75 0 0 1 3.25 18v-3.25H1a.75.75 0 0 1 0-1.5h2.25v-3.5H1a.75.75 0 0 1 0-1.5h2.25V6A2.75 2.75 0 0 1 6 3.25h2.25V1A.75.75 0 0 1 9 .25Zm-3 4.5c-.69 0-1.25.56-1.25 1.25v12c0 .69.56 1.25 1.25 1.25h12c.69 0 1.25-.56 1.25-1.25V6c0-.69-.56-1.25-1.25-1.25H6ZM8.25 9A.75.75 0 0 1 9 8.25h6a.75.75 0 0 1 .75.75v6a.75.75 0 0 1-.75.75H9a.75.75 0 0 1-.75-.75V9Zm1.5.75v4.5h4.5v-4.5h-4.5Z" />
-    </svg>
-  );
-}
-
-function LockIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      width="12"
-      height="12"
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      className={className}
-    >
-      <path fillRule="evenodd" clipRule="evenodd" d="M12 2.75c-1.154 0-2.245.408-3.037 1.112-.79.702-1.213 1.633-1.213 2.582V9.25h8.5V6.444c0-.949-.424-1.88-1.213-2.582C14.245 3.158 13.154 2.75 12 2.75Zm5.75 6.525v-2.83c0-1.409-.63-2.738-1.716-3.704C14.95 1.778 13.498 1.25 12 1.25c-1.498 0-2.95.528-4.034 1.491C6.88 3.707 6.25 5.036 6.25 6.444v2.83c-.595.098-1.078.471-1.405.93-.382.536-.595 1.237-.595 1.978v7.636c0 .74.213 1.442.595 1.978.38.535.975.954 1.71.954h10.89c.735 0 1.33-.42 1.71-.954.382-.536.595-1.237.595-1.978v-7.636c0-.74-.213-1.442-.595-1.978-.327-.459-.81-.832-1.405-.93Z" />
     </svg>
   );
 }
