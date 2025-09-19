@@ -89,15 +89,28 @@ class SupabaseSettingsStore(SettingsStore):
                     if isinstance(settings_data, dict):
                         logger.info(f"Raw settings from DB has deployment_tokens: {'deployment_tokens' in settings_data}")
                         
-                        if 'deployment_tokens' in settings_data and settings_data['deployment_tokens']:
-                            logger.info(f"Raw deployment tokens from DB: {list(settings_data['deployment_tokens'].keys())}")
-                            for service, token in settings_data['deployment_tokens'].items():
-                                logger.info(f"Raw DB token for {service}: type={type(token)}, value={'[SET]' if token and str(token).strip() else '[EMPTY]'}")
+                        if 'deployment_tokens' in settings_data:
+                            dt_value = settings_data['deployment_tokens']
+                            logger.info(f"Raw deployment_tokens from DB: type={type(dt_value)}, value={dt_value}")
+                            
+                            if dt_value:
+                                logger.info(f"Raw deployment tokens from DB has {len(dt_value)} entries")
+                                for service, token in dt_value.items():
+                                    logger.info(f"Raw DB token for {service}: type={type(token)}, value={'[SET]' if token and str(token).strip() else '[EMPTY]'}")
+                            else:
+                                logger.info("Raw deployment_tokens from DB is empty/falsy")
                         else:
-                            logger.info("Raw settings from DB has NO deployment tokens")
+                            logger.info("Raw settings from DB has NO deployment_tokens key")
                         
                         settings_data_copy = settings_data.copy()
                         settings_data_copy.pop('multi_agent_config', None)
+                        
+                        # Log what we're passing to Settings constructor
+                        if 'deployment_tokens' in settings_data_copy:
+                            dt_copy = settings_data_copy['deployment_tokens']
+                            logger.info(f"Passing to Settings constructor - deployment_tokens: type={type(dt_copy)}, value={dt_copy}")
+                        else:
+                            logger.info("Passing to Settings constructor - NO deployment_tokens key")
                         
                         try:
                             settings = Settings(**settings_data_copy)

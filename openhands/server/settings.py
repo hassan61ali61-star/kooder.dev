@@ -65,22 +65,33 @@ class Settings(BaseModel):
     @classmethod
     def deployment_tokens_validator(cls, v):
         """Convert plain strings back to SecretStr objects when loading from database."""
+        logger.info(f"=== VALIDATOR DEBUG: deployment_tokens_validator received type={type(v)}, value={v} ===")
+        
         if isinstance(v, dict):
             result = {}
+            logger.info(f"Processing dict with {len(v)} entries")
             for service, token in v.items():
+                logger.info(f"Processing service={service}, token type={type(token)}, value={'[SET]' if token else '[EMPTY]'}")
                 if isinstance(token, str) and token:
                     # Convert plain string back to SecretStr (from database)
                     result[service] = SecretStr(token)
+                    logger.info(f"Converted {service} string to SecretStr")
                 elif isinstance(token, SecretStr):
                     # Already a SecretStr (from direct assignment)
                     result[service] = token
+                    logger.info(f"Keeping {service} as SecretStr")
                 elif token is None:
                     # Empty/null token
                     result[service] = None
+                    logger.info(f"Setting {service} to None")
                 else:
                     # Unexpected type, try to convert
                     result[service] = SecretStr(str(token)) if token else None
+                    logger.info(f"Converting {service} from {type(token)} to SecretStr")
+            logger.info(f"Validator returning dict with {len(result)} entries")
             return result
+        
+        logger.info(f"Validator returning default empty dict (input was not dict)")
         return v or {}
 
     @field_serializer('deployment_tokens')
