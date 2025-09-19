@@ -22,7 +22,7 @@ class VercelServiceImpl:
         self.token = "8jziM5Bd6G4Frc61EdtZD9ce"  # Test token - remove in production
         self.base_url = f"https://{base_domain}"
         self.team_id = team_id
-        
+        now i want you to deploy my app on vercel.
     async def deploy_project(
         self,
         repo_name: str,

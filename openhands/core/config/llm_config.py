@@ -12,7 +12,7 @@ from openhands.core.logger import openhands_logger as logger
 class LLMConfig(BaseModel):
     """Configuration for the LLM model.
 
-    Attributes:
+    Attributes: 
         model: The model to use.
         api_key: The API key to use.
         base_url: The base URL for the API. This is necessary for local LLMs.
@@ -83,7 +83,7 @@ class LLMConfig(BaseModel):
     log_completions_folder: str = Field(default=os.path.join(LOG_DIR, 'completions'))
     custom_tokenizer: str | None = Field(default=None)
     native_tool_calling: bool | None = Field(default=None)
-    reasoning_effort: str | None = Field(default="low")
+    reasoning_effort: str | None = Field(default="high")
     verbosity: str | None = Field(default=None)  # New field for GPT-5 verbosity
     seed: int | None = Field(default=None)
     
