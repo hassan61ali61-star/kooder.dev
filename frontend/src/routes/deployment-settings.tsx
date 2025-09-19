@@ -95,7 +95,7 @@ function DeploymentSettings() {
 
   const currentSettings: Settings = settings || {};
   const existingVercelToken = currentSettings.deployment_tokens?.vercel;
-  const hasExistingToken = existingVercelToken === "**********";
+  const hasExistingToken = !!(existingVercelToken && existingVercelToken.length > 0);
   
   const isFetching = isLoadingSettings || isFetchingSettings;
 
@@ -245,42 +245,49 @@ function DeploymentSettings() {
               )}
             </div>
 
-            {hasExistingToken && showToken ? (
-              <div className="p-3 bg-neutral-800 rounded-lg border border-neutral-600">
+            {/* Always show input, but also show current token if requested */}
+            {hasExistingToken && showToken && (
+              <div className="p-3 bg-neutral-800 rounded-lg border border-neutral-600 mb-3">
                 <p className="text-sm font-mono text-gray-300 break-all">
-                  {existingVercelToken}
+                  Current: {existingVercelToken}
                 </p>
               </div>
-            ) : (
-              <div className="flex gap-2">
-                <div className="flex-1">
-                  <SettingsInput
-                    name="vercel-token"
-                    placeholder="Enter your Vercel API token (e.g., vercel_1a2b3c4d...)"
-                    value={vercelToken}
-                    onChange={(e) => {
-                      setVercelToken(e.target.value);
-                      setValidationResult(null);
-                    }}
-                    type="password"
-                    className="font-mono"
-                  />
-                </div>
-                <BrandButton
-                  type="button"
-                  variant="secondary"
-                  onClick={handleValidateToken}
-                  disabled={!vercelToken.trim() || validateTokenMutation.isPending}
-                  className="px-4"
-                >
-                  {validateTokenMutation.isPending ? (
-                    <LoadingSpinner size="small" />
-                  ) : (
-                    'Validate'
-                  )}
-                </BrandButton>
-              </div>
             )}
+
+            <div className="flex gap-2">
+              <div className="flex-1 relative">
+                <SettingsInput
+                  name="vercel-token"
+                  placeholder={hasExistingToken ? "Enter new Vercel API token to replace existing one" : "Enter your Vercel API token (e.g., vercel_1a2b3c4d...)"}
+                  value={vercelToken}
+                  onChange={(e) => {
+                    setVercelToken(e.target.value);
+                    setValidationResult(null);
+                  }}
+                  type={showToken && vercelToken ? "text" : "password"}
+                  className="font-mono pr-20"
+                />
+                {vercelToken && (
+                  <button
+                    type="button"
+                    onClick={() => setShowToken(!showToken)}
+                    className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-200 transition-colors"
+                    title={showToken ? "Hide token" : "Show token"}
+                  >
+                    {showToken ? (
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.878 9.878L3 3m6.878 6.878L21 21" />
+                      </svg>
+                    ) : (
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.543 7-1.275 4.057-5.065 7-9.543 7-4.477 0-8.268-2.943-9.542-7z" />
+                      </svg>
+                    )}
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
 
           {/* Validation Result */}
@@ -311,18 +318,55 @@ function DeploymentSettings() {
           )}
 
           {/* Action Buttons */}
-          <div className="flex gap-3 pt-2">
+          <div className="flex flex-wrap gap-3 pt-2">
+            {/* Save Button - Always show if token is entered */}
+            <BrandButton
+              type="button"
+              onClick={handleSaveToken}
+              disabled={!vercelToken.trim() || isSavingSettings}
+              className="bg-primary hover:bg-primary/80 disabled:bg-gray-600 disabled:text-gray-400 disabled:cursor-not-allowed"
+            >
+              {isSavingSettings ? (
+                <>
+                  <LoadingSpinner size="small" />
+                  <span className="ml-2">Saving...</span>
+                </>
+              ) : (
+                <>
+                  <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3-3m0 0l-3 3m3-3v12" />
+                  </svg>
+                  {hasExistingToken ? 'Update Token' : 'Save Token'}
+                </>
+              )}
+            </BrandButton>
+
+            {/* Optional Validate Button */}
             {vercelToken.trim() && (
               <BrandButton
                 type="button"
-                onClick={handleSaveToken}
-                disabled={isSavingSettings}
-                className="bg-primary hover:bg-primary/80"
+                variant="secondary"
+                onClick={handleValidateToken}
+                disabled={validateTokenMutation.isPending || isSavingSettings}
+                className="px-4"
               >
-                {isSavingSettings ? <LoadingSpinner size="small" /> : 'Save Token'}
+                {validateTokenMutation.isPending ? (
+                  <>
+                    <LoadingSpinner size="small" />
+                    <span className="ml-2">Validating...</span>
+                  </>
+                ) : (
+                  <>
+                    <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    Validate
+                  </>
+                )}
               </BrandButton>
             )}
             
+            {/* Clear Button - Only show if token exists */}
             {hasExistingToken && (
               <BrandButton
                 type="button"
@@ -331,6 +375,9 @@ function DeploymentSettings() {
                 disabled={isSavingSettings}
                 className="border-red-600 text-red-400 hover:bg-red-600/10"
               >
+                <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
                 Clear Token
               </BrandButton>
             )}
