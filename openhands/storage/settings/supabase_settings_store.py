@@ -67,6 +67,7 @@ class SupabaseSettingsStore(SettingsStore):
             return None
 
         try:
+            logger.info(f"=== SUPABASE LOAD DEBUG for user {self.user_id} ===")
             logger.debug(f"Loading settings for user_id: {self.user_id}")
             
             if not self.supabase_client:
@@ -86,29 +87,54 @@ class SupabaseSettingsStore(SettingsStore):
                 if resp and resp.data:
                     settings_data = resp.data.get("settings")
                     if isinstance(settings_data, dict):
+                        logger.info(f"Raw settings from DB has deployment_tokens: {'deployment_tokens' in settings_data}")
+                        
+                        if 'deployment_tokens' in settings_data and settings_data['deployment_tokens']:
+                            logger.info(f"Raw deployment tokens from DB: {list(settings_data['deployment_tokens'].keys())}")
+                            for service, token in settings_data['deployment_tokens'].items():
+                                logger.info(f"Raw DB token for {service}: {'[SET]' if token and token.strip() else '[EMPTY]'}")
+                        else:
+                            logger.info("Raw settings from DB has NO deployment tokens")
+                        
                         settings_data_copy = settings_data.copy()
                         settings_data_copy.pop('multi_agent_config', None)
                         
                         try:
                             settings = Settings(**settings_data_copy)
+                            
+                            # Log what was parsed
+                            if settings.deployment_tokens:
+                                logger.info(f"Parsed Settings deployment tokens: {list(settings.deployment_tokens.keys())}")
+                                for service, token in settings.deployment_tokens.items():
+                                    logger.info(f"Parsed token for {service}: {'[SET]' if token and token.get_secret_value().strip() else '[EMPTY]'}")
+                            else:
+                                logger.info("Parsed Settings has NO deployment tokens")
+                            
+                            logger.info("=== END SUPABASE LOAD DEBUG ===")
                             return settings
                         except Exception as e:
                             logger.error(f"Error parsing settings: {e}")
+                            logger.info("=== END SUPABASE LOAD DEBUG ===")
                             return None
                 
+                logger.info("No settings data found")
+                logger.info("=== END SUPABASE LOAD DEBUG ===")
                 return None
                 
             except Exception as e:
                 # No settings found is not an error
                 if "No rows found" in str(e) or "0 rows" in str(e):
                     logger.info(f"No settings found for user_id: {self.user_id}")
+                    logger.info("=== END SUPABASE LOAD DEBUG ===")
                     return None
                 
                 logger.error(f"Error executing Supabase query: {e}")
+                logger.info("=== END SUPABASE LOAD DEBUG ===")
                 return None
                 
         except Exception as e:
             logger.error(f"Error loading settings from Supabase: {e}", exc_info=True)
+            logger.info("=== END SUPABASE LOAD DEBUG ===")
             return None
 
     async def store(self, settings: Settings) -> None:
@@ -120,21 +146,43 @@ class SupabaseSettingsStore(SettingsStore):
             return
 
         try:
+            logger.info(f"=== SUPABASE STORE DEBUG for user {self.user_id} ===")
+            
             if not self.supabase_client:
                 logger.error("Supabase client is None in store() method")
                 raise RuntimeError("Supabase client not available")
 
+            # Log deployment tokens in original settings object before serialization
+            if settings.deployment_tokens:
+                logger.info(f"Original settings deployment tokens: {list(settings.deployment_tokens.keys())}")
+                for service, token in settings.deployment_tokens.items():
+                    logger.info(f"Original token for {service}: {'[SET]' if token and token.get_secret_value().strip() else '[EMPTY]'}")
+            else:
+                logger.info("Original settings has NO deployment tokens")
+
             # Get existing raw settings to preserve any extra fields like multi_agent_config
             existing_raw = await self.get_raw_settings()
             
-            # Convert settings to dict
+            # Convert settings to dict with expose_secrets=True
+            logger.info("Converting settings to dict with expose_secrets=True...")
             settings_dict = settings.model_dump(mode='json', context={'expose_secrets': True})
+            
+            # Log deployment tokens after serialization
+            if 'deployment_tokens' in settings_dict and settings_dict['deployment_tokens']:
+                logger.info(f"Serialized deployment tokens: {list(settings_dict['deployment_tokens'].keys())}")
+                for service, token in settings_dict['deployment_tokens'].items():
+                    logger.info(f"Serialized token for {service}: {'[SET]' if token and token.strip() else '[EMPTY]'}")
+            else:
+                logger.info("Serialized settings has NO deployment tokens")
             
             # Merge with existing raw data to preserve multi_agent_config
             if existing_raw:
                 # Preserve multi_agent_config if it exists
                 if 'multi_agent_config' in existing_raw:
                     settings_dict['multi_agent_config'] = existing_raw['multi_agent_config']
+                    logger.info("Preserved existing multi_agent_config")
+            
+            logger.info(f"Final settings_dict to store has deployment_tokens: {'deployment_tokens' in settings_dict}")
             
             logger.debug(f"Storing settings for user_id: {self.user_id} to table: {self.table_name}")
             
@@ -151,7 +199,8 @@ class SupabaseSettingsStore(SettingsStore):
                 logger.error(f"Error response from Supabase: {resp.error}")
                 raise RuntimeError(f"Failed to store settings: {resp.error}")
             
-            logger.debug(f"Successfully stored settings for user_id: {self.user_id}")
+            logger.info(f"Successfully stored settings for user_id: {self.user_id}")
+            logger.info("=== END SUPABASE STORE DEBUG ===")
                 
         except Exception as e:
             logger.error(f"Error storing settings to Supabase: {e}", exc_info=True)
