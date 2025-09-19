@@ -1,4 +1,22 @@
-[33mStarting backend...(B[m
-INFO:     Will watch for changes in these directories: ['/workspace/kooder.dev']
-ERROR:    [Errno 98] Address already in use
-make: *** [Makefile:202: start-backend] Error 1
+ERROR:root:  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/workspace/kooder.dev/openhands/server/listen.py", line 9, in <module>
+    from openhands.server.app import app as base_app
+  File "/workspace/kooder.dev/openhands/server/app.py", line 10, in <module>
+    from openhands.server import shared
+  File "/workspace/kooder.dev/openhands/server/shared.py", line 29, in <module>
+    config: AppConfig = load_app_config()
+                        ^^^^^^^^^^^^^^^^^
+  File "/workspace/kooder.dev/openhands/core/config/utils.py", line 584, in load_app_config
+    finalize_config(config)
+  File "/workspace/kooder.dev/openhands/core/config/utils.py", line 324, in finalize_config
+    get_file_store(cfg.file_store, cfg.file_store_path)
+  File "/workspace/kooder.dev/openhands/storage/__init__.py", line 14, in get_file_store
+    return S3FileStore(file_store_path)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/kooder.dev/openhands/storage/s3.py", line 33, in __init__
+    bucket_name = os.environ['AWS_S3_BUCKET']
+                  ~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "<frozen os>", line 714, in __getitem__
+
+ERROR:root:<class 'KeyError'>: 'AWS_S3_BUCKET'

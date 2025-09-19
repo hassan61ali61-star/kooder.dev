@@ -174,8 +174,16 @@ class GETSettingsModel(BaseModel):
 
     @field_serializer('deployment_tokens')
     def deployment_tokens_serializer(self, deployment_tokens: Dict[str, SecretStr], info: SerializationInfo):
-        """Custom serializer for deployment tokens - always mask in GET responses."""
+        """Custom serializer for deployment tokens."""
         result = {}
         for service, token in deployment_tokens.items():
-            result[service] = "**********" if token and token.get_secret_value() else None
+            if token and token.get_secret_value():
+                # Check if we should expose secrets (for database storage)
+                if info.context and info.context.get('expose_secrets', False):
+                    result[service] = token.get_secret_value()
+                else:
+                    # Mask for API responses
+                    result[service] = "**********"
+            else:
+                result[service] = None
         return result
