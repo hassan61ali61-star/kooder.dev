@@ -141,9 +141,17 @@ function DeploymentSettings() {
     console.log("handleSaveToken called, vercelToken:", vercelToken);
     console.log("vercelToken.trim():", vercelToken.trim());
     console.log("vercelToken length:", vercelToken.length);
+    console.log("hasExistingToken:", hasExistingToken);
     
-    if (!vercelToken.trim()) {
+    // If user hasn't entered a new token and there's no existing token, show error
+    if (!vercelToken.trim() && !hasExistingToken) {
       displayErrorToast("Please enter a Vercel token");
+      return;
+    }
+    
+    // If user hasn't entered a new token but there's an existing one, nothing to save
+    if (!vercelToken.trim() && hasExistingToken) {
+      displayErrorToast("Please enter a new token to replace the existing one, or the current token will remain unchanged");
       return;
     }
 
