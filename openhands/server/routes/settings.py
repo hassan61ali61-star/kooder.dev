@@ -68,23 +68,18 @@ def _from_post_model(post_model: POSTSettingsModel, existing_settings: Settings 
      # Handle deployment_tokens specifically
      if 'deployment_tokens' in update_data:
          deployment_tokens_value = update_data['deployment_tokens']
-         logger.info(f"Processing deployment_tokens: {deployment_tokens_value}")
          if deployment_tokens_value is None:
              merged_data['deployment_tokens'] = {}
          elif isinstance(deployment_tokens_value, dict):
              # Convert Dict[str, str] to Dict[str, SecretStr]
              converted_tokens = {}
              for service, token_value in deployment_tokens_value.items():
-                 logger.info(f"Processing token for service '{service}': '{token_value}' (type: {type(token_value)})")
                  if token_value and token_value.strip():
                      converted_tokens[service] = SecretStr(token_value.strip())
-                     logger.info(f"Stored token for service '{service}' successfully")
                  elif token_value == "":
                      # Empty string means user wants to clear the token
                      converted_tokens[service] = SecretStr("")
-                     logger.info(f"Cleared token for service '{service}'")
              merged_data['deployment_tokens'] = converted_tokens
-             logger.info(f"Final converted_tokens: {list(converted_tokens.keys())}")
          else:
              merged_data['deployment_tokens'] = {}
 
@@ -150,13 +145,11 @@ async def store_settings(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not authenticated")
 
     try:
-        logger.info(f"POST /settings - Received data: {settings_update.model_dump()}")
         settings_store = await SettingsStoreImpl.get_instance(config, user_id)
 
         existing_settings = await settings_store.load()
 
         updated_settings = _from_post_model(settings_update, existing_settings)
-        logger.info(f"POST /settings - Final settings deployment_tokens keys: {list(updated_settings.deployment_tokens.keys()) if updated_settings.deployment_tokens else 'None'}")
         # Ensure IS_NEW_USER isn't accidentally changed during update merge
         if existing_settings:
             updated_settings.IS_NEW_USER = existing_settings.IS_NEW_USER # Preserve original load status
@@ -176,7 +169,6 @@ async def store_settings(
 
 
         await settings_store.store(updated_settings)
-        logger.info(f"POST /settings - Successfully stored settings for user: {user_id}")
         return {'message': 'Settings stored successfully'}
 
     except HTTPException as e:

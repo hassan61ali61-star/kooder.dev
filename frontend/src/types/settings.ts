@@ -68,6 +68,10 @@ export type ApiSettings = {
     stdio_servers: MCPStdioServer[];
     shttp_servers: (string | MCPSHTTPServer)[];
   };
+  // Deployment tokens - NEW
+  deployment_tokens?: {
+    vercel?: string;
+  };
   // Agent Tools Settings - NEW
   app_testing_enabled: boolean | null;
   high_power_model_enabled: boolean | null;
@@ -112,6 +116,10 @@ export type PostApiSettings = Partial<{
   enable_sound_notifications: boolean;
   user_consents_to_analytics: boolean | null;
   mcp_config?: MCPConfig;
+  // Deployment tokens - NEW
+  deployment_tokens?: {
+    vercel?: string;
+  };
   // Agent Tools Settings - NEW
   app_testing_enabled: boolean;
   high_power_model_enabled: boolean;
