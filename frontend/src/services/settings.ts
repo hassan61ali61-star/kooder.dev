@@ -21,12 +21,17 @@ export type Settings = {
     stdio_servers: MCPStdioServer[];
     shttp_servers: (string | MCPSHTTPServer)[];
   };
-  // Agent Tools Settings - NEW
+  // Agent Tools Settings
   APP_TESTING_ENABLED: boolean;
   HIGH_POWER_MODEL_ENABLED: boolean;
   MAX_AUTONOMY_ENABLED: boolean;
   WEB_SEARCH_ENABLED: boolean;
   IMAGE_GENERATION_ENABLED: boolean;
+  // Deployment tokens for various deployment services
+  deployment_tokens?: {
+    vercel?: string;
+    // Future services can be added here (aws, netlify, etc.)
+  };
 };
 
 export const LATEST_SETTINGS_VERSION = 5;
@@ -50,12 +55,14 @@ export const DEFAULT_SETTINGS: Settings = {
     stdio_servers: [],
     shttp_servers: [],
   },
-  // Agent Tools Settings defaults - NEW
+  // Agent Tools Settings defaults
   APP_TESTING_ENABLED: false,
   HIGH_POWER_MODEL_ENABLED: false,
   MAX_AUTONOMY_ENABLED: false,
   WEB_SEARCH_ENABLED: true,  // Default to enabled
   IMAGE_GENERATION_ENABLED: false,
+  // Deployment tokens default to empty
+  deployment_tokens: {},
 };
 
 /**

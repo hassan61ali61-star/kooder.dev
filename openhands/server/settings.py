@@ -2,6 +2,7 @@
 # Keep exactly as your original - NO multi_agent_config field
 
 from __future__ import annotations
+from typing import Dict
 from openhands.core.logger import openhands_logger as logger
 from pydantic import (
     BaseModel,
@@ -19,7 +20,7 @@ from openhands.core.config.utils import load_app_config
 
 class Settings(BaseModel):
     """
-    Persisted settings for OpenHands sessions (excluding provider tokens)
+    Persisted settings for OpenHands sessions (including deployment tokens)
     """
     language: str | None = Field(default='en')
     agent: str | None = Field(default='CodeActAgent')
@@ -37,6 +38,10 @@ class Settings(BaseModel):
     sandbox_runtime_container_image: str | None = Field(default=None)
     IS_NEW_USER: bool | None = Field(default=None)
     mcp_config: MCPConfig = Field(default_factory=MCPConfig)
+    
+    # Deployment tokens for various deployment services
+    deployment_tokens: Dict[str, SecretStr] = Field(default_factory=dict, description="Deployment service tokens (vercel, etc.)")
+    
     model_config = ConfigDict( 
         validate_assignment=True,
     )
@@ -54,6 +59,22 @@ class Settings(BaseModel):
         if context and context.get('expose_secrets', False) and llm_api_key:
             return llm_api_key.get_secret_value()
         return pydantic_encoder(llm_api_key) if llm_api_key else None
+
+    @field_serializer('deployment_tokens')
+    def deployment_tokens_serializer(self, deployment_tokens: Dict[str, SecretStr], info: SerializationInfo):
+        """Custom serializer for deployment tokens."""
+        context = info.context
+        expose_secrets = context and context.get('expose_secrets', False)
+        
+        result = {}
+        for service, token in deployment_tokens.items():
+            if expose_secrets and token:
+                result[service] = token.get_secret_value()
+            elif token:
+                result[service] = pydantic_encoder(token)
+            else:
+                result[service] = None
+        return result
 
     @staticmethod
     def from_config() -> Settings | None:
@@ -85,9 +106,9 @@ class Settings(BaseModel):
             logger.error(f"Error creating default Settings from config: {e}")
             return Settings()
 
-# Keep POST and GET models as they were originally
+# POST and GET models updated to support deployment tokens
 class POSTSettingsModel(BaseModel):
-    """Settings fields updatable via POST requests (excluding tokens)."""
+    """Settings fields updatable via POST requests (including deployment tokens)."""
     language: str | None = None
     agent: str | None = None
     security_analyzer: str | None = None
@@ -100,6 +121,9 @@ class POSTSettingsModel(BaseModel):
     enable_sound_notifications: bool | None = None
     user_consents_to_analytics: bool | None = None
     mcp_config: MCPConfig = Field(default_factory=MCPConfig)
+    
+    # Deployment tokens - Dict[service_name, token_value]  
+    deployment_tokens: Dict[str, str] | None = None
 
     model_config = ConfigDict(
         extra= 'ignore'
@@ -112,7 +136,7 @@ class POSTSettingsModel(BaseModel):
     image_generation_enabled: bool | None = None
     
 class GETSettingsModel(BaseModel):
-    """Settings fields returned via GET requests (excluding tokens)."""
+    """Settings fields returned via GET requests (with masked tokens)."""
     language: str | None = None
     agent: str | None = None
     max_iterations: int | None = None
@@ -129,6 +153,9 @@ class GETSettingsModel(BaseModel):
     sandbox_runtime_container_image: str | None = None
     mcp_config: MCPConfig = Field(default_factory=MCPConfig)
     IS_NEW_USER: bool | None = None
+    
+    # Deployment tokens - masked in GET responses
+    deployment_tokens: Dict[str, SecretStr] = Field(default_factory=dict)
 
     model_config = ConfigDict(
         arbitrary_types_allowed=True
@@ -144,3 +171,11 @@ class GETSettingsModel(BaseModel):
     def llm_api_key_serializer(self, llm_api_key: SecretStr | None, info: SerializationInfo):
         """Custom serializer for the LLM API key."""
         return "**********" if llm_api_key and llm_api_key.get_secret_value() else None
+
+    @field_serializer('deployment_tokens')
+    def deployment_tokens_serializer(self, deployment_tokens: Dict[str, SecretStr], info: SerializationInfo):
+        """Custom serializer for deployment tokens - always mask in GET responses."""
+        result = {}
+        for service, token in deployment_tokens.items():
+            result[service] = "**********" if token and token.get_secret_value() else None
+        return result

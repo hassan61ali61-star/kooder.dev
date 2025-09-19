@@ -18,6 +18,7 @@ function SettingsScreen() {
     { to: "/settings", text: "Account Settings", end: true },
     { to: "/settings/agent-config", text: "Agent Configuration", end: false }, // Changed text
     { to: "/settings/mcp", text: t("SETTINGS$NAV_MCP") },
+    { to: "/settings/deployment", text: "Deployment", end: false }, // New deployment tab
   ];
 
   // Add billing tab if enabled

@@ -11,18 +11,16 @@ class VercelServiceImpl:
         user_id: str,
         external_auth_id: str,
         external_auth_token: str,
-        token: str,
+        token: str | None = None,
         base_domain: str = "api.vercel.com",
         team_id: str | None = None
     ):
         self.user_id = user_id
         self.external_auth_id = external_auth_id
         self.external_auth_token = external_auth_token
-        # TESTING: Use explicit token for now
-        self.token = "8jziM5Bd6G4Frc61EdtZD9ce"  # Test token - remove in production
+        self.token = token  # Use the provided token (from user settings)
         self.base_url = f"https://{base_domain}"
         self.team_id = team_id
-        now i want you to deploy my app on vercel.
     async def deploy_project(
         self,
         repo_name: str,

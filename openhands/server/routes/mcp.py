@@ -182,21 +182,34 @@ async def deploy_to_vercel(
     access_token = await get_access_token(request)
     user_id = await get_user_id(request)
 
-    # Get both Vercel and GitHub tokens from provider tokens
-    vercel_token = provider_tokens.get(ProviderType.VERCEL, ProviderToken()) if provider_tokens else ProviderToken()
+    # Get GitHub token from provider tokens (still used for branch detection)
     github_token = provider_tokens.get(ProviderType.GITHUB, ProviderToken()) if provider_tokens else ProviderToken()
 
-    # GitHub token is OPTIONAL. Use provided 'branch' if any; do not block.
-
-    # TESTING: Skip Vercel token check as we're using hardcoded token
-    # if not vercel_token.token:
-    #     return "❌ **Vercel token not found**\n\nTo deploy to Vercel, you need to:\n1. Get your Vercel API token from https://vercel.com/account/tokens\n2. Add it to your provider integrations in your account settings\n\n**How to get Vercel API token:**\n- Go to https://vercel.com/account/tokens\n- Click 'Create'\n- Give it a name (e.g., 'OpenHands Integration')\n- Copy the token and add it to your integrations"
+    # Get Vercel token from user settings instead of provider tokens
+    from openhands.server.shared import SettingsStoreImpl, config
+    
+    try:
+        settings_store = await SettingsStoreImpl.get_instance(config, user_id)
+        user_settings = await settings_store.load()
+        
+        vercel_token_value = None
+        if user_settings and user_settings.deployment_tokens:
+            vercel_secret = user_settings.deployment_tokens.get('vercel')
+            if vercel_secret:
+                vercel_token_value = vercel_secret.get_secret_value()
+        
+        if not vercel_token_value:
+            return "❌ **Vercel token not found**\n\nTo deploy to Vercel, you need to:\n1. Get your Vercel API token from https://vercel.com/account/tokens\n2. Add it to your Deployment settings in Settings → Deployment tab\n\n**How to get Vercel API token:**\n- Go to https://vercel.com/account/tokens\n- Click 'Create'\n- Give it a name (e.g., 'OpenHands Integration')\n- Copy the token and add it to your Deployment settings"
+            
+    except Exception as e:
+        logger.error(f"Error loading user settings for Vercel token: {str(e)}")
+        return "❌ **Error accessing deployment settings**\n\nUnable to retrieve your Vercel token from settings. Please check your deployment configuration."
 
     vercel_service = VercelServiceImpl(
-        user_id=vercel_token.user_id or user_id,
+        user_id=user_id,
         external_auth_id=user_id,
         external_auth_token=access_token,
-        token=vercel_token.token
+        token=vercel_token_value
     )
 
     try:

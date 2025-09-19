@@ -5,7 +5,8 @@
 
 from fastapi import APIRouter, Request, status, Depends, HTTPException
 from fastapi.responses import JSONResponse
-from pydantic import SecretStr
+from pydantic import SecretStr, BaseModel
+import httpx
 
 from openhands.core.logger import openhands_logger as logger
 from openhands.server.auth import require_user # Use dependency to ensure user is authenticated
@@ -64,6 +65,23 @@ def _from_post_model(post_model: POSTSettingsModel, existing_settings: Settings 
          else:
              merged_data['llm_api_key'] = SecretStr(str(api_key_value)) if api_key_value else None # Handle potential empty string case edge?
 
+     # Handle deployment_tokens specifically
+     if 'deployment_tokens' in update_data:
+         deployment_tokens_value = update_data['deployment_tokens']
+         if deployment_tokens_value is None:
+             merged_data['deployment_tokens'] = {}
+         elif isinstance(deployment_tokens_value, dict):
+             # Convert Dict[str, str] to Dict[str, SecretStr]
+             converted_tokens = {}
+             for service, token_value in deployment_tokens_value.items():
+                 if token_value and token_value.strip():
+                     converted_tokens[service] = SecretStr(token_value.strip())
+                 elif token_value == "":
+                     # Empty string means user wants to clear the token
+                     converted_tokens[service] = SecretStr("")
+             merged_data['deployment_tokens'] = converted_tokens
+         else:
+             merged_data['deployment_tokens'] = {}
 
      # IS_NEW_USER is NOT updated via POST, it's determined by load state.
      # Keep the value from base_data (which reflects existing state or initial default None).
@@ -160,3 +178,75 @@ async def store_settings(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f'Error storing settings: {e}',
         ) from e
+
+
+class VercelTokenValidationRequest(BaseModel):
+    token: str
+
+class VercelTokenValidationResponse(BaseModel):
+    valid: bool
+    message: str
+    user_info: dict | None = None
+
+
+@app.post('/settings/validate-vercel-token', response_model=VercelTokenValidationResponse)
+async def validate_vercel_token(
+    request: VercelTokenValidationRequest,
+    user_id: str = Depends(require_user)
+) -> VercelTokenValidationResponse:
+    """Validate a Vercel API token by making a test call to Vercel's API"""
+    if not user_id:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not authenticated")
+
+    try:
+        # Use Vercel's /v2/user endpoint to validate the token
+        headers = {
+            "Authorization": f"Bearer {request.token.strip()}",
+            "Content-Type": "application/json"
+        }
+        
+        async with httpx.AsyncClient() as client:
+            response = await client.get(
+                "https://api.vercel.com/v2/user",
+                headers=headers,
+                timeout=10.0
+            )
+            
+            if response.status_code == 200:
+                user_data = response.json()
+                return VercelTokenValidationResponse(
+                    valid=True,
+                    message="Token is valid and active",
+                    user_info={
+                        "username": user_data.get("username"),
+                        "email": user_data.get("email"),
+                        "name": user_data.get("name")
+                    }
+                )
+            elif response.status_code == 401:
+                return VercelTokenValidationResponse(
+                    valid=False,
+                    message="Invalid token: Authentication failed"
+                )
+            elif response.status_code == 403:
+                return VercelTokenValidationResponse(
+                    valid=False,
+                    message="Token does not have sufficient permissions"
+                )
+            else:
+                return VercelTokenValidationResponse(
+                    valid=False,
+                    message=f"Validation failed with status {response.status_code}"
+                )
+                
+    except httpx.TimeoutException:
+        return VercelTokenValidationResponse(
+            valid=False,
+            message="Validation timeout: Unable to reach Vercel API"
+        )
+    except Exception as e:
+        logger.error(f"Error validating Vercel token: {str(e)}")
+        return VercelTokenValidationResponse(
+            valid=False,
+            message="Validation error: Unable to validate token"
+        )
