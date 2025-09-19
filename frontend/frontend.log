@@ -1,0 +1,12 @@
+
+> openhands-frontend@0.32.0 start
+> npx sirv-cli build/ --single
+
+[H[2J
+  Your application is ready~! 🚀
+
+  - Local:      http://localhost:8080
+  - Network:    Add `--host` to expose
+
+ LOGS 
+

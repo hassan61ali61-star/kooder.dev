@@ -1,16 +1,10 @@
-[92m23:19:04 - openhands:INFO[0m: server_config.py:93 - No specific config class specified. Using default ServerConfig.
-[92m23:19:04 - openhands:WARNING[0m: server_config.py:45 - SUPABASE_URL environment variable is not set.
-[92m23:19:04 - openhands:WARNING[0m: server_config.py:47 - SUPABASE_SERVICE_ROLE_KEY environment variable is not set.
-[92m23:19:04 - openhands:WARNING[0m: server_config.py:50 - GITHUB_APP_ID is not set – GitHub App installation flow will not work.
-[92m23:19:04 - openhands:WARNING[0m: server_config.py:52 - GITHUB_APP_PRIVATE_KEY is not set – cannot mint installation tokens.
-[92m23:19:04 - openhands:WARNING[0m: server_config.py:54 - GITHUB_APP_SLUG is not set – frontend cannot build the Install URL.
-[92m23:19:04 - openhands:INFO[0m: server_config.py:106 - Running in mode: AppMode.OSS
-[92m23:19:04 - openhands:INFO[0m: server_config.py:107 - Loaded server config: ServerConfig
+[92m23:55:39 - openhands:INFO[0m: server_config.py:93 - No specific config class specified. Using default ServerConfig.
+[92m23:55:39 - openhands:WARNING[0m: server_config.py:45 - SUPABASE_URL environment variable is not set.
+[92m23:55:39 - openhands:WARNING[0m: server_config.py:47 - SUPABASE_SERVICE_ROLE_KEY environment variable is not set.
+[92m23:55:39 - openhands:WARNING[0m: server_config.py:50 - GITHUB_APP_ID is not set – GitHub App installation flow will not work.
+[92m23:55:39 - openhands:WARNING[0m: server_config.py:52 - GITHUB_APP_PRIVATE_KEY is not set – cannot mint installation tokens.
+[92m23:55:39 - openhands:WARNING[0m: server_config.py:54 - GITHUB_APP_SLUG is not set – frontend cannot build the Install URL.
+[92m23:55:39 - openhands:INFO[0m: server_config.py:106 - Running in mode: AppMode.OSS
+[92m23:55:39 - openhands:INFO[0m: server_config.py:107 - Loaded server config: ServerConfig
 Server initialized for asgi.
 INFO:engineio.server:Server initialized for asgi.
-INFO:     Started server process [814]
-INFO:     Waiting for application startup.
-[92m23:19:05 - openhands:INFO[0m: standalone_conversation_manager.py:67 - 🔍 SOLUTION_VERIFY: Stored main event loop. Loop ID: 137695185993856, Is running: True, Thread: MainThread
-[92m23:19:05 - openhands:INFO[0m: standalone_conversation_manager.py:297 - 🐬verify_fixes: Cleanup task started - will disconnect detached conversations IMMEDIATELY
-INFO:     Application startup complete.
-INFO:     Uvicorn running on http://0.0.0.0:57059 (Press CTRL+C to quit)

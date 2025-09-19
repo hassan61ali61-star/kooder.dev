@@ -95,7 +95,9 @@ function DeploymentSettings() {
 
   const currentSettings: Settings = settings || {};
   const existingVercelToken = currentSettings.deployment_tokens?.vercel;
-  const hasExistingToken = !!(existingVercelToken && existingVercelToken.length > 0);
+  // Check if we have a masked token (indicates existing token) or actual token value
+  const isMaskedToken = existingVercelToken === "**********";
+  const hasExistingToken = !!(existingVercelToken && (existingVercelToken.length > 0 || isMaskedToken));
   
   const isFetching = isLoadingSettings || isFetchingSettings;
 
@@ -247,13 +249,18 @@ function DeploymentSettings() {
             <div className="flex items-center gap-2">
               <label className="text-sm font-medium text-gray-200">Vercel API Token</label>
               {hasExistingToken && (
-                <button
-                  type="button"
-                  onClick={() => setShowToken(!showToken)}
-                  className="text-xs text-blue-400 hover:text-blue-300 underline"
-                >
-                  {showToken ? 'Hide' : 'Show'} current token
-                </button>
+                <>
+                  <span className="text-xs bg-green-600/20 text-green-400 px-2 py-1 rounded border border-green-600/30">
+                    ✓ Saved
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowToken(!showToken)}
+                    className="text-xs text-blue-400 hover:text-blue-300 underline"
+                  >
+                    {showToken ? 'Hide' : 'Show'} current token
+                  </button>
+                </>
               )}
             </div>
 
@@ -261,7 +268,8 @@ function DeploymentSettings() {
             {hasExistingToken && showToken && (
               <div className="p-3 bg-neutral-800 rounded-lg border border-neutral-600 mb-3">
                 <p className="text-sm font-mono text-gray-300 break-all">
-                  Current: {existingVercelToken}
+                  Current: {isMaskedToken ? "••••••••••" : existingVercelToken}
+                  {isMaskedToken && <span className="text-xs text-green-400 ml-2">(Token saved securely)</span>}
                 </p>
               </div>
             )}
@@ -271,7 +279,10 @@ function DeploymentSettings() {
                 <div className="relative">
                   <input
                     name="vercel-token"
-                    placeholder={hasExistingToken ? "Enter new Vercel API token to replace existing one" : "Enter your Vercel API token (e.g., vercel_1a2b3c4d...)"}
+                    placeholder={hasExistingToken ? 
+                      (isMaskedToken ? "Enter new Vercel API token to replace saved token" : "Enter new Vercel API token to replace existing one") : 
+                      "Enter your Vercel API token (e.g., vercel_1a2b3c4d...)"
+                    }
                     value={vercelToken}
                     onChange={(e) => {
                       setVercelToken(e.target.value);
