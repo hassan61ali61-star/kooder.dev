@@ -11,6 +11,7 @@ from pydantic import (
     SecretStr,
     SerializationInfo,
     field_serializer,
+    field_validator,
 )
 from pydantic.json import pydantic_encoder
 
@@ -59,6 +60,28 @@ class Settings(BaseModel):
         if context and context.get('expose_secrets', False) and llm_api_key:
             return llm_api_key.get_secret_value()
         return pydantic_encoder(llm_api_key) if llm_api_key else None
+
+    @field_validator('deployment_tokens', mode='before')
+    @classmethod
+    def deployment_tokens_validator(cls, v):
+        """Convert plain strings back to SecretStr objects when loading from database."""
+        if isinstance(v, dict):
+            result = {}
+            for service, token in v.items():
+                if isinstance(token, str) and token:
+                    # Convert plain string back to SecretStr (from database)
+                    result[service] = SecretStr(token)
+                elif isinstance(token, SecretStr):
+                    # Already a SecretStr (from direct assignment)
+                    result[service] = token
+                elif token is None:
+                    # Empty/null token
+                    result[service] = None
+                else:
+                    # Unexpected type, try to convert
+                    result[service] = SecretStr(str(token)) if token else None
+            return result
+        return v or {}
 
     @field_serializer('deployment_tokens')
     def deployment_tokens_serializer(self, deployment_tokens: Dict[str, SecretStr], info: SerializationInfo):

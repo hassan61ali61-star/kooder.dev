@@ -92,7 +92,7 @@ class SupabaseSettingsStore(SettingsStore):
                         if 'deployment_tokens' in settings_data and settings_data['deployment_tokens']:
                             logger.info(f"Raw deployment tokens from DB: {list(settings_data['deployment_tokens'].keys())}")
                             for service, token in settings_data['deployment_tokens'].items():
-                                logger.info(f"Raw DB token for {service}: {'[SET]' if token and token.strip() else '[EMPTY]'}")
+                                logger.info(f"Raw DB token for {service}: type={type(token)}, value={'[SET]' if token and str(token).strip() else '[EMPTY]'}")
                         else:
                             logger.info("Raw settings from DB has NO deployment tokens")
                         
