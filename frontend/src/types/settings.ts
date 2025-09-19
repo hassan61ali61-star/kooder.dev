@@ -94,6 +94,10 @@ export type PostSettings = Partial<{
   ENABLE_SOUND_NOTIFICATIONS: boolean;
   USER_CONSENTS_TO_ANALYTICS: boolean | null;
   mcp_config?: MCPConfig;
+  // Deployment tokens - NEW
+  deployment_tokens?: {
+    vercel?: string;
+  };
   // Agent Tools Settings - NEW
   APP_TESTING_ENABLED: boolean;
   HIGH_POWER_MODEL_ENABLED: boolean;

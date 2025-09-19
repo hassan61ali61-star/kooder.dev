@@ -27,6 +27,8 @@ const mapFrontendToApi = (frontendSettings: Partial<PostSettings>): Partial<Post
         enable_sound_notifications: frontendSettings.ENABLE_SOUND_NOTIFICATIONS,
         user_consents_to_analytics: frontendSettings.USER_CONSENTS_TO_ANALYTICS,
         mcp_config: frontendSettings.mcp_config, // Note: PostSettings uses lowercase
+        // ADD: Deployment tokens mapping
+        deployment_tokens: frontendSettings.deployment_tokens,
         // ADD: Agent Tools Settings mapping
         app_testing_enabled: frontendSettings.APP_TESTING_ENABLED,
         high_power_model_enabled: frontendSettings.HIGH_POWER_MODEL_ENABLED,
@@ -49,6 +51,10 @@ export const useSaveSettings = () => {
 
   return useMutation<void, Error, Partial<PostSettings>>({
     mutationFn: async (settings: Partial<PostSettings>) => {
+      console.log('=== useSaveSettings DEBUG: mutationFn called ===');
+      console.log('Input settings:', JSON.stringify(settings, null, 2));
+      console.log('Input settings.deployment_tokens:', settings.deployment_tokens);
+      
       // Track MCP configuration changes
       if (settings.mcp_config !== undefined) {
         const hasMcpConfig = !!settings.mcp_config;
@@ -84,8 +90,14 @@ export const useSaveSettings = () => {
       }
 
       // Map and send to API
+      console.log('About to call mapFrontendToApi...');
       const apiPayload = mapFrontendToApi(settings);
+      console.log('Mapped API payload:', JSON.stringify(apiPayload, null, 2));
+      console.log('Mapped apiPayload.deployment_tokens:', apiPayload.deployment_tokens);
+      
+      console.log('About to call OpenHands.saveSettings...');
       await OpenHands.saveSettings(apiPayload);
+      console.log('OpenHands.saveSettings completed successfully');
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['settings'] });

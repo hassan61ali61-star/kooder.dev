@@ -151,7 +151,16 @@ class OpenHands {
   static async saveSettings(
     settings: Partial<PostApiSettings>,
   ): Promise<boolean> {
+    console.log('=== OpenHands.saveSettings DEBUG ===');
+    console.log('Settings to send:', JSON.stringify(settings, null, 2));
+    console.log('Settings.deployment_tokens:', settings.deployment_tokens);
+    
     const response = await openHands.post("/api/settings", settings);
+    
+    console.log('Response status:', response.status);
+    console.log('Response data:', response.data);
+    console.log('=== END OpenHands.saveSettings DEBUG ===');
+    
     return response.status === 200;
   }
 
