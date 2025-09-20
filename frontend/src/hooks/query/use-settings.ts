@@ -25,6 +25,8 @@ const mapApiSettingsToFrontend = (apiSettings: ApiSettings): Settings => {
     USER_CONSENTS_TO_ANALYTICS: apiSettings.user_consents_to_analytics,
     MCP_CONFIG: apiSettings.mcp_config ?? DEFAULT_SETTINGS.MCP_CONFIG,
     IS_NEW_USER: apiSettings.IS_NEW_USER ?? false,
+    // ADD: Deployment tokens mapping (masked from backend)
+    deployment_tokens: apiSettings.deployment_tokens,
     // ADD: Agent Tools Settings mapping
     APP_TESTING_ENABLED: apiSettings.app_testing_enabled ?? DEFAULT_SETTINGS.APP_TESTING_ENABLED,
     HIGH_POWER_MODEL_ENABLED: apiSettings.high_power_model_enabled ?? DEFAULT_SETTINGS.HIGH_POWER_MODEL_ENABLED,

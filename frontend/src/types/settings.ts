@@ -26,7 +26,7 @@ export type MCPSHTTPServer = {
   api_key?: string;
 };
 
-// Frontend State Settings Type (No tokens)
+// Frontend State Settings Type
 export type Settings = {
   LLM_MODEL: string;
   LLM_BASE_URL: string;
@@ -41,6 +41,10 @@ export type Settings = {
   USER_CONSENTS_TO_ANALYTICS: boolean | null;
   IS_NEW_USER?: boolean;
   MCP_CONFIG?: MCPConfig;
+  // Deployment tokens (masked for frontend) - NEW
+  deployment_tokens?: {
+    vercel?: string;
+  };
   // Agent Tools Settings - NEW
   APP_TESTING_ENABLED: boolean;
   HIGH_POWER_MODEL_ENABLED: boolean;
