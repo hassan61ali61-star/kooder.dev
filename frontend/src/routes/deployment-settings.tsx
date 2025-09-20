@@ -40,52 +40,60 @@ const ProviderCard = ({
   comingSoon?: boolean;
 }) => (
   <div className={`
-    relative bg-neutral-900 border border-neutral-800 rounded-xl p-5
-    transition-all duration-300 hover:border-neutral-700
-    ${comingSoon ? 'opacity-50' : ''}
-    ${isConfigured ? 'border-green-900/50 bg-green-950/10' : ''}
+    relative bg-[#0f0f0f] border rounded-xl p-5
+    transition-all duration-300
+    ${comingSoon 
+      ? 'opacity-70 border-[#151515] bg-[#0a0a0a] cursor-not-allowed' 
+      : isConfigured 
+        ? 'border-emerald-500/15 hover:border-emerald-500/25 cursor-pointer hover:transform hover:-translate-y-0.5 hover:shadow-lg hover:bg-[#111111]' 
+        : 'border-[#1a1a1a] hover:border-[#333] cursor-pointer hover:transform hover:-translate-y-0.5 hover:shadow-lg hover:bg-[#111111]'
+    }
   `}>
-    {comingSoon && (
-      <div className="absolute inset-0 bg-black/20 backdrop-blur-[1px] rounded-xl flex items-center justify-center">
-        <span className="text-xs font-medium text-neutral-400 bg-neutral-900/90 px-3 py-1.5 rounded-full border border-neutral-700">
-          Coming Soon
-        </span>
-      </div>
+    {isConfigured && (
+      <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/[0.03] to-transparent rounded-xl pointer-events-none" />
     )}
     
     <div className="flex items-center justify-between">
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-lg bg-neutral-800 flex items-center justify-center">
+        <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
+          comingSoon ? 'bg-[#151515]' : 'bg-black border border-[#1a1a1a]'
+        }`}>
           {logo}
         </div>
         <div>
-          <h3 className="text-sm font-medium text-white">{name}</h3>
+          <h3 className={`text-sm font-medium ${comingSoon ? 'text-neutral-600' : 'text-white'}`}>
+            {name}
+          </h3>
           {status && (
-            <p className="text-xs text-neutral-400 mt-0.5">{status}</p>
+            <p className={`text-xs mt-0.5 ${
+              isConfigured ? 'text-emerald-500' : comingSoon ? 'text-neutral-700' : 'text-neutral-400'
+            }`}>
+              {status}
+            </p>
           )}
         </div>
       </div>
       
-      {!comingSoon && (
-        <button
-          onClick={onConfigure}
-          disabled={isLoading}
-          className={`
-            px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200
-            ${isConfigured 
-              ? 'bg-green-900/20 text-green-400 hover:bg-green-900/30 border border-green-900/50' 
-              : 'bg-primary/10 text-primary hover:bg-primary/20 border border-primary/30'
-            }
-            disabled:opacity-50 disabled:cursor-not-allowed
-          `}
-        >
-          {isLoading ? (
-            <LoadingSpinner size="small" />
-          ) : (
-            isConfigured ? 'Configured' : 'Configure'
-          )}
-        </button>
-      )}
+      <button
+        onClick={onConfigure}
+        disabled={isLoading || comingSoon}
+        className={`
+          px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 border
+          ${comingSoon
+            ? 'bg-[#0a0a0a] text-neutral-700 border-[#1a1a1a] cursor-not-allowed'
+            : isConfigured 
+              ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20 hover:bg-emerald-500/15 hover:border-emerald-500/30' 
+              : 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20 hover:bg-indigo-500/15 hover:border-indigo-500/30'
+          }
+          disabled:opacity-50 disabled:cursor-not-allowed
+        `}
+      >
+        {isLoading ? (
+          <LoadingSpinner size="small" />
+        ) : (
+          comingSoon ? 'Coming Soon' : (isConfigured ? 'Configured' : 'Configure')
+        )}
+      </button>
     </div>
   </div>
 );
@@ -104,7 +112,7 @@ const Modal = ({ isOpen, onClose, children }: {
         className="absolute inset-0 bg-black/60 backdrop-blur-sm"
         onClick={onClose}
       />
-      <div className="relative z-10 bg-neutral-900 rounded-xl border border-neutral-800 p-6 max-w-lg w-full mx-4 shadow-2xl">
+      <div className="relative z-10 bg-[#0f0f0f] rounded-xl border border-[#1a1a1a] p-6 max-w-lg w-full mx-4 shadow-2xl">
         {children}
       </div>
     </div>
@@ -228,21 +236,22 @@ function DeploymentSettings() {
   );
 
   const NetlifyLogo = () => (
-    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
-      <path d="M12 0L24 12L12 24L0 12L12 0Z" fill="#00D9FF"/>
+    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="#00D9FF" opacity="0.4">
+      <path d="M16.964 12.772L12 2.05L7.036 12.757L12.015 10.506L16.964 12.772ZM12.015 13.478L7.036 15.729L12 21.95L16.964 15.743L12.015 13.478Z"/>
     </svg>
   );
 
   const SupabaseLogo = () => (
-    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
-      <path d="M12.5 1.5C5.8 1.5 0.5 6.8 0.5 13.5C0.5 17.2 2.3 20.4 5.1 22.3C5.1 22.3 5.7 22.7 6 21.9L12.3 8.1C12.5 7.6 13.3 7.6 13.5 8.1L19.8 21.9C20.1 22.7 20.7 22.3 20.7 22.3C23.5 20.4 25.3 17.2 25.3 13.5C25.3 6.8 20 1.5 13.3 1.5H12.5Z" fill="#3ECF8E"/>
+    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="#3ECF8E" opacity="0.4">
+      <path d="M13.276 1C13.0639 1.00025 12.8579 1.06936 12.6878 1.19702C12.5177 1.32468 12.3923 1.50436 12.33 1.71L7.257 18.316C7.14328 18.6917 7.23668 19.0985 7.50039 19.3866C7.7641 19.6748 8.16015 19.8026 8.545 19.721L22.351 16.716C22.6191 16.6582 22.857 16.5069 23.0232 16.2895C23.1894 16.0721 23.2734 15.8026 23.261 15.529C23.1894 13.9123 22.74 12.3384 21.951 10.937C19.1344 5.88168 13.5187 3.42613 8.263 5.508L9.857 3.423C9.98846 3.24963 10.0609 3.03842 10.0638 2.82063C10.0668 2.60284 10 2.38973 9.87259 2.21286C9.74518 2.036 9.56374 1.90431 9.35408 1.83753C9.14441 1.77074 8.91722 1.77249 8.70852 1.84258C8.49982 1.91268 8.32025 2.04746 8.196 2.227L4.936 6.877C4.85517 6.99338 4.80161 7.1264 4.77919 7.26624C4.75678 7.40608 4.76607 7.54919 4.80663 7.68495C4.84719 7.8207 4.91798 7.94545 5.01368 8.04977C5.10939 8.1541 5.22756 8.23523 5.359 8.287L10.701 10.287C10.8994 10.3632 11.1165 10.3698 11.3189 10.3057C11.5213 10.2416 11.6973 10.1103 11.8193 9.93232C11.9413 9.75433 12.0025 9.53949 11.9935 9.32089C11.9845 9.10229 11.9058 8.89153 11.769 8.719L10.769 7.506C14.2089 6.43143 17.894 7.84354 19.628 10.937C20.2026 11.9417 20.5414 13.0634 20.619 14.217L13.716 15.719L17.716 2.105C17.7508 1.98438 17.7614 1.85771 17.7472 1.73262C17.7331 1.60754 17.6945 1.48654 17.6338 1.37651C17.5731 1.26648 17.4914 1.16958 17.3936 1.09129C17.2958 1.013 17.1838 0.954874 17.064 0.920001C16.5344 0.769394 15.9898 0.676859 15.44 0.643999C14.726 0.599427 14.0091 0.63779 13.302 0.758999L13.276 1Z"/>
     </svg>
   );
 
   const NeonLogo = () => (
-    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
-      <rect width="24" height="24" rx="4" fill="#00E599"/>
-      <path d="M12 6L18 18H6L12 6Z" fill="black"/>
+    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none">
+      <circle cx="12" cy="12" r="10" stroke="#00E599" strokeWidth="2" opacity="0.4"/>
+      <circle cx="12" cy="12" r="3" fill="#00E599" opacity="0.4"/>
+      <path d="M12 2 L12 8 M12 16 L12 22 M2 12 L8 12 M16 12 L22 12" stroke="#00E599" strokeWidth="1.5" strokeLinecap="round" opacity="0.3"/>
     </svg>
   );
 
