@@ -9,7 +9,7 @@ from openhands.integrations.vercel.vercel_service import VercelServiceImpl
 from openhands.integrations.provider import ProviderToken
 from openhands.server.dependencies import get_dependencies
 from openhands.integrations.service_types import ProviderType
-from openhands.server.shared import ConversationStoreImpl, config
+from openhands.server.shared import ConversationStoreImpl, SettingsStoreImpl, config
 from openhands.server.user_auth import get_access_token, get_provider_tokens, get_user_id
 from openhands.core.logger import openhands_logger as logger
 from openhands.storage.data_models.conversation_metadata import ConversationMetadata
@@ -183,15 +183,28 @@ async def deploy_to_vercel(
     user_id = await get_user_id(request)
     
     logger.info(f"MCP auth debug - user_id: {user_id}, conversation_id: {conversation_id}")
+    
+    # If no user_id from auth context, try to get it from conversation metadata
+    if not user_id and conversation_id:
+        logger.info(f"No user_id from auth context, attempting lookup from conversation_id: {conversation_id}")
+        try:
+            # Create conversation store without user_id to lookup the conversation
+            temp_conversation_store = await ConversationStoreImpl.get_instance(config, None)
+            conversation_metadata = await temp_conversation_store.get_metadata(conversation_id)
+            user_id = conversation_metadata.user_id
+            logger.info(f"Successfully retrieved user_id from conversation metadata: {user_id}")
+        except Exception as e:
+            logger.error(f"Failed to get user_id from conversation metadata: {e}")
+            user_id = None
+    
     if not user_id:
         logger.warning("No user_id available in MCP context - deployment will fail")
-        return "❌ **Authentication Required**\n\nCannot deploy without user authentication. Please ensure you're logged in."
+        return "❌ **Authentication Required**\n\nCannot deploy without user authentication. Please ensure you're logged in and the conversation is properly initialized."
 
     # Get GitHub token from provider tokens (still used for branch detection)
     github_token = provider_tokens.get(ProviderType.GITHUB, ProviderToken()) if provider_tokens else ProviderToken()
 
     # Get Vercel token from user settings instead of provider tokens
-    from openhands.server.shared import SettingsStoreImpl, config
     
     try:
         settings_store = await SettingsStoreImpl.get_instance(config, user_id)
