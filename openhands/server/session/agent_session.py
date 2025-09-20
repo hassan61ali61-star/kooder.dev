@@ -274,8 +274,8 @@ class AgentSession:
         self,
         runtime_name: str,
         config: AppConfig,
-        planner_agent: Agent, # Specific agent instance for the planner
-        executor_agent: Agent, # Specific agent instance for the executor
+        planner_agent: Agent,  # Specific agent instance for the planner
+        executor_agent: Agent,  # Specific agent instance for the executor
         max_iterations: int,
         git_provider_tokens: Optional[PROVIDER_TOKEN_TYPE] = None,
         max_budget_per_task: Optional[float] = None,
@@ -284,6 +284,7 @@ class AgentSession:
         selected_repository: Optional[str] = None,
         selected_branch: Optional[str] = None,
         initial_message: Optional[MessageAction] = None,
+        deployment_tokens: Optional[dict[str, str]] = None,  # ADDED: Deployment tokens parameter
     ):
         self.logger.info(
             f"🔍plan_debugging: AgentSession.start() called. "
@@ -324,58 +325,58 @@ class AgentSession:
         self.headless_mode = False
         self._executor_agent_template = executor_agent   # keep a template to clone
         
-        # self.logger.info(f"🔍kooder_debugging: AgentSession.start() initiated for sid={self.sid}")
-        
         finished_planner_setup = False
         runtime_connected = False
         
         # List of event streams for shared components (only planner initially)
         all_event_streams = [self.planner_event_stream]
-        # self.logger.info(f"🔍kooder_debugging: Created {len(all_event_streams)} event streams")
 
         try:
-            # Security Analyzer might need to subscribe to multiple streams or a combined one.
-            # For now, let's assume it's tied to the primary (planner) stream if it's used.
-            # self._create_security_analyzer(config.security.security_analyzer, self.planner_event_stream)
-
             # Runtime creation timing
             t_runtime_start = time.perf_counter()
-            # self.logger.info(f"🔍kooder_debugging: Starting runtime creation...")
+            
+            # ADDED: Prepare environment variables with deployment tokens
+            extra_env_vars = {}
+            if deployment_tokens:
+                for service, token in deployment_tokens.items():
+                    # Convert service name to env var format (e.g., vercel -> VERCEL_API_TOKEN)
+                    env_var_name = f'{service.upper()}_API_TOKEN'
+                    extra_env_vars[env_var_name] = token
+                    self.logger.info(f"Adding deployment token for service: {service}")
             
             # Runtime needs to listen to events from all agents that can issue commands.
-            # The `agent` parameter here is for sandbox plugin configuration. Planner's plugins are used.
             runtime_connected = await self._create_runtime(
                 runtime_name=runtime_name,
                 config=config,
                 agent=planner_agent, 
-                event_streams=all_event_streams, # Pass initial streams
+                event_streams=all_event_streams,
                 git_provider_tokens=git_provider_tokens,
                 selected_repository=selected_repository,
                 selected_branch=selected_branch,
+                extra_env_vars=extra_env_vars,  # ADDED: Pass deployment tokens as env vars
             )
             runtime_init_duration = time.perf_counter() - t_runtime_start
-            # self.logger.info(f"🔍kooder_debugging: Runtime creation finished in {runtime_init_duration:.3f}s, connected={runtime_connected}")
             self.logger.info(
                 '[Performance] Runtime initialization finished in %.3f seconds',
                 runtime_init_duration,
             )
 
             if runtime_connected and self.runtime:
-                # CHANGE: Create memory FIRST (before MCP tools)
+                # Create memory FIRST (before MCP tools)
                 self.memory = await self._create_memory(
                     event_streams=all_event_streams,
                     selected_repository=selected_repository,
                     repo_directory=selected_repository.split('/')[-1] if selected_repository else None,
                 )
                 
-                # CHANGE: Store MCP config for lazy executor initialization
+                # Store MCP config for lazy executor initialization
                 self._mcp_config = config.mcp
                 
-                # CHANGE: NOW add MCP tools to planner (memory exists)
+                # NOW add MCP tools to planner (memory exists)
                 await add_mcp_tools_to_agent(
                     planner_agent, 
                     self.runtime, 
-                    self.memory,    # Pass the memory parameter
+                    self.memory,
                 )
                 self.logger.info("Added MCP tools to KooderAgent")
                 
@@ -388,15 +389,15 @@ class AgentSession:
                 created_planner_controller = await call_sync_from_async(
                     self._create_controller,
                     agent=planner_agent,
-                    event_stream=self.planner_event_stream, # Planner's own stream
+                    event_stream=self.planner_event_stream,
                     confirmation_mode=config.security.confirmation_mode,
-                    max_iterations=max_iterations, # Max iterations is per-session for now
+                    max_iterations=max_iterations,
                     max_budget_per_task=max_budget_per_task,
                     agent_to_llm_config=agent_to_llm_config,
                     agent_configs=agent_configs,
-                    initial_state=planner_initial_state, # Planner gets potentially restored state
-                    controller_id_suffix="KooderAgent", # Use agent name for suffix
-                    other_agent_streams=planner_other_streams # Pass other streams
+                    initial_state=planner_initial_state,
+                    controller_id_suffix="KooderAgent",
+                    other_agent_streams=planner_other_streams
                 )
 
                 self.planner_controller = created_planner_controller
@@ -405,7 +406,7 @@ class AgentSession:
                     f"Controller ID: {self.planner_controller.id if self.planner_controller else 'None'}"
                 )
                 
-                # IMPORTANT FIX: Set session reference on planner controller for lazy executor initialization
+                # Set session reference on planner controller for lazy executor initialization
                 if self.planner_controller:
                     self.planner_controller.session = self
                     self.logger.info(f"🔍 DELEGATION_DEBUG: Set session reference on planner controller")
@@ -414,14 +415,14 @@ class AgentSession:
                 self.controller = self.planner_controller 
                 finished_planner_setup = True
 
-            else: # Runtime not connected
+            else:  # Runtime not connected
                 self.memory = None
                 self.planner_controller = None
                 self.logger.warning(
                     'Runtime did not connect. Controllers and Memory will not be initialized.'
                 )
 
-            if not self._closed: # If session not closed during setup
+            if not self._closed:  # If session not closed during setup
                 # Initial message handling
                 t_initial_msg_start = time.perf_counter()
                 # Initial message and state change go to the primary agent (Planner)
@@ -522,11 +523,12 @@ class AgentSession:
         self,
         runtime_name: str,
         config: AppConfig,
-        agent: Agent, # Agent for plugin configuration
-        event_streams: List[EventStream], # List of streams for runtime to subscribe to
+        agent: Agent,
+        event_streams: List[EventStream],
         git_provider_tokens: Optional[PROVIDER_TOKEN_TYPE] = None,
         selected_repository: Optional[str] = None,
         selected_branch: Optional[str] = None,
+        extra_env_vars: Optional[dict[str, str]] = None,  # ADDED: Extra env vars parameter
     ) -> bool:
         if self.runtime:
             raise RuntimeError('Runtime already created')
@@ -536,17 +538,21 @@ class AgentSession:
         )
         env_vars = await provider_handler.get_env_vars(expose_secrets=True)
         
+        # ADDED: Merge extra env vars (deployment tokens)
+        if extra_env_vars:
+            env_vars.update(extra_env_vars)
+        
         # Runtime is initialized with ALL event_streams it needs to listen to
-        self.runtime = DockerRuntime( # Assuming DockerRuntime, adjust if other types
+        self.runtime = DockerRuntime(  # Assuming DockerRuntime, adjust if other types
             config=config,
             event_streams=event_streams, 
             user_id=self.user_id,
             sid=self.sid,
-            plugins=agent.sandbox_plugins, # Plugins from one representative agent (e.g., Planner)
+            plugins=agent.sandbox_plugins,
             status_callback=self._status_callback,
             headless_mode=False, 
             attach_to_existing=False,
-            env_vars=env_vars,
+            env_vars=env_vars,  # Now includes deployment tokens
         )
         
         try:

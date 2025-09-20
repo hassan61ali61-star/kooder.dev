@@ -13,6 +13,12 @@ class MCPAction(Action):
     action: str = ActionType.MCP
     runnable: ClassVar[bool] = True
     security_risk: ActionSecurityRisk | None = None
+    
+    deployment_tokens: dict[str, str] = field(default_factory=dict)
+    
+    # ADD THESE FIELDS FOR USER CONTEXT
+    user_id: str | None = None
+    user_tokens: dict[str, str] | None = None  # For deployment tokens (vercel, etc.)
 
     @property
     def message(self) -> str:

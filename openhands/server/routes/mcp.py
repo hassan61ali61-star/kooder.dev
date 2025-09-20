@@ -159,7 +159,7 @@ async def deploy_to_vercel(
         dict[str, str] | None, Field(description='Environment variables as key-value pairs (optional)')
     ] = None,
     vercel_token: Annotated[
-        str | None, Field(description='Vercel API token - REQUIRED for now until auth is fixed')
+        str | None, Field(description='Vercel API token (optional - will use deployment tokens if not provided)')
     ] = None
 ) -> str:
     """Deploy a GitHub repository to Vercel"""
@@ -182,19 +182,58 @@ async def deploy_to_vercel(
     access_token = await get_access_token(request)
     user_id = await get_user_id(request)
     
-    # For now, require explicit vercel_token parameter until auth is fixed
-    if not vercel_token:
-        return "❌ **Vercel token required**\n\nDue to a temporary authentication issue, you need to provide your Vercel token directly:\n\n1. Get your token from https://vercel.com/account/tokens\n2. Pass it using the `vercel_token` parameter when deploying\n\nExample: deploy_to_vercel(..., vercel_token='your-token-here')"
+    # Priority 1: Use explicitly provided token parameter
+    vercel_token_value = vercel_token
+    
+    # Priority 2: Get token from deployment tokens header (passed through MCP action chain)
+    if not vercel_token_value:
+        tokens_header = headers.get('X-Deployment-Tokens', '{}')
+        try:
+            import json
+            deployment_tokens = json.loads(tokens_header)
+            vercel_token_value = deployment_tokens.get('vercel')
+            if vercel_token_value:
+                logger.info("Using Vercel token from deployment tokens header")
+        except Exception as e:
+            logger.debug(f"Could not parse deployment tokens header: {e}")
+    
+    # Priority 3: Try to get from user settings if we have user_id (fallback for backward compatibility)
+    if not vercel_token_value and user_id:
+        try:
+            settings_store = await SettingsStoreImpl.get_instance(config, user_id)
+            user_settings = await settings_store.load()
+            
+            if user_settings and user_settings.deployment_tokens:
+                vercel_secret = user_settings.deployment_tokens.get('vercel')
+                if vercel_secret:
+                    vercel_token_value = vercel_secret.get_secret_value()
+                    logger.info("Using Vercel token from user settings")
+        except Exception as e:
+            logger.debug(f"Could not load user settings for Vercel token: {e}")
+    
+    # Check if we have a token
+    if not vercel_token_value:
+        return (
+            "❌ **Vercel token required**\n\n"
+            "Please provide your Vercel API token either by:\n"
+            "1. Adding it to Settings → Deployment tab\n"
+            "2. Passing it as the `vercel_token` parameter\n\n"
+            "**To get your Vercel API token:**\n"
+            "- Go to https://vercel.com/account/tokens\n"
+            "- Click 'Create'\n"
+            "- Name it (e.g., 'OpenHands Integration')\n"
+            "- Copy the token"
+        )
     
     # Get GitHub token for branch detection (optional)
     github_token = provider_tokens.get(ProviderType.GITHUB, ProviderToken()) if provider_tokens else ProviderToken()
 
-    # Create service with the provided token
+    # Create service with the token
     vercel_service = VercelServiceImpl(
         user_id=user_id or "mcp-deploy",  # Fallback ID
         external_auth_id=user_id or "mcp-deploy",
         external_auth_token=access_token or "",
-        token=vercel_token,  # Use the provided token directly
+        token=vercel_token_value,  # Use the resolved token
         base_domain="api.vercel.com",
         team_id=None
     )
@@ -210,8 +249,9 @@ async def deploy_to_vercel(
             github_token=github_token.token if github_token and github_token.token else None
         )
 
-        # Log success
-        if "✅" in response:
+        # Save metadata on success
+        if "✅" in response and conversation_id and user_id:
+            await save_deployment_metadata(user_id, conversation_id, response)
             logger.info(f"Deployment successful for {project_name}")
 
         return response

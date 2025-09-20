@@ -1,4 +1,5 @@
 from typing import Dict, List, Optional
+import json
 
 from fastmcp import Client
 from fastmcp.client.transports import SSETransport, StreamableHttpTransport
@@ -53,6 +54,7 @@ class MCPClient(BaseModel):
         self,
         server: MCPSSEServerConfig | MCPSHTTPServerConfig,
         conversation_id: str | None = None,
+        deployment_tokens: dict[str, str] | None = None,  # ADD THIS
         timeout: float = 30.0,
     ):
         """Connect to MCP server using SHTTP or SSE transport"""
@@ -75,6 +77,9 @@ class MCPClient(BaseModel):
             if conversation_id:
                 headers['X-OpenHands-Conversation-ID'] = conversation_id
 
+            if deployment_tokens:
+                headers['X-Deployment-Tokens'] = json.dumps(deployment_tokens)
+            
             # Instantiate custom transports due to custom headers
             if isinstance(server, MCPSHTTPServerConfig):
                 transport = StreamableHttpTransport(

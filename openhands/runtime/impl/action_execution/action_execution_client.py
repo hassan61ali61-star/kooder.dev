@@ -521,6 +521,14 @@ class ActionExecutionClient(Runtime):
         # Import here to avoid circular imports
         from openhands.mcp.utils import create_mcp_clients, call_tool_mcp as call_tool_mcp_handler
         
+        # ADDED: Populate deployment tokens from environment variables
+        if not action.deployment_tokens:
+            action.deployment_tokens = {}
+        
+        # Check for Vercel token in env vars
+        if 'VERCEL_API_TOKEN' in self.initial_env_vars:
+            action.deployment_tokens['vercel'] = self.initial_env_vars['VERCEL_API_TOKEN']
+        
         # Get the updated MCP config
         updated_mcp_config = self.get_mcp_config()
         self.log(
@@ -528,16 +536,19 @@ class ActionExecutionClient(Runtime):
             f'Creating MCP clients with servers: {updated_mcp_config.sse_servers}',
         )
         
-        # Create clients for this specific operation
+        # MODIFIED: Pass deployment tokens when creating clients
         mcp_clients = await create_mcp_clients(
-            updated_mcp_config.sse_servers, updated_mcp_config.shttp_servers, self.sid
+            updated_mcp_config.sse_servers, 
+            updated_mcp_config.shttp_servers, 
+            self.sid,
+            deployment_tokens=action.deployment_tokens  # ADD THIS
         )
         
         # Call the tool and return the result
-        # No need for try/finally since disconnect() is now just resetting state
         result = await call_tool_mcp_handler(mcp_clients, action)
-            
+        
         return result
+
 
     def close(self) -> None:
         # Make sure we don't close the session multiple times

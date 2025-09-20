@@ -178,7 +178,16 @@ class Session:
         self.config.mcp.stdio_servers.extend(openhands_mcp_stdio_servers)
         max_iterations = settings.max_iterations or self.config.max_iterations
 
-        # ========== NEW SECTION: Dynamic LLM Configuration ==========
+        # ========== ADDED: Extract deployment tokens ==========
+        deployment_tokens = {}
+        if hasattr(settings, 'deployment_tokens') and settings.deployment_tokens:
+            for service, token_secret in settings.deployment_tokens.items():
+                if token_secret:
+                    # Get the actual token value from SecretStr
+                    deployment_tokens[service] = token_secret.get_secret_value()
+                    logger.info(f"Extracted deployment token for service: {service}")
+
+        # ========== Dynamic LLM Configuration ==========
         # Get appropriate LLM configurations based on user type
         try:
             # Force user config can be controlled via environment variable for testing
@@ -283,12 +292,12 @@ class Session:
         )
         
         try:
-            # ========== MODIFIED: Pass LLM configs to agent session ==========
             # Create agent_to_llm_config mapping for all agents
             agent_to_llm_config = {}
             for agent_name, llm_config in llm_configs.items():
                 agent_to_llm_config[agent_name] = llm_config
             
+            # ========== MODIFIED: Pass deployment tokens to agent session ==========
             await self.agent_session.start(
                 runtime_name=self.config.runtime,
                 config=self.config,
@@ -296,12 +305,13 @@ class Session:
                 executor_agent=executor_agent_instance,
                 max_iterations=max_iterations,
                 max_budget_per_task=self.config.max_budget_per_task,
-                agent_to_llm_config=agent_to_llm_config,  # Pass the dynamic configs
+                agent_to_llm_config=agent_to_llm_config,
                 agent_configs=self.config.get_agent_configs(),
                 git_provider_tokens=git_provider_tokens,
                 selected_repository=selected_repository,
                 selected_branch=selected_branch,
                 initial_message=initial_message,
+                deployment_tokens=deployment_tokens,  # ADDED: Pass deployment tokens
             )
         except MicroagentValidationError as e:
             self.logger.exception(f'Error creating agent_session: {e}')

@@ -51,6 +51,7 @@ async def create_mcp_clients(
     sse_servers: list[MCPSSEServerConfig],
     shttp_servers: list[MCPSHTTPServerConfig],
     conversation_id: str | None = None,
+    deployment_tokens: dict[str, str] | None = None,  # ADD THIS
 ) -> list[MCPClient]:
     servers: list[MCPSSEServerConfig | MCPSHTTPServerConfig] = sse_servers.copy()
     servers.extend(shttp_servers.copy())
@@ -69,7 +70,11 @@ async def create_mcp_clients(
         client = MCPClient()
 
         try:
-            await client.connect_http(server, conversation_id=conversation_id)
+            await client.connect_http(
+                server, 
+                conversation_id=conversation_id,
+                deployment_tokens=deployment_tokens  # ADD THIS
+            )
             
             # Only add the client to the list after a successful connection
             mcp_clients.append(client)
