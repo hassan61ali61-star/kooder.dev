@@ -159,95 +159,44 @@ async def deploy_to_vercel(
         dict[str, str] | None, Field(description='Environment variables as key-value pairs (optional)')
     ] = None,
     vercel_token: Annotated[
-        str | None, Field(description='Vercel API token (optional - will use user settings if not provided)')
+        str | None, Field(description='Vercel API token - REQUIRED for now until auth is fixed')
     ] = None
 ) -> str:
     """Deploy a GitHub repository to Vercel"""
 
     logger.info('Calling OpenHands MCP deploy_to_vercel')
     
-    # Normalize target according to Vercel API:
-    # - None or "preview" -> None (Vercel defaults to preview when omitted)
-    # - "production" -> "production" 
-    # - "staging" or custom -> pass through
+    # Normalize target
     clean_target = (target or "").strip().lower()
     normalized_target = None if clean_target in ("", "preview") else clean_target
     
-    # Safe logging - don't expose environment variable values
     env_keys = list(env_vars.keys()) if env_vars else []
-    logger.info(f'MCP Parameters - repo: {repo_name}, project: {project_name}, branch: {branch}, target: {target} (normalized: {normalized_target}), env_vars: {len(env_keys)} keys: {env_keys}')
+    logger.info(f'MCP Parameters - repo: {repo_name}, project: {project_name}, branch: {branch}, target: {normalized_target}, env_vars: {len(env_keys)} keys')
 
     request = get_http_request()
     headers = request.headers
     conversation_id = headers.get('X-OpenHands-Conversation-ID', None)
 
+    # Get tokens
     provider_tokens = await get_provider_tokens(request)
     access_token = await get_access_token(request)
     user_id = await get_user_id(request)
     
-    logger.info(f"MCP auth debug - user_id: {user_id}, conversation_id: {conversation_id}")
-    logger.info(f"MCP headers debug - Available headers: {list(headers.keys())}")
-    logger.info(f"MCP auth tokens debug - provider_tokens: {bool(provider_tokens)}, access_token: {bool(access_token)}")
+    # For now, require explicit vercel_token parameter until auth is fixed
+    if not vercel_token:
+        return "❌ **Vercel token required**\n\nDue to a temporary authentication issue, you need to provide your Vercel token directly:\n\n1. Get your token from https://vercel.com/account/tokens\n2. Pass it using the `vercel_token` parameter when deploying\n\nExample: deploy_to_vercel(..., vercel_token='your-token-here')"
     
-    # If no user_id from auth context, try to get it from conversation metadata
-    if not user_id and conversation_id:
-        logger.info(f"No user_id from auth context, attempting lookup from conversation_id: {conversation_id}")
-        try:
-            # Create conversation store without user_id to lookup the conversation
-            temp_conversation_store = await ConversationStoreImpl.get_instance(config, None)
-            conversation_metadata = await temp_conversation_store.get_metadata(conversation_id)
-            user_id = conversation_metadata.user_id
-            logger.info(f"Successfully retrieved user_id from conversation metadata: {user_id}")
-        except Exception as e:
-            logger.error(f"Failed to get user_id from conversation metadata: {e}")
-            user_id = None
-    
-    # Note: user_id might be None in MCP context, but we'll try to get settings store anyway
-    if not user_id:
-        logger.warning("No user_id from direct auth context - will attempt alternative auth methods")
-
-    # Get GitHub token from provider tokens (still used for branch detection)
+    # Get GitHub token for branch detection (optional)
     github_token = provider_tokens.get(ProviderType.GITHUB, ProviderToken()) if provider_tokens else ProviderToken()
 
-    # Get Vercel token - try user settings first, then fallback to provided token
-    vercel_token_value = None
-    
-    # First try: Use provided token parameter
-    if vercel_token:
-        logger.info("Using Vercel token provided as parameter")
-        vercel_token_value = vercel_token
-    
-    # Second try: Get from user settings if no token provided
-    if not vercel_token_value:
-        try:
-            # Try to get settings store through user auth system first
-            settings_store = await get_user_settings_store(request)
-            if not settings_store and user_id:
-                # Fallback to manual settings store creation if user_id is available
-                settings_store = await SettingsStoreImpl.get_instance(config, user_id)
-            
-            if settings_store:
-                user_settings = await settings_store.load()
-                if user_settings and user_settings.deployment_tokens:
-                    vercel_secret = user_settings.deployment_tokens.get('vercel')
-                    if vercel_secret:
-                        vercel_token_value = vercel_secret.get_secret_value()
-                        logger.info("Using Vercel token from user settings")
-                        
-        except Exception as e:
-            logger.error(f"Error loading user settings for Vercel token: {str(e)}")
-    
-    # Final check: If no token found anywhere
-    if not vercel_token_value:
-        return "❌ **Vercel token required**\n\nTo deploy to Vercel, provide a token either by:\n\n**Option 1: Add to Settings**\n1. Get your Vercel API token from https://vercel.com/account/tokens\n2. Add it to Settings → Deployment tab\n\n**Option 2: Temporary Testing**\n- Use the `vercel_token` parameter in the deployment call\n\n**How to get Vercel API token:**\n- Go to https://vercel.com/account/tokens\n- Click 'Create'\n- Give it a name (e.g., 'OpenHands Integration')\n- Copy the token"
-    
-    logger.info(f"Final Vercel token status - found token: {bool(vercel_token_value)}")
-
+    # Create service with the provided token
     vercel_service = VercelServiceImpl(
-        user_id=user_id,
-        external_auth_id=user_id,
-        external_auth_token=access_token,
-        token=vercel_token_value
+        user_id=user_id or "mcp-deploy",  # Fallback ID
+        external_auth_id=user_id or "mcp-deploy",
+        external_auth_token=access_token or "",
+        token=vercel_token,  # Use the provided token directly
+        base_domain="api.vercel.com",
+        team_id=None
     )
 
     try:
@@ -258,18 +207,18 @@ async def deploy_to_vercel(
             target=normalized_target,
             framework=framework,
             env_vars=env_vars,
-            github_token=github_token.token
+            github_token=github_token.token if github_token and github_token.token else None
         )
 
-        # Save deployment metadata if successful deployment
-        if conversation_id and user_id and "Successfully deployed" in response:
-            await save_deployment_metadata(user_id, conversation_id, response)
+        # Log success
+        if "✅" in response:
+            logger.info(f"Deployment successful for {project_name}")
+
+        return response
 
     except Exception as e:
         logger.error(f"Vercel deployment error: {str(e)}")
-        response = f"❌ Deployment failed: {str(e)}"
-
-    return response
+        return f"❌ Deployment failed: {str(e)}"
 
 
 async def save_deployment_metadata(user_id: str, conversation_id: str, tool_result: str) -> None:

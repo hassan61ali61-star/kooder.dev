@@ -408,7 +408,7 @@ def get_tools( llm: LLM | None = None, ) -> list[ChatCompletionToolParam]:
         ForDesignAssistantTool,
         # ExecutorTool,
         For_UserTool,
-        FinishTool,
+        # FinishTool,
         APP_Is_Running,
         # ForDesignReviewer,
         CodebaseDiscoveryTool,
