@@ -25,6 +25,9 @@ def _to_get_model(settings: Settings) -> GETSettingsModel:
 
      # LLM API Key masking is handled by GETSettingsModel serializer
      get_model_data['llm_api_key'] = settings.llm_api_key
+     
+     # Deployment tokens masking is handled by GETSettingsModel serializer
+     get_model_data['deployment_tokens'] = settings.deployment_tokens
 
      # Filter out any fields not present in GETSettingsModel definition
      valid_get_fields = GETSettingsModel.model_fields.keys()
@@ -34,7 +37,21 @@ def _to_get_model(settings: Settings) -> GETSettingsModel:
 
      try:
          model_instance = GETSettingsModel(**filtered_get_data)
-         # Log the final serialized output (as it will be sent)
+         
+         # Debug: Check what's in the model instance before returning
+         logger.info(f"=== _to_get_model DEBUG ===")
+         logger.info(f"Model instance deployment_tokens: {model_instance.deployment_tokens}")
+         if hasattr(model_instance, 'deployment_tokens') and model_instance.deployment_tokens:
+             logger.info(f"Model instance has {len(model_instance.deployment_tokens)} deployment tokens")
+             if 'vercel' in model_instance.deployment_tokens:
+                 vercel_token = model_instance.deployment_tokens['vercel'] 
+                 logger.info(f"Model instance vercel token: type={type(vercel_token)}, value='{vercel_token}'")
+         
+         # Test the actual JSON serialization
+         serialized = model_instance.model_dump()
+         logger.info(f"model_dump() result deployment_tokens: {serialized.get('deployment_tokens', 'NOT_FOUND')}")
+         logger.info(f"=== END _to_get_model DEBUG ===")
+         
          return model_instance
      except Exception as e:
          raise HTTPException(status_code=500, detail="Error preparing settings response")
