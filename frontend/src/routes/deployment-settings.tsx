@@ -96,12 +96,6 @@ function DeploymentSettings() {
   const currentSettings: Settings = settings || {};
   const existingVercelToken = currentSettings.deployment_tokens?.vercel;
   
-  // Debug: Log the exact token value received
-  console.log('🔍 FRONTEND TOKEN DEBUG:');
-  console.log('existingVercelToken:', JSON.stringify(existingVercelToken));
-  console.log('typeof existingVercelToken:', typeof existingVercelToken);
-  console.log('existingVercelToken length:', existingVercelToken?.length);
-  
   // Check if we have a masked token (indicates existing token) or actual token value
   const isMaskedToken = existingVercelToken === "**********";
   const hasExistingToken = !!(existingVercelToken && (existingVercelToken.length > 0 || isMaskedToken));
@@ -150,13 +144,7 @@ function DeploymentSettings() {
   };
 
   const handleSaveToken = () => {
-    console.log('=== FRONTEND DEBUG: handleSaveToken called ===');
-    console.log('vercelToken value:', vercelToken);
-    console.log('vercelToken.trim():', vercelToken.trim());
-    console.log('vercelToken length:', vercelToken.length);
-    
     if (!vercelToken.trim()) {
-      console.log('ERROR: No token provided');
       displayErrorToast("Please enter a Vercel token");
       return;
     }
@@ -166,13 +154,9 @@ function DeploymentSettings() {
         vercel: vercelToken.trim()
       }
     };
-    
-    console.log('settingsToUpdate payload:', JSON.stringify(settingsToUpdate, null, 2));
-    console.log('About to call saveSettings...');
 
     saveSettings(settingsToUpdate, {
       onSuccess: () => {
-        console.log('saveSettings SUCCESS callback triggered');
         displaySuccessToast("Vercel token saved successfully");
         setVercelToken('');
         setValidationResult(null);
@@ -180,14 +164,12 @@ function DeploymentSettings() {
         queryClient.invalidateQueries({ queryKey: ['settings'] });
       },
       onError: (error) => {
-        console.log('saveSettings ERROR callback triggered:', error);
         const message = isAxiosError(error)
           ? retrieveAxiosErrorMessage(error)
           : (error instanceof Error ? error.message : "An unknown error occurred");
         displayErrorToast(message || "Failed to save token");
       },
     });
-    console.log('saveSettings called, waiting for response...');
   };
 
   const handleClearToken = () => {
