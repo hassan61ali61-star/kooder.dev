@@ -181,6 +181,11 @@ async def deploy_to_vercel(
     provider_tokens = await get_provider_tokens(request)
     access_token = await get_access_token(request)
     user_id = await get_user_id(request)
+    
+    logger.info(f"MCP auth debug - user_id: {user_id}, conversation_id: {conversation_id}")
+    if not user_id:
+        logger.warning("No user_id available in MCP context - deployment will fail")
+        return "❌ **Authentication Required**\n\nCannot deploy without user authentication. Please ensure you're logged in."
 
     # Get GitHub token from provider tokens (still used for branch detection)
     github_token = provider_tokens.get(ProviderType.GITHUB, ProviderToken()) if provider_tokens else ProviderToken()
