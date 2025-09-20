@@ -10,7 +10,7 @@ from openhands.integrations.provider import ProviderToken
 from openhands.server.dependencies import get_dependencies
 from openhands.integrations.service_types import ProviderType
 from openhands.server.shared import ConversationStoreImpl, SettingsStoreImpl, config
-from openhands.server.user_auth import get_access_token, get_provider_tokens, get_user_id
+from openhands.server.user_auth import get_access_token, get_provider_tokens, get_user_id, get_user_settings_store
 from openhands.core.logger import openhands_logger as logger
 from openhands.storage.data_models.conversation_metadata import ConversationMetadata
 
@@ -183,6 +183,8 @@ async def deploy_to_vercel(
     user_id = await get_user_id(request)
     
     logger.info(f"MCP auth debug - user_id: {user_id}, conversation_id: {conversation_id}")
+    logger.info(f"MCP headers debug - Available headers: {list(headers.keys())}")
+    logger.info(f"MCP auth tokens debug - provider_tokens: {bool(provider_tokens)}, access_token: {bool(access_token)}")
     
     # If no user_id from auth context, try to get it from conversation metadata
     if not user_id and conversation_id:
@@ -197,17 +199,25 @@ async def deploy_to_vercel(
             logger.error(f"Failed to get user_id from conversation metadata: {e}")
             user_id = None
     
+    # Note: user_id might be None in MCP context, but we'll try to get settings store anyway
     if not user_id:
-        logger.warning("No user_id available in MCP context - deployment will fail")
-        return "❌ **Authentication Required**\n\nCannot deploy without user authentication. Please ensure you're logged in and the conversation is properly initialized."
+        logger.warning("No user_id from direct auth context - will attempt alternative auth methods")
 
     # Get GitHub token from provider tokens (still used for branch detection)
     github_token = provider_tokens.get(ProviderType.GITHUB, ProviderToken()) if provider_tokens else ProviderToken()
 
-    # Get Vercel token from user settings instead of provider tokens
+    # Get Vercel token from user settings using unified auth approach
     
     try:
-        settings_store = await SettingsStoreImpl.get_instance(config, user_id)
+        # Try to get settings store through user auth system first
+        settings_store = await get_user_settings_store(request)
+        if not settings_store and user_id:
+            # Fallback to manual settings store creation if user_id is available
+            settings_store = await SettingsStoreImpl.get_instance(config, user_id)
+        
+        if not settings_store:
+            return "❌ **Authentication Required**\n\nUnable to access your deployment settings. Please ensure you're logged in."
+            
         user_settings = await settings_store.load()
         
         vercel_token_value = None
@@ -215,6 +225,8 @@ async def deploy_to_vercel(
             vercel_secret = user_settings.deployment_tokens.get('vercel')
             if vercel_secret:
                 vercel_token_value = vercel_secret.get_secret_value()
+        
+        logger.info(f"Vercel token lookup - found token: {bool(vercel_token_value)}")
         
         if not vercel_token_value:
             return "❌ **Vercel token not found**\n\nTo deploy to Vercel, you need to:\n1. Get your Vercel API token from https://vercel.com/account/tokens\n2. Add it to your Deployment settings in Settings → Deployment tab\n\n**How to get Vercel API token:**\n- Go to https://vercel.com/account/tokens\n- Click 'Create'\n- Give it a name (e.g., 'OpenHands Integration')\n- Copy the token and add it to your Deployment settings"
