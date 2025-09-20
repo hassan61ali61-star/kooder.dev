@@ -1,12 +1,12 @@
 
-> openhands-frontend@0.32.0 start
-> npx sirv-cli build/ --single
+> openhands-frontend@0.32.0 dev
+> npm run make-i18n && cross-env VITE_MOCK_API=false react-router dev --port 4175
 
-[H[2J
-  Your application is ready~! 🚀
 
-  - Local:      http://localhost:8080
-  - Network:    Add `--host` to expose
+> openhands-frontend@0.32.0 make-i18n
+> node scripts/make-i18n-translations.cjs
 
- LOGS 
-
+  ➜  Local:   http://localhost:4175/
+  ➜  Network: http://10.0.0.4:4175/
+  ➜  Network: http://172.18.0.1:4175/
+  ➜  press h + enter to show help

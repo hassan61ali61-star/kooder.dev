@@ -1,0 +1,113 @@
+
+> openhands-frontend@0.32.0 build
+> npm run make-i18n && react-router build
+
+
+> openhands-frontend@0.32.0 make-i18n
+> node scripts/make-i18n-translations.cjs
+
+vite v6.3.5 building for production...
+transforming...
+✓ 3972 modules transformed.
+rendering chunks...
+computing gzip size...
+build/client/assets/notification-Cyeyy5ud.mp3                  11.66 kB
+build/client/.vite/manifest.json                               33.02 kB │ gzip:   3.44 kB
+build/client/assets/terminal-CFbL2ovg.css                       4.64 kB │ gzip:   1.73 kB
+build/client/assets/root-ByDdCcVf.css                         316.69 kB │ gzip:  38.61 kB
+build/client/assets/optional-tag-BsMn8e8j.js                    0.16 kB │ gzip:   0.16 kB
+build/client/assets/handle-capture-consent-CsuPtN4a.js          0.18 kB │ gzip:   0.14 kB
+build/client/assets/use-config-CGHSxXJs.js                      0.20 kB │ gzip:   0.18 kB
+build/client/assets/custom-toast-handlers-zh8X9gbq.js           0.23 kB │ gzip:   0.20 kB
+build/client/assets/use-balance-b0Rns_Oy.js                     0.34 kB │ gzip:   0.26 kB
+build/client/assets/browser-CJcxTUAX.js                         0.35 kB │ gzip:   0.29 kB
+build/client/assets/with-props-BdBXue3J.js                      0.35 kB │ gzip:   0.21 kB
+build/client/assets/objectWithoutPropertiesLoose-Cv5OCJ0e.js    0.38 kB │ gzip:   0.25 kB
+build/client/assets/kooder-CkpD4qWs.js                          0.41 kB │ gzip:   0.29 kB
+build/client/assets/arrow-send-DUmHrb4y.js                      0.43 kB │ gzip:   0.31 kB
+build/client/assets/agent-state-u5yf9HVO.js                     0.43 kB │ gzip:   0.28 kB
+build/client/assets/conversation-context-Cnl0TwGZ.js            0.50 kB │ gzip:   0.30 kB
+build/client/assets/modal-backdrop-CaX2xtJ_.js                  0.54 kB │ gzip:   0.35 kB
+build/client/assets/browser-slice-CaF_4oAh.js                   0.56 kB │ gzip:   0.32 kB
+build/client/assets/get-language-from-path-CFi64-aJ.js          0.61 kB │ gzip:   0.29 kB
+build/client/assets/brand-button-B7FkIi1u.js                    0.70 kB │ gzip:   0.43 kB
+build/client/assets/i18nInstance-DBIXdvxg.js                    0.71 kB │ gzip:   0.45 kB
+build/client/assets/loading-spinner-DXz9C3Xp.js                 0.73 kB │ gzip:   0.48 kB
+build/client/assets/retrieve-axios-error-message-DzCYxLiS.js    0.73 kB │ gzip:   0.25 kB
+build/client/assets/entry.client-CZNdJlvF.js                    0.82 kB │ gzip:   0.45 kB
+build/client/assets/settings-input-D_9-wXxb.js                  0.87 kB │ gzip:   0.51 kB
+build/client/assets/agent-config-BAoUXFFo.js                    0.98 kB │ gzip:   0.46 kB
+build/client/assets/github-logo-D3noQNqA.js                     0.99 kB │ gzip:   0.58 kB
+build/client/assets/initial-query-slice-D3gxAMHk.js             1.04 kB │ gzip:   0.41 kB
+build/client/assets/github-app-callback-B3rTDmtr.js             1.25 kB │ gzip:   0.70 kB
+build/client/assets/waitlist-pending-B_NU5FLI.js                1.35 kB │ gzip:   0.68 kB
+build/client/assets/preview-slice-Bc4m-GLE.js                   1.35 kB │ gzip:   0.62 kB
+build/client/assets/index-CR2qEEnf.js                           1.42 kB │ gzip:   0.71 kB
+build/client/assets/route-BFIxnDyg.js                           1.60 kB │ gzip:   0.78 kB
+build/client/assets/infiniteQueryBehavior-UXf32nvh.js           1.70 kB │ gzip:   0.82 kB
+build/client/assets/settings-DRu6Rhi3.js                        1.92 kB │ gzip:   0.94 kB
+build/client/assets/auth-context-Bvbp_XZF.js                    2.37 kB │ gzip:   1.06 kB
+build/client/assets/use-save-settings-BG_9sA0M.js               2.41 kB │ gzip:   1.14 kB
+build/client/assets/iconBase-DK4fs1c7.js                        2.50 kB │ gzip:   1.09 kB
+build/client/assets/use-settings-C6OkgAUP.js                    2.61 kB │ gzip:   1.27 kB
+build/client/assets/root-BoEhz3Rw.js                            2.78 kB │ gzip:   0.98 kB
+build/client/assets/useMutation-Cv3NwQ5w.js                     2.95 kB │ gzip:   1.25 kB
+build/client/assets/auth-callback-BFFAsKVd.js                   3.22 kB │ gzip:   1.31 kB
+build/client/assets/useTranslation-B5GiAxUI.js                  3.42 kB │ gzip:   1.66 kB
+build/client/assets/settings-ZGg1QNgV.js                        3.65 kB │ gzip:   1.55 kB
+build/client/assets/react-redux-DPP3gugq.js                     3.82 kB │ gzip:   1.76 kB
+build/client/assets/index-2lWeqSfW.js                           3.95 kB │ gzip:   1.56 kB
+build/client/assets/open-hands-CGaiAlAv.js                      3.95 kB │ gzip:   1.20 kB
+build/client/assets/waitlist-C5Pq11GR.js                        3.99 kB │ gzip:   1.76 kB
+build/client/assets/mutation-jMzzEjVa.js                        4.13 kB │ gzip:   1.48 kB
+build/client/assets/_oh.app.browser-BwcJCv_X.js                 5.35 kB │ gzip:   1.68 kB
+build/client/assets/login-CXr-vQLu.js                           7.11 kB │ gzip:   2.85 kB
+build/client/assets/billing-d1jC1YrS.js                         8.21 kB │ gzip:   3.61 kB
+build/client/assets/index-QuFOcFa_.js                           8.38 kB │ gzip:   3.02 kB
+build/client/assets/route-BYk6nLVf.js                           8.61 kB │ gzip:   2.81 kB
+build/client/assets/browser-ponyfill-MmC3wIVy.js               10.30 kB │ gzip:   3.53 kB
+build/client/assets/index-xuUwGUeB.js                          11.39 kB │ gzip:   4.57 kB
+build/client/assets/account-settings-BZ94cK5y.js               11.56 kB │ gzip:   4.09 kB
+build/client/assets/deployment-settings-DVNghpw8.js            11.98 kB │ gzip:   4.30 kB
+build/client/assets/mcp-settings-rP5xThEa.js                   13.75 kB │ gzip:   4.41 kB
+build/client/assets/highlight-aXP8q2tU.js                      13.78 kB │ gzip:   3.94 kB
+build/client/assets/redux-toolkit.modern-C17kwIqd.js           17.23 kB │ gzip:   6.55 kB
+build/client/assets/route-Dc-gQXp6.js                          18.85 kB │ gzip:   6.47 kB
+build/client/assets/route-Dyls2-uO.js                          18.90 kB │ gzip:   6.56 kB
+build/client/assets/route-If-Y2Kah.js                          21.85 kB │ gzip:   8.15 kB
+build/client/assets/editor-BFiiI5nO.js                         22.25 kB │ gzip:   7.73 kB
+build/client/assets/agent-config-BLdsr9Qt.js                   22.56 kB │ gzip:   6.35 kB
+build/client/assets/agent-tools-dropdown-LETW1APa.js           23.73 kB │ gzip:   8.09 kB
+build/client/assets/useQuery-Cn0mo18s.js                       23.93 kB │ gzip:   7.88 kB
+build/client/assets/declaration-tdZZUNeg.js                    24.40 kB │ gzip:   4.33 kB
+build/client/assets/utils-CAAs7txt.js                          24.96 kB │ gzip:   7.98 kB
+build/client/assets/use-end-session-DtoEiUzH.js                27.32 kB │ gzip:   8.31 kB
+build/client/assets/index-C1OJZ6eT.js                          55.65 kB │ gzip:  19.62 kB
+build/client/assets/index-lMmzDIct.js                          62.57 kB │ gzip:  18.98 kB
+build/client/assets/useOverlayTriggerState-slZT5V1u.js         99.63 kB │ gzip:  33.33 kB
+build/client/assets/index-CjBbBGtY.js                         118.26 kB │ gzip:  36.50 kB
+build/client/assets/chunk-D4RADZKF-CIysi7rc.js                119.07 kB │ gzip:  40.21 kB
+build/client/assets/open-hands-axios-CdA7HMwV.js              146.51 kB │ gzip:  44.15 kB
+build/client/assets/module-Bb4MTOvb.js                        163.75 kB │ gzip:  54.78 kB
+build/client/assets/route-gcLmDDag.js                         183.41 kB │ gzip:  58.18 kB
+build/client/assets/entry.client-DNxFY1pu.js                  198.65 kB │ gzip:  62.85 kB
+build/client/assets/chunk-DNIGSRME-W9FnCyCX.js                206.19 kB │ gzip:  59.59 kB
+build/client/assets/terminal-TwD7rphs.js                      296.38 kB │ gzip:  74.85 kB
+build/client/assets/files-D_G6d73Q.js                         623.55 kB │ gzip: 227.90 kB
+build/client/assets/_oh.app.jupyter-BLH5E04V.js               902.79 kB │ gzip: 293.88 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 20.91s
+vite v6.3.5 building SSR bundle for production...
+transforming...
+✓ 7 modules transformed.
+rendering chunks...
+build/server/.vite/manifest.json                 0.23 kB
+build/server/assets/server-build-ByDdCcVf.css  316.69 kB
+build/server/index.js                           34.13 kB
+SPA Mode: Generated build/client/index.html
+Removing the server build in /workspace/kooder.dev/frontend/build/server due to ssr:false
+✓ built in 614ms

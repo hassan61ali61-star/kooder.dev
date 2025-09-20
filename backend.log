@@ -1,22 +1,10 @@
-ERROR:root:  File "<frozen runpy>", line 198, in _run_module_as_main
-  File "<frozen runpy>", line 88, in _run_code
-  File "/workspace/kooder.dev/openhands/server/listen.py", line 9, in <module>
-    from openhands.server.app import app as base_app
-  File "/workspace/kooder.dev/openhands/server/app.py", line 10, in <module>
-    from openhands.server import shared
-  File "/workspace/kooder.dev/openhands/server/shared.py", line 29, in <module>
-    config: AppConfig = load_app_config()
-                        ^^^^^^^^^^^^^^^^^
-  File "/workspace/kooder.dev/openhands/core/config/utils.py", line 584, in load_app_config
-    finalize_config(config)
-  File "/workspace/kooder.dev/openhands/core/config/utils.py", line 324, in finalize_config
-    get_file_store(cfg.file_store, cfg.file_store_path)
-  File "/workspace/kooder.dev/openhands/storage/__init__.py", line 14, in get_file_store
-    return S3FileStore(file_store_path)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/workspace/kooder.dev/openhands/storage/s3.py", line 33, in __init__
-    bucket_name = os.environ['AWS_S3_BUCKET']
-                  ~~~~~~~~~~^^^^^^^^^^^^^^^^^
-  File "<frozen os>", line 714, in __getitem__
-
-ERROR:root:<class 'KeyError'>: 'AWS_S3_BUCKET'
+[92m00:29:34 - openhands:INFO[0m: server_config.py:93 - No specific config class specified. Using default ServerConfig.
+[92m00:29:34 - openhands:WARNING[0m: server_config.py:45 - SUPABASE_URL environment variable is not set.
+[92m00:29:34 - openhands:WARNING[0m: server_config.py:47 - SUPABASE_SERVICE_ROLE_KEY environment variable is not set.
+[92m00:29:34 - openhands:WARNING[0m: server_config.py:50 - GITHUB_APP_ID is not set – GitHub App installation flow will not work.
+[92m00:29:34 - openhands:WARNING[0m: server_config.py:52 - GITHUB_APP_PRIVATE_KEY is not set – cannot mint installation tokens.
+[92m00:29:34 - openhands:WARNING[0m: server_config.py:54 - GITHUB_APP_SLUG is not set – frontend cannot build the Install URL.
+[92m00:29:34 - openhands:INFO[0m: server_config.py:106 - Running in mode: AppMode.OSS
+[92m00:29:34 - openhands:INFO[0m: server_config.py:107 - Loaded server config: ServerConfig
+Server initialized for asgi.
+INFO:engineio.server:Server initialized for asgi.

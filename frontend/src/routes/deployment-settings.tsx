@@ -95,9 +95,19 @@ function DeploymentSettings() {
 
   const currentSettings: Settings = settings || {};
   const existingVercelToken = currentSettings.deployment_tokens?.vercel;
+  
+  // Debug: Log the exact token value received
+  console.log('🔍 FRONTEND TOKEN DEBUG:');
+  console.log('existingVercelToken:', JSON.stringify(existingVercelToken));
+  console.log('typeof existingVercelToken:', typeof existingVercelToken);
+  console.log('existingVercelToken length:', existingVercelToken?.length);
+  
   // Check if we have a masked token (indicates existing token) or actual token value
   const isMaskedToken = existingVercelToken === "**********";
   const hasExistingToken = !!(existingVercelToken && (existingVercelToken.length > 0 || isMaskedToken));
+  
+  console.log('isMaskedToken:', isMaskedToken);
+  console.log('hasExistingToken:', hasExistingToken);
   
   const isFetching = isLoadingSettings || isFetchingSettings;
 

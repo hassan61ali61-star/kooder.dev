@@ -162,6 +162,12 @@ async def load_settings(
         # Log what the GET response will contain
         if hasattr(get_model, 'deployment_tokens') and get_model.deployment_tokens:
             logger.info(f"GET response will include masked tokens: {list(get_model.deployment_tokens.keys())}")
+            
+            # Debug: Log exact values being sent to frontend
+            logger.info(f"GET response deployment_tokens dict: {get_model.deployment_tokens}")
+            if 'vercel' in get_model.deployment_tokens:
+                vercel_value = get_model.deployment_tokens['vercel']
+                logger.info(f"GET response vercel token: type={type(vercel_value)}, value='{vercel_value}', length={len(vercel_value) if vercel_value else 0}")
         else:
             logger.info("GET response will have NO deployment tokens")
             
