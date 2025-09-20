@@ -157,6 +157,9 @@ async def deploy_to_vercel(
     ] = None,
     env_vars: Annotated[
         dict[str, str] | None, Field(description='Environment variables as key-value pairs (optional)')
+    ] = None,
+    vercel_token: Annotated[
+        str | None, Field(description='Vercel API token (optional - will use user settings if not provided)')
     ] = None
 ) -> str:
     """Deploy a GitHub repository to Vercel"""
@@ -206,34 +209,39 @@ async def deploy_to_vercel(
     # Get GitHub token from provider tokens (still used for branch detection)
     github_token = provider_tokens.get(ProviderType.GITHUB, ProviderToken()) if provider_tokens else ProviderToken()
 
-    # Get Vercel token from user settings using unified auth approach
+    # Get Vercel token - try user settings first, then fallback to provided token
+    vercel_token_value = None
     
-    try:
-        # Try to get settings store through user auth system first
-        settings_store = await get_user_settings_store(request)
-        if not settings_store and user_id:
-            # Fallback to manual settings store creation if user_id is available
-            settings_store = await SettingsStoreImpl.get_instance(config, user_id)
-        
-        if not settings_store:
-            return "❌ **Authentication Required**\n\nUnable to access your deployment settings. Please ensure you're logged in."
+    # First try: Use provided token parameter
+    if vercel_token:
+        logger.info("Using Vercel token provided as parameter")
+        vercel_token_value = vercel_token
+    
+    # Second try: Get from user settings if no token provided
+    if not vercel_token_value:
+        try:
+            # Try to get settings store through user auth system first
+            settings_store = await get_user_settings_store(request)
+            if not settings_store and user_id:
+                # Fallback to manual settings store creation if user_id is available
+                settings_store = await SettingsStoreImpl.get_instance(config, user_id)
             
-        user_settings = await settings_store.load()
-        
-        vercel_token_value = None
-        if user_settings and user_settings.deployment_tokens:
-            vercel_secret = user_settings.deployment_tokens.get('vercel')
-            if vercel_secret:
-                vercel_token_value = vercel_secret.get_secret_value()
-        
-        logger.info(f"Vercel token lookup - found token: {bool(vercel_token_value)}")
-        
-        if not vercel_token_value:
-            return "❌ **Vercel token not found**\n\nTo deploy to Vercel, you need to:\n1. Get your Vercel API token from https://vercel.com/account/tokens\n2. Add it to your Deployment settings in Settings → Deployment tab\n\n**How to get Vercel API token:**\n- Go to https://vercel.com/account/tokens\n- Click 'Create'\n- Give it a name (e.g., 'OpenHands Integration')\n- Copy the token and add it to your Deployment settings"
-            
-    except Exception as e:
-        logger.error(f"Error loading user settings for Vercel token: {str(e)}")
-        return "❌ **Error accessing deployment settings**\n\nUnable to retrieve your Vercel token from settings. Please check your deployment configuration."
+            if settings_store:
+                user_settings = await settings_store.load()
+                if user_settings and user_settings.deployment_tokens:
+                    vercel_secret = user_settings.deployment_tokens.get('vercel')
+                    if vercel_secret:
+                        vercel_token_value = vercel_secret.get_secret_value()
+                        logger.info("Using Vercel token from user settings")
+                        
+        except Exception as e:
+            logger.error(f"Error loading user settings for Vercel token: {str(e)}")
+    
+    # Final check: If no token found anywhere
+    if not vercel_token_value:
+        return "❌ **Vercel token required**\n\nTo deploy to Vercel, provide a token either by:\n\n**Option 1: Add to Settings**\n1. Get your Vercel API token from https://vercel.com/account/tokens\n2. Add it to Settings → Deployment tab\n\n**Option 2: Temporary Testing**\n- Use the `vercel_token` parameter in the deployment call\n\n**How to get Vercel API token:**\n- Go to https://vercel.com/account/tokens\n- Click 'Create'\n- Give it a name (e.g., 'OpenHands Integration')\n- Copy the token"
+    
+    logger.info(f"Final Vercel token status - found token: {bool(vercel_token_value)}")
 
     vercel_service = VercelServiceImpl(
         user_id=user_id,
