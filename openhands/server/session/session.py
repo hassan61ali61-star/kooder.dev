@@ -256,7 +256,7 @@ class Session:
             logger.info(f"Set enable_browsing to {settings.web_search_enabled} for agents")
 
         # Default condenser chains three condensers together:
-        # 1. a conversation window condenser that handles explicit
+        # 1. a conversation window condenser that handles explicit 
         # condensation requests,
         # 2. a condenser that limits the total size of browser observations,
         # and
