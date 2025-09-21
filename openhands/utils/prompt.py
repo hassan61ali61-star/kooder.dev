@@ -43,8 +43,8 @@ class PromptManager:
         use_additional_info: bool = True,
         use_microagent_info: bool = True,
         system_prompt_filename: str = 'system_prompt.j2',
-        agent_config: 'AgentConfig' | None = None,
-        llm: 'LLM' | None = None,
+        agent_config: AgentConfig | None = None,
+        llm: LLM | None = None,
     ):
         if prompt_dir is None:
             raise ValueError('Prompt directory is not set')
