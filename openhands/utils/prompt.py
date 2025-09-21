@@ -72,6 +72,25 @@ class PromptManager:
         else:
             self.microagent_info_template = None
     
+    def _determine_base_system_prompt(self) -> str:
+        """
+        Determine the base system prompt filename based on model type.
+        """
+        if self.llm:
+            from openhands.core.config.model_utils import is_anthropic_model, is_gpt_model
+            
+            if is_anthropic_model(self.llm):
+                return 'anthropic_system_prompt.j2'
+            elif is_gpt_model(self.llm):
+                return 'gpt_system_prompt.j2'
+        
+        # Check if agent config has a resolved system prompt filename
+        if self.agent_config and hasattr(self.agent_config, 'resolved_system_prompt_filename'):
+            return self.agent_config.resolved_system_prompt_filename
+        
+        # Use the filename passed in constructor or default
+        return self.base_system_prompt_filename
+    
     def _get_model_prefix(self) -> str:
         """Get the model-specific prefix for prompt files."""
         if self.llm:
