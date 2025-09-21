@@ -54,12 +54,7 @@ class PromptManager:
         self.use_microagent_info: bool = use_microagent_info
         self.agent_config = agent_config
         self.llm = llm
-        self.agent_name = agent_name
-        
-        # Determine the base system prompt name (agent-specific or default)
-        self.base_system_prompt_filename = (
-            f"{agent_name}_SP.j2" if agent_name else system_prompt_filename
-        )
+        self.base_system_prompt_filename = system_prompt_filename
         
         # Load environment
         self.env = Environment(loader=FileSystemLoader(prompt_dir))
@@ -83,21 +78,9 @@ class PromptManager:
     
     def _determine_base_system_prompt(self) -> str:
         """
-        Determine the base system prompt filename based on model type and agent name.
-        Priority order:
-        1. Agent-specific prompt (e.g., Designer_SP.j2)
-        2. Model-specific prompt (e.g., anthropic_system_prompt.j2)
-        3. Agent config resolved prompt
-        4. Default system prompt
+        Determine the base system prompt filename based on model type.
         """
-        # First priority: Agent-specific prompt
-        if self.agent_name:
-            agent_prompt = f"{self.agent_name}_SP.j2"
-            if self._template_exists(agent_prompt):
-                return agent_prompt
-        
-        # Second priority: Model-specific prompt (only if no agent-specific prompt)
-        if self.llm and not self.agent_name:
+        if self.llm:
             from openhands.core.config.model_utils import is_anthropic_model, is_gpt_model
             
             if is_anthropic_model(self.llm):
@@ -105,20 +88,12 @@ class PromptManager:
             elif is_gpt_model(self.llm):
                 return 'gpt_system_prompt.j2'
         
-        # Third priority: Agent config resolved prompt
+        # Check if agent config has a resolved system prompt filename
         if self.agent_config and hasattr(self.agent_config, 'resolved_system_prompt_filename'):
             return self.agent_config.resolved_system_prompt_filename
         
-        # Default: Use the filename passed in constructor
+        # Use the filename passed in constructor or default
         return self.base_system_prompt_filename
-    
-    def _template_exists(self, template_name: str) -> bool:
-        """Check if a template file exists."""
-        try:
-            self.env.get_template(template_name)
-            return True
-        except TemplateNotFound:
-            return False
     
     def _get_model_prefix(self) -> str:
         """Get the model-specific prefix for prompt files."""
