@@ -25,14 +25,13 @@ def _to_get_model(settings: Settings) -> GETSettingsModel:
 
      # LLM API Key masking is handled by GETSettingsModel serializer
      get_model_data['llm_api_key'] = settings.llm_api_key
-     
+
      # Deployment tokens masking is handled by GETSettingsModel serializer
      get_model_data['deployment_tokens'] = settings.deployment_tokens
 
      # Filter out any fields not present in GETSettingsModel definition
      valid_get_fields = GETSettingsModel.model_fields.keys()
      filtered_get_data = {k: v for k, v in get_model_data.items() if k in valid_get_fields}
-
 
 
      try:

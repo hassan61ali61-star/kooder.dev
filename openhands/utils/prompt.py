@@ -138,7 +138,7 @@ class PromptManager:
             conditional_sections = {
                 'enable_plan_mode': 'system_prompt_long_horizon',
                 'enable_app_testing': 'system_prompt_app_testing',
-                'enable_reviwer': 'system_prompt_reviewer',
+                'enable_reviewer': 'system_prompt_reviewer',
                 'enable_browsing': 'system_prompt_browsing',
                 'enable_web_search': 'system_prompt_web_search',
             }

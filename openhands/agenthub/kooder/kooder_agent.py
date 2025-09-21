@@ -42,7 +42,7 @@ class KooderAgent(Agent):
         built_in_tools = kooder_function_calling.get_tools(
             enable_browsing=self.config.enable_browsing,
             enable_app_testing=self.config.enable_app_testing,
-            enable_reviwer=self.config.enable_reviwer,
+            enable_reviewer=self.config.enable_reviewer,
             llm=self.llm,
         )
         

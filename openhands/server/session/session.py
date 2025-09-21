@@ -245,10 +245,10 @@ class Session:
             executor_agent_config.enable_app_testing = settings.app_testing_enabled
             logger.info(f"Set enable_app_testing to {settings.app_testing_enabled} for agents")
         
-        if hasattr(settings, 'reviwer_enabled') and settings.reviwer_enabled is not None:
-            planner_agent_config.enable_reviwer = settings.reviwer_enabled
-            executor_agent_config.enable_reviwer = settings.reviwer_enabled
-            logger.info(f"Set enable_reviwer to {settings.reviwer_enabled} for agents")
+        if hasattr(settings, 'reviewer_enabled') and settings.reviewer_enabled is not None:
+            planner_agent_config.enable_reviewer = settings.reviewer_enabled
+            executor_agent_config.enable_reviewer = settings.reviewer_enabled
+            logger.info(f"Set enable_reviewer to {settings.reviewer_enabled} for agents")
         
         if hasattr(settings, 'web_search_enabled') and settings.web_search_enabled is not None:
             planner_agent_config.enable_browsing = settings.web_search_enabled

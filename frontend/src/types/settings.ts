@@ -50,7 +50,7 @@ export type Settings = {
   HIGH_POWER_MODEL_ENABLED: boolean;
   MAX_AUTONOMY_ENABLED: boolean;
   WEB_SEARCH_ENABLED: boolean;
-  REVIWER_ENABLED: boolean;
+  REVIEWER_ENABLED: boolean;
   IMAGE_GENERATION_ENABLED: boolean;
 };
 
@@ -82,7 +82,7 @@ export type ApiSettings = {
   high_power_model_enabled: boolean | null;
   max_autonomy_enabled: boolean | null;
   web_search_enabled: boolean | null;
-  reviwer_enabled: boolean | null;
+  reviewer_enabled: boolean | null;
   image_generation_enabled: boolean | null;
 };
 
@@ -109,7 +109,7 @@ export type PostSettings = Partial<{
   HIGH_POWER_MODEL_ENABLED: boolean;
   MAX_AUTONOMY_ENABLED: boolean;
   WEB_SEARCH_ENABLED: boolean;
-  REVIWER_ENABLED: boolean;
+  REVIEWER_ENABLED: boolean;
   IMAGE_GENERATION_ENABLED: boolean;
 }>;
 
@@ -136,6 +136,6 @@ export type PostApiSettings = Partial<{
   high_power_model_enabled: boolean;
   max_autonomy_enabled: boolean;
   web_search_enabled: boolean;
-  reviwer_enabled: boolean;
+  reviewer_enabled: boolean;
   image_generation_enabled: boolean;
 }>;

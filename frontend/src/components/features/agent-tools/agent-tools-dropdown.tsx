@@ -46,7 +46,7 @@ export function AgentToolsDropdown({
       setHighPowerModel(settings.HIGH_POWER_MODEL_ENABLED ?? false);
       setMaxAutonomy(settings.MAX_AUTONOMY_ENABLED ?? false);
       setWebSearch(settings.WEB_SEARCH_ENABLED ?? true);
-      setReviewer(settings.REVIWER_ENABLED ?? false);
+      setReviewer(settings.REVIEWER_ENABLED ?? false);
       setImageGeneration(settings.IMAGE_GENERATION_ENABLED ?? false);
     }
   }, [settings]);
@@ -236,7 +236,7 @@ export function AgentToolsDropdown({
                 </div>
                 <ToggleSwitch 
                   enabled={reviewer} 
-                  onChange={(value) => handleToggleChange('REVIWER_ENABLED', value, setReviewer)}
+                  onChange={(value) => handleToggleChange('REVIEWER_ENABLED', value, setReviewer)}
                   disabled={isSavingSettings}
                 />
               </div>

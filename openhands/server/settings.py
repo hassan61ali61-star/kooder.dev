@@ -51,8 +51,8 @@ class Settings(BaseModel):
     high_power_model_enabled: bool = Field(default=False)
     max_autonomy_enabled: bool = Field(default=False)
     web_search_enabled: bool = Field(default=True)
-    image_generation_enabled: bool = Field(default=True)
-    reviewer_enabled: bool = Field(default=True)
+    image_generation_enabled: bool = Field(default=False)
+    reviewer_enabled: bool = Field(default=False)
     
     @field_serializer('llm_api_key')
     def llm_api_key_serializer(self, llm_api_key: SecretStr | None, info: SerializationInfo):

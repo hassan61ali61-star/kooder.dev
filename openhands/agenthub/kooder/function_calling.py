@@ -396,7 +396,7 @@ def response_to_actions(
 def get_tools(
     enable_browsing: bool = False,
     enable_app_testing: bool = False,
-    enable_reviwer: bool = False,
+    enable_reviewer: bool = False,
     llm: LLM | None = None,
 ) -> list[ChatCompletionToolParam]:
     """Return the list of tools available for the KooderAgent."""
@@ -425,7 +425,7 @@ def get_tools(
     ]
     if enable_browsing or enable_app_testing:
         tools.append(BrowserTool)
-    # if enable_reviwer:
+    # if enable_reviewer:
     #     tools.append(LLMBasedFileEditTool)   
     return tools
 

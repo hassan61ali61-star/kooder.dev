@@ -34,7 +34,7 @@ const mapFrontendToApi = (frontendSettings: Partial<PostSettings>): Partial<Post
         high_power_model_enabled: frontendSettings.HIGH_POWER_MODEL_ENABLED,
         max_autonomy_enabled: frontendSettings.MAX_AUTONOMY_ENABLED,
         web_search_enabled: frontendSettings.WEB_SEARCH_ENABLED,
-        reviwer_enabled: frontendSettings.REVIWER_ENABLED,
+        reviewer_enabled: frontendSettings.REVIEWER_ENABLED,
         image_generation_enabled: frontendSettings.IMAGE_GENERATION_ENABLED,
     };
 
@@ -71,7 +71,7 @@ export const useSaveSettings = () => {
         'HIGH_POWER_MODEL_ENABLED', 
         'MAX_AUTONOMY_ENABLED',
         'WEB_SEARCH_ENABLED',
-        'REVIWER_ENABLED',
+        'REVIEWER_ENABLED',
         'IMAGE_GENERATION_ENABLED'
       ] as const;
 
@@ -83,7 +83,7 @@ export const useSaveSettings = () => {
           high_power_model: settings.HIGH_POWER_MODEL_ENABLED,
           max_autonomy: settings.MAX_AUTONOMY_ENABLED,
           web_search: settings.WEB_SEARCH_ENABLED,
-          reviwer: settings.REVIWER_ENABLED,
+          reviwer: settings.REVIEWER_ENABLED,
           image_generation: settings.IMAGE_GENERATION_ENABLED,
         });
       }
