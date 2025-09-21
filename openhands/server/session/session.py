@@ -353,7 +353,7 @@ class Session:
             await self.send_error(
                 f'Failed to create agent session: {e.__class__.__name__}'
             )
-            return
+            return 
 
     def _notify_on_llm_retry(self, retries: int, max_retries: int) -> None:
         msg_id = 'STATUS$LLM_RETRY'
