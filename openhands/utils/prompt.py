@@ -3,7 +3,6 @@
 import os
 from dataclasses import dataclass, field
 from itertools import islice
-from typing import TYPE_CHECKING
 
 from jinja2 import Environment, FileSystemLoader, Template, TemplateNotFound
 
@@ -12,9 +11,8 @@ from openhands.core.message import Message, TextContent
 from openhands.events.observation.agent import MicroagentKnowledge
 from openhands.core.logger import openhands_logger as logger
 
-if TYPE_CHECKING:
-    from openhands.core.config.agent_config import AgentConfig
-    from openhands.llm.llm import LLM
+from openhands.core.config.agent_config import AgentConfig
+from openhands.llm.llm import LLM
 
 
 @dataclass
