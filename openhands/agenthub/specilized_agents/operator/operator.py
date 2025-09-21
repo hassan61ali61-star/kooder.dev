@@ -46,7 +46,7 @@ class Operator(Agent):
         # )
         self.prompt_manager = PromptManager(
             prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts'),
-            agent_name=role,
+            # agent_name=role,
             use_additional_info=False,
             use_microagent_info=False,
         )
