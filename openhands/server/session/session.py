@@ -251,9 +251,9 @@ class Session:
             logger.info(f"Set enable_reviwer to {settings.reviwer_enabled} for agents")
         
         if hasattr(settings, 'web_search_enabled') and settings.web_search_enabled is not None:
-            planner_agent_config.enable_web_search = settings.web_search_enabled
-            executor_agent_config.enable_web_search = settings.web_search_enabled
-            logger.info(f"Set enable_web_search to {settings.web_search_enabled} for agents")
+            planner_agent_config.enable_browsing = settings.web_search_enabled
+            executor_agent_config.enable_browsing = settings.web_search_enabled
+            logger.info(f"Set enable_browsing to {settings.web_search_enabled} for agents")
 
         # Default condenser chains three condensers together:
         # 1. a conversation window condenser that handles explicit
