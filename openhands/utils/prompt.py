@@ -11,6 +11,20 @@ from openhands.core.logger import openhands_logger as logger
 from openhands.core.config.agent_config import AgentConfig
 from openhands.llm.llm import LLM
 
+@dataclass
+class RuntimeInfo:
+    date: str    
+    available_hosts: dict[str, int] = field(default_factory=dict)
+    additional_agent_instructions: str = ''
+
+
+@dataclass
+class RepositoryInfo:
+    """Information about a GitHub repository that has been cloned."""
+
+    repo_name: str | None = None
+    repo_directory: str | None = None
+
 class PromptManager:
     """
     Manages prompt templates with dynamic composition based on configuration.
