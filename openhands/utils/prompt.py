@@ -1,6 +1,9 @@
+# openhands/utils/prompt.py
+
 import os
 from dataclasses import dataclass, field
 from itertools import islice
+from typing import TYPE_CHECKING
 
 from jinja2 import Environment, FileSystemLoader, Template, TemplateNotFound
 
@@ -8,8 +11,11 @@ from openhands.controller.state.state import State
 from openhands.core.message import Message, TextContent
 from openhands.events.observation.agent import MicroagentKnowledge
 from openhands.core.logger import openhands_logger as logger
-from openhands.core.config.agent_config import AgentConfig
-from openhands.llm.llm import LLM
+
+if TYPE_CHECKING:
+    from openhands.core.config.agent_config import AgentConfig
+    from openhands.llm.llm import LLM
+
 
 @dataclass
 class RuntimeInfo:
@@ -21,9 +27,9 @@ class RuntimeInfo:
 @dataclass
 class RepositoryInfo:
     """Information about a GitHub repository that has been cloned."""
-
     repo_name: str | None = None
     repo_directory: str | None = None
+
 
 class PromptManager:
     """
@@ -37,8 +43,8 @@ class PromptManager:
         use_additional_info: bool = True,
         use_microagent_info: bool = True,
         system_prompt_filename: str = 'system_prompt.j2',
-        agent_config: AgentConfig = None,
-        llm: LLM = None,
+        agent_config: 'AgentConfig' | None = None,
+        llm: 'LLM' | None = None,
     ):
         if prompt_dir is None:
             raise ValueError('Prompt directory is not set')
@@ -48,9 +54,12 @@ class PromptManager:
         self.use_microagent_info: bool = use_microagent_info
         self.agent_config = agent_config
         self.llm = llm
+        self.agent_name = agent_name
         
-        # Determine the base system prompt name
-        self.base_system_prompt_filename = system_prompt_filename
+        # Determine the base system prompt name (agent-specific or default)
+        self.base_system_prompt_filename = (
+            f"{agent_name}_SP.j2" if agent_name else system_prompt_filename
+        )
         
         # Load environment
         self.env = Environment(loader=FileSystemLoader(prompt_dir))
@@ -74,9 +83,21 @@ class PromptManager:
     
     def _determine_base_system_prompt(self) -> str:
         """
-        Determine the base system prompt filename based on model type.
+        Determine the base system prompt filename based on model type and agent name.
+        Priority order:
+        1. Agent-specific prompt (e.g., Designer_SP.j2)
+        2. Model-specific prompt (e.g., anthropic_system_prompt.j2)
+        3. Agent config resolved prompt
+        4. Default system prompt
         """
-        if self.llm:
+        # First priority: Agent-specific prompt
+        if self.agent_name:
+            agent_prompt = f"{self.agent_name}_SP.j2"
+            if self._template_exists(agent_prompt):
+                return agent_prompt
+        
+        # Second priority: Model-specific prompt (only if no agent-specific prompt)
+        if self.llm and not self.agent_name:
             from openhands.core.config.model_utils import is_anthropic_model, is_gpt_model
             
             if is_anthropic_model(self.llm):
@@ -84,12 +105,20 @@ class PromptManager:
             elif is_gpt_model(self.llm):
                 return 'gpt_system_prompt.j2'
         
-        # Check if agent config has a resolved system prompt filename
+        # Third priority: Agent config resolved prompt
         if self.agent_config and hasattr(self.agent_config, 'resolved_system_prompt_filename'):
             return self.agent_config.resolved_system_prompt_filename
         
-        # Use the filename passed in constructor or default
+        # Default: Use the filename passed in constructor
         return self.base_system_prompt_filename
+    
+    def _template_exists(self, template_name: str) -> bool:
+        """Check if a template file exists."""
+        try:
+            self.env.get_template(template_name)
+            return True
+        except TemplateNotFound:
+            return False
     
     def _get_model_prefix(self) -> str:
         """Get the model-specific prefix for prompt files."""
@@ -106,6 +135,7 @@ class PromptManager:
         try:
             return self.env.get_template(template_name)
         except TemplateNotFound:
+            logger.debug(f"Template not found: {template_name}")
             return None
     
     def _load_template(self, template_name: str) -> Template:
@@ -123,45 +153,55 @@ class PromptManager:
         sections = []
         model_prefix = self._get_model_prefix()
         
-        # 1. Load base system prompt
+        # 1. Determine and load base system prompt
         base_prompt_filename = self._determine_base_system_prompt()
         base_template = self._load_template(base_prompt_filename)
         sections.append(base_template.render().strip())
         
         logger.info(f"Base system prompt: {base_prompt_filename}")
         
-        # 2. Conditionally add sections
+        # 2. Conditionally add sections based on config
         if self.agent_config:
             conditional_sections = {
-                # 'enable_plan_mode': 'system_prompt_long_horizon',
+                'enable_plan_mode': 'system_prompt_long_horizon',
                 'enable_app_testing': 'system_prompt_app_testing',
-                'enable_reviwer': 'system_prompt_reviewer',  
+                'enable_reviwer': 'system_prompt_reviewer',
                 'enable_browsing': 'system_prompt_browsing',
+                'enable_web_search': 'system_prompt_web_search',
             }
             
             for setting_name, section_base_name in conditional_sections.items():
+                # Skip if setting is not enabled
                 if not getattr(self.agent_config, setting_name, False):
                     continue
-                                
+                
+                # Derive human-readable name from setting name
+                feature_name = setting_name.replace('enable_', '').replace('_', ' ')
+                
                 section_template = None
                 
-                # Try model-specific then generic
+                # Try model-specific version first if we have a model prefix
                 if model_prefix:
                     model_specific_filename = f"{model_prefix}{section_base_name}.j2"
                     section_template = self._try_load_template(model_specific_filename)
                     if section_template:
-                        logger.info(f"Adding model-specific {model_specific_filename} section")
+                        logger.info(f"Adding model-specific {feature_name} section")
                 
+                # Fall back to generic version if model-specific not found
                 if not section_template:
                     generic_filename = f"{section_base_name}.j2"
                     section_template = self._try_load_template(generic_filename)
                     if section_template:
-                        logger.info(f"Adding {model_specific_filename} section")
+                        logger.info(f"Adding {feature_name} section")
                 
+                # Add the section if found
                 if section_template:
                     sections.append(section_template.render().strip())
         
+        # Combine all sections with clear separation
         self.system_prompt = '\n\n'.join(sections)
+        
+        # Log total composition info
         logger.info(f"System prompt composed with {len(sections)} section(s)")
     
     def get_system_message(self) -> str:
@@ -170,15 +210,7 @@ class PromptManager:
 
     def get_example_user_message(self) -> str:
         """This is an initial user message that can be provided to the agent
-        before *actual* user instructions are provided.
-
-        It can be used to provide a demonstration of how the agent
-        should behave in order to solve the user's task. And it may
-        optionally contain some additional context about the user's task.
-        These additional context will convert the current generic agent
-        into a more specialized agent that is tailored to the user's task.
-        """
-
+        before *actual* user instructions are provided."""
         return self.user_template.render().strip()
 
     def build_workspace_context(
@@ -201,12 +233,7 @@ class PromptManager:
         self,
         triggered_agents: list[MicroagentKnowledge],
     ) -> str:
-        """Renders the microagent info template with the triggered agents.
-
-        Args:
-            triggered_agents: A list of MicroagentKnowledge objects containing information
-                              about triggered microagents.
-        """
+        """Renders the microagent info template with the triggered agents."""
         # Return empty if microagent info is disabled
         if not self.use_microagent_info or self.microagent_info_template is None:
             return ''
