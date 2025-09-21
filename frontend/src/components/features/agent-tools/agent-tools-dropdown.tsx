@@ -36,6 +36,7 @@ export function AgentToolsDropdown({
   const [highPowerModel, setHighPowerModel] = useState(false);
   const [maxAutonomy, setMaxAutonomy] = useState(false);
   const [webSearch, setWebSearch] = useState(true);
+  const [reviewer, setReviewer] = useState(false);
   const [imageGeneration, setImageGeneration] = useState(false);
 
   // Initialize local state from database settings when they load
@@ -45,6 +46,7 @@ export function AgentToolsDropdown({
       setHighPowerModel(settings.HIGH_POWER_MODEL_ENABLED ?? false);
       setMaxAutonomy(settings.MAX_AUTONOMY_ENABLED ?? false);
       setWebSearch(settings.WEB_SEARCH_ENABLED ?? true);
+      setReviewer(settings.REVIWER_ENABLED ?? false);
       setImageGeneration(settings.IMAGE_GENERATION_ENABLED ?? false);
     }
   }, [settings]);
@@ -216,6 +218,29 @@ export function AgentToolsDropdown({
                 />
               </div>
 
+              {/* Reviewer Option */}
+              <div className="flex items-start gap-3">
+                <div className="mt-1">
+                  <ReviewerIcon className="h-4 w-4 text-muted-foreground" />
+                </div>
+                <div className="flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium text-popover-foreground">Reviewer</span>
+                    <span className="px-1.5 py-0.5 text-[10px] font-medium bg-blue-500/20 text-blue-400 rounded">
+                      New
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Reviews tasks and solutions to help improve results and code quality
+                  </p>
+                </div>
+                <ToggleSwitch 
+                  enabled={reviewer} 
+                  onChange={(value) => handleToggleChange('REVIWER_ENABLED', value, setReviewer)}
+                  disabled={isSavingSettings}
+                />
+              </div>
+
               {/* Other Options Button */}
               <button
                 onClick={() => setView("other")}
@@ -359,7 +384,7 @@ function ToggleSwitch({ enabled, disabled, onChange }: ToggleSwitchProps) {
   );
 }
 
-// Icon Components (same as before)
+// Icon Components
 function CursorIcon({ className }: { className?: string }) {
   return (
     <svg
@@ -412,6 +437,20 @@ function GlobeIcon({ className }: { className?: string }) {
       className={className}
     >
       <path fillRule="evenodd" clipRule="evenodd" d="M2.78 11.25h4.502a16.05 16.05 0 0 1 3.014-8.343A9.255 9.255 0 0 0 2.78 11.25ZM12 3.149a14.55 14.55 0 0 0-3.214 8.101h6.428A14.55 14.55 0 0 0 12 3.149Zm3.214 9.601A14.55 14.55 0 0 1 12 20.851a14.55 14.55 0 0 1-3.214-8.101h6.428Zm-7.932 0H2.78a9.255 9.255 0 0 0 7.516 8.343 16.051 16.051 0 0 1-3.014-8.343Zm6.422 8.343a16.051 16.051 0 0 0 3.014-8.343h4.502a9.255 9.255 0 0 1-7.516 8.343Zm7.516-9.843h-4.502a16.05 16.05 0 0 0-3.014-8.343 9.255 9.255 0 0 1 7.516 8.343ZM1.25 12C1.25 6.063 6.063 1.25 12 1.25S22.75 6.063 22.75 12 17.937 22.75 12 22.75 1.25 17.937 1.25 12Z" />
+    </svg>
+  );
+}
+
+function ReviewerIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className={className}
+    >
+      <path fillRule="evenodd" clipRule="evenodd" d="M9 1.25a.75.75 0 0 1 .75.75v1.506A7.25 7.25 0 0 1 20.494 14.25H22a.75.75 0 0 1 0 1.5h-1.506a7.251 7.251 0 0 1-6.244 6.244V23a.75.75 0 0 1-1.5 0v-1.006a7.251 7.251 0 0 1-6.244-6.244H5a.75.75 0 0 1 0-1.5h1.506A7.25 7.25 0 0 1 9.75 3.506V2A.75.75 0 0 1 9 1.25ZM5 13a8 8 0 1 1 16 0 8 8 0 0 1-16 0Zm11.53-3.53a.75.75 0 0 1 0 1.06l-4 4a.75.75 0 0 1-1.06 0l-2-2a.75.75 0 1 1 1.06-1.06l1.47 1.47 3.47-3.47a.75.75 0 0 1 1.06 0Z" />
     </svg>
   );
 }

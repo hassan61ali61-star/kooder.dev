@@ -64,8 +64,12 @@ class KooderAgent(Agent):
         self.pending_actions: deque[Action] = deque()
         self.reset()
 
-        built_in_tools = kooder_function_calling.get_tools( llm=self.llm)
-
+        built_in_tools = kooder_function_calling.get_tools(
+            enable_browsing=self.config.enable_browsing,
+            enable_app_testing=self.config.enable_app_testing,
+            enable_reviwer=self.config.enable_reviwer,
+            llm=self.llm,
+        )
         system_prompt_filename = get_system_prompt_filename_for_llm(
             self.llm,
         )

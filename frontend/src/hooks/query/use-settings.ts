@@ -32,6 +32,7 @@ const mapApiSettingsToFrontend = (apiSettings: ApiSettings): Settings => {
     HIGH_POWER_MODEL_ENABLED: apiSettings.high_power_model_enabled ?? DEFAULT_SETTINGS.HIGH_POWER_MODEL_ENABLED,
     MAX_AUTONOMY_ENABLED: apiSettings.max_autonomy_enabled ?? DEFAULT_SETTINGS.MAX_AUTONOMY_ENABLED,
     WEB_SEARCH_ENABLED: apiSettings.web_search_enabled ?? DEFAULT_SETTINGS.WEB_SEARCH_ENABLED,
+    REVIWER_ENABLED: apiSettings.reviwer_enabled ?? DEFAULT_SETTINGS.REVIWER_ENABLED,
     IMAGE_GENERATION_ENABLED: apiSettings.image_generation_enabled ?? DEFAULT_SETTINGS.IMAGE_GENERATION_ENABLED,
   };
 };

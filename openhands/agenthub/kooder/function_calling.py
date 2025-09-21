@@ -393,7 +393,12 @@ def response_to_actions(
     assert len(actions) >= 1
     return actions
 
-def get_tools( llm: LLM | None = None, ) -> list[ChatCompletionToolParam]:
+def get_tools(
+    enable_browsing: bool = False,
+    enable_app_testing: bool = False,
+    enable_reviwer: bool = False,
+    llm: LLM | None = None,
+) -> list[ChatCompletionToolParam]:
     """Return the list of tools available for the KooderAgent."""
     # SIMPLIFIED_TOOL_DESCRIPTION_LLM_SUBSTRS = ['gpt-', 'o3', 'o1']
 
@@ -417,7 +422,12 @@ def get_tools( llm: LLM | None = None, ) -> list[ChatCompletionToolParam]:
         Create_str_replace_editor_tool,
         CmdRunTool,
         create_task_tracker_tool(use_short_description=False),
-        BrowserTool,
-    ]    
+    ]
+    if enable_browsing:
+        tools.append(BrowserTool)
+    # if enable_app_testing:
+    #     tools.append(IPythonTool)
+    if enable_reviwer:
+        tools.append(LLMBasedFileEditTool)   
     return tools
 

@@ -26,6 +26,7 @@ export type Settings = {
   HIGH_POWER_MODEL_ENABLED: boolean;
   MAX_AUTONOMY_ENABLED: boolean;
   WEB_SEARCH_ENABLED: boolean;
+  REVIWER_ENABLED: boolean;
   IMAGE_GENERATION_ENABLED: boolean;
   // Deployment tokens for various deployment services
   deployment_tokens?: {
@@ -61,6 +62,7 @@ export const DEFAULT_SETTINGS: Settings = {
   MAX_AUTONOMY_ENABLED: false,
   WEB_SEARCH_ENABLED: true,  // Default to enabled
   IMAGE_GENERATION_ENABLED: false,
+  REVIWER_ENABLED: false,
   // Deployment tokens default to empty
   deployment_tokens: {},
 };
