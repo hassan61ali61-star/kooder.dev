@@ -2,38 +2,18 @@ import os
 from dataclasses import dataclass, field
 from itertools import islice
 
-from jinja2 import Environment, FileSystemLoader, Template
+from jinja2 import Environment, FileSystemLoader, Template, TemplateNotFound
 
 from openhands.controller.state.state import State
 from openhands.core.message import Message, TextContent
 from openhands.events.observation.agent import MicroagentKnowledge
-
-
-@dataclass
-class RuntimeInfo:
-    date: str    
-    available_hosts: dict[str, int] = field(default_factory=dict)
-    additional_agent_instructions: str = ''
-
-
-@dataclass
-class RepositoryInfo:
-    """Information about a GitHub repository that has been cloned."""
-
-    repo_name: str | None = None
-    repo_directory: str | None = None
-
+from openhands.core.logger import openhands_logger as logger
+from openhands.core.config.agent_config import AgentConfig
+from openhands.llm.llm import LLM
 
 class PromptManager:
     """
-    Manages prompt templates and includes information from the user's workspace micro-agents and global micro-agents.
-
-    This class is dedicated to loading and rendering prompts (system prompt, user prompt).
-
-    Attributes:
-        prompt_dir: Directory containing prompt templates.
-        use_additional_info: Flag to include or exclude additional workspace info.
-        use_microagent_info: Flag to include or exclude microagent info.
+    Manages prompt templates with dynamic composition based on configuration.
     """
 
     def __init__(
@@ -43,58 +23,117 @@ class PromptManager:
         use_additional_info: bool = True,
         use_microagent_info: bool = True,
         system_prompt_filename: str = 'system_prompt.j2',
+        agent_config: AgentConfig = None,
+        llm: LLM = None,
     ):
         if prompt_dir is None:
             raise ValueError('Prompt directory is not set')
         
         self.prompt_dir: str = prompt_dir
-        self.use_additional_info: bool = use_additional_info  # Option to include workspace context
-        self.use_microagent_info: bool = use_microagent_info  # Option to include microagent context
-
-        # Determine the system prompt name
-        system_prompt_name = f"{agent_name}_SP.j2" if agent_name else system_prompt_filename
-
-        # Load required templates
+        self.use_additional_info: bool = use_additional_info
+        self.use_microagent_info: bool = use_microagent_info
+        self.agent_config = agent_config
+        self.llm = llm
+        
+        # Determine the base system prompt name
+        self.base_system_prompt_filename = system_prompt_filename
+        
+        # Load environment
         self.env = Environment(loader=FileSystemLoader(prompt_dir))
-        self.system_template: Template = self._load_template(system_prompt_name)
+        
+        # Build the composite system prompt
+        self._build_system_prompt()
+        
+        # Load other required templates
         self.user_template: Template = self._load_template('user_prompt.j2')
-
+        
         # Load optional templates based on flags
         if self.use_additional_info:
-            self.additional_info_template: Template = self._load_template(
-            'additional_info.j2'
-        )
+            self.additional_info_template: Template = self._load_template('additional_info.j2')
         else:
             self.additional_info_template = None
-
+            
         if self.use_microagent_info:
-            self.microagent_info_template: Template = self._load_template(
-            'microagent_info.j2'
-        )
+            self.microagent_info_template: Template = self._load_template('microagent_info.j2')
         else:
             self.microagent_info_template = None
     
+    def _get_model_prefix(self) -> str:
+        """Get the model-specific prefix for prompt files."""
+        if self.llm:
+            from openhands.core.config.model_utils import is_anthropic_model, is_gpt_model
+            if is_anthropic_model(self.llm):
+                return 'anthropic_'
+            elif is_gpt_model(self.llm):
+                return 'gpt_'
+        return ''
+    
+    def _try_load_template(self, template_name: str) -> Template | None:
+        """Try to load a template, returning None if not found."""
+        try:
+            return self.env.get_template(template_name)
+        except TemplateNotFound:
+            return None
+    
     def _load_template(self, template_name: str) -> Template:
-        """
-        Load a template from the prompt directory.
-        
-        Args:
-            template_name: Full filename of the template to load, including the .j2 extension.
-            
-        Returns:
-            The loaded Jinja2 template.
-
-        Raises:
-            FileNotFoundError: If the template file is not found.
-        """
+        """Load a template from the prompt directory."""
         try:
             return self.env.get_template(template_name)
         except Exception:
             template_path = os.path.join(self.prompt_dir, template_name)
             raise FileNotFoundError(f'Prompt file {template_path} not found')
-
+    
+    def _build_system_prompt(self):
+        """
+        Build the composite system prompt by combining base and conditional sections.
+        """
+        sections = []
+        model_prefix = self._get_model_prefix()
+        
+        # 1. Load base system prompt
+        base_prompt_filename = self._determine_base_system_prompt()
+        base_template = self._load_template(base_prompt_filename)
+        sections.append(base_template.render().strip())
+        
+        logger.info(f"Base system prompt: {base_prompt_filename}")
+        
+        # 2. Conditionally add sections
+        if self.agent_config:
+            conditional_sections = {
+                # 'enable_plan_mode': 'system_prompt_long_horizon',
+                'enable_app_testing': 'system_prompt_app_testing',
+                'enable_reviwer': 'system_prompt_reviewer',  
+                'enable_browsing': 'system_prompt_browsing',
+            }
+            
+            for setting_name, section_base_name in conditional_sections.items():
+                if not getattr(self.agent_config, setting_name, False):
+                    continue
+                                
+                section_template = None
+                
+                # Try model-specific then generic
+                if model_prefix:
+                    model_specific_filename = f"{model_prefix}{section_base_name}.j2"
+                    section_template = self._try_load_template(model_specific_filename)
+                    if section_template:
+                        logger.info(f"Adding model-specific {model_specific_filename} section")
+                
+                if not section_template:
+                    generic_filename = f"{section_base_name}.j2"
+                    section_template = self._try_load_template(generic_filename)
+                    if section_template:
+                        logger.info(f"Adding {model_specific_filename} section")
+                
+                if section_template:
+                    sections.append(section_template.render().strip())
+        
+        self.system_prompt = '\n\n'.join(sections)
+        logger.info(f"System prompt composed with {len(sections)} section(s)")
+    
     def get_system_message(self) -> str:
-        return self.system_template.render().strip()
+        """Return the composed system prompt."""
+        return self.system_prompt
 
     def get_example_user_message(self) -> str:
         """This is an initial user message that can be provided to the agent

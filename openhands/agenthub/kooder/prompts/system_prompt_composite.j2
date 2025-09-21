@@ -1,0 +1,18 @@
+# openhands/agenthub/kooder/prompts/system_prompt_composite.j2
+{% include "system_prompt.j2" %}
+
+{% if enable_plan_mode %}
+{% include "system_prompt_long_horizon.j2" without context %}
+{% endif %}
+
+{% if enable_reviewer %}
+{% include "system_prompt_reviewer.j2" without context %}
+{% endif %}
+
+{% if enable_app_testing %}
+{% include "system_prompt_app_testing.j2" without context %}
+{% endif %}
+
+{% if enable_web_search %}
+{% include "system_prompt_web_search.j2" without context %}
+{% endif %}

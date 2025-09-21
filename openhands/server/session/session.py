@@ -169,6 +169,12 @@ class Session:
             or settings.sandbox_runtime_container_image
             else self.config.sandbox.runtime_container_image
         )
+        if hasattr(settings, 'app_testing_enabled'):
+            self.config.enable_app_testing = settings.app_testing_enabled
+        if hasattr(settings, 'web_search_enabled'):
+            self.config.enable_web_search = settings.web_search_enabled  
+        if hasattr(settings, 'reviwer_enabled'):
+            self.config.enable_reviwer = settings.reviwer_enabled
         # NOTE: this need to happen AFTER the config is updated with the search_api_key
         self.config.mcp = settings.mcp_config
         # Add OpenHands' MCP server by default

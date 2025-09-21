@@ -56,6 +56,9 @@ class AgentConfig(BaseModel):
             return 'system_prompt_long_horizon.j2'
         return self.system_prompt_filename
     
+        
+        
+    
     @classmethod
     def from_toml_section(cls, data: dict) -> dict[str, AgentConfig]:
         """Create a mapping of AgentConfig instances from a toml dictionary representing the [agent] section.

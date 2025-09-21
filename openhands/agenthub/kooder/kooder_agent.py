@@ -26,40 +26,15 @@ from openhands.runtime.plugins import (
     AgentSkillsRequirement,
     PluginRequirement,
 )
-# Import the model utility functions
-from openhands.core.config.model_utils import (
-    get_system_prompt_filename_for_llm,
-    get_model_name_from_llm
-)
 from openhands.llm.llm_utils import check_tools
 
 
 class KooderAgent(Agent):
-    VERSION = '1.0'
-    """
-    The Kooder Agent is a minimalist agent.
-    The agent works by passing the model a list of action-observation pairs and prompting the model to take the next step.
-    """
-
-    sandbox_plugins: list[PluginRequirement] = [
-        # NOTE: AgentSkillsRequirement need to go before JupyterRequirement, since
-        # AgentSkillsRequirement provides a lot of Python functions,
-        # and it needs to be initialized before Jupyter for Jupyter to use those functions.
-        AgentSkillsRequirement(),
-        # JupyterRequirement(),
-    ]
-
     def __init__(
         self,
         llm: LLM,
         config: AgentConfig,
     ) -> None:
-        """Initializes a new instance of the KooderAgent class.
-
-        Parameters:
-        - llm (LLM): The llm to be used by this agent
-        - config (AgentConfig): The configuration for this agent
-        """
         super().__init__(llm, config)
         self.pending_actions: deque[Action] = deque()
         self.reset()
@@ -70,19 +45,17 @@ class KooderAgent(Agent):
             enable_reviwer=self.config.enable_reviwer,
             llm=self.llm,
         )
-        system_prompt_filename = get_system_prompt_filename_for_llm(
-            self.llm,
-        )
         
-        # Log the selection for debugging
-        model_name = get_model_name_from_llm(self.llm) or 'unknown'
-        logger.info(f"Model '{model_name}' using system prompt: {system_prompt_filename}")
-        
+        # SIMPLIFIED: Let PromptManager handle all model detection internally
         self.prompt_manager = PromptManager(
             prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts'),
-            system_prompt_filename=system_prompt_filename,
+            agent_config=self.config,  # Pass config for feature flags
+            llm=self.llm,  # Pass LLM for model detection
         )
-
+        
+        # Log what was composed
+        logger.info(f"KooderAgent initialized with dynamic system prompt")
+        
         self.tools = built_in_tools
 
         # Create a ConversationMemory instance

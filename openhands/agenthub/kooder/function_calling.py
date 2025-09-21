@@ -423,11 +423,9 @@ def get_tools(
         CmdRunTool,
         create_task_tracker_tool(use_short_description=False),
     ]
-    if enable_browsing:
+    if enable_browsing or enable_app_testing:
         tools.append(BrowserTool)
-    # if enable_app_testing:
-    #     tools.append(IPythonTool)
-    if enable_reviwer:
-        tools.append(LLMBasedFileEditTool)   
+    # if enable_reviwer:
+    #     tools.append(LLMBasedFileEditTool)   
     return tools
 
