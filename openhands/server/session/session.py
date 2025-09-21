@@ -169,12 +169,6 @@ class Session:
             or settings.sandbox_runtime_container_image
             else self.config.sandbox.runtime_container_image
         )
-        if hasattr(settings, 'app_testing_enabled'):
-            self.config.enable_app_testing = settings.app_testing_enabled
-        if hasattr(settings, 'web_search_enabled'):
-            self.config.enable_web_search = settings.web_search_enabled  
-        if hasattr(settings, 'reviwer_enabled'):
-            self.config.enable_reviwer = settings.reviwer_enabled
         # NOTE: this need to happen AFTER the config is updated with the search_api_key
         self.config.mcp = settings.mcp_config
         # Add OpenHands' MCP server by default
@@ -244,33 +238,50 @@ class Session:
         planner_agent_config = self.config.get_agent_config("KooderAgent")
         executor_agent_config = self.config.get_agent_config("ExecutorAgent")
 
+        # ========== UPDATE AGENT CONFIGS WITH USER SETTINGS ==========
+        # Now that we have the agent configs, update them with user settings
+        if hasattr(settings, 'app_testing_enabled') and settings.app_testing_enabled is not None:
+            planner_agent_config.enable_app_testing = settings.app_testing_enabled
+            executor_agent_config.enable_app_testing = settings.app_testing_enabled
+            logger.info(f"Set enable_app_testing to {settings.app_testing_enabled} for agents")
+        
+        if hasattr(settings, 'reviwer_enabled') and settings.reviwer_enabled is not None:
+            planner_agent_config.enable_reviwer = settings.reviwer_enabled
+            executor_agent_config.enable_reviwer = settings.reviwer_enabled
+            logger.info(f"Set enable_reviwer to {settings.reviwer_enabled} for agents")
+        
+        if hasattr(settings, 'web_search_enabled') and settings.web_search_enabled is not None:
+            planner_agent_config.enable_web_search = settings.web_search_enabled
+            executor_agent_config.enable_web_search = settings.web_search_enabled
+            logger.info(f"Set enable_web_search to {settings.web_search_enabled} for agents")
+
         # Default condenser chains three condensers together:
-            # 1. a conversation window condenser that handles explicit
-            # condensation requests,
-            # 2. a condenser that limits the total size of browser observations,
-            # and
-            # 3. a condenser that limits the size of the view given to the LLM.
-            # The order matters: with the browser output first, the summarizer
-            # will only see the most recent browser output, which should keep
-            # the summarization cost down.
+        # 1. a conversation window condenser that handles explicit
+        # condensation requests,
+        # 2. a condenser that limits the total size of browser observations,
+        # and
+        # 3. a condenser that limits the size of the view given to the LLM.
+        # The order matters: with the browser output first, the summarizer
+        # will only see the most recent browser output, which should keep
+        # the summarization cost down.
         planner_condenser_config = CondenserPipelineConfig(
-                condensers=[
-                    ConversationWindowCondenserConfig(),
-                    BrowserOutputCondenserConfig(attention_window=2),
-                    LLMSummarizingCondenserConfig(            
-            llm_config=planner_llm.config, keep_first=4, max_size=80
-                    ),
-                ]
-            )
+            condensers=[
+                ConversationWindowCondenserConfig(),
+                BrowserOutputCondenserConfig(attention_window=2),
+                LLMSummarizingCondenserConfig(            
+                    llm_config=planner_llm.config, keep_first=4, max_size=80
+                ),
+            ]
+        )
         executor_condenser_config = CondenserPipelineConfig(
-                condensers=[
-                    ConversationWindowCondenserConfig(),
-                    BrowserOutputCondenserConfig(attention_window=2),
-                    LLMSummarizingCondenserConfig(            
-            llm_config=executor_llm.config, keep_first=3, max_size=80
-                    ),
-                ]
-            )
+            condensers=[
+                ConversationWindowCondenserConfig(),
+                BrowserOutputCondenserConfig(attention_window=2),
+                LLMSummarizingCondenserConfig(            
+                    llm_config=executor_llm.config, keep_first=3, max_size=80
+                ),
+            ]
+        )
         self.logger.info(f'Enabled two condensers: {executor_condenser_config} and {planner_condenser_config}')
         planner_agent_config.condenser = planner_condenser_config
         executor_agent_config.condenser = executor_condenser_config
