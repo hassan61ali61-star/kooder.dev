@@ -44,12 +44,12 @@ const ProviderCard = ({
     ${comingSoon 
       ? 'opacity-70 border-[#151515] bg-[#0a0a0a] cursor-not-allowed' 
       : isConfigured 
-        ? 'border-emerald-500/15 hover:border-emerald-500/25 cursor-pointer hover:transform hover:-translate-y-0.5 hover:shadow-lg hover:bg-[#111111]' 
+        ? 'border-blue-500/15 hover:border-blue-500/25 cursor-pointer hover:transform hover:-translate-y-0.5 hover:shadow-lg hover:bg-[#111111]' 
         : 'border-[#1a1a1a] hover:border-[#333] cursor-pointer hover:transform hover:-translate-y-0.5 hover:shadow-lg hover:bg-[#111111]'
     }
   `}>
     {isConfigured && (
-      <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/[0.03] to-transparent rounded-xl pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-br from-blue-500/[0.03] to-transparent rounded-xl pointer-events-none" />
     )}
     
     <div className="flex items-center justify-between">
@@ -65,7 +65,7 @@ const ProviderCard = ({
           </h3>
           {status && (
             <p className={`text-xs mt-0.5 ${
-              isConfigured ? 'text-emerald-500' : comingSoon ? 'text-neutral-700' : 'text-neutral-400'
+              isConfigured ? 'text-blue-400' : comingSoon ? 'text-neutral-700' : 'text-neutral-400'
             }`}>
               {status}
             </p>
@@ -81,7 +81,7 @@ const ProviderCard = ({
           ${comingSoon
             ? 'bg-[#0a0a0a] text-neutral-700 border-[#1a1a1a] cursor-not-allowed'
             : isConfigured 
-              ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20 hover:bg-emerald-500/15 hover:border-emerald-500/30' 
+              ? 'bg-blue-500/10 text-blue-400 border-blue-500/20 hover:bg-blue-500/15 hover:border-blue-500/30' 
               : 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20 hover:bg-indigo-500/15 hover:border-indigo-500/30'
           }
           disabled:opacity-50 disabled:cursor-not-allowed
@@ -300,11 +300,11 @@ function DeploymentSettings() {
           </div>
 
           {hasExistingToken && (
-            <div className="flex items-center gap-2 px-3 py-2 bg-green-950/20 border border-green-900/30 rounded-lg">
-              <svg className="w-4 h-4 text-green-400" fill="currentColor" viewBox="0 0 20 20">
+            <div className="flex items-center gap-2 px-3 py-2 bg-blue-950/20 border border-blue-900/30 rounded-lg">
+              <svg className="w-4 h-4 text-blue-400" fill="currentColor" viewBox="0 0 20 20">
                 <path d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" />
               </svg>
-              <span className="text-xs text-green-400">Token configured</span>
+              <span className="text-xs text-blue-400">Token configured</span>
             </div>
           )}
 
@@ -316,7 +316,7 @@ function DeploymentSettings() {
                 placeholder={hasExistingToken ? "Enter new token to replace" : "Enter your Vercel API token"}
                 value={vercelToken}
                 onChange={(e) => setVercelToken(e.target.value)}
-                className="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-white placeholder:text-neutral-300 focus:border-primary focus:outline-none pr-10"
+                className="w-full bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-2 text-sm text-white placeholder:text-neutral-500 focus:border-primary focus:outline-none pr-10"
                 disabled={isSaving}
               />
               {vercelToken && (
@@ -348,7 +348,7 @@ function DeploymentSettings() {
             <button
               onClick={handleSaveToken}
               disabled={!vercelToken.trim() || isSaving}
-              className="flex-1 bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors focus:outline-none focus:ring-2 focus:ring-white/10 disabled:bg-black disabled:text-white disabled:border disabled:border-neutral-700 disabled:opacity-100 disabled:cursor-not-allowed"
+              className="flex-1 bg-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors focus:outline-none focus:ring-2 focus:ring-white/10 disabled:bg-neutral-700 disabled:text-neutral-400 disabled:border-0 disabled:opacity-100 disabled:cursor-not-allowed"
             >
               {isSaving ? (
                 <span className="flex items-center justify-center gap-2">
