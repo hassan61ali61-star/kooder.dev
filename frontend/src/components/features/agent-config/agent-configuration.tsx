@@ -51,6 +51,29 @@ const normalizeProviderApiKeys = (input?: Record<string, string | null>): Record
   return out;
 };
 
+// Create an initializer function for agentConfigs
+const initializeAgentConfigs = (config?: MultiAgentConfig) => {
+  if (config?.agentConfigs) {
+    const configs: Record<string, any> = {};
+    Object.entries(config.agentConfigs).forEach(([agent, cfg]) => {
+      configs[agent] = { ...(cfg || {}), agentName: agent };
+    });
+    return configs;
+  }
+  const defaults: Record<string, any> = {};
+  AVAILABLE_AGENTS.forEach((agent) => {
+    const meta = AGENT_METADATA[agent as AgentName];
+    defaults[agent] = {
+      agentName: agent,
+      useDefault: true,
+      provider: "anthropic",
+      model: meta.recommendedModel,
+      reasoningEffort: "high",
+    };
+  });
+  return defaults;
+};
+
 export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
   config: initialConfig,
   onSave,
@@ -72,18 +95,22 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
     initialConfig?.unifiedReasoningEffort || "high",
   );
 
-  // Provider API keys (now guaranteed non-null strings in state)
+  // Initialize state directly from props using initializer functions
+  const [agentConfigs, setAgentConfigs] = useState<Record<string, any>>(
+    () => initializeAgentConfigs(initialConfig)
+  );
   const [apiKeys, setApiKeys] = useState<Record<string, string>>(
-    normalizeProviderApiKeys(initialConfig?.providerApiKeys),
+    () => normalizeProviderApiKeys(initialConfig?.providerApiKeys)
+  );
+  const [unifiedApiKey, setUnifiedApiKey] = useState(
+    initialConfig?.unifiedApiKey || ""
   );
 
   const [showApiKeys, setShowApiKeys] = useState<Record<string, boolean>>({
     unified: true,
   });
 
-  const [agentConfigs, setAgentConfigs] = useState<Record<string, any>>({});
   const [resetModalOpen, setResetModalOpen] = useState(false);
-  const [unifiedApiKey, setUnifiedApiKey] = useState("");
   const [unifiedApiKeyChanged, setUnifiedApiKeyChanged] = useState(false);
 
   // helpers wired to new catalog
@@ -116,39 +143,9 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
     return missing;
   };
 
-  // Initialize agent configs from props
-  useEffect(() => {
-    if (initialConfig?.agentConfigs) {
-      const configs: Record<string, any> = {};
-      Object.entries(initialConfig.agentConfigs).forEach(([agent, cfg]) => {
-        configs[agent] = { ...cfg, agentName: agent };
-      });
-      setAgentConfigs(configs);
-    } else {
-      const defaults: Record<string, any> = {};
-      AVAILABLE_AGENTS.forEach((agent) => {
-        const meta = AGENT_METADATA[agent as AgentName];
-        defaults[agent] = {
-          agentName: agent,
-          useDefault: true,
-          provider: "anthropic",
-          model: meta.recommendedModel,
-          reasoningEffort: "high",
-        };
-      });
-      setAgentConfigs(defaults);
-    }
 
-    if (initialConfig?.providerApiKeys) {
-      setApiKeys(normalizeProviderApiKeys(initialConfig.providerApiKeys));
-    }
-    if (initialConfig?.unifiedApiKey) {
-      setUnifiedApiKey(initialConfig.unifiedApiKey);
-      setUnifiedApiKeyChanged(false);
-    }
-  }, [initialConfig]);
 
-  // Stats - defensive programming to avoid React errors
+  // Stats calculation with proper state initialization
   const stats = React.useMemo(() => {
     const configData: MultiAgentConfig = {
       configurationMode: configMode,
@@ -157,16 +154,11 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
       unifiedApiKey: unifiedApiKey || initialConfig?.unifiedApiKey || null,
       unifiedBaseUrl: null,
       unifiedReasoningEffort: unifiedReasoningEffort,
-      agentConfigs: agentConfigs || {},
-      providerApiKeys: apiKeys || {},
+      agentConfigs: agentConfigs,
+      providerApiKeys: apiKeys,
     };
     
-    try {
-      return calculateModelStats(configData);
-    } catch (error) {
-      console.error('Error calculating model stats:', error);
-      return { modelsUsed: 1, apiKeysRequired: 1 };
-    }
+    return calculateModelStats(configData);
   }, [configMode, selectedProvider, selectedModel, unifiedApiKey, unifiedReasoningEffort, agentConfigs, apiKeys, initialConfig]);
 
   // UI handlers
@@ -176,20 +168,18 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
       [agent]: { 
         ...prev[agent], 
         agentName: agent, 
-        useDefault: !prev[agent]?.useDefault,
-        reasoningEffort: prev[agent]?.reasoningEffort || "high"
+        useDefault: !prev[agent].useDefault,
       },
     }));
   };
 
   const handleAgentConfigChange = (agent: AgentName, field: string, value: any) => {
     setAgentConfigs((prev) => {
-      const currentConfig = prev[agent] || {};
+      const currentConfig = prev[agent];
       const updated = { 
         ...currentConfig, 
         agentName: agent, 
         [field]: value,
-        reasoningEffort: currentConfig.reasoningEffort || "high"
       };
 
       if (field === "provider") {
@@ -435,9 +425,9 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                     onChange={(e) => setUnifiedReasoningEffort(e.target.value)}
                     className="w-full px-3 py-2 bg-base-primary border border-tertiary rounded-lg focus:border-primary focus:outline-none text-white"
                   >
-                    {Object.entries(REASONING_LEVELS).map(([key, label]) => (
-                      <option key={key} value={key}>
-                        {label}
+                    {REASONING_LEVELS.map((level) => (
+                      <option key={level.id} value={level.id}>
+                        {level.label}
                       </option>
                     ))}
                   </select>
@@ -646,9 +636,9 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                             disabled={agentConfig.useDefault}
                             className="w-full px-2 py-1.5 bg-base-primary border border-tertiary rounded text-sm focus:border-primary focus:outline-none text-white"
                           >
-                            {Object.entries(REASONING_LEVELS).map(([key, label]) => (
-                              <option key={key} value={key}>
-                                {label}
+                            {REASONING_LEVELS.map((level) => (
+                              <option key={level.id} value={level.id}>
+                                {level.label}
                               </option>
                             ))}
                           </select>

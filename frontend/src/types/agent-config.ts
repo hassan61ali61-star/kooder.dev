@@ -133,9 +133,10 @@ export const calculateModelStats = (config: MultiAgentConfig) => {
   }
 
   const uniqueProviders = new Set<string>();
-  const customAgents = Object.values(config.agentConfigs || {}).filter((c) => !c?.useDefault);
+  const agentConfigs = config.agentConfigs || {};
+  const customAgents = Object.values(agentConfigs).filter((c) => c && !c.useDefault);
 
-  Object.values(config.agentConfigs || {}).forEach((agentConfig) => {
+  Object.values(agentConfigs).forEach((agentConfig) => {
     if (agentConfig) {
       uniqueProviders.add(agentConfig.useDefault ? config.unifiedProvider : agentConfig.provider);
     }
