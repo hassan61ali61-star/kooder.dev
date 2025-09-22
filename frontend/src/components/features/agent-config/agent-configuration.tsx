@@ -148,28 +148,49 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
     }
   }, [initialConfig]);
 
-  // Stats
-  const stats = calculateModelStats({
-    configurationMode: configMode,
-    unifiedProvider: selectedProvider,
-    unifiedModel: selectedModel,
-    unifiedApiKey: unifiedApiKey || initialConfig?.unifiedApiKey || null,
-    unifiedBaseUrl: null,
-    agentConfigs,
-    providerApiKeys: apiKeys,
-  });
+  // Stats - defensive programming to avoid React errors
+  const stats = React.useMemo(() => {
+    const configData: MultiAgentConfig = {
+      configurationMode: configMode,
+      unifiedProvider: selectedProvider,
+      unifiedModel: selectedModel,
+      unifiedApiKey: unifiedApiKey || initialConfig?.unifiedApiKey || null,
+      unifiedBaseUrl: null,
+      unifiedReasoningEffort: unifiedReasoningEffort,
+      agentConfigs: agentConfigs || {},
+      providerApiKeys: apiKeys || {},
+    };
+    
+    try {
+      return calculateModelStats(configData);
+    } catch (error) {
+      console.error('Error calculating model stats:', error);
+      return { modelsUsed: 1, apiKeysRequired: 1 };
+    }
+  }, [configMode, selectedProvider, selectedModel, unifiedApiKey, unifiedReasoningEffort, agentConfigs, apiKeys, initialConfig]);
 
   // UI handlers
   const handleToggleAgentDefault = (agent: string) => {
     setAgentConfigs((prev) => ({
       ...prev,
-      [agent]: { ...prev[agent], agentName: agent, useDefault: !prev[agent]?.useDefault },
+      [agent]: { 
+        ...prev[agent], 
+        agentName: agent, 
+        useDefault: !prev[agent]?.useDefault,
+        reasoningEffort: prev[agent]?.reasoningEffort || "high"
+      },
     }));
   };
 
   const handleAgentConfigChange = (agent: AgentName, field: string, value: any) => {
     setAgentConfigs((prev) => {
-      const updated = { ...prev[agent], agentName: agent, [field]: value };
+      const currentConfig = prev[agent] || {};
+      const updated = { 
+        ...currentConfig, 
+        agentName: agent, 
+        [field]: value,
+        reasoningEffort: currentConfig.reasoningEffort || "high"
+      };
 
       if (field === "provider") {
         const newModel = getDefaultModelForProvider(agent, value);
