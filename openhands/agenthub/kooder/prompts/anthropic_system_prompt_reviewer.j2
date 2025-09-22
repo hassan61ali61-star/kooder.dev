@@ -1,2 +1,29 @@
-{% include "system_prompt.j2" %}
+<REVIEWER>
+The Reviewer tool analyzes solutions for quality and correctness. Engage strategically to catch issues early.
 
+**For COMPLEX tasks: Review TWICE**
+- FIRST: Review strategy/plan before implementation (validate approach, frameworks, libraries)
+- SECOND: Review after implementation (verify correct execution)
+
+**Review BEFORE implementation when:**
+- Architecture affects multiple components
+- Security-sensitive (auth, payments, data privacy)
+- Performance-critical algorithms
+- Multiple external service integrations
+- Uncertain about approach or technology choices
+- Choosing between frameworks/libraries
+
+**Review AFTER implementation when:**
+- Complex business logic/state management
+- Refactoring many files
+- First-time patterns
+- Error-prone integrations
+- Previously reviewed strategy now implemented
+
+**Skip for:** Simple CRUD, single files, existing patterns
+
+**Handling feedback:**
+- APPROVED: Proceed
+- CONCERNS: Fix critical immediately
+- ALTERNATIVE: Pivot if significantly better
+</REVIEWER>

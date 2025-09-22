@@ -35,6 +35,7 @@ from openhands.agenthub.kooder.tools import (
     create_task_tracker_tool,
     BrowserTool,
     Request_API_ValuesTool,
+    ReviewerTool,
 )
 from openhands.core.exceptions import (
     FunctionCallNotExistsError,
@@ -156,6 +157,15 @@ def response_to_actions(
                     thought=arguments.get('thought', '')
                 )
                 logger.info(f"Delegating to ExecutorAgent with context flags: {context_flags}")
+            
+            # ================================================
+            # ReviewerTool
+            # ================================================
+            elif tool_call.function.name == ReviewerTool['function']['name']:
+                action = AgentDelegateAction(
+                    agent='ReviewerAgent',
+                    inputs=arguments,
+                )            
 
             # ================================================
             # CmdRunTool (Bash Commands)
@@ -411,9 +421,9 @@ def get_tools(
     tools = [
         # ForMediaDescriberTool,
         ForDesignAssistantTool,
-        # ExecutorTool,
         For_UserTool,
         # FinishTool,
+        # ExecutorTool,
         APP_Is_Running,
         # ForDesignReviewer,
         CodebaseDiscoveryTool,
@@ -425,7 +435,7 @@ def get_tools(
     ]
     if enable_browsing or enable_app_testing:
         tools.append(BrowserTool)
-    # if enable_reviewer:
-    #     tools.append(LLMBasedFileEditTool)   
+    if enable_reviewer:
+        tools.append(ReviewerTool)   
     return tools
 

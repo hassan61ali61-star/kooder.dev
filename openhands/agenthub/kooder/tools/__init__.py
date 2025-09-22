@@ -14,6 +14,7 @@ from .task_tracker import create_task_tracker_tool
 from .browser import BrowserTool
 from .think import ThinkTool
 from .request_api_values import Request_API_ValuesTool
+from .reviewer import ReviewerTool
 __all__ = [
     'CmdRunTool',
     'FinishTool',
@@ -31,5 +32,6 @@ __all__ = [
     'create_task_tracker_tool',
     'BrowserTool',
     'ThinkTool',
-    'Request_API_ValuesTool'
+    'Request_API_ValuesTool',
+    'ReviewerTool',
 ]

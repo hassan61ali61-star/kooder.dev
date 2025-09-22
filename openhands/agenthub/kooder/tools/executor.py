@@ -39,11 +39,6 @@ ExecutorTool = ChatCompletionToolParam(
                         '"Continue with current implementation"'
                     ),
                 },
-                'is_continuation': {
-                    'type': 'boolean',
-                    'description': 'True if continuing previous task, False for new tasks.',
-                    'default': False
-                },
             },
             'required': ['task'],
         },

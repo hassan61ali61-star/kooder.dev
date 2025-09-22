@@ -1520,7 +1520,7 @@ class AgentController:
             
             # ========== ADD CONDENSER CONFIGURATION HERE ==========
             # Configure condenser for specific delegated agents
-            if action.agent in ['CodeSeekerAgent']:
+            if action.agent in ['CodeSeekerAgent'] or action.agent in ['ReviewerAgent']:
                 agent_config.condenser = self._get_delegate_condenser(action.agent, llm_config)
                 logger.info(f"Applied condenser configuration to delegated agent {action.agent}")
             # ========== END CONDENSER CONFIGURATION ==========
@@ -1619,7 +1619,7 @@ class AgentController:
         
         # Customize per agent type
         if agent_name == 'CodeSeekerAgent':
-            base_condensers[1].max_size = 25  # Less context for code exploration        
+            base_condensers[1].max_size = 50  # Less context for code exploration        
         return CondenserPipelineConfig(condensers=base_condensers)
         
     # For original AgentDelegateAction (sub-tasking)

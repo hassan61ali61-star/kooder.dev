@@ -233,7 +233,7 @@ class Session:
         # These will be used when delegating to these agents
         self.config.llms["Designer"] = llm_configs.get("Designer", self.config.get_llm_config())
         self.config.llms["CodeSeekerAgent"] = llm_configs.get("CodeSeekerAgent", self.config.get_llm_config())
-        
+        self.config.llms["ReviewerAgent"] = llm_configs.get("ExecutorAgent", self.config.get_llm_config())
         # Agent configurations (rest remains the same)
         planner_agent_config = self.config.get_agent_config("KooderAgent")
         executor_agent_config = self.config.get_agent_config("ExecutorAgent")
@@ -254,7 +254,7 @@ class Session:
             planner_agent_config.enable_browsing = settings.web_search_enabled
             executor_agent_config.enable_browsing = settings.web_search_enabled
             logger.info(f"Set enable_browsing to {settings.web_search_enabled} for agents")
-
+ 
         # Default condenser chains three condensers together:
         # 1. a conversation window condenser that handles explicit 
         # condensation requests,

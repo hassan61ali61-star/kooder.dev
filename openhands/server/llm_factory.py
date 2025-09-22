@@ -299,9 +299,12 @@ class LLMFactory:
             api_version=provider_config.get("api_version"),
             custom_llm_provider=provider_config.get("custom_llm_provider"),
             temperature=1.0,  # Default temperature
-            reasoning_effort='high' if 'o3' in model or 'o4' in model else None,
+            reasoning_effort='high',
         )
-        
+        if model.startswith("gpt-5"):
+            llm_config.native_tool_calling = True
+        if model.startswith("claude-opus-4-1-20250805"):
+            llm_config.top_p=0.0    
         # Apply provider-specific settings
         if provider == "mistral":
             llm_config.temperature = 0.7  # Mistral works better with lower temperature
