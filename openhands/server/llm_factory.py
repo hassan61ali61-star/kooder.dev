@@ -136,6 +136,7 @@ class LLMFactory:
             "ExecutorAgent": "anthropic_model",  # kimi-k2-0711-preview
             "Designer": "anthropic_model",  # qwen3-coder-plus
             "CodeSeekerAgent": "anthropic_model",
+            "ReviewerAgent": "anthropic_model",
         }
         
         for agent_name, llm_key in agent_to_system_llm.items():
@@ -196,7 +197,7 @@ class LLMFactory:
             provider_api_keys = multi_agent_config.get("provider_api_keys", {})
             
             # Process each agent
-            for agent_name in ["KooderAgent", "ExecutorAgent", "Designer", "CodeSeekerAgent"]:
+            for agent_name in ["KooderAgent", "ExecutorAgent", "Designer", "CodeSeekerAgent", "ReviewerAgent"]:
                 # Map frontend agent names to backend names
                 if agent_name == "KooderAgent":
                     frontend_name = "Kooder"
@@ -204,6 +205,8 @@ class LLMFactory:
                     frontend_name = "Executor"
                 elif agent_name == "CodeSeekerAgent":
                     frontend_name = "CodeSeeker"
+                elif agent_name == "ReviewerAgent":
+                    frontend_name = "Reviewer"
                 else:
                     frontend_name = agent_name
                 
@@ -332,6 +335,7 @@ class LLMFactory:
             "ExecutorAgent": default_llm,
             "Designer": default_llm,
             "CodeSeekerAgent": default_llm,
+            "ReviewerAgent": default_llm,
         }
     
     @staticmethod
