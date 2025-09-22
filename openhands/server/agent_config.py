@@ -5,7 +5,7 @@ from typing import Dict, List, Optional, Literal
 from pydantic import BaseModel, Field, SecretStr
 
 # Define available agents in the system
-AVAILABLE_AGENTS = ["Kooder", "Executor", "Designer", "CodeSeeker"]
+AVAILABLE_AGENTS = ["Kooder", "Executor", "Designer", "CodeSeeker", "Reviewer"]
 
 # Agent roles and descriptions with YOUR original models
 AGENT_METADATA = {
@@ -36,6 +36,13 @@ AGENT_METADATA = {
         "is_main": False,
         "recommended_model": "claude-sonnet-4-20250514",
         "color_gradient": "from-purple-600 to-purple-800"
+    },
+    "Reviewer": {
+        "role": "Code Review & Analysis",
+        "icon_letter": "R",
+        "is_main": False,
+        "recommended_model": "claude-sonnet-4-20250514",
+        "color_gradient": "from-red-600 to-red-800"
     }
 }
 
@@ -47,6 +54,7 @@ class AgentModelConfig(BaseModel):
     api_key: Optional[SecretStr] = Field(default=None, description="API key for this specific agent")
     base_url: Optional[str] = Field(default=None, description="Custom base URL if needed")
     use_default: bool = Field(default=True, description="Whether to use the default/unified model")
+    reasoning_effort: Optional[str] = Field(default=None, description="Reasoning effort level: low, medium, high, minimal, or none")
     
     # REMOVED the Config class with json_encoders to prevent automatic masking
 
@@ -62,6 +70,7 @@ class MultiAgentConfig(BaseModel):
     unified_model: str = Field(default="claude-sonnet-4-20250514", description="Default model for all agents")
     unified_api_key: Optional[SecretStr] = Field(default=None, description="Default API key")
     unified_base_url: Optional[str] = Field(default=None, description="Default base URL")
+    unified_reasoning_effort: Optional[str] = Field(default="high", description="Default reasoning effort for all agents")
     
     # Individual agent configurations (used when configuration_mode is "individual")
     agent_configs: Dict[str, AgentModelConfig] = Field(
@@ -92,7 +101,8 @@ class MultiAgentConfig(BaseModel):
                 model=self.unified_model,
                 api_key=self.unified_api_key,
                 base_url=self.unified_base_url,
-                use_default=True
+                use_default=True,
+                reasoning_effort=self.unified_reasoning_effort
             )
         return self.agent_configs[agent_name]
     
@@ -136,6 +146,7 @@ class GETMultiAgentConfig(BaseModel):
     unified_model: str
     unified_api_key: Optional[str]  # Will contain actual value or None
     unified_base_url: Optional[str]
+    unified_reasoning_effort: Optional[str]
     agent_configs: Dict[str, dict]
     provider_api_keys: Dict[str, Optional[str]]  # Will contain actual values
     
@@ -146,5 +157,6 @@ class POSTMultiAgentConfig(BaseModel):
     unified_model: Optional[str] = None
     unified_api_key: Optional[str] = None
     unified_base_url: Optional[str] = None
+    unified_reasoning_effort: Optional[str] = None
     agent_configs: Optional[Dict[str, dict]] = None
     provider_api_keys: Optional[Dict[str, Optional[str]]] = None

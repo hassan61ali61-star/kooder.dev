@@ -1,0 +1,83 @@
+#!/bin/bash
+
+# Critical: Disable EC2 metadata to force credential usage
+export AWS_EC2_METADATA_DISABLED="true"
+
+# Workspace configuration
+export WORKSPACE_BASE="/opt/workspace_base"
+export WORKSPACE_MOUNT_PATH="/opt/workspace_base"
+export WORKSPACE_MOUNT_PATH_IN_SANDBOX="/workspace"
+
+# GitHub
+export GITHUB_APP_CLIENT_ID='Ov23lizmwDn6OnQIRQLY'
+export GITHUB_APP_ID='1312266'
+export GITHUB_APP_SLUG='kooder-ai'
+export GITHUB_APP_PRIVATE_KEY='-----BEGIN RSA PRIVATE KEY-----
+MIIEpQIBAAKCAQEAyKERy6BJzMSxVsK2dxoXycjih3GvomViDK0+hvPioCe2qsO3
+2VkkvcDPTmMNlIjTLjInjbKLeuE/THG0n2ImenI+WF8blns+O7RNo7MDVXo3zIIx
+nK8/jmb2dxx0w8UV0E+B2wbILYB6eOVKP6PA2vjjd9a80Xmf2Vxkasojl4DB6NCH
+lJwUG+doTNNxJAQGoiRUG+E8je3c4vN92h6nKp1rzjdi8nEEqURMlpo00g1K4wM9
+ShEr5j++4ss4WBJ1i/v8V0NDHN+MpdSW8xOXOIzdFNwV3xqZegCMcAxqAdVMactn
+Ft+R1iQ8YVDAycn0/DaPh4oQcM15ufNstcGVrwIDAQABAoIBABmAL4zcQMUgMxI+
+CYc179QcDn78ukA/9qh51Lq+gQ2uPo+R9OpRZFQiD7d865r3kTAL++8MxKHHw43p
+3fVsOkvR/Y6p+A22eICKOFwYQtI4iKMb4UZzF/b3q1gUa9r+T/l8QZsfT45JCEgZ
+jMht/fNXM0JmLvXJKcIs9i6EpuV4pI88CJpNSsWPF//QfoYMxyOLahZbb06ZxWn6
+c6qX9vA1Pyb4ofF9txFpnwnIsqptxK1Zwm9AEgFsDy4bMM/TYPwBtXYPEyHWi8eN
+15X7DntxL9OCePL4FtOYuWxdCBupTFy2B3eSkWRGSVWjORGPJm998lHobjFGIkDA
+B5KdpAECgYEA5W2yazRyVXm9eLFErYHXTexyf1dQciUCcjBvyWZaPJEiSch6DgeF
+J+JxuF+0E4SmmXo8O+ajD8RiSm0xfX2f/3mkLePqCKz/wUs9sq/37NhrP18SbkLT
+Af4pmYU6istY52QcXXMaqhsMbKA580dY0h/qeDGsdpAaFwRoCXxJcwECgYEA392B
+EuZX7ttkN8z1xLkfWOBlQe+bAQz/NTsXyLQSD4DzcFJUwJmNf0EdrMHRKCbZeZCn
+isrMS+fm5ua+04fk8eFVnC4AAa1ZQpeS7EILHglafkfBxe3+4qoi40WWyjtr3CPp
+i+U6VZqG1B7d7SPHnfRRccEZKD0iKMhIUd8j+K8CgYEAv7U8AwyeBQJm6jTl+D2o
+lPpgajuhgt+d/aCvqBCYkkeL6S9Vned2wm8bKz79D9omA9T6A+uikYg9wYcgdYXF
+bgpMv/PUGU/FndSrR2Z2ujfU1e0xT2UTQHUKebezxUpJjYA/m26U91MGvLXd9oTF
+mT8GA00umRusUVNjQ5nRHgECgYEAv99PIM7SsUPTKsx+HYV5q6hwwUnHdegY2Rvz
+767/B9DDVhMK1yUFFPvPnmFkjmB1526nWxskbS6vRlqhVhZUkUhMIxd+I/Ha3muh
+nuOgObdUm4WPPMEWxFmEm3zqmBzD/qO9KY1oKTTPuQFXv0f6cJSWNcSGdmmnXIMF
+ET8KyrsCgYEAo8vcbu9PMBBcLzyBnWwlcsS43BmLNMNX1hupkpysGa0zbtx0wEtN
+izCZu311kLIpoFUFX3ZHc/BkoMFVieTS6MIm7b4H98iBoVDJyDy5nFxmedjyPMcJ
+R3ePyxxqF5PC3NqEQ4d0TIBop0ovP2YaqAyNB3t6THh/H6a01UaK0p0=
+-----END RSA PRIVATE KEY-----'
+
+# Supabase
+export SUPABASE_URL="https://itfmemhnvkilnfqdmaye.supabase.co"
+export SUPABASE_SERVICE_ROLE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml0Zm1lbWhudmtpbG5mcWRtYXllIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTcyMjAxNzY0OCwiZXhwIjoyMDM3NTkzNjQ4fQ.Di9NYjxF-eVBJ-7h5oE7f3LkH9afqvdowyNTT6lkFxg'
+export SUPABASE_ANON_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml0Zm1lbWhudmtpbG5mcWRtYXllIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MjIwMTc2NDgsImV4cCI6MjAzNzU5MzY0OH0.KEXgWSNZ2mj5RGwxPMZrHayYx6FzYtBg0S6WL2vpxLs'
+
+# S3 Configuration (eu-west-3) - Use specific env vars
+export AWS_ACCESS_KEY_ID="AKIAZ25BUURJM66T76NH"
+export AWS_SECRET_ACCESS_KEY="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"
+export AWS_S3_ENDPOINT="https://s3.us-west-1.amazonaws.com"
+export AWS_S3_SECURE="true"
+export AWS_S3_BUCKET="kooder-s33"
+export AWS_REGION="us-west-1"
+
+# App settings
+export APP_MODE="saas"
+export MY_DOMAIN="https://kooder.dev"
+export LOG_TO_FILE="true"
+export ENABLE_BILLING="true"
+export HIDE_LLM_SETTINGS="true"
+
+# API Keys
+export GOOGLE_API_KEY="AIzaSyCrmXCIjgNw56kIsdSa0fCwHJScWTCnmXI"
+export ANTHROPIC_API_KEY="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"
+export OPENAI_API_KEY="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"
+export AZURE_OPENAI_API_KEY="8R7nrZQJFLfQePWughSqLS5GyDCb45S2souaI4F9fl1ERqUQstt5JQQJ99BFACF24PCXJ3w3AAABACOGZoYH"
+export KIMI_API_KEY="sk-ZrkKuDqmdRXHfpMxO6YZZedqeU7sJm2LXd43HzhnZMEw9hJN"
+export QWEN_API_KEY="sk-0cf2911b77a742ea8940ec172d84cd6b"
+export AZURE_OPENAI_API_KEY_gpt_5="G9srg2xeW035oLw9IbWDgKVSKCaJZVfIzWrtxizeNnPwLVpLzuT4JQQJ99BHACfhMk5XJ3w3AAAAACOG7bgO"
+
+# Stripe
+export STRIPE_SECRET_KEY="sk_test_51QsgAr2UAUTfR0cmZX7nEY2NqH4wfV24CCa6NQulE4wr6GpkEKs2tjfLqgLw4YK3yOhDCNIVfRz7NA4SvjgEoxd900Fqt3CREh"
+export STRIPE_WEBHOOK_SECRET="whsec_xAcZKpKZCSXORYXCZ69qugdkIFc9shOG"
+
+# Redis
+export REDIS_HOST="kooder-redis.redis.cache.windows.net:6380"
+export REDIS_PASSWORD="LMHBo1qUFerR6quw903ps2kZpoIxwNCwXAzCaE2dcUs="
+
+# File store (use memory for development)
+export OPENHANDS_FILE_STORE="memory"
+
+echo "Environment variables set successfully!"

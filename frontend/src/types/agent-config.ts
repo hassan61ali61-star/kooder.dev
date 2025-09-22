@@ -18,6 +18,7 @@ export interface AgentModelConfig {
   apiKey: string | null;
   baseUrl: string | null;
   useDefault: boolean; // uses unified provider/model if true
+  reasoningEffort?: string | null; // reasoning level: low, medium, high, minimal, none
 }
 
 export interface MultiAgentConfig {
@@ -26,6 +27,7 @@ export interface MultiAgentConfig {
   unifiedModel: string;
   unifiedApiKey: string | null;
   unifiedBaseUrl: string | null;
+  unifiedReasoningEffort?: string | null;
   agentConfigs: Record<string, AgentModelConfig>;
   providerApiKeys: Record<string, string | null>;
 }
@@ -38,6 +40,7 @@ export interface AgentConfigApiItem {
   api_key: string | null;
   base_url: string | null;
   use_default: boolean;
+  reasoning_effort?: string | null;
 }
 
 export interface GetMultiAgentConfigResponse {
@@ -46,6 +49,7 @@ export interface GetMultiAgentConfigResponse {
   unified_model: string;
   unified_api_key: string | null;
   unified_base_url: string | null;
+  unified_reasoning_effort?: string | null;
   agent_configs: Record<string, AgentConfigApiItem>;
   provider_api_keys: Record<string, string | null>;
 }
@@ -56,6 +60,7 @@ export interface PostMultiAgentConfig {
   unified_model?: string;
   unified_api_key?: string | null;
   unified_base_url?: string | null;
+  unified_reasoning_effort?: string | null;
   agent_configs?: Record<string, AgentConfigApiItem>;
   provider_api_keys?: Record<string, string | null>;
 }
@@ -66,9 +71,21 @@ export const AVAILABLE_AGENTS = [
   "Executor",
   "Designer",
   "CodeSeeker",
+  "Reviewer",
 ] as const;
 
 export type AgentName = (typeof AVAILABLE_AGENTS)[number];
+
+// Reasoning effort levels
+export const REASONING_LEVELS = [
+  { id: "high", label: "High", description: "Maximum reasoning capability" },
+  { id: "medium", label: "Medium", description: "Balanced reasoning performance" },
+  { id: "low", label: "Low", description: "Basic reasoning capabilities" },
+  { id: "minimal", label: "Minimal", description: "Reduced reasoning effort" },
+  { id: "none", label: "None", description: "No special reasoning" },
+] as const;
+
+export type ReasoningLevel = typeof REASONING_LEVELS[number]["id"];
 
 // Agent metadata (kept as before)
 export const AGENT_METADATA: Record<AgentName, AgentMetadata> = {
@@ -99,6 +116,13 @@ export const AGENT_METADATA: Record<AgentName, AgentMetadata> = {
     isMain: false,
     recommendedModel: "claude-sonnet-4-20250514",
     colorGradient: "from-purple-600 to-purple-800",
+  },
+  Reviewer: {
+    role: "Code Review & Analysis",
+    iconLetter: "R",
+    isMain: false,
+    recommendedModel: "claude-sonnet-4-20250514",
+    colorGradient: "from-red-600 to-red-800",
   },
 };
 

@@ -28,6 +28,7 @@ class AgentConfigService {
         unifiedModel: 'claude-sonnet-4-20250514',
         unifiedApiKey: null,
         unifiedBaseUrl: null,
+        unifiedReasoningEffort: 'high',
         agentConfigs: {},
         providerApiKeys: {
           anthropic: null,
@@ -87,7 +88,8 @@ class AgentConfigService {
           model: config.model || 'claude-sonnet-4-20250514',
           apiKey: config.api_key || null,
           baseUrl: config.base_url || null,
-          useDefault: config.use_default !== undefined ? config.use_default : true
+          useDefault: config.use_default !== undefined ? config.use_default : true,
+          reasoningEffort: config.reasoning_effort || null
         };
       });
     }
@@ -98,6 +100,7 @@ class AgentConfigService {
       unifiedModel: response.unified_model || 'claude-sonnet-4-20250514',
       unifiedApiKey: response.unified_api_key || null,
       unifiedBaseUrl: response.unified_base_url || null,
+      unifiedReasoningEffort: response.unified_reasoning_effort || 'high',
       agentConfigs: agentConfigs,
       providerApiKeys: response.provider_api_keys || {
         anthropic: null,
@@ -137,6 +140,10 @@ class AgentConfigService {
       payload.unified_base_url = config.unifiedBaseUrl;
     }
     
+    if (config.unifiedReasoningEffort !== undefined) {
+      payload.unified_reasoning_effort = config.unifiedReasoningEffort;
+    }
+    
     if (config.agentConfigs) {
       const apiAgentConfigs: Record<string, AgentConfigApiItem> = {};
       
@@ -148,7 +155,8 @@ class AgentConfigService {
           model: agentConfig.model || 'claude-sonnet-4-20250514',
           api_key: agentConfig.apiKey || null,
           base_url: agentConfig.baseUrl || null,
-          use_default: agentConfig.useDefault !== undefined ? agentConfig.useDefault : true
+          use_default: agentConfig.useDefault !== undefined ? agentConfig.useDefault : true,
+          reasoning_effort: agentConfig.reasoningEffort || null
         };
       });
       

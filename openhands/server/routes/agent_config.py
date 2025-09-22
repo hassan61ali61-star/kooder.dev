@@ -87,6 +87,7 @@ async def get_agent_config(
             "unified_model": multi_agent_config.unified_model,
             "unified_api_key": multi_agent_config.unified_api_key.get_secret_value() if multi_agent_config.unified_api_key else None,
             "unified_base_url": multi_agent_config.unified_base_url,
+            "unified_reasoning_effort": multi_agent_config.unified_reasoning_effort,
             "agent_configs": {},
             "provider_api_keys": {}
         }
@@ -100,7 +101,8 @@ async def get_agent_config(
                 "model": agent_config.model,
                 "api_key": agent_config.api_key.get_secret_value() if agent_config.api_key else None,
                 "base_url": agent_config.base_url,
-                "use_default": agent_config.use_default
+                "use_default": agent_config.use_default,
+                "reasoning_effort": agent_config.reasoning_effort
             }
         
         # Process provider API keys - return actual values
@@ -188,6 +190,9 @@ async def update_agent_config(
         if config_update.unified_base_url is not None:
             multi_agent_config.unified_base_url = config_update.unified_base_url
         
+        if config_update.unified_reasoning_effort is not None:
+            multi_agent_config.unified_reasoning_effort = config_update.unified_reasoning_effort
+        
         # Update agent configs
         if config_update.agent_configs:
             for agent_name, agent_data in config_update.agent_configs.items():
@@ -198,7 +203,8 @@ async def update_agent_config(
                         model=agent_data.get("model", "claude-sonnet-4-20250514"),
                         api_key=SecretStr(agent_data["api_key"]) if agent_data.get("api_key") else None,
                         base_url=agent_data.get("base_url"),
-                        use_default=agent_data.get("use_default", True)
+                        use_default=agent_data.get("use_default", True),
+                        reasoning_effort=agent_data.get("reasoning_effort")
                     )
                     multi_agent_config.set_agent_config(agent_name, agent_config)
         
@@ -225,6 +231,7 @@ async def update_agent_config(
         config_dict['unified_provider'] = multi_agent_config.unified_provider
         config_dict['unified_model'] = multi_agent_config.unified_model
         config_dict['unified_base_url'] = multi_agent_config.unified_base_url
+        config_dict['unified_reasoning_effort'] = multi_agent_config.unified_reasoning_effort
         
         # Extract unified API key
         if multi_agent_config.unified_api_key:
@@ -241,7 +248,8 @@ async def update_agent_config(
                 'model': agent_config.model,
                 'api_key': agent_config.api_key.get_secret_value() if agent_config.api_key else None,
                 'base_url': agent_config.base_url,
-                'use_default': agent_config.use_default
+                'use_default': agent_config.use_default,
+                'reasoning_effort': agent_config.reasoning_effort
             }
         
         # Extract provider API keys

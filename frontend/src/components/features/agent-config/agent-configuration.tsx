@@ -8,6 +8,7 @@ import {
   calculateModelStats,
   AgentName,
   AVAILABLE_AGENTS,
+  REASONING_LEVELS,
 } from "#/types/agent-config";
 
 import {
@@ -66,6 +67,9 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
   );
   const [selectedModel, setSelectedModel] = useState<string>(
     initialConfig?.unifiedModel || "claude-sonnet-4-20250514",
+  );
+  const [unifiedReasoningEffort, setUnifiedReasoningEffort] = useState<string>(
+    initialConfig?.unifiedReasoningEffort || "high",
   );
 
   // Provider API keys (now guaranteed non-null strings in state)
@@ -129,6 +133,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
           useDefault: true,
           provider: "anthropic",
           model: meta.recommendedModel,
+          reasoningEffort: "high",
         };
       });
       setAgentConfigs(defaults);
@@ -220,6 +225,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
       configurationMode: configMode,
       unifiedProvider: selectedProvider,
       unifiedModel: selectedModel,
+      unifiedReasoningEffort: unifiedReasoningEffort,
       agentConfigs: processed,
       providerApiKeys: apiKeys,
     };
@@ -348,7 +354,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
             <div className="bg-neutral-900 p-6 rounded-lg mb-6">
               <h3 className="text-lg font-semibold mb-6">Global Model Settings</h3>
 
-              <div className="grid grid-cols-2 gap-4 mb-4">
+              <div className="grid grid-cols-3 gap-4 mb-4">
                 <div>
                   <label className="block text-sm text-gray-300 mb-2">LLM Provider</label>
                   <select
@@ -399,6 +405,21 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                       ))}
                     </div>
                   )}
+                </div>
+
+                <div>
+                  <label className="block text-sm text-gray-300 mb-2">Reasoning Level</label>
+                  <select
+                    value={unifiedReasoningEffort}
+                    onChange={(e) => setUnifiedReasoningEffort(e.target.value)}
+                    className="w-full px-3 py-2 bg-base-primary border border-tertiary rounded-lg focus:border-primary focus:outline-none text-white"
+                  >
+                    {Object.entries(REASONING_LEVELS).map(([key, label]) => (
+                      <option key={key} value={key}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
@@ -594,6 +615,22 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                             )}
                           </select>
                           <p className="text-xs text-success mt-1">Recommended: {meta.recommendedModel}</p>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs text-gray-400 mb-1">Reasoning Level</label>
+                          <select
+                            value={agentConfig.reasoningEffort || "high"}
+                            onChange={(e) => handleAgentConfigChange(agent, "reasoningEffort", e.target.value)}
+                            disabled={agentConfig.useDefault}
+                            className="w-full px-2 py-1.5 bg-base-primary border border-tertiary rounded text-sm focus:border-primary focus:outline-none text-white"
+                          >
+                            {Object.entries(REASONING_LEVELS).map(([key, label]) => (
+                              <option key={key} value={key}>
+                                {label}
+                              </option>
+                            ))}
+                          </select>
                         </div>
 
                         <p className={`text-xs ${hasApiKey ? "text-success" : "text-yellow-400"}`}>
