@@ -190,11 +190,20 @@ class LLMFactory:
             # Get unified settings
             unified_provider = multi_agent_config.get("unified_provider", "anthropic")
             unified_model = multi_agent_config.get("unified_model", "claude-sonnet-4-20250514")
-            unified_api_key = multi_agent_config.get("unified_api_key")
             unified_base_url = multi_agent_config.get("unified_base_url")
             
             # Get provider API keys
             provider_api_keys = multi_agent_config.get("provider_api_keys", {})
+
+            # ===== DEBUG: settings snapshot (redacted) =====
+            mask = lambda s: (s[:4] + "..." + s[-4:]) if isinstance(s, str) and len(s) > 8 else ("<none>" if not s else s[:4]+"...")
+            try:
+                logger.info(
+                    f"🔐settings_loaded providers={list(provider_api_keys.keys())} "
+                    f"unified_provider={unified_provider} unified_model={unified_model}"
+                )
+            except Exception:
+                pass
             
             # Process each agent
             for agent_name in ["KooderAgent", "ExecutorAgent", "Designer", "CodeSeekerAgent", "ReviewerAgent"]:
@@ -219,10 +228,10 @@ class LLMFactory:
                 )
                 
                 if use_unified:
-                    # Use unified configuration
+                    # Use unified configuration (keys come from provider_api_keys in the simplified design)
                     provider = unified_provider
                     model = unified_model
-                    api_key = unified_api_key
+                    api_key = provider_api_keys.get(provider)
                     base_url = unified_base_url
                 else:
                     # Use individual configuration
@@ -240,6 +249,18 @@ class LLMFactory:
                         api_key = agent_api_key or provider_api_key
                     
                     base_url = agent_config.get("base_url")
+
+                # ===== DEBUG: per-agent resolution summary (redacted) =====
+                try:
+                    logger.info(
+                        f"🔑llm_factory_keys mode={configuration_mode} agent={agent_name} "
+                        f"provider={provider} model={model} "
+                        f"key_from_provider={'yes' if bool(provider_api_keys.get(provider)) else 'no'} "
+                        f"key_present={'yes' if bool(api_key) else 'no'} "
+                        f"key_suffix={mask(api_key)}"
+                    )
+                except Exception:
+                    pass
                 
                 # Create LLM configuration
                 llm_config = LLMFactory._create_provider_llm_config(
