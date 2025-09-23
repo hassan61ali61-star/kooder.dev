@@ -134,10 +134,21 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
     const required = getRequiredProviders();
     const missing: string[] = [];
     required.forEach((provider) => {
-      const hasKey =
-        (configMode === "unified" && provider === selectedProvider
-          ? unifiedApiKey || initialConfig?.unifiedApiKey
-          : apiKeys[provider] || initialConfig?.providerApiKeys?.[provider]) || "";
+      let hasKey = "";
+      
+      if (configMode === "unified" && provider === selectedProvider) {
+        // In unified mode, check unified key
+        hasKey = unifiedApiKey || initialConfig?.unifiedApiKey || "";
+      } else {
+        // In individual mode, check provider-specific key first, then fallback to unified key if same provider
+        hasKey = apiKeys[provider] || initialConfig?.providerApiKeys?.[provider] || "";
+        
+        // If no provider-specific key and this provider matches unified provider, use unified key
+        if (!hasKey && provider === (initialConfig?.unifiedProvider || selectedProvider)) {
+          hasKey = initialConfig?.unifiedApiKey || "";
+        }
+      }
+      
       if (!hasKey) missing.push(provider);
     });
     return missing;
@@ -529,10 +540,18 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                       </label>
                       <span
                         className={`text-xs px-2 py-0.5 rounded ${
-                          (apiKeys[provider] || initialConfig?.providerApiKeys?.[provider]) ? "bg-success/20 text-success" : "bg-red-500/20 text-red-400"
+                          (() => {
+                            const hasProviderKey = apiKeys[provider] || initialConfig?.providerApiKeys?.[provider];
+                            const hasUnifiedKey = provider === (initialConfig?.unifiedProvider || selectedProvider) ? initialConfig?.unifiedApiKey : null;
+                            return (hasProviderKey || hasUnifiedKey) ? "bg-success/20 text-success" : "bg-red-500/20 text-red-400";
+                          })()
                         }`}
                       >
-                        {(apiKeys[provider] || initialConfig?.providerApiKeys?.[provider]) ? "Configured" : "Required"}
+                        {(() => {
+                          const hasProviderKey = apiKeys[provider] || initialConfig?.providerApiKeys?.[provider];
+                          const hasUnifiedKey = provider === (initialConfig?.unifiedProvider || selectedProvider) ? initialConfig?.unifiedApiKey : null;
+                          return (hasProviderKey || hasUnifiedKey) ? "Configured" : "Required";
+                        })()}
                       </span>
                     </div>
                     <div className="relative">
@@ -571,9 +590,17 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                 const providerOptions = getProvidersForAgent(agent);
                 const modelOptions = getModelsForAgentProvider(agent, provId);
 
-                const hasApiKey = agentConfig.useDefault
-                  ? apiKeys[selectedProvider] || initialConfig?.providerApiKeys?.[selectedProvider]
-                  : apiKeys[provId] || initialConfig?.providerApiKeys?.[provId];
+                const hasApiKey = (() => {
+                  if (agentConfig.useDefault) {
+                    // Using default/unified configuration
+                    return apiKeys[selectedProvider] || initialConfig?.providerApiKeys?.[selectedProvider] || initialConfig?.unifiedApiKey;
+                  } else {
+                    // Individual agent configuration
+                    const hasProviderKey = apiKeys[provId] || initialConfig?.providerApiKeys?.[provId];
+                    const hasUnifiedKey = provId === (initialConfig?.unifiedProvider || selectedProvider) ? initialConfig?.unifiedApiKey : null;
+                    return hasProviderKey || hasUnifiedKey;
+                  }
+                })();
 
                 return (
                   <div key={agent} className={`bg-neutral-900 border ${!hasApiKey ? "border-yellow-600/50" : "border-tertiary"} rounded-lg p-4`}>
