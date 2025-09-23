@@ -1,14 +1,12 @@
 """
-Unified API Key Management System
+Simplified API Key Management System
 
-This module provides centralized API key resolution across different configuration sources:
-1. Unified configuration (unified_api_key)
-2. Individual agent configurations (agent_configs[agent].api_key)
-3. Provider API keys dictionary (provider_api_keys[provider])
-4. Settings model (llm_api_key)
+This module provides centralized API key resolution using a simplified approach:
+1. Provider API keys dictionary (provider_api_keys[provider]) - PRIMARY SOURCE
+2. Settings model (llm_api_key) - FALLBACK ONLY
 
-The system automatically retrieves and falls back between these sources to ensure
-API keys set in one configuration are accessible from another.
+The system uses provider_api_keys as the single source of truth for all API keys,
+eliminating redundant storage and simplifying key management.
 """
 
 from __future__ import annotations
@@ -39,45 +37,31 @@ class APIKeyManager:
         agent_name: Optional[str] = None
     ) -> Optional[SecretStr]:
         """
-        Resolve API key for a provider from multiple sources with fallback hierarchy.
+        Resolve API key for a provider using simplified hierarchy.
         
         Priority order:
-        1. If agent_name provided, check individual agent config API key
-        2. Check unified configuration API key if provider matches
-        3. Check provider_api_keys dictionary
-        4. Check Settings model llm_api_key if provider matches
+        1. Check provider_api_keys dictionary (primary source)
+        2. Check Settings model llm_api_key if provider matches (fallback only)
         
         Args:
             provider: The provider name (e.g., "anthropic", "openai", "google")
             multi_agent_config: Multi-agent configuration object
             settings: Settings object
-            agent_name: Specific agent name for individual config lookup
+            agent_name: Specific agent name (for logging purposes only)
             
         Returns:
             SecretStr API key or None if not found
         """
         logger.debug(f"Resolving API key for provider='{provider}', agent='{agent_name}'")
         
-        # 1. Check individual agent config if agent_name provided
-        if agent_name and multi_agent_config:
-            agent_config = multi_agent_config.get_agent_config(agent_name)
-            if agent_config and agent_config.api_key and agent_config.provider == provider:
-                logger.debug(f"Found API key in individual agent config for {agent_name}/{provider}")
-                return agent_config.api_key
-        
-        # 2. Check unified configuration if provider matches
-        if multi_agent_config and multi_agent_config.unified_api_key and multi_agent_config.unified_provider == provider:
-            logger.debug(f"Found API key in unified configuration for provider {provider}")
-            return multi_agent_config.unified_api_key
-        
-        # 3. Check provider_api_keys dictionary
+        # 1. Check provider_api_keys dictionary (primary source of truth)
         if multi_agent_config and provider in multi_agent_config.provider_api_keys:
             api_key = multi_agent_config.provider_api_keys[provider]
             if api_key:
                 logger.debug(f"Found API key in provider_api_keys for provider {provider}")
                 return api_key
         
-        # 4. Check Settings model llm_api_key if provider matches current LLM model
+        # 2. Check Settings model llm_api_key if provider matches current LLM model
         if settings and settings.llm_api_key and settings.llm_model:
             # Extract provider from model name if possible
             model_provider = self._extract_provider_from_model(settings.llm_model)
@@ -125,28 +109,20 @@ class APIKeyManager:
         self,
         provider: str,
         api_key: Union[str, SecretStr],
-        multi_agent_config: MultiAgentConfig,
-        target: str = "provider_keys"
+        multi_agent_config: MultiAgentConfig
     ) -> None:
         """
-        Set API key for a provider in the appropriate location.
+        Set API key for a provider in the provider_api_keys dictionary.
         
         Args:
             provider: The provider name
             api_key: The API key value
             multi_agent_config: Multi-agent configuration object
-            target: Where to store the key ("provider_keys", "unified", or "individual")
         """
         secret_key = SecretStr(api_key) if isinstance(api_key, str) else api_key
         
-        if target == "unified" and multi_agent_config.unified_provider == provider:
-            multi_agent_config.unified_api_key = secret_key
-            logger.debug(f"Set API key in unified configuration for provider {provider}")
-        elif target == "provider_keys":
-            multi_agent_config.provider_api_keys[provider] = secret_key
-            logger.debug(f"Set API key in provider_api_keys for provider {provider}")
-        else:
-            logger.warning(f"Invalid target '{target}' for setting API key")
+        multi_agent_config.provider_api_keys[provider] = secret_key
+        logger.debug(f"Set API key in provider_api_keys for provider {provider}")
     
     def get_effective_config_for_agent(
         self,
@@ -189,57 +165,7 @@ class APIKeyManager:
             )
         }
     
-    def sync_api_keys_across_configs(
-        self,
-        multi_agent_config: MultiAgentConfig,
-        settings: Optional[Settings] = None
-    ) -> None:
-        """
-        Synchronize API keys across different configuration sources.
-        This ensures that keys set in one place are available in others where appropriate.
-        
-        Args:
-            multi_agent_config: Multi-agent configuration object
-            settings: Settings object
-        """
-        logger.debug("Starting API key synchronization across configurations")
-        
-        # Collect all providers in use
-        providers_in_use = set()
-        
-        # Add unified provider
-        providers_in_use.add(multi_agent_config.unified_provider)
-        
-        # Add providers from individual agent configs
-        for agent_name in multi_agent_config.agent_configs:
-            agent_config = multi_agent_config.agent_configs[agent_name]
-            providers_in_use.add(agent_config.provider)
-        
-        # For each provider, check if we can find an API key and propagate it
-        for provider in providers_in_use:
-            # First check individual agent configs for this provider
-            found_key = None
-            for agent_name in multi_agent_config.agent_configs:
-                agent_config = multi_agent_config.agent_configs[agent_name]
-                if agent_config.provider == provider and agent_config.api_key:
-                    found_key = agent_config.api_key
-                    break
-            
-            # Then try the unified resolution
-            if not found_key:
-                found_key = self.resolve_api_key_for_provider(
-                    provider=provider,
-                    multi_agent_config=multi_agent_config,
-                    settings=settings
-                )
-            
-            if found_key:
-                # Ensure the key exists in provider_api_keys for easy access
-                if provider not in multi_agent_config.provider_api_keys or not multi_agent_config.provider_api_keys[provider]:
-                    multi_agent_config.provider_api_keys[provider] = found_key
-                    logger.debug(f"Propagated API key to provider_api_keys for {provider}")
-        
-        logger.debug("Completed API key synchronization")
+    # Removed sync_api_keys_across_configs method - no longer needed with simplified approach
     
     def _extract_provider_from_model(self, model: str) -> Optional[str]:
         """
@@ -290,14 +216,7 @@ class APIKeyManager:
         if not resolved_key:
             return "none"
             
-        # Check in order of priority
-        agent_config = multi_agent_config.get_agent_config(agent_name)
-        if agent_config and agent_config.api_key and agent_config.provider == provider:
-            return "individual_agent"
-            
-        if multi_agent_config.unified_api_key and multi_agent_config.unified_provider == provider:
-            return "unified_config"
-            
+        # Check in order of simplified priority
         if provider in multi_agent_config.provider_api_keys and multi_agent_config.provider_api_keys[provider]:
             return "provider_keys"
             

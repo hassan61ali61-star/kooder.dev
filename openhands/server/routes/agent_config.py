@@ -60,15 +60,11 @@ async def get_agent_config(
         # Get user settings for unified key resolution
         user_settings = await settings_store.load()
         
-        # Synchronize API keys across configurations before returning
-        multi_agent_config.sync_api_keys_across_configurations(user_settings)
-        
         # Convert to GET model - expose resolved API keys from all sources
         response_data = {
             "configuration_mode": multi_agent_config.configuration_mode,
             "unified_provider": multi_agent_config.unified_provider,
             "unified_model": multi_agent_config.unified_model,
-            "unified_api_key": multi_agent_config.unified_api_key.get_secret_value() if multi_agent_config.unified_api_key else None,
             "unified_base_url": multi_agent_config.unified_base_url,
             "unified_reasoning_effort": multi_agent_config.unified_reasoning_effort,
             "agent_configs": {},
@@ -77,7 +73,7 @@ async def get_agent_config(
         
         # Process agent configs - get effective configurations with resolved API keys
         for agent in AVAILABLE_AGENTS:
-            effective_config = multi_agent_config.get_effective_configuration_for_agent(agent, user_settings)
+            effective_config = api_key_manager.get_effective_config_for_agent(agent, multi_agent_config, user_settings)
             response_data["agent_configs"][agent] = {
                 "agent_name": agent,
                 "provider": effective_config.get("provider", "anthropic"),
@@ -115,8 +111,8 @@ async def get_agent_config(
             configuration_mode=default_config.configuration_mode,
             unified_provider=default_config.unified_provider,
             unified_model=default_config.unified_model,
-            unified_api_key=None,
             unified_base_url=None,
+            unified_reasoning_effort=default_config.unified_reasoning_effort,
             agent_configs=default_agent_configs,
             provider_api_keys={}
         )
@@ -164,15 +160,6 @@ async def update_agent_config(
             multi_agent_config.unified_provider = config_update.unified_provider
         if config_update.unified_model is not None:
             multi_agent_config.unified_model = config_update.unified_model
-            
-        # Handle API key properly
-        if config_update.unified_api_key is not None:
-            if config_update.unified_api_key == "":
-                multi_agent_config.unified_api_key = None
-                logger.debug("Clearing unified API key")
-            else:
-                multi_agent_config.unified_api_key = SecretStr(config_update.unified_api_key)
-                logger.debug(f"Setting new unified API key")
                 
         if config_update.unified_base_url is not None:
             multi_agent_config.unified_base_url = config_update.unified_base_url
@@ -188,7 +175,6 @@ async def update_agent_config(
                         agent_name=agent_name,
                         provider=agent_data.get("provider", "anthropic"),
                         model=agent_data.get("model", "claude-sonnet-4-20250514"),
-                        api_key=SecretStr(agent_data["api_key"]) if agent_data.get("api_key") else None,
                         base_url=agent_data.get("base_url"),
                         use_default=agent_data.get("use_default", True),
                         reasoning_effort=agent_data.get("reasoning_effort")
@@ -208,9 +194,6 @@ async def update_agent_config(
         if missing_keys:
             logger.warning(f"Configuration saved with missing API keys for providers: {missing_keys}")
             # Note: We still save the configuration but warn about missing keys
-        else:
-            # Synchronize API keys across configurations when no keys are missing
-            multi_agent_config.sync_api_keys_across_configurations(user_settings)
         
         # Extract SecretStr values for storage
         config_dict = {}
@@ -222,20 +205,13 @@ async def update_agent_config(
         config_dict['unified_base_url'] = multi_agent_config.unified_base_url
         config_dict['unified_reasoning_effort'] = multi_agent_config.unified_reasoning_effort
         
-        # Extract unified API key
-        if multi_agent_config.unified_api_key:
-            config_dict['unified_api_key'] = multi_agent_config.unified_api_key.get_secret_value()
-        else:
-            config_dict['unified_api_key'] = None
-        
-        # Extract agent configs with actual API key values
+        # Extract agent configs without API key values (now stored only in provider_api_keys)
         config_dict['agent_configs'] = {}
         for agent_name, agent_config in multi_agent_config.agent_configs.items():
             config_dict['agent_configs'][agent_name] = {
                 'agent_name': agent_config.agent_name,
                 'provider': agent_config.provider,
                 'model': agent_config.model,
-                'api_key': agent_config.api_key.get_secret_value() if agent_config.api_key else None,
                 'base_url': agent_config.base_url,
                 'use_default': agent_config.use_default,
                 'reasoning_effort': agent_config.reasoning_effort

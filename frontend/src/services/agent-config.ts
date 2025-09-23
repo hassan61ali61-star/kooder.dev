@@ -26,7 +26,6 @@ class AgentConfigService {
         configurationMode: 'unified',
         unifiedProvider: 'anthropic',
         unifiedModel: 'claude-sonnet-4-20250514',
-        unifiedApiKey: null,
         unifiedBaseUrl: null,
         unifiedReasoningEffort: 'high',
         agentConfigs: {},
@@ -50,7 +49,6 @@ class AgentConfigService {
       const apiPayload = this.mapFrontendToApiPayload(config);
       console.log('Sending to API:', {
         ...apiPayload,
-        unified_api_key: apiPayload.unified_api_key ? '[HIDDEN]' : null,
         provider_api_keys: apiPayload.provider_api_keys ? '[HIDDEN]' : null
       });
       await OpenHands.updateAgentConfig(apiPayload);
@@ -86,7 +84,6 @@ class AgentConfigService {
           agentName: agent, // Use the key as agentName if not provided
           provider: config.provider || 'anthropic',
           model: config.model || 'claude-sonnet-4-20250514',
-          apiKey: config.api_key || null,
           baseUrl: config.base_url || null,
           useDefault: config.use_default !== undefined ? config.use_default : true,
           reasoningEffort: config.reasoning_effort || null
@@ -98,7 +95,6 @@ class AgentConfigService {
       configurationMode: (response.configuration_mode as 'unified' | 'individual') || 'unified',
       unifiedProvider: response.unified_provider || 'anthropic',
       unifiedModel: response.unified_model || 'claude-sonnet-4-20250514',
-      unifiedApiKey: response.unified_api_key || null,
       unifiedBaseUrl: response.unified_base_url || null,
       unifiedReasoningEffort: response.unified_reasoning_effort || 'high',
       agentConfigs: agentConfigs,
@@ -131,11 +127,6 @@ class AgentConfigService {
       payload.unified_model = config.unifiedModel;
     }
     
-    // Handle API key - only send if explicitly set (not undefined)
-    if (config.unifiedApiKey !== undefined) {
-      payload.unified_api_key = config.unifiedApiKey;
-    }
-    
     if (config.unifiedBaseUrl !== undefined) {
       payload.unified_base_url = config.unifiedBaseUrl;
     }
@@ -153,7 +144,6 @@ class AgentConfigService {
           agent_name: agent, // Use the key as agent_name
           provider: agentConfig.provider || 'anthropic',
           model: agentConfig.model || 'claude-sonnet-4-20250514',
-          api_key: agentConfig.apiKey || null,
           base_url: agentConfig.baseUrl || null,
           use_default: agentConfig.useDefault !== undefined ? agentConfig.useDefault : true,
           reasoning_effort: agentConfig.reasoningEffort || null

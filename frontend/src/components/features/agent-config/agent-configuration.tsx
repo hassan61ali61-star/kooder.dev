@@ -102,16 +102,10 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
   const [apiKeys, setApiKeys] = useState<Record<string, string>>(
     () => normalizeProviderApiKeys(initialConfig?.providerApiKeys)
   );
-  const [unifiedApiKey, setUnifiedApiKey] = useState(
-    initialConfig?.unifiedApiKey || ""
-  );
 
-  const [showApiKeys, setShowApiKeys] = useState<Record<string, boolean>>({
-    unified: true,
-  });
+  const [showApiKeys, setShowApiKeys] = useState<Record<string, boolean>>({});
 
   const [resetModalOpen, setResetModalOpen] = useState(false);
-  const [unifiedApiKeyChanged, setUnifiedApiKeyChanged] = useState(false);
 
   // helpers wired to new catalog
   const getDefaultModelForProvider = (agent: AgentName, provider: string): string => {
@@ -134,20 +128,8 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
     const required = getRequiredProviders();
     const missing: string[] = [];
     required.forEach((provider) => {
-      let hasKey = "";
-      
-      if (configMode === "unified" && provider === selectedProvider) {
-        // In unified mode, check unified key
-        hasKey = unifiedApiKey || initialConfig?.unifiedApiKey || "";
-      } else {
-        // In individual mode, check provider-specific key first, then fallback to unified key if same provider
-        hasKey = apiKeys[provider] || initialConfig?.providerApiKeys?.[provider] || "";
-        
-        // If no provider-specific key and this provider matches unified provider, use unified key
-        if (!hasKey && provider === (initialConfig?.unifiedProvider || selectedProvider)) {
-          hasKey = initialConfig?.unifiedApiKey || "";
-        }
-      }
+      // Check provider-specific key in provider_api_keys
+      const hasKey = apiKeys[provider] || initialConfig?.providerApiKeys?.[provider] || "";
       
       if (!hasKey) missing.push(provider);
     });
@@ -162,7 +144,6 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
       configurationMode: configMode,
       unifiedProvider: selectedProvider,
       unifiedModel: selectedModel,
-      unifiedApiKey: unifiedApiKey || initialConfig?.unifiedApiKey || null,
       unifiedBaseUrl: null,
       unifiedReasoningEffort: unifiedReasoningEffort,
       agentConfigs: agentConfigs,
@@ -170,7 +151,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
     };
     
     return calculateModelStats(configData);
-  }, [configMode, selectedProvider, selectedModel, unifiedApiKey, unifiedReasoningEffort, agentConfigs, apiKeys, initialConfig]);
+  }, [configMode, selectedProvider, selectedModel, unifiedReasoningEffort, agentConfigs, apiKeys]);
 
   // UI handlers
   const handleToggleAgentDefault = (agent: string) => {
@@ -265,10 +246,6 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
       providerApiKeys: apiKeys,
     };
 
-    if (unifiedApiKeyChanged) {
-      payload.unifiedApiKey = unifiedApiKey || null;
-    }
-
     onSave(payload);
   };
 
@@ -277,8 +254,6 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
     setSelectedProvider("anthropic");
     setSelectedModel("claude-sonnet-4-20250514");
     setApiKeys({});
-    setUnifiedApiKey("");
-    setUnifiedApiKeyChanged(true);
 
     const reset: Record<string, any> = {};
     AVAILABLE_AGENTS.forEach((agent) => {
@@ -297,10 +272,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
     setShowApiKeys((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const handleUnifiedApiKeyChange = (v: string) => {
-    setUnifiedApiKey(v);
-    setUnifiedApiKeyChanged(true);
-  };
+
 
   const handleUnifiedProviderChange = (provider: string) => {
     setSelectedProvider(provider);
@@ -465,21 +437,22 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                 </label>
                 <div className="relative">
                   <input
-                    type={showApiKeys.unified ? "text" : "password"}
-                    value={unifiedApiKey}
-                    onChange={(e) => handleUnifiedApiKeyChange(e.target.value)}
+                    type={showApiKeys[selectedProvider] ? "text" : "password"}
+                    value={apiKeys[selectedProvider] || ""}
+                    onChange={(e) => setApiKeys((prev) => ({ ...prev, [selectedProvider]: e.target.value }))}
                     placeholder="Enter your API key"
                     className="w-full px-3 py-2 pr-10 bg-base-primary border border-tertiary rounded-lg focus:border-primary focus:outline-none text-white"
                   />
                   <button
                     type="button"
-                    onClick={() => toggleApiKeyVisibility("unified")}
+                    onClick={() => toggleApiKeyVisibility(selectedProvider)}
                     className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-300"
                   >
-                    {showApiKeys.unified ? <EyeOffIcon className="w-5 h-5" /> : <EyeIcon className="w-5 h-5" />}
+                    {showApiKeys[selectedProvider] ? <EyeOffIcon className="w-5 h-5" /> : <EyeIcon className="w-5 h-5" />}
                   </button>
                 </div>
-                {(unifiedApiKey || initialConfig?.unifiedApiKey) && <p className="text-xs text-success mt-2">✓ API key is configured</p>}
+                {(apiKeys[selectedProvider] || initialConfig?.providerApiKeys?.[selectedProvider]) && 
+                  <p className="text-xs text-success mt-2">✓ API key is configured</p>}
               </div>
             </div>
 
@@ -542,15 +515,13 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                         className={`text-xs px-2 py-0.5 rounded ${
                           (() => {
                             const hasProviderKey = apiKeys[provider] || initialConfig?.providerApiKeys?.[provider];
-                            const hasUnifiedKey = provider === (initialConfig?.unifiedProvider || selectedProvider) ? initialConfig?.unifiedApiKey : null;
-                            return (hasProviderKey || hasUnifiedKey) ? "bg-success/20 text-success" : "bg-red-500/20 text-red-400";
+                            return hasProviderKey ? "bg-success/20 text-success" : "bg-red-500/20 text-red-400";
                           })()
                         }`}
                       >
                         {(() => {
                           const hasProviderKey = apiKeys[provider] || initialConfig?.providerApiKeys?.[provider];
-                          const hasUnifiedKey = provider === (initialConfig?.unifiedProvider || selectedProvider) ? initialConfig?.unifiedApiKey : null;
-                          return (hasProviderKey || hasUnifiedKey) ? "Configured" : "Required";
+                          return hasProviderKey ? "Configured" : "Required";
                         })()}
                       </span>
                     </div>
@@ -593,12 +564,10 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                 const hasApiKey = (() => {
                   if (agentConfig.useDefault) {
                     // Using default/unified configuration
-                    return apiKeys[selectedProvider] || initialConfig?.providerApiKeys?.[selectedProvider] || initialConfig?.unifiedApiKey;
+                    return apiKeys[selectedProvider] || initialConfig?.providerApiKeys?.[selectedProvider];
                   } else {
                     // Individual agent configuration
-                    const hasProviderKey = apiKeys[provId] || initialConfig?.providerApiKeys?.[provId];
-                    const hasUnifiedKey = provId === (initialConfig?.unifiedProvider || selectedProvider) ? initialConfig?.unifiedApiKey : null;
-                    return hasProviderKey || hasUnifiedKey;
+                    return apiKeys[provId] || initialConfig?.providerApiKeys?.[provId];
                   }
                 })();
 

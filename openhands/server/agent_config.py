@@ -52,7 +52,6 @@ class AgentModelConfig(BaseModel):
     agent_name: str = Field(..., description="Name of the agent")
     provider: str = Field(default="anthropic", description="LLM provider")
     model: str = Field(..., description="Model identifier")
-    api_key: Optional[SecretStr] = Field(default=None, description="API key for this specific agent")
     base_url: Optional[str] = Field(default=None, description="Custom base URL if needed")
     use_default: bool = Field(default=True, description="Whether to use the default/unified model")
     reasoning_effort: Optional[str] = Field(default=None, description="Reasoning effort level: low, medium, high, minimal, or none")
@@ -69,7 +68,6 @@ class MultiAgentConfig(BaseModel):
     # Global/unified settings (used when configuration_mode is "unified")
     unified_provider: str = Field(default="anthropic", description="Default provider for all agents")
     unified_model: str = Field(default="claude-sonnet-4-20250514", description="Default model for all agents")
-    unified_api_key: Optional[SecretStr] = Field(default=None, description="Default API key")
     unified_base_url: Optional[str] = Field(default=None, description="Default base URL")
     unified_reasoning_effort: Optional[str] = Field(default="high", description="Default reasoning effort for all agents")
     
@@ -100,40 +98,28 @@ class MultiAgentConfig(BaseModel):
                 agent_name=agent_name,
                 provider=self.unified_provider,
                 model=self.unified_model,
-                api_key=self.unified_api_key,
                 base_url=self.unified_base_url,
                 use_default=True,
                 reasoning_effort=self.unified_reasoning_effort
             )
         return self.agent_configs[agent_name]
     
-    def get_agent_config_with_resolved_key(self, agent_name: str, settings: Optional = None) -> AgentModelConfig:
+    def get_agent_config_with_resolved_key(self, agent_name: str, settings: Optional = None) -> tuple[AgentModelConfig, Optional[SecretStr]]:
         """
         Get configuration for a specific agent with API key resolved from unified system.
         This uses the APIKeyManager to automatically retrieve keys from any configuration source.
+        Returns tuple of (config, resolved_api_key)
         """
         base_config = self.get_agent_config(agent_name)
         
-        # Resolve API key using the unified system if not already set
-        if not base_config.api_key:
-            resolved_key = api_key_manager.resolve_api_key_for_agent(
-                agent_name=agent_name,
-                multi_agent_config=self,
-                settings=settings
-            )
-            if resolved_key:
-                # Create new config with resolved key
-                base_config = AgentModelConfig(
-                    agent_name=base_config.agent_name,
-                    provider=base_config.provider,
-                    model=base_config.model,
-                    api_key=resolved_key,
-                    base_url=base_config.base_url,
-                    use_default=base_config.use_default,
-                    reasoning_effort=base_config.reasoning_effort
-                )
+        # Resolve API key using the unified system
+        resolved_key = api_key_manager.resolve_api_key_for_agent(
+            agent_name=agent_name,
+            multi_agent_config=self,
+            settings=settings
+        )
         
-        return base_config
+        return base_config, resolved_key
     
     def set_agent_config(self, agent_name: str, config: AgentModelConfig) -> None:
         """Set configuration for a specific agent"""
@@ -211,7 +197,6 @@ class GETMultiAgentConfig(BaseModel):
     configuration_mode: str
     unified_provider: str
     unified_model: str
-    unified_api_key: Optional[str]  # Will contain actual value or None
     unified_base_url: Optional[str]
     unified_reasoning_effort: Optional[str]
     agent_configs: Dict[str, dict]
@@ -222,7 +207,6 @@ class POSTMultiAgentConfig(BaseModel):
     configuration_mode: Optional[str] = None
     unified_provider: Optional[str] = None
     unified_model: Optional[str] = None
-    unified_api_key: Optional[str] = None
     unified_base_url: Optional[str] = None
     unified_reasoning_effort: Optional[str] = None
     agent_configs: Optional[Dict[str, dict]] = None

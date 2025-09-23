@@ -15,7 +15,6 @@ export interface AgentModelConfig {
   agentName: string;
   provider: string; // ProviderId, but keep string to be tolerant to future values
   model: string;
-  apiKey: string | null;
   baseUrl: string | null;
   useDefault: boolean; // uses unified provider/model if true
   reasoningEffort?: string | null; // reasoning level: low, medium, high, minimal, none
@@ -25,7 +24,6 @@ export interface MultiAgentConfig {
   configurationMode: ConfigurationMode;
   unifiedProvider: string;
   unifiedModel: string;
-  unifiedApiKey: string | null;
   unifiedBaseUrl: string | null;
   unifiedReasoningEffort?: string | null;
   agentConfigs: Record<string, AgentModelConfig>;
@@ -37,7 +35,6 @@ export interface AgentConfigApiItem {
   agent_name: string;
   provider: string;
   model: string;
-  api_key: string | null;
   base_url: string | null;
   use_default: boolean;
   reasoning_effort?: string | null;
@@ -47,7 +44,6 @@ export interface GetMultiAgentConfigResponse {
   configuration_mode: string;
   unified_provider: string;
   unified_model: string;
-  unified_api_key: string | null;
   unified_base_url: string | null;
   unified_reasoning_effort?: string | null;
   agent_configs: Record<string, AgentConfigApiItem>;
@@ -58,7 +54,6 @@ export interface PostMultiAgentConfig {
   configuration_mode?: string;
   unified_provider?: string;
   unified_model?: string;
-  unified_api_key?: string | null;
   unified_base_url?: string | null;
   unified_reasoning_effort?: string | null;
   agent_configs?: Record<string, AgentConfigApiItem>;
