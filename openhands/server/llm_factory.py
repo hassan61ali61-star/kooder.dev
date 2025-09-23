@@ -228,8 +228,17 @@ class LLMFactory:
                     # Use individual configuration
                     provider = agent_config.get("provider", "anthropic")
                     model = agent_config.get("model", "claude-sonnet-4-20250514")
-                    # First try agent-specific API key, then provider API key
-                    api_key = agent_config.get("api_key") or provider_api_keys.get(provider)
+                    
+                    # Smart API key resolution - prioritize provider keys for consistency
+                    agent_api_key = agent_config.get("api_key")
+                    provider_api_key = provider_api_keys.get(provider)
+                    
+                    # Use provider key if available, unless agent has a different specific key
+                    if provider_api_key and (not agent_api_key or agent_api_key == provider_api_key):
+                        api_key = provider_api_key
+                    else:
+                        api_key = agent_api_key or provider_api_key
+                    
                     base_url = agent_config.get("base_url")
                 
                 # Create LLM configuration

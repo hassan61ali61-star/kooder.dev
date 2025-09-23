@@ -229,7 +229,20 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
         }
       }
 
-      processed[agent] = { ...cfg, agentName: agent, provider, model };
+      // Create processed config - exclude api_key to let system use provider keys
+      const { api_key, ...processedConfig } = cfg;
+      
+      // Only include api_key if it's truly agent-specific and different from provider key
+      const hasProviderKey = apiKeys[provider.toLowerCase()];
+      const agentSpecificKey = api_key && api_key !== apiKeys[provider.toLowerCase()];
+      
+      processed[agent] = { 
+        ...processedConfig, 
+        agentName: agent, 
+        provider, 
+        model,
+        ...(agentSpecificKey && !hasProviderKey ? { api_key } : {})
+      };
     });
 
     const payload: Partial<MultiAgentConfig> = {
