@@ -17,40 +17,17 @@ from openhands.server.agent_config import (
     AGENT_METADATA
 )
 from openhands.server.shared import SettingsStoreImpl, config
+from openhands.core.config.api_key_manager import api_key_manager
 
 app = APIRouter(prefix='/api')
 
-def validate_api_keys(config: MultiAgentConfig) -> List[str]:
+def validate_api_keys(config: MultiAgentConfig, settings = None) -> List[str]:
     """
-    Simple validation: Check which API keys are missing for the providers being used.
+    Enhanced validation: Check which API keys are missing using the unified key manager.
+    This checks all possible sources for API keys.
     Returns list of providers that need API keys.
     """
-    missing_keys = []
-    
-    if config.configuration_mode == "unified":
-        # In unified mode, check if the unified API key is set
-        if not config.unified_api_key:
-            missing_keys.append(config.unified_provider)
-    else:
-        # In individual mode, collect all providers being used
-        providers_in_use = set()
-        
-        for agent_name in AVAILABLE_AGENTS:
-            agent_config = config.get_agent_config(agent_name)
-            if agent_config.use_default:
-                # Agent uses unified settings
-                providers_in_use.add(config.unified_provider)
-            else:
-                # Agent uses its own provider
-                providers_in_use.add(agent_config.provider)
-        
-        # Check if API keys exist for all providers in use
-        for provider in providers_in_use:
-            # Check provider_api_keys dictionary
-            if provider not in config.provider_api_keys or not config.provider_api_keys[provider]:
-                missing_keys.append(provider)
-    
-    return missing_keys
+    return config.get_missing_api_keys(settings)
 
 @app.get('/agent-config')  # Remove duplicate /api prefix
 async def get_agent_config(
@@ -80,7 +57,13 @@ async def get_agent_config(
             logger.debug("GET: No stored config, using defaults")
             multi_agent_config = MultiAgentConfig()
         
-        # Convert to GET model - expose actual API keys (not masked)
+        # Get user settings for unified key resolution
+        user_settings = await settings_store.load()
+        
+        # Synchronize API keys across configurations before returning
+        multi_agent_config.sync_api_keys_across_configurations(user_settings)
+        
+        # Convert to GET model - expose resolved API keys from all sources
         response_data = {
             "configuration_mode": multi_agent_config.configuration_mode,
             "unified_provider": multi_agent_config.unified_provider,
@@ -92,17 +75,18 @@ async def get_agent_config(
             "provider_api_keys": {}
         }
         
-        # Process agent configs - ensure agentName is included
+        # Process agent configs - get effective configurations with resolved API keys
         for agent in AVAILABLE_AGENTS:
-            agent_config = multi_agent_config.get_agent_config(agent)
+            effective_config = multi_agent_config.get_effective_configuration_for_agent(agent, user_settings)
             response_data["agent_configs"][agent] = {
                 "agent_name": agent,
-                "provider": agent_config.provider,
-                "model": agent_config.model,
-                "api_key": agent_config.api_key.get_secret_value() if agent_config.api_key else None,
-                "base_url": agent_config.base_url,
-                "use_default": agent_config.use_default,
-                "reasoning_effort": agent_config.reasoning_effort
+                "provider": effective_config.get("provider", "anthropic"),
+                "model": effective_config.get("model", "claude-sonnet-4-20250514"),
+                "api_key": effective_config["api_key"].get_secret_value() if effective_config.get("api_key") else None,
+                "base_url": effective_config.get("base_url"),
+                "use_default": effective_config.get("use_default", True),
+                "reasoning_effort": effective_config.get("reasoning_effort"),
+                "api_key_source": effective_config.get("api_key_source", "none")  # Debug info
             }
         
         # Process provider API keys - return actual values
@@ -153,11 +137,14 @@ async def update_agent_config(
         # Use existing settings store
         settings_store = await SettingsStoreImpl.get_instance(config, user_id)
         
-        # Get existing config
+        # Get existing config and user settings
         try:
             raw_settings = await settings_store.get_raw_settings()
         except (NotImplementedError, AttributeError):
             raw_settings = {}
+        
+        # Get user settings for unified key management
+        user_settings = await settings_store.load()
         
         # Initialize or load existing config
         if raw_settings and "multi_agent_config" in raw_settings:
@@ -216,12 +203,14 @@ async def update_agent_config(
                 elif key:
                     multi_agent_config.provider_api_keys[provider] = SecretStr(key)
         
-        # Simple validation: Check for missing API keys and log warning
-        missing_keys = validate_api_keys(multi_agent_config)
+        # Enhanced validation: Check for missing API keys using unified system
+        missing_keys = validate_api_keys(multi_agent_config, user_settings)
         if missing_keys:
             logger.warning(f"Configuration saved with missing API keys for providers: {missing_keys}")
             # Note: We still save the configuration but warn about missing keys
-            # The frontend will warn the user before saving
+        else:
+            # Synchronize API keys across configurations when no keys are missing
+            multi_agent_config.sync_api_keys_across_configurations(user_settings)
         
         # Extract SecretStr values for storage
         config_dict = {}
@@ -326,7 +315,7 @@ async def validate_agent_configuration(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not authenticated")
     
     try:
-        # Get current configuration
+        # Get current configuration and user settings
         settings_store = await SettingsStoreImpl.get_instance(config, user_id)
         
         try:
@@ -334,44 +323,40 @@ async def validate_agent_configuration(
         except (NotImplementedError, AttributeError):
             raw_settings = {}
         
+        # Get user settings for unified key resolution
+        user_settings = await settings_store.load()
+        
         if raw_settings and "multi_agent_config" in raw_settings:
             config_data = raw_settings["multi_agent_config"]
             multi_agent_config = MultiAgentConfig(**config_data)
         else:
             multi_agent_config = MultiAgentConfig()
         
-        # Validate API keys
-        missing_keys = validate_api_keys(multi_agent_config)
+        # Enhanced validation using unified system
+        missing_keys = validate_api_keys(multi_agent_config, user_settings)
         
-        # Prepare detailed response
+        # Prepare enhanced detailed response with unified key resolution
         providers_status = {}
+        required_providers = multi_agent_config.get_required_api_keys()
         
-        if multi_agent_config.configuration_mode == "unified":
-            # Check unified provider
-            providers_status[multi_agent_config.unified_provider] = {
-                "required": True,
-                "configured": bool(multi_agent_config.unified_api_key),
-                "agents_affected": AVAILABLE_AGENTS
-            }
-        else:
-            # Check each provider used
-            provider_agents = {}
+        # Check each provider using the unified system
+        for provider in required_providers:
+            has_key = multi_agent_config.has_api_key_for_provider(provider, user_settings)
             
+            # Find which agents are affected by this provider
+            affected_agents = []
             for agent_name in AVAILABLE_AGENTS:
                 agent_config = multi_agent_config.get_agent_config(agent_name)
-                provider = multi_agent_config.unified_provider if agent_config.use_default else agent_config.provider
-                
-                if provider not in provider_agents:
-                    provider_agents[provider] = []
-                provider_agents[provider].append(agent_name)
+                agent_provider = agent_config.provider if not agent_config.use_default else multi_agent_config.unified_provider
+                if agent_provider == provider:
+                    affected_agents.append(agent_name)
             
-            for provider, agents in provider_agents.items():
-                has_key = provider in multi_agent_config.provider_api_keys and multi_agent_config.provider_api_keys[provider]
-                providers_status[provider] = {
-                    "required": True,
-                    "configured": bool(has_key),
-                    "agents_affected": agents
-                }
+            providers_status[provider] = {
+                "required": True,
+                "configured": has_key,
+                "agents_affected": affected_agents,
+                "key_source": None  # We could add key source detection here if needed
+            }
         
         return {
             "valid": len(missing_keys) == 0,

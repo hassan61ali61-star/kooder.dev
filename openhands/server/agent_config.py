@@ -3,6 +3,7 @@
 
 from typing import Dict, List, Optional, Literal
 from pydantic import BaseModel, Field, SecretStr
+from openhands.core.config.api_key_manager import api_key_manager
 
 # Define available agents in the system
 AVAILABLE_AGENTS = ["Kooder", "Executor", "Designer", "CodeSeeker", "Reviewer"]
@@ -106,6 +107,34 @@ class MultiAgentConfig(BaseModel):
             )
         return self.agent_configs[agent_name]
     
+    def get_agent_config_with_resolved_key(self, agent_name: str, settings: Optional = None) -> AgentModelConfig:
+        """
+        Get configuration for a specific agent with API key resolved from unified system.
+        This uses the APIKeyManager to automatically retrieve keys from any configuration source.
+        """
+        base_config = self.get_agent_config(agent_name)
+        
+        # Resolve API key using the unified system if not already set
+        if not base_config.api_key:
+            resolved_key = api_key_manager.resolve_api_key_for_agent(
+                agent_name=agent_name,
+                multi_agent_config=self,
+                settings=settings
+            )
+            if resolved_key:
+                # Create new config with resolved key
+                base_config = AgentModelConfig(
+                    agent_name=base_config.agent_name,
+                    provider=base_config.provider,
+                    model=base_config.model,
+                    api_key=resolved_key,
+                    base_url=base_config.base_url,
+                    use_default=base_config.use_default,
+                    reasoning_effort=base_config.reasoning_effort
+                )
+        
+        return base_config
+    
     def set_agent_config(self, agent_name: str, config: AgentModelConfig) -> None:
         """Set configuration for a specific agent"""
         self.agent_configs[agent_name] = config
@@ -137,6 +166,44 @@ class MultiAgentConfig(BaseModel):
             else:
                 providers.add(config.provider)
         return list(providers)
+    
+    def sync_api_keys_across_configurations(self, settings: Optional = None) -> None:
+        """
+        Synchronize API keys across all configuration sources using the unified manager.
+        This ensures keys set in one place become available in others.
+        """
+        api_key_manager.sync_api_keys_across_configs(self, settings)
+    
+    def get_effective_configuration_for_agent(self, agent_name: str, settings: Optional = None) -> Dict[str, any]:
+        """
+        Get the effective configuration for an agent including resolved API keys and source info.
+        """
+        return api_key_manager.get_effective_config_for_agent(agent_name, self, settings)
+    
+    def has_api_key_for_provider(self, provider: str, settings: Optional = None) -> bool:
+        """
+        Check if an API key is available for the given provider from any configuration source.
+        """
+        resolved_key = api_key_manager.resolve_api_key_for_provider(
+            provider=provider,
+            multi_agent_config=self,
+            settings=settings
+        )
+        return resolved_key is not None
+    
+    def get_missing_api_keys(self, settings: Optional = None) -> List[str]:
+        """
+        Get list of providers that are missing API keys after checking all sources.
+        This replaces the simple validation with comprehensive checking.
+        """
+        missing = []
+        required_providers = self.get_required_api_keys()
+        
+        for provider in required_providers:
+            if not self.has_api_key_for_provider(provider, settings):
+                missing.append(provider)
+        
+        return missing
 
 # GET and POST models for API remain the same
 class GETMultiAgentConfig(BaseModel):

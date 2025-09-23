@@ -18,6 +18,7 @@ from pydantic.json import pydantic_encoder
 from openhands.core.config.mcp_config import MCPConfig
 from openhands.core.config.llm_config import LLMConfig
 from openhands.core.config.utils import load_app_config
+from openhands.core.config.api_key_manager import api_key_manager
 
 class Settings(BaseModel):
     """
@@ -110,6 +111,53 @@ class Settings(BaseModel):
             else:
                 result[service] = None
         return result
+
+    def get_api_key_for_provider(self, provider: str, multi_agent_config=None) -> SecretStr | None:
+        """
+        Get API key for a provider using the unified key management system.
+        This allows Settings to retrieve keys from agent configurations as well.
+        
+        Args:
+            provider: The provider name (e.g., "anthropic", "openai", "google")
+            multi_agent_config: Optional MultiAgentConfig for cross-configuration lookup
+            
+        Returns:
+            SecretStr API key or None if not found
+        """
+        return api_key_manager.resolve_api_key_for_provider(
+            provider=provider,
+            multi_agent_config=multi_agent_config,
+            settings=self
+        )
+    
+    def get_effective_llm_config(self, multi_agent_config=None) -> Dict[str, any]:
+        """
+        Get the effective LLM configuration with resolved API key from all sources.
+        This ensures Settings can use API keys from agent configurations.
+        
+        Args:
+            multi_agent_config: Optional MultiAgentConfig for cross-configuration lookup
+            
+        Returns:
+            Dictionary with effective LLM configuration
+        """
+        # Extract provider from current model
+        provider = None
+        if self.llm_model:
+            provider = api_key_manager._extract_provider_from_model(self.llm_model)
+        
+        # Get resolved API key
+        resolved_api_key = self.llm_api_key
+        if not resolved_api_key and provider and multi_agent_config:
+            resolved_api_key = self.get_api_key_for_provider(provider, multi_agent_config)
+        
+        return {
+            "model": self.llm_model,
+            "api_key": resolved_api_key,
+            "base_url": self.llm_base_url,
+            "provider": provider,
+            "api_key_source": "settings_direct" if self.llm_api_key else "agent_config" if resolved_api_key else "none"
+        }
 
     @staticmethod
     def from_config() -> Settings | None:
