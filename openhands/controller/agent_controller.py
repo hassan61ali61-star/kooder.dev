@@ -1053,29 +1053,58 @@ class AgentController:
                 f'Pending action type: {type(self._pending_action).__name__}, '
                 f'Agent state: {self.state.agent_state}'
             )
-            
-            # Store the action type before clearing
-            was_delegate_action = isinstance(self._pending_action, AgentDelegateAction)
-            
+
+            # If we’re waiting for a sub-delegate, we may still need to show the parent as RUNNING
+            matched_action = self._pending_action
+
             if self.state.agent_state == AgentState.AWAITING_USER_CONFIRMATION:
                 return
-                
+
+            # Clear pending action before we branch on type
             self._pending_action = None
             logger.info(f'🔍 DELEGATION_DEBUG: Cleared pending action for {self.agent.name}')
-            
-            # FIX: If this was a delegate action completing, ensure parent is RUNNING
-            if was_delegate_action and isinstance(observation, AgentDelegateObservation):
-                if self.state.agent_state != AgentState.RUNNING:
-                    logger.info(
-                        f'🔍 DELEGATION_DEBUG: Parent {self.agent.name} resuming RUNNING state after sub-delegate completion'
-                    )
-                    await self.set_agent_state_to(AgentState.RUNNING)
-                    return  # Let the state change trigger the next step
-            
+
+            # 👉 Type-1 (Sub-delegation) close-the-loop handling
+            # When a sub-delegate reports back (AgentDelegateObservation), make the parent visibly RUNNING again.
+            try:
+                from your_events_module import AgentDelegateAction, AgentDelegateObservation  # adjust import if needed
+            except Exception:
+                pass
+
+            is_type1_return = (
+                'AgentDelegateAction' in str(type(matched_action).__name__) and
+                'AgentDelegateObservation' in str(type(observation).__name__)
+            )
+
+            if is_type1_return:
+                # If you tracked tool_call metadata for the subdelegate, reattach it here (optional but nice)
+                if getattr(self, "_current_subdelegate_tcid", None):
+                    meta = self._open_tool_calls.pop(self._current_subdelegate_tcid, None)
+                    cause_id = self._open_tool_call_causes.pop(self._current_subdelegate_tcid, None)
+                    if meta and getattr(observation, "tool_call_metadata", None) is None:
+                        try:
+                            observation.tool_call_metadata = meta
+                        except Exception:
+                            logger.debug("Could not attach tool_call_metadata to observation")
+                    if cause_id is not None:
+                        try:
+                            observation._cause = cause_id
+                        except Exception:
+                            logger.debug("Could not attach _cause to observation")
+                    self._current_subdelegate_tcid = None
+
+                # We are no longer waiting on the sub-delegate
+                self._waiting_on_delegate = False
+
+                # Ensure the UI gets a visible RUNNING event even if state is already RUNNING
+                self._emit_parent_resume_state(getattr(observation, "id", None))
+
+            # Your existing user-confirm/ reject transitions
             if self.state.agent_state == AgentState.USER_CONFIRMED:
                 await self.set_agent_state_to(AgentState.RUNNING)
             if self.state.agent_state == AgentState.USER_REJECTED:
                 await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)
+
             return
 
         elif isinstance(observation, ErrorObservation):
@@ -1464,6 +1493,36 @@ class AgentController:
 
     def get_agent_state(self) -> AgentState:
         return self.state.agent_state
+
+    def _emit_parent_resume_state(self, cause_event_id: int | None = None) -> None:
+        """
+        Force a visible 'parent resumed → RUNNING' state-change so the UI refreshes.
+        Safe to call even if we're already RUNNING.
+        """
+        try:
+            current = self.get_agent_state()
+            if current != AgentState.RUNNING:
+                # Normal transition will emit the observation
+                asyncio.get_event_loop().run_until_complete(
+                    self.set_agent_state_to(AgentState.RUNNING)
+                )
+                return
+
+            # Synthesize a visible state-changed observation
+            obs = AgentStateChangedObservation('', AgentState.RUNNING, '')
+            # Ensure it is visible
+            try:
+                setattr(obs, "hidden", False)
+            except Exception:
+                pass
+            # Link it back to whatever just happened (nice-to-have)
+            try:
+                setattr(obs, "_cause", cause_event_id)
+            except Exception:
+                pass
+            self.event_stream.add_event(obs, EventSource.ENVIRONMENT)
+        except Exception:
+            logger.exception("Failed to emit parent resume state")
 
     # This is for the original AgentDelegateAction (sub-tasking within the same controller context conceptually)
 
