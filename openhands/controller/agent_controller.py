@@ -1120,26 +1120,9 @@ class AgentController:
                     f'🔍 DELEGATION_DEBUG: InterAgentDelegateObservation not for this agent ({self.agent.name}). '
                     f'It\'s for {observation.original_delegator_agent_name}'
                 )
+            # else: This observation is for some other delegator, this controller instance ignores it.
+            # This should not happen if events are correctly routed only to the relevant controller's on_event.
 
-        elif isinstance(observation, AgentDelegateObservation):
-            logger.info(
-                f'🔍 DELEGATION_DEBUG: Parent {self.agent.name} received AgentDelegateObservation '
-                f'from sub-delegate. Current state: {self.get_agent_state()}, '
-                f'Outputs: {observation.outputs}'
-            )
-            
-            # Clear the waiting flag if it was set
-            self._waiting_on_delegate = False
-            
-            # FIX: Set parent back to RUNNING after receiving sub-delegate results
-            if self.get_agent_state() != AgentState.RUNNING:
-                logger.info(
-                    f'🔍 DELEGATION_DEBUG: Setting parent {self.agent.name} from {self.get_agent_state()} '
-                    f'to RUNNING after sub-delegate completion'
-                )
-                await self.set_agent_state_to(AgentState.RUNNING)
-        
-        
     # Modified signature
     async def _handle_message_action(
         self, action: MessageAction, originating_stream: 'EventStreamType'
@@ -1703,7 +1686,9 @@ class AgentController:
             delegate_outputs = self.delegate_controller.state.outputs or {}
             if delegate_outputs:
                 obs_content += f' Outputs: {delegate_outputs}'
-
+                
+        if self.get_agent_state() != AgentState.RUNNING:
+                await self.set_agent_state_to(AgentState.RUNNING)
         # Observation goes to the parent's stream
         obs = AgentDelegateObservation(outputs=delegate_outputs, content=obs_content)
         # Reattach the originating tool metadata & cause so the tool-loop closes

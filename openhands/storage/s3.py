@@ -97,7 +97,7 @@ class S3FileStore(FileStore):
         
         # Add pagination handling
         continuation_token = None
-        logger.info(f"🔍S3_FIX: Starting S3 list for path: {path}")
+        logger.debug(f"🔍S3_FIX: Starting S3 list for path: {path}")
         
         while True:
             # Build request parameters
@@ -109,7 +109,7 @@ class S3FileStore(FileStore):
             # Add continuation token if we have one
             if continuation_token:
                 params['ContinuationToken'] = continuation_token
-                logger.info(f"🔍S3_FIX: Fetching next page with token: {continuation_token[:20]}...")
+                logger.debug(f"🔍S3_FIX: Fetching next page with token: {continuation_token[:20]}...")
             
             # Make the S3 request
             response: ListObjectsV2OutputDict = self.client.list_objects_v2(**params)
@@ -118,7 +118,7 @@ class S3FileStore(FileStore):
             contents = response.get('Contents')
             if contents:
                 paths = [obj['Key'] for obj in contents]
-                logger.info(f"🔍S3_FIX: Retrieved {len(paths)} objects in this page")
+                logger.debug(f"🔍S3_FIX: Retrieved {len(paths)} objects in this page")
                 
                 for sub_path in paths:
                     if sub_path == path:
@@ -133,13 +133,13 @@ class S3FileStore(FileStore):
             # Check if there are more results
             if response.get('IsTruncated', False):
                 continuation_token = response.get('NextContinuationToken')
-                logger.info(f"🔍S3_FIX: More results available, will fetch next page")
+                logger.debug(f"🔍S3_FIX: More results available, will fetch next page")
             else:
-                logger.info(f"🔍S3_FIX: No more pages. Total unique results: {len(results)}")
+                logger.debug(f"🔍S3_FIX: No more pages. Total unique results: {len(results)}")
                 break
         
         sorted_results = sorted(list(results))
-        logger.info(f"🔍S3_FIX: Returning {len(sorted_results)} paths")
+        logger.debug(f"🔍S3_FIX: Returning {len(sorted_results)} paths")
         return sorted_results
 
     def delete(self, path: str) -> None:
