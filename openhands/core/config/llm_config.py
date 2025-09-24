@@ -69,7 +69,7 @@ class LLMConfig(BaseModel):
     top_p: float = Field(default=1.0)
     custom_llm_provider: str | None = Field(default=None)
     max_input_tokens: int | None = Field(default=None)
-    max_output_tokens: int | None = Field(default=None)
+    max_output_tokens: int | None = Field(default=64000)
     input_cost_per_token: float | None = Field(default=None)
     output_cost_per_token: float | None = Field(default=None)
     ollama_base_url: str | None = Field(default=None)
