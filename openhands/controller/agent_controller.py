@@ -1703,10 +1703,13 @@ class AgentController:
         self.delegate_controller = None
         await self._on_event(obs, self.event_stream)
         
-        logger.info(
-            f"🔍Debug agent_metrics: Delegate {delegate_agent_name} ended. "
-            f"Metrics tracked separately for multi-agent visibility."
-        )
+        # FIX: Set parent back to RUNNING after delegate completes
+        if self.get_agent_state() != AgentState.RUNNING:
+            logger.info(
+                f'🔍 DELEGATION_DEBUG: Parent {self.agent.name} resuming after delegate completion. '
+                f'Setting state to RUNNING.'
+            )
+            await self.set_agent_state_to(AgentState.RUNNING)
 
     async def _step(self) -> None:
         logger.info(
