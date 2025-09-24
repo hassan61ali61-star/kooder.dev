@@ -1053,15 +1053,31 @@ class AgentController:
                 f'Pending action type: {type(self._pending_action).__name__}, '
                 f'Agent state: {self.state.agent_state}'
             )
+            
+            # Store the action type before clearing
+            was_delegate_action = isinstance(self._pending_action, AgentDelegateAction)
+            
             if self.state.agent_state == AgentState.AWAITING_USER_CONFIRMATION:
                 return
+                
             self._pending_action = None
             logger.info(f'🔍 DELEGATION_DEBUG: Cleared pending action for {self.agent.name}')
+            
+            # FIX: If this was a delegate action completing, ensure parent is RUNNING
+            if was_delegate_action and isinstance(observation, AgentDelegateObservation):
+                if self.state.agent_state != AgentState.RUNNING:
+                    logger.info(
+                        f'🔍 DELEGATION_DEBUG: Parent {self.agent.name} resuming RUNNING state after sub-delegate completion'
+                    )
+                    await self.set_agent_state_to(AgentState.RUNNING)
+                    return  # Let the state change trigger the next step
+            
             if self.state.agent_state == AgentState.USER_CONFIRMED:
                 await self.set_agent_state_to(AgentState.RUNNING)
             if self.state.agent_state == AgentState.USER_REJECTED:
                 await self.set_agent_state_to(AgentState.AWAITING_USER_INPUT)
             return
+
         elif isinstance(observation, ErrorObservation):
             if self.state.agent_state == AgentState.ERROR:
                 self.state.metrics.merge(self.state.local_metrics)
@@ -1686,9 +1702,7 @@ class AgentController:
             delegate_outputs = self.delegate_controller.state.outputs or {}
             if delegate_outputs:
                 obs_content += f' Outputs: {delegate_outputs}'
-                
-        if self.get_agent_state() != AgentState.RUNNING:
-                await self.set_agent_state_to(AgentState.RUNNING)
+
         # Observation goes to the parent's stream
         obs = AgentDelegateObservation(outputs=delegate_outputs, content=obs_content)
         # Reattach the originating tool metadata & cause so the tool-loop closes
