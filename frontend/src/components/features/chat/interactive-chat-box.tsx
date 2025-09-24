@@ -118,6 +118,21 @@ export function InteractiveChatBox({
     setFiles((prev) => [...prev, ...nonImageFiles]);
   };
 
+  // Handle file paste from ChatInput (including images)
+  const handleFilesPaste = (pastedFiles: File[]) => {
+    const imageFiles = pastedFiles.filter((file) => file.type.startsWith("image/"));
+    const nonImageFiles = pastedFiles.filter(
+      (file) => !file.type.startsWith("image/"),
+    );
+
+    if (imageFiles.length > 0) {
+      setImages((prev) => [...prev, ...imageFiles]);
+    }
+    if (nonImageFiles.length > 0) {
+      setFiles((prev) => [...prev, ...nonImageFiles]);
+    }
+  };
+
   const removeImage = (index: number) => {
     setImages((prev) => prev.filter((_, i) => i !== index));
   };
@@ -126,18 +141,41 @@ export function InteractiveChatBox({
     setFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
+  // Robust clear input function
+  const clearInput = () => {
+    // Clear React state
+    onChange?.("");
+
+    // Use setTimeout to ensure DOM clearing happens after React state update
+    setTimeout(() => {
+      const textarea = document.querySelector(
+        'textarea[name="chat-input"]',
+      ) as HTMLTextAreaElement;
+      if (textarea) {
+        textarea.value = "";
+      }
+    }, 0);
+  };
+
   const handleSubmit = (message: string) => {
     if (!user) {
       setIsAuthModalOpen(true);
       return;
     }
-    onSubmit(message, images, files);
+
+    // Only proceed if there's content to submit
+    const trimmedMessage = message.trim();
+    if (!trimmedMessage && images.length === 0 && files.length === 0) {
+      return;
+    }
+
+    // Submit the message
+    onSubmit(trimmedMessage, images, files);
+    
+    // Clear everything
     setImages([]);
     setFiles([]);
-    // Clear the input field after successful submission
-    if (onChange) {
-      onChange("");
-    }
+    clearInput();
   };
 
   const getPlaceholder = () => {
@@ -176,9 +214,11 @@ export function InteractiveChatBox({
             </div>
           )}
           <ChatInput
+            name="chat-input"
             value={value}
             onChange={onChange}
             onSubmit={(message) => handleSubmit(message)}
+            onFilesPaste={handleFilesPaste}
             disabled={effectiveDisabled}
             className="pb-1.5"
             placeholder={getPlaceholder()}
@@ -290,7 +330,7 @@ export function InteractiveChatBox({
                   <SubmitButton
                     isDisabled={
                       effectiveDisabled ||
-                      (!value?.trim() && images.length === 0)
+                      (!value?.trim() && images.length === 0 && files.length === 0)
                     }
                     hasText={!!value?.trim()}
                     onClick={() => handleSubmit(value || "")}
