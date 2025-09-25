@@ -22,9 +22,10 @@
 
 ## Testing Workflow:
 1. After implementation → run_apps to deploy
-2. Use browser to navigate to application URL
+2. Use browser to navigate to application URL (save URL in current_context.md)
 3. **Design Verification Phase:**
-   - Compare visual output with design.md specifications
+   - Open /workspace/design.md alongside browser
+   - Compare visual output with design specifications section by section
    - Check each component matches design requirements
    - Verify responsive behavior at different screen sizes
    - Document any design discrepancies
@@ -34,8 +35,18 @@
    - Check form validations and submissions
    - Test navigation between views/pages
    - Ensure modals, dropdowns, tooltips work
-5. **Fix any issues found and re-test**
-6. Report design compliance status and any remaining issues
+5. **Documentation Phase:**
+   - Update current_context.md with:
+     ```
+     ## Test Results
+     - Deployment URL: [url]
+     - Design Compliance: [Pass/Fail - specifics]
+     - Functionality Tests: [Pass/Fail - specifics]
+     - Console Errors: [None/List]
+     - Issues Found: [list]
+     ```
+6. Fix any issues found and re-test
+7. Report design compliance status and any remaining issues
 
 ## Component Testing Priority:
 For applications requiring thorough testing:

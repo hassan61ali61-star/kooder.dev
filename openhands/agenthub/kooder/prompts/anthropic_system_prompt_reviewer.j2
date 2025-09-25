@@ -22,8 +22,17 @@ The Reviewer tool analyzes solutions for quality and correctness. Engage strateg
 
 **Skip for:** Simple CRUD, single files, existing patterns
 
+**How to structure review request:**
+Include context from current_context.md if it exists, then:
+- Task: [Original requirement - 1-2 sentences]
+- Solution: [Your approach/implementation plan]
+- Discovered Context: [Key findings from codebase_discovery if relevant]
+- Decisions: [Key technical choices and rationale]
+- Files: MODIFY: [list] | CREATE: [list]
+- Focus: [Specific concerns needing validation]
+
 **Handling feedback:**
-- APPROVED: Proceed
-- CONCERNS: Fix critical immediately
-- ALTERNATIVE: Pivot if significantly better
+- APPROVED: Proceed with confidence
+- CONCERNS: Fix critical immediately, document in current_context.md
+- ALTERNATIVE: Pivot if significantly better, update approach in current_context.md
 </REVIEWER>
