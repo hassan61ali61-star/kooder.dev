@@ -7,6 +7,7 @@
 import React from "react";
 import { io, Socket } from "socket.io-client";
 import { useQueryClient } from "@tanstack/react-query";
+import { supabase } from "#/lib/supabaseClient";
 import EventLogger from "#/utils/event-logger";
 import { handleAssistantMessage } from "#/services/actions";
 import { showChatError } from "#/utils/error-handler";
@@ -283,11 +284,32 @@ export function WsClientProvider({
     const newSio = io(baseUrl, {
       transports: ["websocket"],
       path: "/socket.io",
-      query: query,
+      query,
       reconnection: true,
-      reconnectionAttempts: 5,
+      reconnectionAttempts: Infinity,
       reconnectionDelay: 1000,
-      timeout: 20000,
+      reconnectionDelayMax: 5000,
+      timeout: 60000, // give the server more time to finish handshake
+      // Send fresh token during the Socket.IO CONNECT packet
+      auth: async (cb) => {
+        const { data } = await supabase.auth.getSession();
+        cb({
+          token: data.session?.access_token || null,
+          user_id: userId,
+          conversation_id: conversationId,
+        });
+      },
+    });
+
+    // Before each reconnect attempt, refresh the token we attach
+    newSio.io.on("reconnect_attempt", async () => {
+      const { data } = await supabase.auth.getSession();
+      newSio.auth = {
+        ...(newSio.auth as any),
+        token: data.session?.access_token || null,
+        user_id: userId,
+        conversation_id: conversationId,
+      };
     });
 
     // Attach event listeners

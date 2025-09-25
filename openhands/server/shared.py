@@ -253,12 +253,13 @@ allowed_origins = [
 logger.debug(f"Initializing Socket.IO server with allowed origins: {allowed_origins}")
 sio = socketio.AsyncServer(
     async_mode='asgi',
-    cors_allowed_origins=allowed_origins,
+    # during debugging it's fine to open this up; you can revert to a list later
+    cors_allowed_origins="*",
     cors_credentials=True,
     logger=True,
     engineio_logger=True,
-    ping_timeout=25,
-    ping_interval=15,
+    ping_timeout=60,   # was 25
+    ping_interval=25,  # was 15
     client_manager=client_manager
 )
 

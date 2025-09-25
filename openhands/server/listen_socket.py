@@ -33,7 +33,7 @@ from openhands.storage.conversation.conversation_validator import (
 
 
 @sio.event
-async def connect(connection_id: str, environ):
+async def connect(connection_id: str, environ, auth):
     """Handle WebSocket connection requests with improved user validation."""
     logger.info(
         f"🔍plan_debugging: WebSocket connect event. "
@@ -61,32 +61,34 @@ async def connect(connection_id: str, environ):
             logger.error('No conversation_id in query params')
             raise ConnectionRefusedError('No conversation_id in query params')
 
-        # ENHANCED USER ID EXTRACTION - Try multiple sources
+        # ENHANCED USER ID/TOKEN EXTRACTION - Try multiple sources
         user_id = None
+        token = None
+
+        # 0. Socket.IO auth payload (preferred in browsers)
+        if isinstance(auth, dict):
+            token = auth.get('token') or None
+            user_id = auth.get('user_id') or user_id
+            logger.debug(f"connect(auth): has_token={bool(token)} user_id={user_id}")
 
         # 1. Try from query params first (most direct)
-        if 'user_id' in query_params:
+        if 'user_id' in query_params and not user_id:
             user_id = query_params.get('user_id', [None])[0]
             logger.debug(f"Using user_id from query params: {user_id}")
 
-        # 2. Try from cookies/headers if not found
-        if not user_id:
-            logger.debug("No user_id in query params, checking Authorization header")
-            auth_header = environ.get('HTTP_AUTHORIZATION', '')
-            if auth_header and auth_header.startswith('Bearer '):
-                token = auth_header.replace('Bearer ', '')
-                try:
-                    # Try to extract user from token
-                    supabase = await get_supabase()
-                    if supabase:
-                        response = await supabase.auth.get_user(token)
-                        if response and response.user:
-                            user_id = str(response.user.id)
-                            logger.debug(f"Extracted user_id from Authorization header: {user_id}")
-                except Exception as e:
-                    logger.warning(f"Failed to extract user_id from Authorization header: {e}")
+        # 2. If we have a token (from auth), validate to fetch authoritative user_id
+        if token and not user_id:
+            try:
+                supabase = await get_supabase()
+                if supabase:
+                    response = await supabase.auth.get_user(token)
+                    if response and response.user:
+                        user_id = str(response.user.id)
+                        logger.debug(f"Extracted user_id from auth token: {user_id}")
+            except Exception as e:
+                logger.warning(f"Failed to extract user_id from auth token: {e}")
 
-        # 3. Fall back to traditional validation as last resort
+        # 3. Fall back to cookies-based validation as last resort
         if not user_id:
             logger.debug("No user_id from params or headers, attempting to validate from cookies")
             cookies_str = environ.get('HTTP_COOKIE', '')
