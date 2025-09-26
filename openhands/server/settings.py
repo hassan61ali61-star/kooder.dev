@@ -219,6 +219,7 @@ class POSTSettingsModel(BaseModel):
     web_search_enabled: bool | None = None
     image_generation_enabled: bool | None = None
     reviewer_enabled: bool | None = None
+    designer_enabled: bool | None = None
     
 class GETSettingsModel(BaseModel):
     """Settings fields returned via GET requests (with masked tokens)."""
@@ -252,6 +253,7 @@ class GETSettingsModel(BaseModel):
     web_search_enabled: bool | None = None
     image_generation_enabled: bool | None = None
     reviewer_enabled: bool | None = None
+    designer_enabled: bool | None = None
     
     @field_serializer('llm_api_key')
     def llm_api_key_serializer(self, llm_api_key: SecretStr | None, info: SerializationInfo):
