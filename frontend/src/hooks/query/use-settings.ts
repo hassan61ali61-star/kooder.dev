@@ -34,6 +34,7 @@ const mapApiSettingsToFrontend = (apiSettings: ApiSettings): Settings => {
     WEB_SEARCH_ENABLED: apiSettings.web_search_enabled ?? DEFAULT_SETTINGS.WEB_SEARCH_ENABLED,
     REVIEWER_ENABLED: apiSettings.reviewer_enabled ?? DEFAULT_SETTINGS.REVIEWER_ENABLED,
     IMAGE_GENERATION_ENABLED: apiSettings.image_generation_enabled ?? DEFAULT_SETTINGS.IMAGE_GENERATION_ENABLED,
+    DESIGNER_ENABLED: apiSettings.designer_enabled ?? DEFAULT_SETTINGS.DESIGNER_ENABLED,
   };
 };
 

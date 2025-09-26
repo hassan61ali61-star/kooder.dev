@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import posthog from "posthog-js";
 import OpenHands from '#/api/open-hands';
 import { PostSettings, PostApiSettings } from '#/types/settings';
+import { d } from 'node_modules/@react-router/dev/dist/routes-DHIOx0R9';
 
 // Helper function maps frontend structure to API structure
 const mapFrontendToApi = (frontendSettings: Partial<PostSettings>): Partial<PostApiSettings> => {
@@ -35,6 +36,7 @@ const mapFrontendToApi = (frontendSettings: Partial<PostSettings>): Partial<Post
         max_autonomy_enabled: frontendSettings.MAX_AUTONOMY_ENABLED,
         web_search_enabled: frontendSettings.WEB_SEARCH_ENABLED,
         reviewer_enabled: frontendSettings.REVIEWER_ENABLED,
+        designer_enabled: frontendSettings.DESIGNER_ENABLED,
         image_generation_enabled: frontendSettings.IMAGE_GENERATION_ENABLED,
     };
 
@@ -72,6 +74,7 @@ export const useSaveSettings = () => {
         'MAX_AUTONOMY_ENABLED',
         'WEB_SEARCH_ENABLED',
         'REVIEWER_ENABLED',
+        'DESIGNER_ENABLED',
         'IMAGE_GENERATION_ENABLED'
       ] as const;
 
@@ -84,6 +87,7 @@ export const useSaveSettings = () => {
           max_autonomy: settings.MAX_AUTONOMY_ENABLED,
           web_search: settings.WEB_SEARCH_ENABLED,
           reviwer: settings.REVIEWER_ENABLED,
+          designer: settings.DESIGNER_ENABLED,
           image_generation: settings.IMAGE_GENERATION_ENABLED,
         });
       }

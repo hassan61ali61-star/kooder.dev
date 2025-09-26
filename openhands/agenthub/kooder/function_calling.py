@@ -407,6 +407,7 @@ def get_tools(
     enable_browsing: bool = False,
     enable_app_testing: bool = False,
     enable_reviewer: bool = False,
+    enable_designer: bool = False,
     llm: LLM | None = None,
 ) -> list[ChatCompletionToolParam]:
     """Return the list of tools available for the KooderAgent."""
@@ -420,7 +421,7 @@ def get_tools(
     #     )
     tools = [
         # ForMediaDescriberTool,
-        ForDesignAssistantTool,
+        # ForDesignAssistantTool,
         For_UserTool,
         # FinishTool,
         # ExecutorTool,
@@ -433,9 +434,11 @@ def get_tools(
         CmdRunTool,
         create_task_tracker_tool(use_short_description=False),
     ]
-    if enable_browsing or enable_app_testing:
+    if enable_app_testing:
         tools.append(BrowserTool)
     if enable_reviewer:
-        tools.append(ReviewerTool)   
+        tools.append(ReviewerTool)
+    if enable_designer:   
+        tools.append(ForDesignAssistantTool)   
     return tools
 

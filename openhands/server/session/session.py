@@ -250,6 +250,11 @@ class Session:
             executor_agent_config.enable_reviewer = settings.reviewer_enabled
             logger.info(f"Set enable_reviewer to {settings.reviewer_enabled} for agents")
         
+        if hasattr(settings, 'designer_enabled') and settings.designer_enabled is not None:
+            planner_agent_config.enable_designer = settings.designer_enabled
+            executor_agent_config.enable_designer = settings.designer_enabled
+            logger.info(f"Set enable_designer to {settings.designer_enabled} for agents")
+        
         if hasattr(settings, 'web_search_enabled') and settings.web_search_enabled is not None:
             planner_agent_config.enable_browsing = settings.web_search_enabled
             executor_agent_config.enable_browsing = settings.web_search_enabled

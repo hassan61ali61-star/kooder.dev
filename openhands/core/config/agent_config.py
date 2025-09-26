@@ -30,6 +30,7 @@ class AgentConfig(BaseModel):
     enable_prompt_extensions: bool = Field(default=True)
     enable_app_testing: bool = Field(default=True)
     enable_reviewer: bool = Field(default=True)
+    enable_designer: bool = Field(default=True)
     enable_mcp: bool = Field(default=True)
     """Whether to enable MCP tools"""
     disabled_microagents: list[str] = Field(default_factory=list)

@@ -76,7 +76,7 @@ class LLMFactory:
             # User is considered "paid" if they have credits above minimum threshold
             is_paid = balance >= MINIMUM_CREDIT_BALANCE
             
-            logger.info(
+            logger.debug(
                 f"User {user_id} paid status check: balance=${balance}, "
                 f"is_paid={is_paid} (minimum=${MINIMUM_CREDIT_BALANCE})"
             )
@@ -109,10 +109,10 @@ class LLMFactory:
         is_paid = False if force_user_config else await LLMFactory.is_paid_user(user_id)
         
         if is_paid:
-            logger.info(f"User {user_id} is paid - using system-provided models")
+            logger.debug(f"User {user_id} is paid - using system-provided models")
             return LLMFactory._get_system_llm_configs(config)
         else:
-            logger.info(f"User {user_id} is free - using user-provided configurations")
+            logger.debug(f"User {user_id} is free - using user-provided configurations")
             return await LLMFactory._get_user_llm_configs(user_id, config)
     
     @staticmethod
@@ -198,7 +198,7 @@ class LLMFactory:
             # ===== DEBUG: settings snapshot (redacted) =====
             mask = lambda s: (s[:4] + "..." + s[-4:]) if isinstance(s, str) and len(s) > 8 else ("<none>" if not s else s[:4]+"...")
             try:
-                logger.info(
+                logger.debug(
                     f"🔐settings_loaded providers={list(provider_api_keys.keys())} "
                     f"unified_provider={unified_provider} unified_model={unified_model}"
                 )
@@ -252,7 +252,7 @@ class LLMFactory:
 
                 # ===== DEBUG: per-agent resolution summary (redacted) =====
                 try:
-                    logger.info(
+                    logger.debug(
                         f"🔑llm_factory_keys mode={configuration_mode} agent={agent_name} "
                         f"provider={provider} model={model} "
                         f"key_from_provider={'yes' if bool(provider_api_keys.get(provider)) else 'no'} "
@@ -406,7 +406,7 @@ class LLMFactory:
             )
             
             if success:
-                logger.info(f"Deducted ${usage_amount} from user {user_id} for {description}")
+                logger.debug(f"Deducted ${usage_amount} from user {user_id} for {description}")
             
             return success
             

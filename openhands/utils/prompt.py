@@ -141,6 +141,7 @@ class PromptManager:
                 'enable_reviewer': 'system_prompt_reviewer',
                 'enable_browsing': 'system_prompt_browsing',
                 'enable_web_search': 'system_prompt_web_search',
+                'enable_designer': 'system_prompt_designer',
             }
             
             for setting_name, section_base_name in conditional_sections.items():

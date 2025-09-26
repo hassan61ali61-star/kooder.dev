@@ -51,6 +51,7 @@ export type Settings = {
   MAX_AUTONOMY_ENABLED: boolean;
   WEB_SEARCH_ENABLED: boolean;
   REVIEWER_ENABLED: boolean;
+  DESIGNER_ENABLED: boolean;
   IMAGE_GENERATION_ENABLED: boolean;
 };
 
@@ -83,6 +84,7 @@ export type ApiSettings = {
   max_autonomy_enabled: boolean | null;
   web_search_enabled: boolean | null;
   reviewer_enabled: boolean | null;
+  designer_enabled: boolean | null;
   image_generation_enabled: boolean | null;
 };
 
@@ -111,6 +113,7 @@ export type PostSettings = Partial<{
   WEB_SEARCH_ENABLED: boolean;
   REVIEWER_ENABLED: boolean;
   IMAGE_GENERATION_ENABLED: boolean;
+  DESIGNER_ENABLED: boolean;
 }>;
 
 // Type matching the backend POST /api/settings request body
@@ -137,5 +140,6 @@ export type PostApiSettings = Partial<{
   max_autonomy_enabled: boolean;
   web_search_enabled: boolean;
   reviewer_enabled: boolean;
+  designer_enabled: boolean;
   image_generation_enabled: boolean;
 }>;

@@ -27,6 +27,7 @@ export type Settings = {
   MAX_AUTONOMY_ENABLED: boolean;
   WEB_SEARCH_ENABLED: boolean;
   REVIEWER_ENABLED: boolean;
+  DESIGNER_ENABLED: boolean;
   IMAGE_GENERATION_ENABLED: boolean;
   // Deployment tokens for various deployment services
   deployment_tokens?: {
@@ -57,12 +58,13 @@ export const DEFAULT_SETTINGS: Settings = {
     shttp_servers: [],
   },
   // Agent Tools Settings defaults
-  APP_TESTING_ENABLED: false,
+  APP_TESTING_ENABLED: true,
   HIGH_POWER_MODEL_ENABLED: false,
   MAX_AUTONOMY_ENABLED: false,
   WEB_SEARCH_ENABLED: true,  // Default to enabled
   IMAGE_GENERATION_ENABLED: false,
   REVIEWER_ENABLED: false,
+  DESIGNER_ENABLED: true,
   // Deployment tokens default to empty
   deployment_tokens: {},
 };

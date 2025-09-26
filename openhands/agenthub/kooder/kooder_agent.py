@@ -43,6 +43,7 @@ class KooderAgent(Agent):
             enable_browsing=self.config.enable_browsing,
             enable_app_testing=self.config.enable_app_testing,
             enable_reviewer=self.config.enable_reviewer,
+            enable_designer=self.config.enable_designer,
             llm=self.llm,
         )
         
