@@ -1,6 +1,6 @@
 // frontend/src/components/shared/task-form.tsx
 
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { useNavigation, useNavigate } from "react-router";
 import { useDispatch, useSelector } from "react-redux";
 import { RootState } from "#/store";
@@ -45,6 +45,12 @@ interface TaskFormProps {
   onTextChange: (text: string) => void;
 }
 
+// Project types
+type ProjectType = "General" | "Existing project" | "New project";
+
+// Task complexity levels
+type TaskComplexity = "Simple" | "Medium" | "Complex";
+
 export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
   const dispatch = useDispatch();
   const navigation = useNavigation();
@@ -54,6 +60,21 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
   // State for Agent Tools dropdown
   const [isAgentToolsOpen, setIsAgentToolsOpen] = useState(false);
   const agentToolsButtonRef = useRef<HTMLButtonElement>(null);
+  
+  // State for Project Type and Task Complexity
+  const [selectedProjectType, setSelectedProjectType] = useState<ProjectType>("New project");
+  const [selectedTaskComplexity, setSelectedTaskComplexity] = useState<TaskComplexity>("Medium");
+  const [isProjectTypeOpen, setIsProjectTypeOpen] = useState(false);
+  const [isTaskComplexityOpen, setIsTaskComplexityOpen] = useState(false);
+  const projectTypeButtonRef = useRef<HTMLButtonElement>(null);
+  const taskComplexityButtonRef = useRef<HTMLButtonElement>(null);
+
+  // Ensure Complex complexity is not selectable (reset to Medium if somehow selected)
+  useEffect(() => {
+    if (selectedTaskComplexity === "Complex") {
+      setSelectedTaskComplexity("Medium");
+    }
+  }, [selectedTaskComplexity]);
 
   const { files } = useSelector((state: RootState) => state.initialQuery);
   const { mutate: createConversation, isPending } = useCreateConversation();
@@ -215,8 +236,62 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
               {/* Spacer */}
               <div className="flex-grow" />
 
-              {/* Right side: Enhancement and Submit icons */}
+              {/* Right side: Project Type, Task Complexity (conditional), Enhancement and Submit icons */}
               <div className="flex items-center gap-1">
+                {/* Project Type Dropdown */}
+                <div className="relative">
+                  <button
+                    ref={projectTypeButtonRef}
+                    type="button"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 h-7 rounded-md text-xs font-medium border border-border bg-background-subtle hover:bg-accent transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-muted-foreground hover:text-foreground"
+                    onClick={() => setIsProjectTypeOpen(!isProjectTypeOpen)}
+                    disabled={isPending || enhancingPrompt}
+                  >
+                    <ProjectTypeIcon className="h-3 w-3" />
+                    <span>{selectedProjectType}</span>
+                    <ChevronDownIcon className="h-3 w-3" />
+                  </button>
+                  
+                  <ProjectTypeDropdown
+                    isOpen={isProjectTypeOpen}
+                    onClose={() => setIsProjectTypeOpen(false)}
+                    anchorRef={projectTypeButtonRef}
+                    selectedType={selectedProjectType}
+                    onTypeSelect={(type) => {
+                      setSelectedProjectType(type);
+                      setIsProjectTypeOpen(false);
+                    }}
+                  />
+                </div>
+
+                {/* Task Complexity Dropdown (only show when Existing project is selected) */}
+                {selectedProjectType === "Existing project" && (
+                  <div className="relative">
+                    <button
+                      ref={taskComplexityButtonRef}
+                      type="button"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 h-7 rounded-md text-xs font-medium border border-border bg-background-subtle hover:bg-accent transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-muted-foreground hover:text-foreground"
+                      onClick={() => setIsTaskComplexityOpen(!isTaskComplexityOpen)}
+                      disabled={isPending || enhancingPrompt}
+                    >
+                      <ComplexityIcon className="h-3 w-3" />
+                      <span>{selectedTaskComplexity}</span>
+                      <ChevronDownIcon className="h-3 w-3" />
+                    </button>
+                    
+                    <TaskComplexityDropdown
+                      isOpen={isTaskComplexityOpen}
+                      onClose={() => setIsTaskComplexityOpen(false)}
+                      anchorRef={taskComplexityButtonRef}
+                      selectedComplexity={selectedTaskComplexity}
+                      onComplexitySelect={(complexity) => {
+                        setSelectedTaskComplexity(complexity);
+                        setIsTaskComplexityOpen(false);
+                      }}
+                    />
+                  </div>
+                )}
+
                 {/* Enhancement button */}
                 {!promptEnhanced && (
                   <div title={getEnhancementTooltip()}>
@@ -306,5 +381,214 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
         )}
       </form>
     </div>
+  );
+}
+
+// Project Type Dropdown Component
+interface ProjectTypeDropdownProps {
+  isOpen: boolean;
+  onClose: () => void;
+  anchorRef: React.RefObject<HTMLElement | null>;
+  selectedType: ProjectType;
+  onTypeSelect: (type: ProjectType) => void;
+}
+
+function ProjectTypeDropdown({
+  isOpen,
+  onClose,
+  anchorRef,
+  selectedType,
+  onTypeSelect,
+}: ProjectTypeDropdownProps) {
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const projectTypes: ProjectType[] = ["General", "Existing project", "New project"];
+
+  // Handle click outside
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target as Node) &&
+        anchorRef.current &&
+        !anchorRef.current.contains(event.target as Node)
+      ) {
+        onClose();
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [isOpen, onClose, anchorRef]);
+
+  if (!isOpen) return null;
+
+  return (
+    <>
+      {/* Backdrop */}
+      <div className="fixed inset-0 z-40" aria-hidden="true" />
+      
+      {/* Dropdown */}
+      <div
+        ref={dropdownRef}
+        className="absolute top-full mt-1 w-40 rounded-md bg-popover border border-border shadow-lg z-50 animate-in fade-in-0 zoom-in-95"
+      >
+        <div className="py-1">
+          {projectTypes.map((type) => (
+            <button
+              key={type}
+              type="button"
+              className={`w-full text-left px-3 py-2 text-xs hover:bg-accent transition-colors ${
+                selectedType === type 
+                  ? 'bg-accent text-accent-foreground font-medium' 
+                  : 'text-popover-foreground'
+              }`}
+              onClick={() => onTypeSelect(type)}
+            >
+              {type}
+            </button>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+
+// Task Complexity Dropdown Component
+interface TaskComplexityDropdownProps {
+  isOpen: boolean;
+  onClose: () => void;
+  anchorRef: React.RefObject<HTMLElement | null>;
+  selectedComplexity: TaskComplexity;
+  onComplexitySelect: (complexity: TaskComplexity) => void;
+}
+
+function TaskComplexityDropdown({
+  isOpen,
+  onClose,
+  anchorRef,
+  selectedComplexity,
+  onComplexitySelect,
+}: TaskComplexityDropdownProps) {
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const complexityLevels: { level: TaskComplexity; description: string; color: string; disabled?: boolean; comingSoon?: boolean }[] = [
+    { level: "Simple", description: "Basic tasks", color: "text-green-400" },
+    { level: "Medium", description: "Standard complexity", color: "text-yellow-400" },
+    { level: "Complex", description: "Coming Soon", color: "text-gray-400", disabled: true, comingSoon: true },
+  ];
+
+  // Handle click outside
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target as Node) &&
+        anchorRef.current &&
+        !anchorRef.current.contains(event.target as Node)
+      ) {
+        onClose();
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [isOpen, onClose, anchorRef]);
+
+  if (!isOpen) return null;
+
+  return (
+    <>
+      {/* Backdrop */}
+      <div className="fixed inset-0 z-40" aria-hidden="true" />
+      
+      {/* Dropdown */}
+      <div
+        ref={dropdownRef}
+        className="absolute top-full mt-1 w-48 rounded-md bg-popover border border-border shadow-lg z-50 animate-in fade-in-0 zoom-in-95"
+      >
+        <div className="py-1">
+          {complexityLevels.map(({ level, description, color, disabled, comingSoon }) => (
+            <button
+              key={level}
+              type="button"
+              className={`w-full text-left px-3 py-2 text-xs transition-colors relative ${
+                disabled 
+                  ? 'cursor-not-allowed opacity-60' 
+                  : 'hover:bg-accent'
+              } ${
+                selectedComplexity === level 
+                  ? 'bg-accent text-accent-foreground' 
+                  : 'text-popover-foreground'
+              }`}
+              onClick={() => !disabled && onComplexitySelect(level)}
+              disabled={disabled}
+            >
+              <div className="flex items-center gap-2">
+                <div className={`w-2 h-2 rounded-full ${color.replace('text-', 'bg-')}`} />
+                <div className="flex-1">
+                  <div className={`font-medium ${selectedComplexity === level ? '' : color} ${disabled ? 'text-gray-400' : ''}`}>
+                    {level}
+                  </div>
+                  <div className={`text-[10px] ${disabled ? 'text-gray-500' : 'text-muted-foreground'}`}>
+                    {description}
+                  </div>
+                </div>
+                {comingSoon && (
+                  <div className="px-1.5 py-0.5 text-[9px] font-medium bg-gray-500/20 text-gray-400 rounded">
+                    Soon
+                  </div>
+                )}
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+
+// Icon Components
+function ProjectTypeIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className={className}
+    >
+      <path fillRule="evenodd" clipRule="evenodd" d="M3 6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6Zm3-1.5A1.5 1.5 0 0 0 4.5 6v12A1.5 1.5 0 0 0 6 19.5h12a1.5 1.5 0 0 0 1.5-1.5V6A1.5 1.5 0 0 0 18 4.5H6ZM8 8a.75.75 0 0 0 0 1.5h8a.75.75 0 0 0 0-1.5H8Zm0 3a.75.75 0 0 0 0 1.5h5a.75.75 0 0 0 0-1.5H8Z" />
+    </svg>
+  );
+}
+
+function ComplexityIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className={className}
+    >
+      <path fillRule="evenodd" clipRule="evenodd" d="M2.25 6A3.75 3.75 0 0 1 6 2.25h12A3.75 3.75 0 0 1 21.75 6v12A3.75 3.75 0 0 1 18 21.75H6A3.75 3.75 0 0 1 2.25 18V6ZM6 3.75A2.25 2.25 0 0 0 3.75 6v12A2.25 2.25 0 0 0 6 20.25h12A2.25 2.25 0 0 0 20.25 18V6A2.25 2.25 0 0 0 18 3.75H6Zm2.25 4.5a.75.75 0 0 0 0 1.5h7.5a.75.75 0 0 0 0-1.5h-7.5ZM8.25 12a.75.75 0 0 0 0 1.5h7.5a.75.75 0 0 0 0-1.5h-7.5ZM8.25 15a.75.75 0 0 0 0 1.5h4.5a.75.75 0 0 0 0-1.5h-4.5Z" />
+    </svg>
+  );
+}
+
+function ChevronDownIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className={className}
+    >
+      <path fillRule="evenodd" clipRule="evenodd" d="M5.47 8.47a.75.75 0 0 1 1.06 0L12 13.94l5.47-5.47a.75.75 0 1 1 1.06 1.06l-6 6a.75.75 0 0 1-1.06 0l-6-6a.75.75 0 0 1 0-1.06Z" />
+    </svg>
   );
 }
