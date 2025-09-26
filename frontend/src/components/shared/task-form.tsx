@@ -472,10 +472,44 @@ function TaskComplexityDropdown({
   onComplexitySelect,
 }: TaskComplexityDropdownProps) {
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const complexityLevels: { level: TaskComplexity; description: string; color: string; disabled?: boolean; comingSoon?: boolean }[] = [
-    { level: "Simple", description: "Basic tasks", color: "text-green-400" },
-    { level: "Medium", description: "Standard complexity", color: "text-yellow-400" },
-    { level: "Complex", description: "Coming Soon", color: "text-gray-400", disabled: true, comingSoon: true },
+  const complexityLevels: { 
+    level: TaskComplexity; 
+    description: string; 
+    fullDescription: string;
+    color: string; 
+    icon: string;
+    badge?: string;
+    badgeColor?: string;
+    disabled?: boolean; 
+    comingSoon?: boolean 
+  }[] = [
+    { 
+      level: "Simple", 
+      description: "Quick", 
+      fullDescription: "Basic modifications, bug fixes, small features. Usually completed quickly with minimal code changes.",
+      color: "text-green-400", 
+      icon: "+" 
+    },
+    { 
+      level: "Medium", 
+      description: "Recommended", 
+      fullDescription: "Standard features, moderate refactoring, API integrations. Balanced approach for most development tasks.",
+      color: "text-yellow-400", 
+      icon: "★",
+      badge: "Recommended",
+      badgeColor: "bg-yellow-500/20 text-yellow-400"
+    },
+    { 
+      level: "Complex", 
+      description: "Advanced", 
+      fullDescription: "Architecture changes, large features, performance optimizations. Requires deep analysis and careful planning.",
+      color: "text-gray-400", 
+      icon: "⚠",
+      badge: "Coming Soon",
+      badgeColor: "bg-gray-500/20 text-gray-400",
+      disabled: true, 
+      comingSoon: true 
+    },
   ];
 
   // Handle click outside
@@ -507,41 +541,73 @@ function TaskComplexityDropdown({
       {/* Dropdown */}
       <div
         ref={dropdownRef}
-        className="absolute top-full mt-1 w-48 rounded-md bg-popover border border-border shadow-lg z-50 animate-in fade-in-0 zoom-in-95"
+        className="absolute top-full mt-2 w-80 rounded-lg bg-[#1a1b26] border border-[#2a2d3a] shadow-2xl z-50 animate-in fade-in-0 zoom-in-95 overflow-hidden"
       >
-        <div className="py-1">
-          {complexityLevels.map(({ level, description, color, disabled, comingSoon }) => (
+        {/* Header */}
+        <div className="px-4 py-3 border-b border-[#2a2d3a]">
+          <div className="text-sm font-semibold text-white">Task Complexity</div>
+          <div className="text-xs text-gray-400 mt-1">Choose based on your project needs</div>
+        </div>
+        
+        {/* Options */}
+        <div className="py-2">
+          {complexityLevels.map(({ level, description, fullDescription, color, icon, badge, badgeColor, disabled, comingSoon }) => (
             <button
               key={level}
               type="button"
-              className={`w-full text-left px-3 py-2 text-xs transition-colors relative ${
+              className={`w-full text-left px-4 py-3 transition-all duration-200 group relative ${
                 disabled 
-                  ? 'cursor-not-allowed opacity-60' 
-                  : 'hover:bg-accent'
+                  ? 'cursor-not-allowed opacity-50' 
+                  : 'hover:bg-[#252733]'
               } ${
                 selectedComplexity === level 
-                  ? 'bg-accent text-accent-foreground' 
-                  : 'text-popover-foreground'
+                  ? 'bg-[#252733] border-l-2 border-blue-500' 
+                  : ''
               }`}
               onClick={() => !disabled && onComplexitySelect(level)}
               disabled={disabled}
             >
-              <div className="flex items-center gap-2">
-                <div className={`w-2 h-2 rounded-full ${color.replace('text-', 'bg-')}`} />
-                <div className="flex-1">
-                  <div className={`font-medium ${selectedComplexity === level ? '' : color} ${disabled ? 'text-gray-400' : ''}`}>
-                    {level}
-                  </div>
-                  <div className={`text-[10px] ${disabled ? 'text-gray-500' : 'text-muted-foreground'}`}>
-                    {description}
-                  </div>
+              <div className="flex items-start gap-3">
+                {/* Icon */}
+                <div className={`flex items-center justify-center w-6 h-6 rounded text-sm font-bold ${
+                  disabled ? 'text-gray-500' : color
+                }`}>
+                  {icon}
                 </div>
-                {comingSoon && (
-                  <div className="px-1.5 py-0.5 text-[9px] font-medium bg-gray-500/20 text-gray-400 rounded">
-                    Soon
+                
+                {/* Content */}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className={`font-semibold text-sm ${
+                      disabled ? 'text-gray-500' : 
+                      selectedComplexity === level ? 'text-white' : color
+                    }`}>
+                      {level}
+                    </span>
+                    
+                    {badge && (
+                      <span className={`px-2 py-0.5 text-xs font-medium rounded ${
+                        disabled ? 'bg-gray-600/30 text-gray-500' : badgeColor
+                      }`}>
+                        {badge}
+                      </span>
+                    )}
                   </div>
-                )}
+                  
+                  <p className={`text-xs leading-relaxed ${
+                    disabled ? 'text-gray-600' : 'text-gray-300'
+                  }`}>
+                    {fullDescription}
+                  </p>
+                </div>
               </div>
+              
+              {/* Selection indicator */}
+              {selectedComplexity === level && !disabled && (
+                <div className="absolute right-4 top-1/2 transform -translate-y-1/2">
+                  <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
+                </div>
+              )}
             </button>
           ))}
         </div>
