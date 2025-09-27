@@ -376,29 +376,21 @@ function ProjectTypeDropdown({
     type: ProjectType; 
     description: string; 
     icon: string;
-    badge?: string;
-    badgeColor?: string;
   }[] = [
     { 
       type: "General", 
       description: "Open-ended tasks, questions, or any general development work. No specific constraints.", 
-      icon: "✓",
-      badge: "Versatile",
-      badgeColor: "text-blue-400"
+      icon: "✓"
     },
     { 
       type: "Existing project", 
       description: "Work with existing codebases. Modify, enhance, or fix existing applications and systems.", 
-      icon: "📁",
-      badge: "Modify",
-      badgeColor: "text-orange-400"
+      icon: "📁"
     },
     { 
       type: "New project", 
       description: "Create new applications from scratch. Build fresh projects with modern technologies.", 
-      icon: "+",
-      badge: "Default",
-      badgeColor: "text-green-400"
+      icon: "+"
     },
   ];
 
@@ -448,25 +440,25 @@ function ProjectTypeDropdown({
         ref={dropdownRef}
         className="absolute top-full mt-2 w-80 rounded-lg bg-[#1e1e2e] border border-[#313244] shadow-xl z-50 p-3"
       >
-        <div className="mb-3">
+        <div className="mb-2">
           <h3 className="text-sm font-semibold text-white">Project Type</h3>
         </div>
         
         <div className="space-y-1">
-          {projectTypes.map(({ type, description, icon, badge, badgeColor }) => (
+          {projectTypes.map(({ type, description, icon }) => (
             <div key={type}>
               <button
                 type="button"
-                className={`w-full text-left p-3 rounded-lg transition-colors border ${
+                className={`w-full text-left p-2 rounded-lg transition-colors border ${
                   selectedType === type 
                     ? 'bg-[#313244] border-[#45475a] text-white' 
                     : 'bg-transparent border-[#313244] text-gray-300 hover:bg-[#313244] hover:border-[#45475a]'
                 }`}
                 onClick={() => onTypeSelect(type)}
               >
-                <div className="flex items-start gap-3">
+                <div className="flex items-start gap-2">
                   {/* Icon/Checkmark */}
-                  <div className={`flex items-center justify-center w-5 h-5 rounded-full border-2 mt-0.5 ${
+                  <div className={`flex items-center justify-center w-4 h-4 rounded-full border-2 mt-0.5 ${
                     selectedType === type 
                       ? 'bg-blue-500 border-blue-500 text-white' 
                       : 'border-[#45475a] text-gray-400'
@@ -478,62 +470,61 @@ function ProjectTypeDropdown({
                   
                   {/* Content */}
                   <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-1">
+                    <div className="mb-1">
                       <span className="font-medium text-white">
                         {type}
                       </span>
-                      <span className={`text-xs px-2 py-0.5 rounded ${badgeColor} bg-current/10`}>
-                        {badge}
-                      </span>
                     </div>
-                    <p className="text-xs text-gray-400 leading-relaxed">
+                    <p className="text-xs text-gray-400 leading-tight">
                       {description}
                     </p>
+                    
+                    {/* Task Complexity Section - Only show inside Existing project */}
+                    {selectedType === type && type === "Existing project" && (
+                      <div className="mt-2 pt-2 border-t border-[#45475a]">
+                        <div className="flex items-center gap-2 mb-2">
+                          <span className="text-xs font-medium text-white">Task Complexity</span>
+                          <span className="text-xs px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-400">
+                            New
+                          </span>
+                        </div>
+                        
+                        {/* Complexity Buttons */}
+                        <div className="flex bg-[#1a1a2e] rounded-md p-0.5 mb-1">
+                          {complexityLevels.map(({ level }) => {
+                            const isSelected = selectedTaskComplexity === level;
+                            
+                            return (
+                              <button
+                                key={level}
+                                type="button"
+                                className={`flex-1 px-2 py-1 text-xs font-medium rounded transition-colors ${
+                                  isSelected
+                                    ? "bg-blue-500 text-white shadow-sm"
+                                    : "text-gray-400 hover:text-gray-300"
+                                }`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onComplexitySelect(level);
+                                }}
+                              >
+                                {level}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        
+                        {/* Complexity Description */}
+                        <div className="text-xs text-gray-400">
+                          {complexityLevels.find(c => c.level === selectedTaskComplexity)?.description}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               </button>
             </div>
           ))}
-          
-          {/* Task Complexity Section - Always visible as separate item */}
-          <div className="p-3 bg-[#252738] rounded-lg border border-[#45475a]">
-            <div className="flex items-center gap-2 mb-2">
-              <span className="text-xs font-medium text-white">Task Complexity</span>
-              <span className="text-xs px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-400">
-                New
-              </span>
-            </div>
-            
-            {/* Complexity Buttons */}
-            <div className="flex bg-[#1a1a2e] rounded-md p-0.5 mb-2">
-              {complexityLevels.map(({ level }) => {
-                const isSelected = selectedTaskComplexity === level;
-                
-                return (
-                  <button
-                    key={level}
-                    type="button"
-                    className={`flex-1 px-2 py-1 text-xs font-medium rounded transition-colors ${
-                      isSelected
-                        ? "bg-blue-500 text-white shadow-sm"
-                        : "text-gray-400 hover:text-gray-300"
-                    }`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onComplexitySelect(level);
-                    }}
-                  >
-                    {level}
-                  </button>
-                );
-              })}
-            </div>
-            
-            {/* Complexity Description */}
-            <div className="text-xs text-gray-400">
-              {complexityLevels.find(c => c.level === selectedTaskComplexity)?.description}
-            </div>
-          </div>
         </div>
       </div>
     </>
