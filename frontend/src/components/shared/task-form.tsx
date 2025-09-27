@@ -380,7 +380,7 @@ function ProjectTypeDropdown({
     { 
       type: "General", 
       description: "Open-ended tasks, questions, or any general development work. No specific constraints.", 
-      icon: "✓"
+      icon: "📝"
     },
     { 
       type: "Existing project", 
@@ -390,7 +390,7 @@ function ProjectTypeDropdown({
     { 
       type: "New project", 
       description: "Create new applications from scratch. Build fresh projects with modern technologies.", 
-      icon: "+"
+      icon: "✨"
     },
   ];
 
@@ -451,8 +451,8 @@ function ProjectTypeDropdown({
                 type="button"
                 className={`w-full text-left p-2 rounded-lg transition-colors border ${
                   selectedType === type 
-                    ? 'bg-muted border-border text-popover-foreground' 
-                    : 'bg-transparent border-transparent text-muted-foreground hover:bg-muted hover:border-border hover:text-popover-foreground'
+                    ? 'bg-accent border-primary text-popover-foreground' 
+                    : 'bg-card border-border/50 text-muted-foreground hover:bg-accent/50 hover:border-border hover:text-popover-foreground'
                 }`}
                 onClick={() => onTypeSelect(type)}
               >
