@@ -456,21 +456,23 @@ function ProjectTypeDropdown({
                 }`}
                 onClick={() => onTypeSelect(type)}
               >
-                <div className="flex items-start gap-2">
-                  {/* Icon/Checkmark */}
+                <div className="flex items-start gap-3">
+                  {/* Selection Indicator - SEPARATE from icon */}
                   <div className={`flex items-center justify-center w-4 h-4 rounded-full border-2 mt-0.5 ${
                     selectedType === type 
-                      ? 'border-blue-500 text-blue-500 bg-transparent' 
-                      : 'border-border text-muted-foreground'
+                      ? 'border-blue-500 bg-blue-500' 
+                      : 'border-border bg-transparent'
                   }`}>
-                    <span className="text-xs font-bold">
-                      {selectedType === type ? '✓' : icon}
-                    </span>
+                    {selectedType === type && (
+                      <span className="text-white text-xs font-bold">✓</span>
+                    )}
                   </div>
                   
-                  {/* Content */}
+                  {/* Content with Icon ALWAYS visible */}
                   <div className="flex-1">
-                    <div className="mb-1">
+                    <div className="flex items-center gap-2 mb-1">
+                      {/* Item Icon - ALWAYS shown */}
+                      <span className="text-sm">{icon}</span>
                       <span className={`font-medium ${
                         selectedType === type ? 'text-popover-foreground' : 'text-popover-foreground'
                       }`}>
