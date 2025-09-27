@@ -451,8 +451,8 @@ function ProjectTypeDropdown({
                 type="button"
                 className={`w-full text-left p-2 rounded-lg transition-colors border ${
                   selectedType === type 
-                    ? 'bg-muted/80 border-primary/70 text-popover-foreground' 
-                    : 'bg-muted/50 border-border/50 text-muted-foreground hover:bg-muted/60 hover:border-border hover:text-popover-foreground'
+                    ? 'bg-slate-700/60 border-primary/70 text-popover-foreground' 
+                    : 'bg-slate-800/40 border-border/50 text-muted-foreground hover:bg-slate-700/50 hover:border-border hover:text-popover-foreground'
                 }`}
                 onClick={() => onTypeSelect(type)}
               >
