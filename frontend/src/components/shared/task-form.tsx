@@ -438,10 +438,10 @@ function ProjectTypeDropdown({
       {/* Dropdown */}
       <div
         ref={dropdownRef}
-        className="absolute top-full mt-2 w-80 rounded-lg bg-[#1e1e2e] border border-[#313244] shadow-xl z-50 p-3"
+        className="absolute top-full mt-2 w-80 rounded-xl bg-popover border border-border shadow-2xl z-50 p-3"
       >
         <div className="mb-2">
-          <h3 className="text-sm font-semibold text-white">Project Type</h3>
+          <h3 className="text-sm font-semibold text-popover-foreground">Project Type</h3>
         </div>
         
         <div className="space-y-1">
@@ -451,8 +451,8 @@ function ProjectTypeDropdown({
                 type="button"
                 className={`w-full text-left p-2 rounded-lg transition-colors border ${
                   selectedType === type 
-                    ? 'bg-[#313244] border-[#45475a] text-white' 
-                    : 'bg-transparent border-[#313244] text-gray-300 hover:bg-[#313244] hover:border-[#45475a]'
+                    ? 'bg-muted border-border text-popover-foreground' 
+                    : 'bg-transparent border-transparent text-muted-foreground hover:bg-muted hover:border-border hover:text-popover-foreground'
                 }`}
                 onClick={() => onTypeSelect(type)}
               >
@@ -460,8 +460,8 @@ function ProjectTypeDropdown({
                   {/* Icon/Checkmark */}
                   <div className={`flex items-center justify-center w-4 h-4 rounded-full border-2 mt-0.5 ${
                     selectedType === type 
-                      ? 'bg-blue-500 border-blue-500 text-white' 
-                      : 'border-[#45475a] text-gray-400'
+                      ? 'bg-primary border-primary text-primary-foreground' 
+                      : 'border-border text-muted-foreground'
                   }`}>
                     <span className="text-xs font-bold">
                       {selectedType === type ? '✓' : icon}
@@ -471,26 +471,28 @@ function ProjectTypeDropdown({
                   {/* Content */}
                   <div className="flex-1">
                     <div className="mb-1">
-                      <span className="font-medium text-white">
+                      <span className={`font-medium ${
+                        selectedType === type ? 'text-popover-foreground' : 'text-popover-foreground'
+                      }`}>
                         {type}
                       </span>
                     </div>
-                    <p className="text-xs text-gray-400 leading-tight">
+                    <p className="text-xs text-muted-foreground leading-tight">
                       {description}
                     </p>
                     
                     {/* Task Complexity Section - Always show inside Existing project */}
                     {type === "Existing project" && (
-                      <div className="mt-2 pt-2 border-t border-[#45475a]">
+                      <div className="mt-2 pt-2 border-t border-border">
                         <div className="flex items-center gap-2 mb-2">
-                          <span className="text-xs font-medium text-white">Task Complexity</span>
-                          <span className="text-xs px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-400">
+                          <span className="text-xs font-medium text-popover-foreground">Task Complexity</span>
+                          <span className="text-xs px-1.5 py-0.5 rounded bg-primary/10 text-primary">
                             New
                           </span>
                         </div>
                         
                         {/* Complexity Buttons */}
-                        <div className="flex bg-[#1a1a2e] rounded-md p-0.5 mb-1">
+                        <div className="flex bg-muted rounded-md p-0.5 mb-1">
                           {complexityLevels.map(({ level }) => {
                             const isSelected = selectedTaskComplexity === level;
                             
@@ -500,8 +502,8 @@ function ProjectTypeDropdown({
                                 type="button"
                                 className={`flex-1 px-2 py-1 text-xs font-medium rounded transition-colors ${
                                   isSelected
-                                    ? "bg-blue-500 text-white shadow-sm"
-                                    : "text-gray-400 hover:text-gray-300"
+                                    ? "bg-primary text-primary-foreground shadow-sm"
+                                    : "text-muted-foreground hover:text-popover-foreground"
                                 }`}
                                 onClick={(e) => {
                                   e.stopPropagation();
@@ -515,7 +517,7 @@ function ProjectTypeDropdown({
                         </div>
                         
                         {/* Complexity Description */}
-                        <div className="text-xs text-gray-400">
+                        <div className="text-xs text-muted-foreground">
                           {complexityLevels.find(c => c.level === selectedTaskComplexity)?.description}
                         </div>
                       </div>
