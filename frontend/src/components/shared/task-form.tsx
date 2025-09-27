@@ -49,7 +49,7 @@ interface TaskFormProps {
 type ProjectType = "General" | "Existing project" | "New project";
 
 // Task complexity levels
-type TaskComplexity = "Simple" | "Medium" | "Complex" | "Max";
+type TaskComplexity = "Simple" | "Medium" | "Complex";
 
 export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
   const dispatch = useDispatch();
@@ -66,13 +66,6 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
   const [selectedTaskComplexity, setSelectedTaskComplexity] = useState<TaskComplexity>("Medium");
   const [isProjectTypeOpen, setIsProjectTypeOpen] = useState(false);
   const projectTypeButtonRef = useRef<HTMLButtonElement>(null);
-
-  // Ensure Complex and Max complexity are not selectable (reset to Medium if somehow selected)
-  useEffect(() => {
-    if (selectedTaskComplexity === "Complex" || selectedTaskComplexity === "Max") {
-      setSelectedTaskComplexity("Medium");
-    }
-  }, [selectedTaskComplexity]);
 
   const { files } = useSelector((state: RootState) => state.initialQuery);
   const { mutate: createConversation, isPending } = useCreateConversation();
@@ -266,8 +259,6 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
                   />
                 </div>
 
-
-
                 {/* Enhancement button */}
                 {!promptEnhanced && (
                   <div title={getEnhancementTooltip()}>
@@ -356,8 +347,6 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
           </>
         )}
       </form>
-      
-
     </div>
   );
 }
@@ -410,6 +399,21 @@ function ProjectTypeDropdown({
       icon: "+",
       badge: "Default",
       badgeColor: "text-green-400"
+    },
+  ];
+
+  const complexityLevels = [
+    { 
+      level: "Simple" as TaskComplexity, 
+      description: "Quick fixes, basic modifications, and small feature additions"
+    },
+    { 
+      level: "Medium" as TaskComplexity, 
+      description: "Feature development, refactoring, and moderate code changes"
+    },
+    { 
+      level: "Complex" as TaskComplexity, 
+      description: "Major architecture changes, large feature sets, and system overhauls"
     },
   ];
 
@@ -486,88 +490,51 @@ function ProjectTypeDropdown({
                     <p className="text-xs text-gray-400 leading-relaxed">
                       {description}
                     </p>
+                    
+                    {/* Task Complexity Section - Only show when Existing project is selected */}
+                    {selectedType === type && type === "Existing project" && (
+                      <div className="mt-3 pt-3 border-t border-[#45475a]">
+                        <div className="flex items-center gap-2 mb-2">
+                          <span className="text-xs font-medium text-white">Task Complexity</span>
+                          <span className="text-xs px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-400">
+                            New
+                          </span>
+                        </div>
+                        
+                        {/* Complexity Buttons */}
+                        <div className="flex bg-[#1a1a2e] rounded-lg p-1 mb-3">
+                          {complexityLevels.map(({ level }) => {
+                            const isSelected = selectedTaskComplexity === level;
+                            
+                            return (
+                              <button
+                                key={level}
+                                type="button"
+                                className={`flex-1 px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
+                                  isSelected
+                                    ? "bg-blue-500 text-white shadow-sm"
+                                    : "text-gray-400 hover:text-gray-300"
+                                }`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onComplexitySelect(level);
+                                }}
+                              >
+                                {level}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        
+                        {/* Complexity Description */}
+                        <div className="text-xs text-gray-400">
+                          {complexityLevels.find(c => c.level === selectedTaskComplexity)?.description}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               </button>
-              
-              {/* Task Complexity Section - Only show when Existing project is selected */}
-              {selectedType === type && type === "Existing project" && (
-                <div className="mt-3 p-3 bg-[#252738] rounded-lg border border-[#45475a]">
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium text-white">Task Complexity</span>
-                      <span className="text-xs px-2 py-0.5 rounded bg-blue-500/10 text-blue-400">
-                        New
-                      </span>
-                    </div>
-                    <button 
-                      type="button"
-                      className="text-xs text-blue-400 hover:text-blue-300 underline"
-                    >
-                      Learn more
-                    </button>
-                  </div>
-                  
-                  <p className="text-xs text-gray-400 mb-4">
-                    Choose your development approach for better results
-                  </p>
-                  
-                  {/* Complexity Buttons */}
-                  <div className="flex gap-2 mb-4">
-                    {(["Simple", "Medium", "Complex", "Max"] as const).map((level) => {
-                      const isSelected = selectedTaskComplexity === level;
-                      const isDisabled = level === "Complex" || level === "Max";
-                      
-                      return (
-                        <button
-                          key={level}
-                          type="button"
-                          className={`px-3 py-1.5 text-xs font-medium rounded transition-colors ${
-                            isSelected
-                              ? "bg-blue-500 text-white"
-                              : isDisabled
-                              ? "bg-[#313244] text-gray-500 cursor-not-allowed"
-                              : "bg-[#313244] text-gray-300 hover:bg-[#45475a] hover:text-white"
-                          }`}
-                          onClick={() => {
-                            if (!isDisabled && level !== "Max") {
-                              onComplexitySelect(level as TaskComplexity);
-                            }
-                          }}
-                          disabled={isDisabled}
-                        >
-                          {level}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  
-                  {/* Quick description text */}
-                  <div className="text-xs text-gray-400">
-                    <p className="mb-1">Quick, human-in-the-loop development approach</p>
-                    
-                    {/* Feature list with checkmarks and X marks */}
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-green-400">✓</span>
-                        <span>Generates and executes on task lists</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-red-400">✗</span>
-                        <span>Reviews latest code changes and fixes issues found</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-red-400">✗</span>
-                        <span>Expands review scope to entire app</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-red-400">✗</span>
-                        <span>Plans and completes new work independently</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
             </div>
           ))}
         </div>
@@ -575,8 +542,6 @@ function ProjectTypeDropdown({
     </>
   );
 }
-
-
 
 // Icon Components
 function ProjectTypeIcon({ className }: { className?: string }) {
@@ -589,20 +554,6 @@ function ProjectTypeIcon({ className }: { className?: string }) {
       className={className}
     >
       <path fillRule="evenodd" clipRule="evenodd" d="M3 6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6Zm3-1.5A1.5 1.5 0 0 0 4.5 6v12A1.5 1.5 0 0 0 6 19.5h12a1.5 1.5 0 0 0 1.5-1.5V6A1.5 1.5 0 0 0 18 4.5H6ZM8 8a.75.75 0 0 0 0 1.5h8a.75.75 0 0 0 0-1.5H8Zm0 3a.75.75 0 0 0 0 1.5h5a.75.75 0 0 0 0-1.5H8Z" />
-    </svg>
-  );
-}
-
-function ComplexityIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      width="12"
-      height="12"
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      className={className}
-    >
-      <path fillRule="evenodd" clipRule="evenodd" d="M2.25 6A3.75 3.75 0 0 1 6 2.25h12A3.75 3.75 0 0 1 21.75 6v12A3.75 3.75 0 0 1 18 21.75H6A3.75 3.75 0 0 1 2.25 18V6ZM6 3.75A2.25 2.25 0 0 0 3.75 6v12A2.25 2.25 0 0 0 6 20.25h12A2.25 2.25 0 0 0 20.25 18V6A2.25 2.25 0 0 0 18 3.75H6Zm2.25 4.5a.75.75 0 0 0 0 1.5h7.5a.75.75 0 0 0 0-1.5h-7.5ZM8.25 12a.75.75 0 0 0 0 1.5h7.5a.75.75 0 0 0 0-1.5h-7.5ZM8.25 15a.75.75 0 0 0 0 1.5h4.5a.75.75 0 0 0 0-1.5h-4.5Z" />
     </svg>
   );
 }
