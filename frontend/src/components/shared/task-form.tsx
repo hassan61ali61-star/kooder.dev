@@ -401,7 +401,29 @@ function ProjectTypeDropdown({
   onTypeSelect,
 }: ProjectTypeDropdownProps) {
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const projectTypes: ProjectType[] = ["General", "Existing project", "New project"];
+  const projectTypes: { 
+    type: ProjectType; 
+    description: string; 
+    icon: string;
+    default?: boolean;
+  }[] = [
+    { 
+      type: "General", 
+      description: "General assistance and guidance", 
+      icon: "⚡" 
+    },
+    { 
+      type: "Existing project", 
+      description: "Work with your current codebase", 
+      icon: "📁" 
+    },
+    { 
+      type: "New project", 
+      description: "Start building from scratch", 
+      icon: "✨",
+      default: true 
+    },
+  ];
 
   // Handle click outside
   useEffect(() => {
@@ -432,21 +454,32 @@ function ProjectTypeDropdown({
       {/* Dropdown */}
       <div
         ref={dropdownRef}
-        className="absolute top-full mt-1 w-40 rounded-md bg-popover border border-border shadow-lg z-50 animate-in fade-in-0 zoom-in-95"
+        className="absolute top-full mt-1 w-64 rounded-md bg-[#0a0a0a] border border-[#333] shadow-xl z-50"
       >
         <div className="py-1">
-          {projectTypes.map((type) => (
+          {projectTypes.map(({ type, description, icon, default: isDefault }) => (
             <button
               key={type}
               type="button"
-              className={`w-full text-left px-3 py-2 text-xs hover:bg-accent transition-colors ${
+              className={`w-full text-left px-3 py-2.5 text-sm transition-colors flex items-center gap-3 ${
                 selectedType === type 
-                  ? 'bg-accent text-accent-foreground font-medium' 
-                  : 'text-popover-foreground'
+                  ? 'bg-[#1a1a1a] text-white' 
+                  : 'text-gray-300 hover:bg-[#1a1a1a] hover:text-white'
               }`}
               onClick={() => onTypeSelect(type)}
             >
-              {type}
+              <span className="text-base">{icon}</span>
+              <div className="flex-1">
+                <div className={`font-medium ${selectedType === type ? 'text-white' : 'text-gray-200'}`}>
+                  {type}
+                  {isDefault && (
+                    <span className="ml-2 text-xs bg-blue-500/20 text-blue-400 px-1.5 py-0.5 rounded">
+                      Default
+                    </span>
+                  )}
+                </div>
+                <div className="text-xs text-gray-400 mt-0.5">{description}</div>
+              </div>
             </button>
           ))}
         </div>
@@ -541,73 +574,57 @@ function TaskComplexityDropdown({
       {/* Dropdown */}
       <div
         ref={dropdownRef}
-        className="absolute top-full mt-2 w-80 rounded-lg bg-[#1a1b26] border border-[#2a2d3a] shadow-2xl z-50 animate-in fade-in-0 zoom-in-95 overflow-hidden"
+        className="absolute top-full mt-1 w-72 rounded-md bg-[#0a0a0a] border border-[#333] shadow-xl z-50"
       >
-        {/* Header */}
-        <div className="px-4 py-3 border-b border-[#2a2d3a]">
-          <div className="text-sm font-semibold text-white">Task Complexity</div>
-          <div className="text-xs text-gray-400 mt-1">Choose based on your project needs</div>
-        </div>
-        
-        {/* Options */}
-        <div className="py-2">
+        <div className="py-1">
           {complexityLevels.map(({ level, description, fullDescription, color, icon, badge, badgeColor, disabled, comingSoon }) => (
             <button
               key={level}
               type="button"
-              className={`w-full text-left px-4 py-3 transition-all duration-200 group relative ${
+              className={`w-full text-left px-3 py-2.5 text-sm transition-colors flex items-center gap-3 relative ${
                 disabled 
                   ? 'cursor-not-allowed opacity-50' 
-                  : 'hover:bg-[#252733]'
+                  : 'hover:bg-[#1a1a1a]'
               } ${
                 selectedComplexity === level 
-                  ? 'bg-[#252733] border-l-2 border-blue-500' 
-                  : ''
+                  ? 'bg-[#1a1a1a] text-white' 
+                  : 'text-gray-300'
               }`}
               onClick={() => !disabled && onComplexitySelect(level)}
               disabled={disabled}
             >
-              <div className="flex items-start gap-3">
-                {/* Icon */}
-                <div className={`flex items-center justify-center w-6 h-6 rounded text-sm font-bold ${
-                  disabled ? 'text-gray-500' : color
-                }`}>
-                  {icon}
+              {/* Icon */}
+              <span className={`text-base ${disabled ? 'text-gray-500' : color}`}>
+                {icon}
+              </span>
+              
+              {/* Content */}
+              <div className="flex-1">
+                <div className="flex items-center gap-2">
+                  <span className={`font-medium ${
+                    disabled ? 'text-gray-500' : 
+                    selectedComplexity === level ? 'text-white' : 'text-gray-200'
+                  }`}>
+                    {level}
+                  </span>
+                  
+                  {badge && (
+                    <span className={`text-xs px-1.5 py-0.5 rounded ${
+                      disabled ? 'bg-gray-600/30 text-gray-500' : 
+                      badge === 'Recommended' ? 'bg-blue-500/20 text-blue-400' :
+                      'bg-gray-500/20 text-gray-400'
+                    }`}>
+                      {badge}
+                    </span>
+                  )}
                 </div>
                 
-                {/* Content */}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className={`font-semibold text-sm ${
-                      disabled ? 'text-gray-500' : 
-                      selectedComplexity === level ? 'text-white' : color
-                    }`}>
-                      {level}
-                    </span>
-                    
-                    {badge && (
-                      <span className={`px-2 py-0.5 text-xs font-medium rounded ${
-                        disabled ? 'bg-gray-600/30 text-gray-500' : badgeColor
-                      }`}>
-                        {badge}
-                      </span>
-                    )}
-                  </div>
-                  
-                  <p className={`text-xs leading-relaxed ${
-                    disabled ? 'text-gray-600' : 'text-gray-300'
-                  }`}>
-                    {fullDescription}
-                  </p>
+                <div className={`text-xs mt-0.5 ${
+                  disabled ? 'text-gray-600' : 'text-gray-400'
+                }`}>
+                  {fullDescription}
                 </div>
               </div>
-              
-              {/* Selection indicator */}
-              {selectedComplexity === level && !disabled && (
-                <div className="absolute right-4 top-1/2 transform -translate-y-1/2">
-                  <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
-                </div>
-              )}
             </button>
           ))}
         </div>
