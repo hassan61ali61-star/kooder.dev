@@ -460,7 +460,7 @@ function ProjectTypeDropdown({
                   {/* Icon/Checkmark */}
                   <div className={`flex items-center justify-center w-4 h-4 rounded-full border-2 mt-0.5 ${
                     selectedType === type 
-                      ? 'bg-primary border-primary text-primary-foreground' 
+                      ? 'border-primary text-primary bg-transparent' 
                       : 'border-border text-muted-foreground'
                   }`}>
                     <span className="text-xs font-bold">
