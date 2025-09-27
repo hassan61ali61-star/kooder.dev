@@ -49,7 +49,7 @@ interface TaskFormProps {
 type ProjectType = "General" | "Existing project" | "New project";
 
 // Task complexity levels
-type TaskComplexity = "Simple" | "Medium" | "Complex";
+type TaskComplexity = "Simple" | "Medium" | "Complex" | "Max";
 
 export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
   const dispatch = useDispatch();
@@ -67,9 +67,9 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
   const [isProjectTypeOpen, setIsProjectTypeOpen] = useState(false);
   const projectTypeButtonRef = useRef<HTMLButtonElement>(null);
 
-  // Ensure Complex complexity is not selectable (reset to Medium if somehow selected)
+  // Ensure Complex and Max complexity are not selectable (reset to Medium if somehow selected)
   useEffect(() => {
-    if (selectedTaskComplexity === "Complex") {
+    if (selectedTaskComplexity === "Complex" || selectedTaskComplexity === "Max") {
       setSelectedTaskComplexity("Medium");
     }
   }, [selectedTaskComplexity]);
@@ -259,6 +259,10 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
                       setSelectedProjectType(type);
                       setIsProjectTypeOpen(false);
                     }}
+                    selectedTaskComplexity={selectedTaskComplexity}
+                    onComplexitySelect={(complexity) => {
+                      setSelectedTaskComplexity(complexity);
+                    }}
                   />
                 </div>
 
@@ -353,72 +357,7 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
         )}
       </form>
       
-      {/* Task Complexity Section - Shows below form when Existing project is selected */}
-      {selectedProjectType === "Existing project" && (
-        <div className="mt-4 p-4 rounded-xl bg-background-subtle border border-border">
-          <div className="mb-3">
-            <h3 className="text-sm font-semibold text-foreground mb-1">Task Complexity</h3>
-            <p className="text-xs text-muted-foreground">Choose based on your project needs</p>
-          </div>
-          
-          <div className="flex gap-2">
-            {(["Simple", "Medium", "Complex"] as TaskComplexity[]).map((level) => {
-              const isSelected = selectedTaskComplexity === level;
-              const isDisabled = level === "Complex";
-              const isSimple = level === "Simple";
-              const isMedium = level === "Medium";
-              
-              return (
-                <button
-                  key={level}
-                  type="button"
-                  className={`flex-1 p-3 rounded-lg border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                    isSelected
-                      ? "bg-blue-500 border-blue-500 text-white shadow-md"
-                      : isDisabled
-                      ? "border-border bg-background text-muted-foreground/50 cursor-not-allowed opacity-60"
-                      : "border-border bg-background hover:bg-accent hover:border-accent-foreground/20 text-foreground"
-                  }`}
-                  onClick={() => {
-                    if (!isDisabled) {
-                      setSelectedTaskComplexity(level);
-                    }
-                  }}
-                  disabled={isDisabled}
-                >
-                  <div className="text-center">
-                    <div className="text-2xl mb-2">
-                      {isSimple && "⚡"}
-                      {isMedium && "⭐"}
-                      {level === "Complex" && "⚠️"}
-                    </div>
-                    <div className={`font-medium text-sm mb-1 ${isSelected ? 'text-white' : ''}`}>
-                      {level}
-                      {isMedium && !isSelected && (
-                        <span className="ml-1 text-xs px-1.5 py-0.5 bg-blue-500/10 text-blue-500 rounded">
-                          Recommended
-                        </span>
-                      )}
-                      {level === "Complex" && (
-                        <span className="ml-1 text-xs px-1.5 py-0.5 bg-gray-500/20 text-gray-400 rounded">
-                          Coming Soon
-                        </span>
-                      )}
-                    </div>
-                    <div className={`text-xs leading-relaxed ${
-                      isSelected ? 'text-blue-100' : isDisabled ? 'text-muted-foreground/50' : 'text-muted-foreground'
-                    }`}>
-                      {isSimple && "Basic modifications and quick fixes"}
-                      {isMedium && "Standard features and integrations"}
-                      {level === "Complex" && "Large features and architecture changes"}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
+
     </div>
   );
 }
@@ -430,6 +369,8 @@ interface ProjectTypeDropdownProps {
   anchorRef: React.RefObject<HTMLElement | null>;
   selectedType: ProjectType;
   onTypeSelect: (type: ProjectType) => void;
+  selectedTaskComplexity: TaskComplexity;
+  onComplexitySelect: (complexity: TaskComplexity) => void;
 }
 
 function ProjectTypeDropdown({
@@ -438,6 +379,8 @@ function ProjectTypeDropdown({
   anchorRef,
   selectedType,
   onTypeSelect,
+  selectedTaskComplexity,
+  onComplexitySelect,
 }: ProjectTypeDropdownProps) {
   const dropdownRef = useRef<HTMLDivElement>(null);
   const projectTypes: { 
@@ -508,44 +451,124 @@ function ProjectTypeDropdown({
         
         <div className="space-y-1">
           {projectTypes.map(({ type, description, icon, badge, badgeColor }) => (
-            <button
-              key={type}
-              type="button"
-              className={`w-full text-left p-3 rounded-lg transition-colors border ${
-                selectedType === type 
-                  ? 'bg-[#313244] border-[#45475a] text-white' 
-                  : 'bg-transparent border-[#313244] text-gray-300 hover:bg-[#313244] hover:border-[#45475a]'
-              }`}
-              onClick={() => onTypeSelect(type)}
-            >
-              <div className="flex items-start gap-3">
-                {/* Icon/Checkmark */}
-                <div className={`flex items-center justify-center w-5 h-5 rounded-full border-2 mt-0.5 ${
+            <div key={type}>
+              <button
+                type="button"
+                className={`w-full text-left p-3 rounded-lg transition-colors border ${
                   selectedType === type 
-                    ? 'bg-blue-500 border-blue-500 text-white' 
-                    : 'border-[#45475a] text-gray-400'
-                }`}>
-                  <span className="text-xs font-bold">
-                    {selectedType === type ? '✓' : icon}
-                  </span>
-                </div>
-                
-                {/* Content */}
-                <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="font-medium text-white">
-                      {type}
-                    </span>
-                    <span className={`text-xs px-2 py-0.5 rounded ${badgeColor} bg-current/10`}>
-                      {badge}
+                    ? 'bg-[#313244] border-[#45475a] text-white' 
+                    : 'bg-transparent border-[#313244] text-gray-300 hover:bg-[#313244] hover:border-[#45475a]'
+                }`}
+                onClick={() => onTypeSelect(type)}
+              >
+                <div className="flex items-start gap-3">
+                  {/* Icon/Checkmark */}
+                  <div className={`flex items-center justify-center w-5 h-5 rounded-full border-2 mt-0.5 ${
+                    selectedType === type 
+                      ? 'bg-blue-500 border-blue-500 text-white' 
+                      : 'border-[#45475a] text-gray-400'
+                  }`}>
+                    <span className="text-xs font-bold">
+                      {selectedType === type ? '✓' : icon}
                     </span>
                   </div>
-                  <p className="text-xs text-gray-400 leading-relaxed">
-                    {description}
-                  </p>
+                  
+                  {/* Content */}
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="font-medium text-white">
+                        {type}
+                      </span>
+                      <span className={`text-xs px-2 py-0.5 rounded ${badgeColor} bg-current/10`}>
+                        {badge}
+                      </span>
+                    </div>
+                    <p className="text-xs text-gray-400 leading-relaxed">
+                      {description}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            </button>
+              </button>
+              
+              {/* Task Complexity Section - Only show when Existing project is selected */}
+              {selectedType === type && type === "Existing project" && (
+                <div className="mt-3 p-3 bg-[#252738] rounded-lg border border-[#45475a]">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium text-white">Task Complexity</span>
+                      <span className="text-xs px-2 py-0.5 rounded bg-blue-500/10 text-blue-400">
+                        New
+                      </span>
+                    </div>
+                    <button 
+                      type="button"
+                      className="text-xs text-blue-400 hover:text-blue-300 underline"
+                    >
+                      Learn more
+                    </button>
+                  </div>
+                  
+                  <p className="text-xs text-gray-400 mb-4">
+                    Choose your development approach for better results
+                  </p>
+                  
+                  {/* Complexity Buttons */}
+                  <div className="flex gap-2 mb-4">
+                    {(["Simple", "Medium", "Complex", "Max"] as const).map((level) => {
+                      const isSelected = selectedTaskComplexity === level;
+                      const isDisabled = level === "Complex" || level === "Max";
+                      
+                      return (
+                        <button
+                          key={level}
+                          type="button"
+                          className={`px-3 py-1.5 text-xs font-medium rounded transition-colors ${
+                            isSelected
+                              ? "bg-blue-500 text-white"
+                              : isDisabled
+                              ? "bg-[#313244] text-gray-500 cursor-not-allowed"
+                              : "bg-[#313244] text-gray-300 hover:bg-[#45475a] hover:text-white"
+                          }`}
+                          onClick={() => {
+                            if (!isDisabled && level !== "Max") {
+                              onComplexitySelect(level as TaskComplexity);
+                            }
+                          }}
+                          disabled={isDisabled}
+                        >
+                          {level}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  
+                  {/* Quick description text */}
+                  <div className="text-xs text-gray-400">
+                    <p className="mb-1">Quick, human-in-the-loop development approach</p>
+                    
+                    {/* Feature list with checkmarks and X marks */}
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-green-400">✓</span>
+                        <span>Generates and executes on task lists</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-red-400">✗</span>
+                        <span>Reviews latest code changes and fixes issues found</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-red-400">✗</span>
+                        <span>Expands review scope to entire app</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-red-400">✗</span>
+                        <span>Plans and completes new work independently</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           ))}
         </div>
       </div>
