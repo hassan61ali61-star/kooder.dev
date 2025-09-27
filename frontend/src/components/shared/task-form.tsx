@@ -449,8 +449,7 @@ function ProjectTypeDropdown({
         className="absolute top-full mt-2 w-80 rounded-lg bg-[#1e1e2e] border border-[#313244] shadow-xl z-50 p-3"
       >
         <div className="mb-3">
-          <h3 className="text-sm font-semibold text-white mb-1">Project Type</h3>
-          <p className="text-xs text-gray-400">Select your workflow</p>
+          <h3 className="text-sm font-semibold text-white">Project Type</h3>
         </div>
         
         <div className="space-y-1">
@@ -491,50 +490,51 @@ function ProjectTypeDropdown({
                       {description}
                     </p>
                     
-                    {/* Task Complexity Section - Only show when Existing project is selected */}
-                    {selectedType === type && type === "Existing project" && (
-                      <div className="mt-3 pt-3 border-t border-[#45475a]">
-                        <div className="flex items-center gap-2 mb-2">
-                          <span className="text-xs font-medium text-white">Task Complexity</span>
-                          <span className="text-xs px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-400">
-                            New
-                          </span>
-                        </div>
-                        
-                        {/* Complexity Buttons */}
-                        <div className="flex bg-[#1a1a2e] rounded-lg p-1 mb-3">
-                          {complexityLevels.map(({ level }) => {
-                            const isSelected = selectedTaskComplexity === level;
-                            
-                            return (
-                              <button
-                                key={level}
-                                type="button"
-                                className={`flex-1 px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
-                                  isSelected
-                                    ? "bg-blue-500 text-white shadow-sm"
-                                    : "text-gray-400 hover:text-gray-300"
-                                }`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onComplexitySelect(level);
-                                }}
-                              >
-                                {level}
-                              </button>
-                            );
-                          })}
-                        </div>
-                        
-                        {/* Complexity Description */}
-                        <div className="text-xs text-gray-400">
-                          {complexityLevels.find(c => c.level === selectedTaskComplexity)?.description}
-                        </div>
-                      </div>
-                    )}
                   </div>
                 </div>
               </button>
+              
+              {/* Task Complexity Section - Show when Existing project is selected (outside the button) */}
+              {selectedType === "Existing project" && type === "Existing project" && (
+                <div className="mt-2 p-3 bg-[#252738] rounded-lg border border-[#45475a]">
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="text-xs font-medium text-white">Task Complexity</span>
+                    <span className="text-xs px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-400">
+                      New
+                    </span>
+                  </div>
+                  
+                  {/* Complexity Buttons - Made smaller */}
+                  <div className="flex bg-[#1a1a2e] rounded-md p-0.5 mb-2">
+                    {complexityLevels.map(({ level }) => {
+                      const isSelected = selectedTaskComplexity === level;
+                      
+                      return (
+                        <button
+                          key={level}
+                          type="button"
+                          className={`flex-1 px-2 py-1 text-xs font-medium rounded transition-colors ${
+                            isSelected
+                              ? "bg-blue-500 text-white shadow-sm"
+                              : "text-gray-400 hover:text-gray-300"
+                          }`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onComplexitySelect(level);
+                          }}
+                        >
+                          {level}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  
+                  {/* Complexity Description */}
+                  <div className="text-xs text-gray-400">
+                    {complexityLevels.find(c => c.level === selectedTaskComplexity)?.description}
+                  </div>
+                </div>
+              )}
             </div>
           ))}
         </div>
