@@ -479,8 +479,8 @@ function ProjectTypeDropdown({
                       {description}
                     </p>
                     
-                    {/* Task Complexity Section - Only show inside Existing project */}
-                    {selectedType === type && type === "Existing project" && (
+                    {/* Task Complexity Section - Always show inside Existing project */}
+                    {type === "Existing project" && (
                       <div className="mt-2 pt-2 border-t border-[#45475a]">
                         <div className="flex items-center gap-2 mb-2">
                           <span className="text-xs font-medium text-white">Task Complexity</span>
