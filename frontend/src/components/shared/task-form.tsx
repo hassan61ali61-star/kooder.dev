@@ -451,7 +451,7 @@ function ProjectTypeDropdown({
                 type="button"
                 className={`w-full text-left p-2 rounded-lg transition-colors border ${
                   selectedType === type 
-                    ? 'bg-base-secondary border-primary/70 text-popover-foreground' 
+                    ? 'bg-base-secondary border-border text-popover-foreground' 
                     : 'bg-neutral-900/50 border-border/50 text-muted-foreground hover:bg-neutral-800/60 hover:border-border hover:text-popover-foreground'
                 }`}
                 onClick={() => onTypeSelect(type)}
@@ -460,7 +460,7 @@ function ProjectTypeDropdown({
                   {/* Icon/Checkmark */}
                   <div className={`flex items-center justify-center w-4 h-4 rounded-full border-2 mt-0.5 ${
                     selectedType === type 
-                      ? 'border-primary text-primary bg-transparent' 
+                      ? 'border-blue-500 text-blue-500 bg-transparent' 
                       : 'border-border text-muted-foreground'
                   }`}>
                     <span className="text-xs font-bold">
