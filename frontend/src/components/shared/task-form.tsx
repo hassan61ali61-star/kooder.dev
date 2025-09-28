@@ -45,11 +45,11 @@ interface TaskFormProps {
   onTextChange: (text: string) => void;
 }
 
-// Project types
-type ProjectType = "General" | "Existing project" | "New project";
+// COMMENTED OUT - Project types
+// type ProjectType = "General" | "Existing project" | "New project";
 
-// Task complexity levels
-type TaskComplexity = "Simple" | "Medium" | "Complex";
+// COMMENTED OUT - Task complexity levels
+// type TaskComplexity = "Simple" | "Medium" | "Complex";
 
 export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
   const dispatch = useDispatch();
@@ -61,11 +61,11 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
   const [isAgentToolsOpen, setIsAgentToolsOpen] = useState(false);
   const agentToolsButtonRef = useRef<HTMLButtonElement>(null);
   
-  // State for Project Type and Task Complexity
-  const [selectedProjectType, setSelectedProjectType] = useState<ProjectType>("New project");
-  const [selectedTaskComplexity, setSelectedTaskComplexity] = useState<TaskComplexity>("Medium");
-  const [isProjectTypeOpen, setIsProjectTypeOpen] = useState(false);
-  const projectTypeButtonRef = useRef<HTMLButtonElement>(null);
+  // COMMENTED OUT - State for Project Type and Task Complexity
+  // const [selectedProjectType, setSelectedProjectType] = useState<ProjectType>("New project");
+  // const [selectedTaskComplexity, setSelectedTaskComplexity] = useState<TaskComplexity>("Medium");
+  // const [isProjectTypeOpen, setIsProjectTypeOpen] = useState(false);
+  // const projectTypeButtonRef = useRef<HTMLButtonElement>(null);
 
   const { files } = useSelector((state: RootState) => state.initialQuery);
   const { mutate: createConversation, isPending } = useCreateConversation();
@@ -227,9 +227,10 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
               {/* Spacer */}
               <div className="flex-grow" />
 
-              {/* Right side: Project Type, Task Complexity (conditional), Enhancement and Submit icons */}
+              {/* Right side: Enhancement and Submit icons (Project Type removed) */}
               <div className="flex items-center gap-1">
-                {/* Project Type Dropdown */}
+                {/* COMMENTED OUT - Project Type Dropdown */}
+                {/*
                 <div className="relative">
                   <button
                     ref={projectTypeButtonRef}
@@ -258,6 +259,7 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
                     }}
                   />
                 </div>
+                */}
 
                 {/* Enhancement button */}
                 {!promptEnhanced && (
@@ -351,7 +353,8 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
   );
 }
 
-// Project Type Dropdown Component
+// COMMENTED OUT - Project Type Dropdown Component
+/*
 interface ProjectTypeDropdownProps {
   isOpen: boolean;
   onClose: () => void;
@@ -432,10 +435,8 @@ function ProjectTypeDropdown({
 
   return (
     <>
-      {/* Backdrop */}
       <div className="fixed inset-0 z-40" aria-hidden="true" />
       
-      {/* Dropdown */}
       <div
         ref={dropdownRef}
         className="absolute top-full mt-2 w-80 rounded-xl bg-popover border border-border shadow-2xl z-50 p-3"
@@ -457,7 +458,6 @@ function ProjectTypeDropdown({
                 onClick={() => onTypeSelect(type)}
               >
                 <div className="flex items-start gap-3">
-                  {/* Selection Indicator - SEPARATE from icon */}
                   <div className={`flex items-center justify-center w-4 h-4 rounded-full border-2 mt-0.5 ${
                     selectedType === type 
                       ? 'border-blue-500 bg-blue-500' 
@@ -468,10 +468,8 @@ function ProjectTypeDropdown({
                     )}
                   </div>
                   
-                  {/* Content with Icon ALWAYS visible */}
                   <div className="flex-1">
                     <div className="flex items-center gap-2 mb-1">
-                      {/* Item Icon - ALWAYS shown */}
                       <span className="text-sm">{icon}</span>
                       <span className={`font-medium ${
                         selectedType === type ? 'text-popover-foreground' : 'text-popover-foreground'
@@ -483,7 +481,6 @@ function ProjectTypeDropdown({
                       {description}
                     </p>
                     
-                    {/* Task Complexity Section - Always show inside Existing project */}
                     {type === "Existing project" && (
                       <div className="mt-2 pt-2 border-t border-border">
                         <div className="flex items-center gap-2 mb-2">
@@ -493,7 +490,6 @@ function ProjectTypeDropdown({
                           </span>
                         </div>
                         
-                        {/* Complexity Buttons */}
                         <div className="flex bg-muted rounded-md p-0.5 mb-1">
                           {complexityLevels.map(({ level }) => {
                             const isSelected = selectedTaskComplexity === level;
@@ -518,7 +514,6 @@ function ProjectTypeDropdown({
                           })}
                         </div>
                         
-                        {/* Complexity Description */}
                         <div className="text-xs text-muted-foreground">
                           {complexityLevels.find(c => c.level === selectedTaskComplexity)?.description}
                         </div>
@@ -534,8 +529,10 @@ function ProjectTypeDropdown({
     </>
   );
 }
+*/
 
-// Icon Components
+// COMMENTED OUT - Icon Components
+/*
 function ProjectTypeIcon({ className }: { className?: string }) {
   return (
     <svg
@@ -563,3 +560,4 @@ function ChevronDownIcon({ className }: { className?: string }) {
     </svg>
   );
 }
+*/

@@ -106,6 +106,8 @@ class DockerRuntime(ActionExecutionClient):
 
         self.runtime_builder = DockerRuntimeBuilder(self.docker_client)
 
+        self.Is_dev = os.environ.get('IS_DEV', 'false')
+
         # Buffer for container logs
         self.log_streamer: LogStreamer | None = None
 
@@ -452,15 +454,22 @@ class DockerRuntime(ActionExecutionClient):
         if not token:
             return None
 
-        vscode_url = f'https://{self._vscode_port}.kooder.dev/?tkn={token}&folder={self.config.workspace_mount_path_in_sandbox}'
+        if self.Is_dev:
+            vscode_url = f'http://localhost:{self._vscode_port}/?tkn={token}&folder={self.config.workspace_mount_path_in_sandbox}'            
+        else: 
+            vscode_url = f'https://{self._vscode_port}.kooder.dev/?tkn={token}&folder={self.config.workspace_mount_path_in_sandbox}'
+
         return vscode_url
 
     @property
     def web_hosts(self):
         hosts: dict[str, int] = {}
-
+        
         for port in self._app_ports:
-            hosts[f'https://{port}.kooder.dev'] = port
+            if self.Is_dev:
+                hosts[f'http://localhost:{port}'] = port
+            else:
+                hosts[f'https://{port}.kooder.dev'] = port
 
         return hosts
 
