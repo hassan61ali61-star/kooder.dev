@@ -90,6 +90,11 @@ from openhands.llm.llm import LLM
 from openhands.llm.metrics import Metrics
 from openhands.events.tool import ToolCallMetadata
 
+#
+# ========= METRICS TRACE TAG =========
+# A very distinct marker for grep'ing metrics-related traces
+METRIX_TAG = "§METRIX_TRACE§"
+
 if TYPE_CHECKING:
     from openhands.events.stream import EventStream as EventStreamType
 
@@ -154,7 +159,7 @@ class AgentController:
     ):
         self.id = sid or event_stream.sid  # sid should be unique controller ID
         self._instance_id = str(uuid.uuid4())[:8]  # Short unique ID for this instance
-        logger.info(
+        logger.debug(
             f"🔍plan_debugging: AgentController.__init__ called. "
             f"Controller ID: {self.id}, Agent: {agent.name}, "
             f"Is delegate: {is_delegate}, Session: {sid}, "
@@ -181,10 +186,21 @@ class AgentController:
         self._inbound_inter_agent_tool_meta: dict | None = None
 
         # 🔍 DELEGATION_DEBUG: Log controller initialization with delegation context
-        logger.info(
+        logger.debug(
             f'🔍 DELEGATION_DEBUG: Initializing AgentController {self.id} for agent {self.agent.name}. '
             f'Is delegate: {self.is_delegate}, Other agent streams available: {list(self.other_agent_streams.keys())}'
         )
+
+        # 💸LEDGER: Initialize persistent per-sub-agent metrics ledger
+        self._subagent_metrics_ledger: dict[str, Metrics] = {}
+        logger.debug(
+            f'💸LEDGER: INIT controller="{self.id}" agent="{self.agent.name}" '
+            f'ledger_id={id(self._subagent_metrics_ledger)}'
+        )
+        # §METRIX_TRACE§ keep last seen snapshots per agent to detect drops
+        self._metrix_last: dict[str, dict[str, float | int]] = {}
+        logger.debug(f'{METRIX_TAG} INIT ctrl="{self.id}" agent="{self.agent.name}" '
+                    f'agent_llm_metrics_id={id(getattr(self.agent.llm, "metrics", None)) if getattr(self.agent, "llm", None) else "n/a"}')
 
         # An AgentController only subscribes to its OWN event stream.
         # The is_delegate flag is for the *original* delegation mechanism where a sub-delegate
@@ -196,7 +212,7 @@ class AgentController:
             self.event_stream.subscribe(
                 EventStreamSubscriber.AGENT_CONTROLLER, self.on_event, self.id
             )
-            logger.info(
+            logger.debug(
                 f'🔍 DELEGATION_DEBUG: AgentController {self.id} for agent {self.agent.name} subscribed to its event stream {self.event_stream.agent_name}'
             )
 
@@ -246,7 +262,7 @@ class AgentController:
         
 
     async def close(self, set_stop_state=True) -> None:
-        logger.info(
+        logger.debug(
             f"🔍plan_debugging: CONTROLLER CLOSING - "
             f"Instance: {self._instance_id}, "
             f"Controller ID: {self.id}, "
@@ -257,7 +273,7 @@ class AgentController:
         if self._closed:
             return  # Avoid double-closing
 
-        logger.info(f'🔍 DELEGATION_DEBUG: Closing AgentController {self.id} for agent {self.agent.name}...')
+        logger.debug(f'🔍 DELEGATION_DEBUG: Closing AgentController {self.id} for agent {self.agent.name}...')
 
         # Handle original delegate type closing
         if self.delegate_controller is not None:
@@ -314,7 +330,7 @@ class AgentController:
                     self.event_stream.unsubscribe(
                         EventStreamSubscriber.AGENT_CONTROLLER, self.id
                     )
-                    logger.info(
+                    logger.debug(
                         f'🔍 DELEGATION_DEBUG: AgentController {self.id} for agent {self.agent.name} unsubscribed from its event stream.'
                     )
                 else:
@@ -327,7 +343,7 @@ class AgentController:
                 )
 
         self._closed = True
-        logger.info(f'🔍 DELEGATION_DEBUG: AgentController {self.id} for agent {self.agent.name} closed.')
+        logger.debug(f'🔍 DELEGATION_DEBUG: AgentController {self.id} for agent {self.agent.name} closed.')
 
     def log(self, level: str, message: str, extra: dict | None = None) -> None:
         message = f'[Agent Controller {self.id} ({self.agent.name})] {message}'
@@ -342,7 +358,21 @@ class AgentController:
 
     async def update_state_after_step(self):
         # update metrics especially for cost. Use deepcopy to avoid it being modified by agent._reset()
+        logger.debug(
+            f'💸LEDGER: UPDATE_AFTER_STEP agent="{self.agent.name}" '
+            f'llm_metrics_id={id(self.agent.llm.metrics)} '
+            f'cost=${self.agent.llm.metrics.accumulated_cost:.4f}'
+        )
         self.state.local_metrics = copy.deepcopy(self.agent.llm.metrics)
+        logger.debug(
+            f'💸LEDGER: LOCAL_METRICS_COPY agent="{self.agent.name}" '
+            f'local_metrics_id={id(self.state.local_metrics)} '
+            f'cost=${self.state.local_metrics.accumulated_cost:.4f}'
+        )
+        logger.debug(f'{METRIX_TAG} AFTER_STEP agent="{self.agent.name}" '
+                    f'agent_llm_metrics_id={id(self.agent.llm.metrics)} '
+                    f'usage_count={len(self.agent.llm.metrics.token_usages)} '
+                    f'cost=${self.agent.llm.metrics.accumulated_cost:.4f}')
 
     async def _react_to_exception(self, e: Exception):
         # Store the error reason before setting the agent state
@@ -420,7 +450,7 @@ class AgentController:
         self, event: Event, originating_stream: 'EventStreamType'
     ) -> bool:  # Added originating_stream
         # Add at the very beginning:
-        logger.info(
+        logger.debug(
             f'🔍 DELEGATION_DEBUG: should_step called for {self.agent.name}. '
             f'Event type: {type(event).__name__}, Event ID: {event.id}, '
             f'Agent state: {self.get_agent_state()}, '
@@ -432,26 +462,26 @@ class AgentController:
         if originating_stream != self.event_stream:
             # This event is from another agent's stream, this controller instance should ignore it for stepping decision.
             # It might still process it if it's a direct message (e.g., InterAgentDelegateObservation in Phase 2).
-            logger.info(f'🔍 DELEGATION_DEBUG: should_step returning False - reason: event from different stream')
+            logger.debug(f'🔍 DELEGATION_DEBUG: should_step returning False - reason: event from different stream')
             return False
 
         # it might be the delegate's day in the sun
         if self.delegate_controller is not None:  # Original sub-delegate active
-            logger.info(f'🔍 DELEGATION_DEBUG: should_step returning False - reason: delegate controller active')
+            logger.debug(f'🔍 DELEGATION_DEBUG: should_step returning False - reason: delegate controller active')
             return False
 
         if isinstance(event, Action):
             if isinstance(event, MessageAction) and event.source == EventSource.USER:
-                logger.info(f'🔍 DELEGATION_DEBUG: should_step returning True - reason: user MessageAction')
+                logger.debug(f'🔍 DELEGATION_DEBUG: should_step returning True - reason: user MessageAction')
                 return True
             if (
                 isinstance(event, MessageAction)
                 and self.get_agent_state() != AgentState.AWAITING_USER_INPUT
             ):
-                logger.info(f'🔍 DELEGATION_DEBUG: should_step returning True - reason: MessageAction and not awaiting user input')
+                logger.debug(f'🔍 DELEGATION_DEBUG: should_step returning True - reason: MessageAction and not awaiting user input')
                 return True
             if isinstance(event, AgentDelegateAction):
-                logger.info(f'🔍 DELEGATION_DEBUG: should_step returning True - reason: AgentDelegateAction')
+                logger.debug(f'🔍 DELEGATION_DEBUG: should_step returning True - reason: AgentDelegateAction')
                 return True  # Original delegate action
             if isinstance(event, CondensationAction):
                 return True
@@ -459,37 +489,37 @@ class AgentController:
                 return True
             # NEW: Handle plan response actions
             if isinstance(event, PlanResponseAction):
-                logger.info(
+                logger.debug(
                     '🔍plan_debugging: should_step is True due to PlanResponseAction.'
                 )
-                logger.info(f'🔍 DELEGATION_DEBUG: should_step returning True - reason: PlanResponseAction')
+                logger.debug(f'🔍 DELEGATION_DEBUG: should_step returning True - reason: PlanResponseAction')
                 return True
             # NEW: Handle API values response actions
             if isinstance(event, APIValuesResponseAction):
-                logger.info(
+                logger.debug(
                     '🔍api_values_debugging: should_step is True due to APIValuesResponseAction.'
                 )
-                logger.info(f'🔍 DELEGATION_DEBUG: should_step returning True - reason: APIValuesResponseAction')
+                logger.debug(f'🔍 DELEGATION_DEBUG: should_step returning True - reason: APIValuesResponseAction')
                 return True
             
             # For Phase 2: If DelegateToExistingAgentAction is meant to trigger a step in *this* controller (e.g. to note it down)
             # if isinstance(event, DelegateToExistingAgentAction) and event.target_agent_name != self.agent.name: return True
-            logger.info(f'🔍 DELEGATION_DEBUG: should_step returning False - reason: Action but no matching conditions')
+            logger.debug(f'🔍 DELEGATION_DEBUG: should_step returning False - reason: Action but no matching conditions')
             return False
         if isinstance(event, Observation):
             if self.get_agent_state() == AgentState.AWAITING_USER_INPUT:
-                logger.info(f'🔍 DELEGATION_DEBUG: should_step returning False - reason: awaiting user input')
+                logger.debug(f'🔍 DELEGATION_DEBUG: should_step returning False - reason: awaiting user input')
                 return False
 
             if isinstance(event, AgentDelegateObservation):
-                logger.info(f'🔍 DELEGATION_DEBUG: should_step returning True - reason: AgentDelegateObservation')
+                logger.debug(f'🔍 DELEGATION_DEBUG: should_step returning True - reason: AgentDelegateObservation')
                 return True  # Result from original sub-delegate
             # For Phase 2: InterAgentDelegateObservation would trigger a step in the original delegator
             if (
                 isinstance(event, InterAgentDelegateObservation)
                 and event.original_delegator_agent_name == self.agent.name
             ):
-                logger.info(
+                logger.debug(
                     f'🔍 DELEGATION_DEBUG: should_step TRUE for InterAgentDelegateObservation. '
                     f'Agent {self.agent.name} receiving result from {event.delegated_agent_name}'
                 )
@@ -499,20 +529,20 @@ class AgentController:
                 and event.cause is not None
                 and event.cause > 0
             ):
-                logger.info(f'🔍 DELEGATION_DEBUG: should_step returning True - reason: NullObservation with cause')
+                logger.debug(f'🔍 DELEGATION_DEBUG: should_step returning True - reason: NullObservation with cause')
                 return True
             if isinstance(event, (AgentStateChangedObservation, NullObservation)):
-                logger.info(f'🔍 DELEGATION_DEBUG: should_step returning False - reason: AgentStateChangedObservation or NullObservation without cause')
+                logger.debug(f'🔍 DELEGATION_DEBUG: should_step returning False - reason: AgentStateChangedObservation or NullObservation without cause')
                 return False
-            logger.info(f'🔍 DELEGATION_DEBUG: should_step returning True - reason: other Observation type')
+            logger.debug(f'🔍 DELEGATION_DEBUG: should_step returning True - reason: other Observation type')
             return True
-        logger.info(f'🔍 DELEGATION_DEBUG: should_step returning False - reason: unknown event type')
+        logger.debug(f'🔍 DELEGATION_DEBUG: should_step returning False - reason: unknown event type')
         return False
 
     # Modified signature
     def on_event(self, event: Event, originating_stream: 'EventStreamType') -> None:
         # Add at the very beginning:
-        logger.info(
+        logger.debug(
             f'🔍 DELEGATION_DEBUG: Controller {self.id} on_event callback. '
             f'Event type: {type(event).__name__}, Event ID: {event.id}, '
             f'Has delegate controller: {self.delegate_controller is not None}'
@@ -551,12 +581,12 @@ class AgentController:
     ) -> None:
         self._verify_plan_action_state(f"_on_event start for event {type(event).__name__}")
         # Add after the hidden check:
-        logger.info(
+        logger.debug(
             f'🔍 DELEGATION_DEBUG: _on_event for {self.agent.name}. '
             f'Event type: {type(event).__name__}, Event ID: {event.id}, '
             f'Source: {getattr(event, "source", "unknown")}'
         )
-        logger.info(f"🔍plan_debugging: _on_event received {type(event).__name__}, hidden={getattr(event, 'hidden', False)}")
+        logger.debug(f"🔍plan_debugging: _on_event received {type(event).__name__}, hidden={getattr(event, 'hidden', False)}")
         # Here, originating_stream is expected to be self.event_stream because this controller
         # is only subscribed to its own stream.
         if hasattr(event, 'hidden') and event.hidden:
@@ -584,7 +614,7 @@ class AgentController:
     async def _handle_action(
         self, action: Action, originating_stream: "EventStreamType"
     ) -> None:
-        logger.info(
+        logger.debug(
             f"🔍plan_debugging: _handle_action called for {self.agent.name}. "
             f"Action type: {type(action).__name__}, Action ID: {action.id}"
         )
@@ -619,7 +649,7 @@ class AgentController:
 
         # NEW: Handle PlanAction
         elif isinstance(action, PlanAction):
-            logger.info(
+            logger.debug(
                 f"🔍plan_debugging: ===== PLANACTION RECEIVED ===== "
                 f"\n  Controller Instance: {self._instance_id}"
                 f"\n  Controller ID: {self.id}"
@@ -633,7 +663,7 @@ class AgentController:
             self._pending_plan_action = action
 
             # Verify it was set
-            logger.info(
+            logger.debug(
                 f"🔍plan_debugging: PLANACTION SET VERIFICATION - "
                 f"Instance: {self._instance_id}, "
                 f"_pending_plan_action is now: {self._pending_plan_action.id if self._pending_plan_action else 'FAILED TO SET!'}"
@@ -644,7 +674,7 @@ class AgentController:
 
         # NEW: Handle PlanResponseAction
         elif isinstance(action, PlanResponseAction):
-            logger.info(
+            logger.debug(
                 f"🔍plan_debugging: ===== PLANRESPONSE RECEIVED ===== "
                 f"\n  Controller Instance: {self._instance_id}"
                 f"\n  Controller ID: {self.id}"
@@ -662,7 +692,7 @@ class AgentController:
                     f"\n  This means the controller was reinitialized between PlanAction and PlanResponseAction!"
                 )
             else:
-                logger.info(
+                logger.debug(
                     f"🔍plan_debugging: SUCCESS - Found pending plan action {self._pending_plan_action.id}"
                 )
 
@@ -671,14 +701,14 @@ class AgentController:
 
             if action.response_type == "confirmed":
                 self.log("info", "Plan confirmed by user, resuming execution")
-                logger.info(
+                logger.debug(
                     "🔍plan_debugging: Plan confirmed. Setting agent state to RUNNING."
                 )
             elif action.response_type == "rejected":
                 self.log(
                     "info", f"Plan rejected by user with feedback: {action.feedback}"
                 )
-                logger.info(
+                logger.debug(
                     f"🔍plan_debugging: Plan rejected. Feedback: {action.feedback}. Setting agent state to RUNNING."
                 )
 
@@ -693,7 +723,7 @@ class AgentController:
 
         # NEW: Handle APIValuesRequestAction  
         elif isinstance(action, APIValuesRequestAction):
-            logger.info(
+            logger.debug(
                 f"🔍api_values_debugging: ===== API VALUES REQUEST RECEIVED ===== "
                 f"\n  Controller Instance: {self._instance_id}"
                 f"\n  Controller ID: {self.id}"
@@ -707,7 +737,7 @@ class AgentController:
             self._pending_api_values_action = action
 
             # Verify it was set
-            logger.info(
+            logger.debug(
                 f"🔍api_values_debugging: API VALUES REQUEST SET VERIFICATION - "
                 f"Instance: {self._instance_id}, "
                 f"_pending_api_values_action is now: {self._pending_api_values_action.id if self._pending_api_values_action else 'FAILED TO SET!'}"
@@ -718,7 +748,7 @@ class AgentController:
 
         # NEW: Handle APIValuesResponseAction
         elif isinstance(action, APIValuesResponseAction):
-            logger.info(
+            logger.debug(
                 f"🔍api_values_debugging: ===== API VALUES RESPONSE RECEIVED ===== "
                 f"\n  Controller Instance: {self._instance_id}"
                 f"\n  Controller ID: {self.id}"
@@ -736,7 +766,7 @@ class AgentController:
                     f"\n  This means the controller was reinitialized between APIValuesRequestAction and APIValuesResponseAction!"
                 )
             else:
-                logger.info(
+                logger.debug(
                     f"🔍api_values_debugging: SUCCESS - Found pending API values action {self._pending_api_values_action.id}"
                 )
 
@@ -744,7 +774,7 @@ class AgentController:
             self._pending_api_values_action = None
 
             self.log("info", "API values provided by user, resuming execution")
-            logger.info(
+            logger.debug(
                 "🔍api_values_debugging: API values received. Setting agent state to RUNNING."
             )
 
@@ -759,7 +789,7 @@ class AgentController:
             target_agent_name = action.target_agent_name
             task_input_for_target = action.task_input or {}  # Ensure dict
 
-            logger.info(
+            logger.debug(
                 f"🔍 DELEGATION_DEBUG: Agent {self.agent.name} initiating delegation to {target_agent_name}. "
                 f"Task input: {task_input_for_target}. Available streams: {list(self.other_agent_streams.keys())}"
             )
@@ -769,13 +799,13 @@ class AgentController:
                 f"Attempting to delegate task to existing agent: {target_agent_name} with input: {task_input_for_target}",
             )
             self._waiting_on_delegate = True
-            logger.info(
+            logger.debug(
                 f"🔍 DELEGATION_DEBUG: Set _waiting_on_delegate=True for agent {self.agent.name}"
             )
 
             # ───── lazy-init hook ─────
             target_stream = self.other_agent_streams.get(target_agent_name)
-            logger.info(
+            logger.debug(
                 f"🔍 DELEGATION_DEBUG: Initial target stream lookup for {target_agent_name}: "
                 f"{'Found' if target_stream else 'Not found'}. Has session: {hasattr(self, 'session')}, "
                 f"Session is None: {getattr(self, 'session', None) is None}"
@@ -783,12 +813,12 @@ class AgentController:
 
             if target_stream is None:
                 if hasattr(self, "session") and self.session is not None:
-                    logger.info(f"🔍 DELEGATION_DEBUG: Attempting lazy initialization of {target_agent_name}")
+                    logger.debug(f"🔍 DELEGATION_DEBUG: Attempting lazy initialization of {target_agent_name}")
                     try:
                         # Ensure the Executor (or other target) is spun up on demand
                         self.session.ensure_executor()
                         target_stream = self.other_agent_streams.get(target_agent_name)
-                        logger.info(
+                        logger.debug(
                             f"🔍 DELEGATION_DEBUG: After lazy init, target stream for {target_agent_name}: "
                             f"{'Found' if target_stream else 'Still not found'}"
                         )
@@ -801,7 +831,7 @@ class AgentController:
                     )
 
             if target_stream:
-                logger.info(
+                logger.debug(
                     f"🔍 DELEGATION_DEBUG: Found target stream for {target_agent_name}: {target_stream.agent_name}"
                 )
 
@@ -830,7 +860,7 @@ class AgentController:
                     content_for_target = (
                         f"{INTER_AGENT_TASK_PREFIX}{json.dumps(inter_agent_task_payload)}"
                     )
-                    logger.info(
+                    logger.debug(
                         f"🔍 DELEGATION_DEBUG: Created delegation message content: {content_for_target[:200]}..."
                     )
                 except TypeError as e:
@@ -855,7 +885,7 @@ class AgentController:
                     delegated_task_action, EventSource.USER
                 )  # Source is USER to mimic a user prompt
 
-                logger.info(
+                logger.debug(
                     f"🔍 DELEGATION_DEBUG: Task message sent to {target_agent_name} stream ({target_stream.agent_name}). "
                     f"Event added with source: {EventSource.USER}"
                 )
@@ -888,7 +918,7 @@ class AgentController:
             return
 
         elif isinstance(action, AgentFinishAction):
-            logger.info(
+            logger.debug(
                 f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} executing AgentFinishAction. '
                 f'Delegated by: {self.state.delegated_by_agent_name}, '
                 f'Outputs: {action.outputs}'
@@ -896,7 +926,7 @@ class AgentController:
 
             # Check if this agent was working on a task delegated by another top-level agent
             if self.state.delegated_by_agent_name:
-                logger.info(
+                logger.debug(
                     f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} finishing an inter-agent delegated task from {self.state.delegated_by_agent_name}.'
                 )
 
@@ -908,7 +938,7 @@ class AgentController:
                     self.state.delegated_by_agent_name
                 )
 
-                logger.info(
+                logger.debug(
                     f'🔍 DELEGATION_DEBUG: Looking for stream for delegator {self.state.delegated_by_agent_name}. '
                     f'Found: {original_delegator_stream is not None}. '
                     f'Available streams: {list(self.other_agent_streams.keys())}'
@@ -924,7 +954,7 @@ class AgentController:
                     # Do NOT attach ToolCallMetadata here. The delegator will reattach the original metadata.
                     inter_agent_obs._cause = action.id  # Link to the FinishAction
 
-                    logger.info(
+                    logger.debug(
                         f'🔍 DELEGATION_DEBUG: Created InterAgentDelegateObservation from {self.agent.name} to {self.state.delegated_by_agent_name}. '
                         f'Content: {inter_agent_obs.content}'
                     )
@@ -933,7 +963,7 @@ class AgentController:
                         inter_agent_obs, EventSource.AGENT
                     )
 
-                    logger.info(
+                    logger.debug(
                         f'🔍 DELEGATION_DEBUG: Successfully sent InterAgentDelegateObservation to {self.state.delegated_by_agent_name} stream ({original_delegator_stream.agent_name})'
                     )
 
@@ -952,7 +982,7 @@ class AgentController:
                     )
 
                 # Reset the delegation marker for this agent's state
-                logger.info(
+                logger.debug(
                     f'🔍 DELEGATION_DEBUG: Resetting delegated_by_agent_name for {self.agent.name} (was: {self.state.delegated_by_agent_name})'
                 )
                 self.state.delegated_by_agent_name = None
@@ -966,7 +996,7 @@ class AgentController:
             await self.set_agent_state_to(AgentState.FINISHED)
             
         elif isinstance(action, AgentRejectAction):
-            logger.info(
+            logger.debug(
                 f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} executing AgentRejectAction. '
                 f'Delegated by: {self.state.delegated_by_agent_name}, '
                 f'Outputs: {action.outputs}'
@@ -974,7 +1004,7 @@ class AgentController:
 
             # Similar logic for rejection if it was an inter-agent task
             if self.state.delegated_by_agent_name:
-                logger.info(
+                logger.debug(
                     f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} rejecting an inter-agent delegated task from {self.state.delegated_by_agent_name}.'
                 )
 
@@ -1000,7 +1030,7 @@ class AgentController:
                         rejection_obs, EventSource.AGENT
                     )
 
-                    logger.info(
+                    logger.debug(
                         f'🔍 DELEGATION_DEBUG: Sent rejection (as InterAgentDelegateObservation) to {self.state.delegated_by_agent_name} stream'
                     )
 
@@ -1020,7 +1050,7 @@ class AgentController:
         self, observation: Observation, originating_stream: 'EventStreamType'
     ) -> None:
         # Add at the beginning:
-        logger.info(
+        logger.debug(
             f'🔍 DELEGATION_DEBUG: _handle_observation for {self.agent.name}. '
             f'Observation type: {type(observation).__name__}, '
             f'Cause: {getattr(observation, "cause", None)}, '
@@ -1044,17 +1074,24 @@ class AgentController:
         self.log(log_level, str(obs_to_print), extra={'msg_type': 'OBSERVATION'})
 
         if observation.llm_metrics:
+            before_cost = self.agent.llm.metrics.accumulated_cost
             self.agent.llm.metrics.merge(observation.llm_metrics)
+            after_cost = self.agent.llm.metrics.accumulated_cost
+            logger.debug(
+                f'💸LEDGER: OBS_MERGE agent="{self.agent.name}" '
+                f'llm_metrics_id={id(self.agent.llm.metrics)} '
+                f'before=${before_cost:.4f} after=${after_cost:.4f}'
+            )
 
         # this happens for runnable actions and microagent actions
         if self._pending_action and self._pending_action.id == observation.cause:
-            logger.info(
+            logger.debug(
                 f'🔍 DELEGATION_DEBUG: Observation matches pending action for {self.agent.name}. '
                 f'Pending action type: {type(self._pending_action).__name__}, '
                 f'Agent state: {self.state.agent_state}'
             )
 
-            # If we’re waiting for a sub-delegate, we may still need to show the parent as RUNNING
+            # If we're waiting for a sub-delegate, we may still need to show the parent as RUNNING
             matched_action = self._pending_action
 
             if self.state.agent_state == AgentState.AWAITING_USER_CONFIRMATION:
@@ -1062,7 +1099,7 @@ class AgentController:
 
             # Clear pending action before we branch on type
             self._pending_action = None
-            logger.info(f'🔍 DELEGATION_DEBUG: Cleared pending action for {self.agent.name}')
+            logger.debug(f'🔍 DELEGATION_DEBUG: Cleared pending action for {self.agent.name}')
 
             # 👉 Type-1 (Sub-delegation) close-the-loop handling
             # When a sub-delegate reports back (AgentDelegateObservation), make the parent visibly RUNNING again.
@@ -1113,7 +1150,7 @@ class AgentController:
 
         # PHASE 2: Handle InterAgentDelegateObservation if this controller was the original delegator
         elif isinstance(observation, InterAgentDelegateObservation):
-            logger.info(
+            logger.debug(
                 f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} received InterAgentDelegateObservation. '
                 f'Original delegator: {observation.original_delegator_agent_name}, '
                 f'Delegated agent: {observation.delegated_agent_name}, '
@@ -1123,7 +1160,7 @@ class AgentController:
 
             # This controller (e.g., Planner) is receiving a result from an agent it delegated to (e.g., Executor)
             if observation.original_delegator_agent_name == self.agent.name:
-                logger.info(
+                logger.debug(
                     f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} processing delegation result from {observation.delegated_agent_name}. '
                     f'Outputs: {observation.outputs}, Current state: {self.get_agent_state()}'
                 )
@@ -1147,21 +1184,21 @@ class AgentController:
                 # Ensure Planner is in a state to process this.
                 self._waiting_on_delegate = False
 
-                logger.info(
+                logger.debug(
                     f'🔍 DELEGATION_DEBUG: Set _waiting_on_delegate=False for agent {self.agent.name}'
                 )
 
                 if self.get_agent_state() != AgentState.RUNNING:
-                    logger.info(
+                    logger.debug(
                         f'🔍 DELEGATION_DEBUG: Setting agent {self.agent.name} state to RUNNING after receiving delegation result'
                     )
                     await self.set_agent_state_to(AgentState.RUNNING)
                 else:
-                    logger.info(
+                    logger.debug(
                         f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} already in RUNNING state after receiving delegation result'
                     )
             else:
-                logger.info(
+                logger.debug(
                     f'🔍 DELEGATION_DEBUG: InterAgentDelegateObservation not for this agent ({self.agent.name}). '
                     f'It\'s for {observation.original_delegator_agent_name}'
                 )
@@ -1179,7 +1216,7 @@ class AgentController:
         recall_query = action.content
 
         if is_delegated_task:
-            logger.info(
+            logger.debug(
                 f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} received inter-agent task message: {action.content[:200]}...'
             )
 
@@ -1190,7 +1227,7 @@ class AgentController:
                 original_delegator = payload.get('original_delegator_agent_name')
                 task_details = payload.get('task_details')
 
-                logger.info(
+                logger.debug(
                     f'🔍 DELEGATION_DEBUG: Parsed delegation payload. Delegator: {original_delegator}, '
                     f'Task details: {task_details}, Current delegated_by: {self.state.delegated_by_agent_name}'
                 )
@@ -1198,7 +1235,7 @@ class AgentController:
                 if original_delegator and task_details:
                     self.state.delegated_by_agent_name = original_delegator
 
-                    logger.info(
+                    logger.debug(
                         f'🔍 DELEGATION_DEBUG: Set delegated_by_agent_name={original_delegator} for agent {self.agent.name}'
                     )
 
@@ -1224,13 +1261,13 @@ class AgentController:
                         EventSource.AGENT,
                     )
                     if self.get_agent_state() != AgentState.RUNNING:
-                        logger.info(
+                        logger.debug(
                             f'🔍 DELEGATION_DEBUG: Setting delegated agent {self.agent.name} to RUNNING state'
                         )
                         await self.set_agent_state_to(AgentState.RUNNING)
 
                     else:
-                        logger.info(
+                        logger.debug(
                             f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} already in RUNNING state after receiving delegation'
                         )
                 else:
@@ -1294,7 +1331,7 @@ class AgentController:
             self._pending_action = recall_action
 
             # Add logging after RecallAction creation:
-            logger.info(
+            logger.debug(
                 f'🔍 DELEGATION_DEBUG: Created RecallAction for {self.agent.name}. '
                 f'Query: {recall_query[:100]}..., '
                 f'Recall type: {recall_type}, '
@@ -1361,7 +1398,7 @@ class AgentController:
             self.event_stream.add_event(obs, EventSource.AGENT)
 
     def _reset(self) -> None:
-        logger.info(
+        logger.debug(
             f"🔍plan_debugging: CONTROLLER RESET - "
             f"Instance: {self._instance_id}, "
             f"Controller ID: {self.id}, "
@@ -1397,13 +1434,13 @@ class AgentController:
         self._pending_plan_action = None  # NEW: Reset pending plan action
         self._pending_api_values_action = None  # NEW: Reset pending API values action
 
-        logger.info(
+        logger.debug(
             f"🔍plan_debugging: _reset called for controller {self.id}. "
             f"_pending_plan_action cleared"
         )
         self.agent.reset()
         # Reset inter-agent delegation state upon a full reset for this controller
-        logger.info(
+        logger.debug(
             f'🔍 DELEGATION_DEBUG: Resetting agent controller for {self.agent.name}. '
             f'Clearing delegated_by_agent_name (was: {self.state.delegated_by_agent_name}), '
             f'Clearing _waiting_on_delegate (was: {self._waiting_on_delegate})'
@@ -1412,7 +1449,7 @@ class AgentController:
         self._waiting_on_delegate = False
 
     async def set_agent_state_to(self, new_state: AgentState) -> None:
-        logger.info(
+        logger.debug(
             f"🔍plan_debugging: set_agent_state_to called for {self.agent.name}. "
             f"Controller ID: {self.id}, Current state: {self.state.agent_state}, "
             f"New state: {new_state}, Has pending plan: {self._pending_plan_action is not None}"
@@ -1420,7 +1457,7 @@ class AgentController:
         if new_state == self.state.agent_state:
             return
 
-        logger.info(
+        logger.debug(
             f'🔍 DELEGATION_DEBUG: Setting agent {self.agent.name} state from {self.state.agent_state} to {new_state}. '
             f'Delegated by: {self.state.delegated_by_agent_name}, '
             f'Waiting on delegate: {self._waiting_on_delegate}'
@@ -1527,10 +1564,10 @@ class AgentController:
     # This is for the original AgentDelegateAction (sub-tasking within the same controller context conceptually)
 
     async def start_delegate(self, action: AgentDelegateAction) -> None:
-        logger.info(f"🔍Debug agent_metrics: Starting delegate for agent: {action.agent}")
-        logger.info(f"🔍Debug agent_metrics: Delegate role: {action.role}")
-        logger.info(f"🔍Debug agent_metrics: Parent agent: {self.agent.name}")
-        logger.info(
+        logger.debug(f"🔍Debug agent_metrics: Starting delegate for agent: {action.agent}")
+        logger.debug(f"🔍Debug agent_metrics: Delegate role: {action.role}")
+        logger.debug(f"🔍Debug agent_metrics: Parent agent: {self.agent.name}")
+        logger.debug(
             f'Controller {self.id} ({self.agent.name}) starting SUB-delegate for agent type: {action.agent} with model: {action.model}'
         )
         try:
@@ -1556,14 +1593,14 @@ class AgentController:
             # Check if we have a specific LLM config for this agent first (including CodeSeeker)
             if self.agent_to_llm_config and action.agent in self.agent_to_llm_config:
                 llm_config = self.agent_to_llm_config[action.agent]
-                logger.info(f"Using agent-specific LLM config for {action.agent}")
+                logger.debug(f"Using agent-specific LLM config for {action.agent}")
 
             # Special handling for Designer role
             elif action.role == 'designer' and self.agent_to_llm_config:
                 # Designer role - check for Designer agent config
                 llm_config = self.agent_to_llm_config.get('Designer')
                 if llm_config:
-                    logger.info(f"Using Designer LLM config for role 'designer'")
+                    logger.debug(f"Using Designer LLM config for role 'designer'")
             
             # If no specific config found or action.model is specified, use the model from action
             if not llm_config and action.model:
@@ -1571,7 +1608,7 @@ class AgentController:
                 try:
                     from openhands.server.shared import config as shared_config
                     llm_config = shared_config.get_llm_config(action.model)
-                    logger.info(f"Using model '{action.model}' from action for sub-delegate")
+                    logger.debug(f"Using model '{action.model}' from action for sub-delegate")
                 except Exception as e:
                     logger.warning(f"Could not load model '{action.model}' from shared config: {e}")
             
@@ -1586,10 +1623,15 @@ class AgentController:
             
             # Create LLM instance
             llm = LLM(config=llm_config, retry_listener=self._notify_on_llm_retry, agent_name=action.agent)
-            
-            logger.info(
+            logger.debug(
                 f"Sub-delegate {action.agent} will use model: {llm_config.model} "
                 f"(provider: {getattr(llm_config, 'custom_llm_provider', 'default')})"
+            )
+            # 💸LEDGER: Show the default metrics object that LLM came with (will be replaced)
+            logger.debug(
+                f'💸LEDGER: LLM_CREATED agent="{action.agent}" '
+                f'default_llm_metrics_id={id(llm.metrics)} '
+                f'default_cost=${llm.metrics.accumulated_cost:.4f}'
             )
             # ========== END MODIFIED SECTION ==========
             
@@ -1597,7 +1639,7 @@ class AgentController:
             # Configure condenser for specific delegated agents
             if action.agent in ['CodeSeekerAgent'] or action.agent in ['ReviewerAgent']:
                 agent_config.condenser = self._get_delegate_condenser(action.agent, llm_config)
-                logger.info(f"Applied condenser configuration to delegated agent {action.agent}")
+                logger.debug(f"Applied condenser configuration to delegated agent {action.agent}")
             # ========== END CONDENSER CONFIGURATION ==========
             
             # Create the delegate agent instance
@@ -1615,15 +1657,34 @@ class AgentController:
             else:
                 delegate_agent_instance = agent_cls(**delegate_agent_instance_args)
 
-            # CRITICAL FIX: Create SEPARATE metrics for the delegate agent
-            # Don't share the parent's metrics object
-            delegate_metrics = Metrics(
+            # 💸LEDGER: PERSISTENT METRICS PER SUB-AGENT
+            delegate_agent_name = delegate_agent_instance.name or action.agent
+            ledger_metrics = self._get_or_create_subagent_metrics(
+                agent_name=delegate_agent_name,
                 model_name=llm.config.model,
-                agent_name=delegate_agent_instance.name or action.agent  # Pass agent name here!
             )
-            logger.info(f"🔍Debug agent_metrics: Created separate metrics for delegate {delegate_agent_instance.name}")
-            
-            # Sub-delegate state with its own metrics
+            logger.debug(
+                f'💸LEDGER: BEFORE_ATTACH agent="{delegate_agent_name}" '
+                f'current_llm_metrics_id={id(llm.metrics)} current_cost=${llm.metrics.accumulated_cost:.4f} '
+                f'ledger_metrics_id={id(ledger_metrics)} ledger_cost=${ledger_metrics.accumulated_cost:.4f}'
+            )
+            try:
+                llm.metrics = ledger_metrics  # <-- CRITICAL: tie LLM accounting to persistent ledger
+            except Exception as e:
+                logger.error(f'💸LEDGER: ATTACH_FAILED agent="{delegate_agent_name}" error={e}')
+            else:
+                logger.debug(
+                    f'💸LEDGER: ATTACHED agent="{delegate_agent_name}" '
+                    f'new_llm_metrics_id={id(llm.metrics)} cost=${llm.metrics.accumulated_cost:.4f}'
+                )
+                logger.debug(
+                    f'{METRIX_TAG} ATTACH ledger→llm '
+                    f'ctrl="{self.id}" parent_agent="{self.agent.name}" sub_agent="{delegate_agent_name}" '
+                    f'llm_metrics_id={id(llm.metrics)} cost=${llm.metrics.accumulated_cost:.4f} '
+                    f'token_usages={len(llm.metrics.token_usages)}'
+                )
+
+            # Sub-delegate state with its own (persistent) metrics
             delegate_state = State(
                 session_id=self.id,  # Sub-delegate shares session_id concept for state file
                 agent_name=delegate_agent_instance.name,  # Set agent name for sub-delegate's state
@@ -1632,9 +1693,14 @@ class AgentController:
                 iteration=self.state.iteration,  # Global iteration continues
                 max_iterations=self.state.max_iterations,
                 delegate_level=self.state.delegate_level + 1,
-                metrics=delegate_metrics,  # FIXED: Use separate metrics, not shared
+                metrics=ledger_metrics,  # FIXED: Use persistent ledger metrics, not a fresh Metrics()
                 # Sub-delegate starts from the current tip of the PARENT'S stream
                 start_id=self.event_stream.get_latest_event_id() + 1,
+            )
+            logger.debug(
+                f'💸LEDGER: DELEGATE_STATE agent="{delegate_agent_name}" '
+                f'state_metrics_id={id(delegate_state.metrics)} '
+                f'cost=${delegate_state.metrics.accumulated_cost:.4f}'
             )
 
             # Create the sub-delegate controller
@@ -1655,11 +1721,11 @@ class AgentController:
             self.delegate_controller.parent_controller = self  # Link back to parent
             
             # After creating the delegate controller
-            logger.info(f"🔍Debug agent_metrics: Created delegate controller with agent: "
+            logger.debug(f"🔍Debug agent_metrics: Created delegate controller with agent: "
                     f"{self.delegate_controller.agent.name}, separate metrics tracking enabled")
-            logger.info(f"🔍Debug agent_metrics: Delegate controller ID: "
+            logger.debug(f"🔍Debug agent_metrics: Delegate controller ID: "
                     f"{self.delegate_controller.id}")
-            logger.info(
+            logger.debug(
                 f'Controller {self.id} successfully created sub-delegate controller: '
                 f'{self.delegate_controller.id} for agent {delegate_agent_instance.name} '
                 f'using model {llm.config.model}'
@@ -1712,7 +1778,7 @@ class AgentController:
         )
         delegate_final_state = self.delegate_controller.get_agent_state()
         
-        logger.info(
+        logger.debug(
             f"🔍Debug agent_metrics: Ending delegate {delegate_agent_name}, "
             f"merging metrics back to parent {self.agent.name}"
         )
@@ -1723,9 +1789,14 @@ class AgentController:
         # IMPORTANT: Merge delegate's metrics into parent's metrics
         if self.delegate_controller.state and self.delegate_controller.state.metrics:
             delegate_metrics = self.delegate_controller.state.metrics
-            logger.info(
+            logger.debug(
                 f"🔍Debug agent_metrics: Delegate {delegate_agent_name} accumulated cost: "
                 f"${delegate_metrics.accumulated_cost:.4f}"
+            )
+            logger.debug(
+                f'💸LEDGER: END_DELEGATE agent="{delegate_agent_name}" '
+                f'metrics_id={id(delegate_metrics)} '
+                f'final_cost=${delegate_metrics.accumulated_cost:.4f}'
             )
             
             # DON'T merge into parent - keep them separate for tracking
@@ -1742,11 +1813,10 @@ class AgentController:
                 'model': delegate_metrics.model_name,
                 'token_usage': delegate_metrics.accumulated_token_usage.model_dump() if delegate_metrics.accumulated_token_usage else None
             }
-            
-            logger.info(
-                f"🔍Debug agent_metrics: Stored delegate metrics separately. "
-                f"Parent {self.agent.name} cost: ${self.state.metrics.accumulated_cost:.4f}, "
-                f"Delegate {delegate_agent_name} cost: ${delegate_metrics.accumulated_cost:.4f}"
+            snapshot_cost = self.state.sub_agent_metrics[delegate_agent_name]['cost']
+            logger.debug(
+                f'💸LEDGER: SNAPSHOT_UPDATED agent="{delegate_agent_name}" '
+                f'stored_cost=${snapshot_cost:.4f}'
             )
         
         # Graceful close of delegate controller
@@ -1778,13 +1848,13 @@ class AgentController:
         self.delegate_controller = None
         await self._on_event(obs, self.event_stream)
         
-        logger.info(
+        logger.debug(
             f"🔍Debug agent_metrics: Delegate {delegate_agent_name} ended. "
             f"Metrics tracked separately for multi-agent visibility."
         )
 
     async def _step(self) -> None:
-        logger.info(
+        logger.debug(
             f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} entering _step. '
             f'State: {self.get_agent_state()}, '
             f'waiting_on_delegate: {self._waiting_on_delegate}, '
@@ -1792,7 +1862,7 @@ class AgentController:
             f'delegated_by: {self.state.delegated_by_agent_name}'
         )
 
-        logger.info(
+        logger.debug(
             f'🔍plan_debugging: Entering _step. Agent state: {self.get_agent_state()}, waiting_on_delegate: {self._waiting_on_delegate}, pending_action: {self._pending_action is not None}'
         )
         if self.get_agent_state() != AgentState.RUNNING or self._waiting_on_delegate:
@@ -1859,7 +1929,7 @@ class AgentController:
                     action_from_agent, '_source', EventSource.AGENT
                 )  # Ensure source is set
 
-                logger.info(
+                logger.debug(
                     f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} generated action: {type(action_from_agent).__name__}'
                 )
 
@@ -1914,8 +1984,8 @@ class AgentController:
             self._pending_action = action_from_agent
 
         if not isinstance(action_from_agent, NullAction):
-            logger.info(f"🔍Debug agent_metrics: _step creating action for agent: {self.agent.name}")
-            logger.info(f"🔍Debug agent_metrics: Action type: {type(action_from_agent).__name__}")
+            logger.debug(f"🔍Debug agent_metrics: _step creating action for agent: {self.agent.name}")
+            logger.debug(f"🔍Debug agent_metrics: Action type: {type(action_from_agent).__name__}")
             
             if (
                 hasattr(action_from_agent, 'confirmation_state')
@@ -1929,24 +1999,24 @@ class AgentController:
             
             # Debug: Verify metrics were attached
             if hasattr(action_from_agent, 'llm_metrics'):
-                logger.info(f"🔍Debug agent_metrics: Action has llm_metrics attached")
+                logger.debug(f"🔍Debug agent_metrics: Action has llm_metrics attached")
                 if hasattr(action_from_agent.llm_metrics, 'agent_name'):
-                    logger.info(f"🔍Debug agent_metrics: llm_metrics.agent_name: "
+                    logger.debug(f"🔍Debug agent_metrics: llm_metrics.agent_name: "
                                f"{action_from_agent.llm_metrics.agent_name}")
             else:
                 logger.warning(f"🔍Debug agent_metrics: No llm_metrics attached to action!")
 
             # Add detailed logging before adding to event stream
-            logger.info(f"🔍plan_debugging: About to add {type(action_from_agent).__name__} to event stream")
-            logger.info(f"🔍plan_debugging: Action details - id: {getattr(action_from_agent, 'id', 'None')}, source: {getattr(action_from_agent, '_source', 'None')}")
+            logger.debug(f"🔍plan_debugging: About to add {type(action_from_agent).__name__} to event stream")
+            logger.debug(f"🔍plan_debugging: Action details - id: {getattr(action_from_agent, 'id', 'None')}, source: {getattr(action_from_agent, '_source', 'None')}")
             if isinstance(action_from_agent, PlanAction):
-                logger.info(f"🔍plan_debugging: PlanAction phases: {action_from_agent.phases}")
+                logger.debug(f"🔍plan_debugging: PlanAction phases: {action_from_agent.phases}")
 
             self.event_stream.add_event(
                 action_from_agent,
                 getattr(action_from_agent, '_source', EventSource.AGENT),
             )
-            logger.info(f"🔍plan_debugging: Successfully added {type(action_from_agent).__name__} to event stream")
+            logger.debug(f"🔍plan_debugging: Successfully added {type(action_from_agent).__name__} to event stream")
 
     def _notify_on_llm_retry(self, retries: int, max_retries: int) -> None:
         if self.status_callback:
@@ -2225,17 +2295,57 @@ class AgentController:
 
         return self._stuck_detector.is_stuck(self.headless_mode)
 
-    def _prepare_metrics_for_frontend(self, action: Action) -> None:
-        """Create metrics for frontend display with agent identification and debugging.
-        
-        Args:
-            action: The action to attach metrics to
+    def _get_or_create_subagent_metrics(self, agent_name: str, model_name: str) -> Metrics:
         """
+        Return the persistent Metrics object for a given sub-agent, creating it if needed.
+        If we previously summarized a cost for this agent in state.sub_agent_metrics,
+        seed the new Metrics with that cost so it continues from the prior total.
+        """
+        logger.debug(
+            f'💸LEDGER: REQUEST agent="{agent_name}" model="{model_name}" '
+            f'has_snapshot={hasattr(self.state, "sub_agent_metrics") and agent_name in getattr(self.state, "sub_agent_metrics", {})}'
+        )
+        # Reuse existing persistent metrics if present
+        m = self._subagent_metrics_ledger.get(agent_name)
+        if m is not None:
+            prev_model = m.model_name
+            m.model_name = model_name  # keep model in sync
+            logger.debug(
+                f'💸LEDGER: REUSE agent="{agent_name}" metrics_id={id(m)} '
+                f'cost=${m.accumulated_cost:.4f} model_prev="{prev_model}" model_now="{m.model_name}"'
+            )
+            logger.debug(f'{METRIX_TAG} LEDGER_REUSE agent="{agent_name}" metrics_id={id(m)} '
+                        f'cost=${m.accumulated_cost:.4f} token_usages={len(m.token_usages)}')
+            return m
+
+        # Create a fresh Metrics and seed from prior summary (if any)
+        m = Metrics(model_name=model_name, agent_name=agent_name)
+        seeded = False
+        prior = getattr(self.state, 'sub_agent_metrics', {}).get(agent_name) if hasattr(self.state, 'sub_agent_metrics') else None
+        if isinstance(prior, dict) and 'cost' in prior:
+            try:
+                m.accumulated_cost = float(prior['cost'])
+                seeded = True
+            except Exception:
+                pass
+
+        self._subagent_metrics_ledger[agent_name] = m
+        logger.debug(
+            f'💸LEDGER: CREATE agent="{agent_name}" metrics_id={id(m)} '
+            f'seeded={seeded} seed_cost=${m.accumulated_cost:.4f}'
+        )
+        logger.debug(f'{METRIX_TAG} LEDGER_CREATE agent="{agent_name}" metrics_id={id(m)} '
+                    f'cost=${m.accumulated_cost:.4f} token_usages={len(m.token_usages)}')
+        return m
+
+    def _prepare_metrics_for_frontend(self, action: Action) -> None:
+        """Attach a *snapshot* of the real llm.metrics (deep copy) to the action.
+        This preserves full token history instead of creating a fresh object."""
         # Debug: Log agent information
-        logger.info(f"🔍Debug agent_metrics: Preparing metrics for agent: {self.agent.name}")
-        logger.info(f"🔍Debug agent_metrics: Agent class: {self.agent.__class__.__name__}")
-        logger.info(f"🔍Debug agent_metrics: Action type: {type(action).__name__}")
-        logger.info(f"🔍Debug agent_metrics: Controller ID: {self.id}")
+        logger.debug(f"🔍Debug agent_metrics: Preparing metrics for agent: {self.agent.name}")
+        logger.debug(f"🔍Debug agent_metrics: Agent class: {self.agent.__class__.__name__}")
+        logger.debug(f"🔍Debug agent_metrics: Action type: {type(action).__name__}")
+        logger.debug(f"🔍Debug agent_metrics: Controller ID: {self.id}")
         
         # Get agent name first
         agent_name = None
@@ -2243,12 +2353,12 @@ class AgentController:
         # Method 1: From agent.name
         if hasattr(self.agent, 'name'):
             agent_name = self.agent.name
-            logger.info(f"🔍Debug agent_metrics: Got agent name from agent.name: {agent_name}")
+            logger.debug(f"🔍Debug agent_metrics: Got agent name from agent.name: {agent_name}")
         
         # Method 2: From agent class name
         if not agent_name:
             agent_name = self.agent.__class__.__name__
-            logger.info(f"🔍Debug agent_metrics: Got agent name from class: {agent_name}")
+            logger.debug(f"🔍Debug agent_metrics: Got agent name from class: {agent_name}")
         
         # Method 3: From controller ID
         if not agent_name and hasattr(self, 'id'):
@@ -2256,63 +2366,71 @@ class AgentController:
             parts = self.id.split('-')
             if len(parts) > 1:
                 agent_name = parts[-1]
-                logger.info(f"🔍Debug agent_metrics: Got agent name from controller ID: {agent_name}")
+                logger.debug(f"🔍Debug agent_metrics: Got agent name from controller ID: {agent_name}")
         
         # Default fallback
         if not agent_name:
             agent_name = 'UnknownAgent'
         
-        # FIX: Pass agent_name to the Metrics constructor
-        metrics = Metrics(
-            model_name=self.agent.llm.metrics.model_name,
-            agent_name=agent_name  # <-- THIS IS THE KEY FIX
-        )
-        metrics.accumulated_cost = self.agent.llm.metrics.accumulated_cost
+        # Make a deep snapshot of the *actual* metrics object so token_usages/history are preserved
+        real_metrics = self.agent.llm.metrics
+        usage_count = len(real_metrics.token_usages)
+        cost_now = real_metrics.accumulated_cost
+        logger.debug(f'{METRIX_TAG} SNAPSHOT_BEGIN agent="{agent_name}" '
+                    f'real_metrics_id={id(real_metrics)} usage_count={usage_count} cost=${cost_now:.4f}')
+
+        metrics_snapshot: Metrics = copy.deepcopy(real_metrics)
+        # ensure agent_name is present (older Metrics may miss it)
+        try:
+            metrics_snapshot.agent_name = agent_name
+        except Exception:
+            pass
+
+        # Attach the deep-copied snapshot to the action (frontend consumers get full history)
+        action.llm_metrics = metrics_snapshot
+
+        # Detect suspicious drops (would indicate a reset elsewhere)
+        prev = self._metrix_last.get(agent_name)
+        if prev:
+            if usage_count < int(prev.get("usage_count", 0)) or cost_now < float(prev.get("cost", 0.0)):
+                logger.warning(f'{METRIX_TAG} WARNING possible METRICS_RESET '
+                               f'agent="{agent_name}" prev_usage={prev.get("usage_count")}→now={usage_count} '
+                               f'prev_cost=${prev.get("cost")}→now=${cost_now}')
+        self._metrix_last[agent_name] = {"usage_count": usage_count, "cost": cost_now}
+
+        logger.debug(f'{METRIX_TAG} SNAPSHOT_ATTACH agent="{agent_name}" '
+                    f'snapshot_id={id(metrics_snapshot)} usage_count={len(metrics_snapshot.token_usages)} '
+                    f'cost=${metrics_snapshot.accumulated_cost:.4f}')
         
         # Debug: Log cost information
-        logger.info(f"🔍Debug agent_metrics: Accumulated cost for {agent_name}: ${metrics.accumulated_cost:.4f}")
-        
-        # Include token usage details
-        if self.agent.llm.metrics.token_usages:
-            latest_usage = self.agent.llm.metrics.token_usages[-1]
-            
-            logger.info(f"🔍Debug agent_metrics: Token usage for {agent_name} - "
-                    f"prompt: {latest_usage.prompt_tokens}, "
-                    f"completion: {latest_usage.completion_tokens}")
-            
-            metrics.add_token_usage(
-                prompt_tokens=latest_usage.prompt_tokens,
-                completion_tokens=latest_usage.completion_tokens,
-                cache_read_tokens=latest_usage.cache_read_tokens,
-                cache_write_tokens=latest_usage.cache_write_tokens,
-                response_id=latest_usage.response_id,
-            )
-        
-        # Attach enhanced metrics to action
-        action.llm_metrics = metrics
+        logger.debug(f"🔍Debug agent_metrics: Accumulated cost for {agent_name}: ${action.llm_metrics.accumulated_cost:.4f}")
         
         # Also add agent name directly to action for easier frontend processing
         if not hasattr(action, 'agent_name'):
             setattr(action, 'agent_name', agent_name)
         
         # Debug: Log what's being attached to the action
-        logger.info(f"🔍Debug agent_metrics: Attached to action - "
+        logger.debug(f"🔍Debug agent_metrics: Attached to action - "
                 f"agent_name: {getattr(action, 'agent_name', 'NOT SET')}, "
-                f"llm_metrics.agent_name: {getattr(metrics, 'agent_name', 'NOT SET')}")
+                f"llm_metrics.agent_name: {getattr(action.llm_metrics, 'agent_name', 'NOT SET')}")
         
-        # Log the complete metrics that will be sent
-        logger.info(f"🔍Debug agent_metrics: Complete metrics for {agent_name}: {metrics.get()}")
+        # Log the complete metrics that will be sent (now the entire history)
+        logger.debug(f"🔍Debug agent_metrics: Complete metrics for {agent_name}: {action.llm_metrics.get()}")
         
         # Original logging
-        log_usage = metrics.token_usages[-1] if metrics.token_usages else None
+        log_usage = action.llm_metrics.token_usages[-1] if action.llm_metrics.token_usages else None
         self.log(
             'info',  # Changed from debug to info for visibility
-            f'[{agent_name}] Action metrics - cost: ${metrics.accumulated_cost:.4f}, '
-            f'model: {metrics.model_name}, tokens (p/c/cr/cw): '
-            f'{log_usage.prompt_tokens if log_usage else 0}/{log_usage.completion_tokens if log_usage else 0}/'
-            f'{log_usage.cache_read_tokens if log_usage else 0}/{log_usage.cache_write_tokens if log_usage else 0}',
+            f'[{agent_name}] Action metrics - cost: ${action.llm_metrics.accumulated_cost:.4f}, '
+            f'model: {action.llm_metrics.model_name}, tokens (p/c/cr/cw): '
+            f'{log_usage.prompt_tokens if log_usage else 0}/'
+            f'{log_usage.completion_tokens if log_usage else 0}/'
+            f'{log_usage.cache_read_tokens if log_usage else 0}/'
+            f'{log_usage.cache_write_tokens if log_usage else 0}',
             extra={'msg_type': 'METRICS', 'agent': agent_name},
         )
+        logger.debug(f'{METRIX_TAG} SNAPSHOT_END agent="{agent_name}" '
+                    f'snapshot_id={id(action.llm_metrics)} usage_count={len(action.llm_metrics.token_usages)}')
 
     def _log_controller_state(self, context: str = ""):
         """Periodic state logging for debugging"""
@@ -2326,7 +2444,7 @@ class AgentController:
 
     def _verify_plan_action_state(self, context: str):
         """Debug method to log current plan action state"""
-        logger.info(
+        logger.debug(
             f"🔍plan_debugging: VERIFY STATE at {context} - "
             f"Controller ID: {self.id}, Agent: {self.agent.name}, "
             f"Has pending plan: {self._pending_plan_action is not None}, "

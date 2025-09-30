@@ -70,6 +70,10 @@ def event_from_dict(data: dict[str, Any]) -> 'Event':
             if key == 'llm_metrics':
                 metrics = Metrics()
                 if isinstance(value, dict):
+                    # Restore identity first (these were previously lost on load)
+                    metrics.model_name = value.get('model_name', metrics.model_name)
+                    metrics.agent_name = value.get('agent_name', metrics.agent_name)
+
                     metrics.accumulated_cost = value.get('accumulated_cost', 0.0)
                     for cost in value.get('costs', []):
                         metrics._costs.append(Cost(**cost))
@@ -82,9 +86,19 @@ def event_from_dict(data: dict[str, Any]) -> 'Event':
                     ]
                     # Set accumulated token usage if available
                     if 'accumulated_token_usage' in value:
-                        metrics._accumulated_token_usage = TokenUsage(
-                            **value.get('accumulated_token_usage', {})
-                        )
+                        acc = value.get('accumulated_token_usage', {})
+                        if 'model' not in acc or not acc.get('model'):
+                            acc['model'] = metrics.model_name
+                        metrics._accumulated_token_usage = TokenUsage(**acc)
+                    # Trace replayed metrics to verify we didn't create a "fresh" one
+                    logger.info(
+                        '§METRIX_TRACE§ METRICS_FROM_DICT agent="%s" model="%s" '
+                        'usage_count=%d cost=$%.4f',
+                        metrics.agent_name,
+                        metrics.model_name,
+                        len(metrics.token_usages),
+                        metrics.accumulated_cost,
+                    )
                 value = metrics
             setattr(evt, '_' + key, value)
     return evt

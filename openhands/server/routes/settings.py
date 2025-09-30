@@ -38,18 +38,18 @@ def _to_get_model(settings: Settings) -> GETSettingsModel:
          model_instance = GETSettingsModel(**filtered_get_data)
          
          # Debug: Check what's in the model instance before returning
-         logger.info(f"=== _to_get_model DEBUG ===")
-         logger.info(f"Model instance deployment_tokens: {model_instance.deployment_tokens}")
+         logger.debug(f"=== _to_get_model DEBUG ===")
+         logger.debug(f"Model instance deployment_tokens: {model_instance.deployment_tokens}")
          if hasattr(model_instance, 'deployment_tokens') and model_instance.deployment_tokens:
-             logger.info(f"Model instance has {len(model_instance.deployment_tokens)} deployment tokens")
+             logger.debug(f"Model instance has {len(model_instance.deployment_tokens)} deployment tokens")
              if 'vercel' in model_instance.deployment_tokens:
                  vercel_token = model_instance.deployment_tokens['vercel'] 
-                 logger.info(f"Model instance vercel token: type={type(vercel_token)}, value='{vercel_token}'")
+                 logger.debug(f"Model instance vercel token: type={type(vercel_token)}, value='{vercel_token}'")
          
          # Test the actual JSON serialization
          serialized = model_instance.model_dump()
-         logger.info(f"model_dump() result deployment_tokens: {serialized.get('deployment_tokens', 'NOT_FOUND')}")
-         logger.info(f"=== END _to_get_model DEBUG ===")
+         logger.debug(f"model_dump() result deployment_tokens: {serialized.get('deployment_tokens', 'NOT_FOUND')}")
+         logger.debug(f"=== END _to_get_model DEBUG ===")
          
          return model_instance
      except Exception as e:
@@ -58,19 +58,19 @@ def _to_get_model(settings: Settings) -> GETSettingsModel:
 
 # Helper to convert POSTSettingsModel to Settings instance ready for storage
 def _from_post_model(post_model: POSTSettingsModel, existing_settings: Settings | None) -> Settings:
-     logger.info("=== _from_post_model DEBUG ===")
+     logger.debug("=== _from_post_model DEBUG ===")
      update_data = post_model.model_dump(exclude_unset=True)
-     logger.info(f"Update data (excluding unset): {[k for k in update_data.keys()]}")
+     logger.debug(f"Update data (excluding unset): {[k for k in update_data.keys()]}")
 
      if existing_settings:
          base_data = existing_settings.model_dump()
-         logger.info("Using existing settings as base")
+         logger.debug("Using existing settings as base")
      else:
          default_settings_obj = Settings.from_config() or Settings()
          # Ensure IS_NEW_USER from base default is captured if needed, though it's set later
          # base_data = default_settings_obj.model_dump(exclude_defaults=False) # Use exclude_defaults=False to see all defaults
          base_data = default_settings_obj.model_dump()
-         logger.info("Using default settings as base")
+         logger.debug("Using default settings as base")
 
      # Merge update_data onto base_data
      merged_data = {**base_data, **update_data}
@@ -88,30 +88,30 @@ def _from_post_model(post_model: POSTSettingsModel, existing_settings: Settings 
      # Handle deployment_tokens specifically
      if 'deployment_tokens' in update_data:
          deployment_tokens_value = update_data['deployment_tokens']
-         logger.info(f"Processing deployment_tokens from update: {[k for k in deployment_tokens_value.keys()] if isinstance(deployment_tokens_value, dict) else deployment_tokens_value}")
+         logger.debug(f"Processing deployment_tokens from update: {[k for k in deployment_tokens_value.keys()] if isinstance(deployment_tokens_value, dict) else deployment_tokens_value}")
          
          if deployment_tokens_value is None:
              merged_data['deployment_tokens'] = {}
-             logger.info("Set deployment_tokens to empty dict (None)")
+             logger.debug("Set deployment_tokens to empty dict (None)")
          elif isinstance(deployment_tokens_value, dict):
              # Convert Dict[str, str] to Dict[str, SecretStr]
              converted_tokens = {}
              for service, token_value in deployment_tokens_value.items():
-                 logger.info(f"Processing token for {service}: {'[SET]' if token_value and token_value.strip() else '[EMPTY]'}")
+                 logger.debug(f"Processing token for {service}: {'[SET]' if token_value and token_value.strip() else '[EMPTY]'}")
                  if token_value and token_value.strip():
                      converted_tokens[service] = SecretStr(token_value.strip())
-                     logger.info(f"Added SecretStr token for {service}")
+                     logger.debug(f"Added SecretStr token for {service}")
                  elif token_value == "":
                      # Empty string means user wants to clear the token
                      converted_tokens[service] = SecretStr("")
-                     logger.info(f"Added empty SecretStr token for {service}")
+                     logger.debug(f"Added empty SecretStr token for {service}")
              merged_data['deployment_tokens'] = converted_tokens
-             logger.info(f"Final converted tokens: {list(converted_tokens.keys())}")
+             logger.debug(f"Final converted tokens: {list(converted_tokens.keys())}")
          else:
              merged_data['deployment_tokens'] = {}
-             logger.info("Set deployment_tokens to empty dict (not dict)")
+             logger.debug("Set deployment_tokens to empty dict (not dict)")
      else:
-         logger.info("No deployment_tokens in update data")
+         logger.debug("No deployment_tokens in update data")
 
      # IS_NEW_USER is NOT updated via POST, it's determined by load state.
      # Keep the value from base_data (which reflects existing state or initial default None).
@@ -120,18 +120,18 @@ def _from_post_model(post_model: POSTSettingsModel, existing_settings: Settings 
      else:
         merged_data['IS_NEW_USER'] = None
 
-     logger.info(f"Final merged_data has deployment_tokens: {'deployment_tokens' in merged_data}")
+     logger.debug(f"Final merged_data has deployment_tokens: {'deployment_tokens' in merged_data}")
      if 'deployment_tokens' in merged_data and merged_data['deployment_tokens']:
-         logger.info(f"Final merged deployment_tokens keys: {list(merged_data['deployment_tokens'].keys())}")
+         logger.debug(f"Final merged deployment_tokens keys: {list(merged_data['deployment_tokens'].keys())}")
 
      try:
          final_settings = Settings(**merged_data)
-         logger.info("Successfully created Settings object")
-         logger.info("=== END _from_post_model DEBUG ===")
+         logger.debug("Successfully created Settings object")
+         logger.debug("=== END _from_post_model DEBUG ===")
          return final_settings
      except Exception as e:
          logger.error(f"Error creating Settings object: {e}", exc_info=True)
-         logger.info("=== END _from_post_model DEBUG ===")
+         logger.debug("=== END _from_post_model DEBUG ===")
          raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Error processing settings data.")
 
 
@@ -143,12 +143,12 @@ async def load_settings(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not authenticated")
 
     try:
-        logger.info(f"=== GET /settings DEBUG for user {user_id} ===")
+        logger.debug(f"=== GET /settings DEBUG for user {user_id} ===")
         settings_store = await SettingsStoreImpl.get_instance(config, user_id)
 
         loaded_settings: Settings | None = await settings_store.load()
         
-        logger.info(f"Loaded settings from database: {'Found' if loaded_settings else 'None'}")
+        logger.debug(f"Loaded settings from database: {'Found' if loaded_settings else 'None'}")
 
         if loaded_settings is None:
              settings_to_return = Settings.from_config() or Settings()
@@ -156,7 +156,7 @@ async def load_settings(
              # Set IS_NEW_USER on the valid Settings object
              settings_to_return.IS_NEW_USER = True
              # ==============================
-             logger.info("Using default settings (new user)")
+             logger.debug("Using default settings (new user)")
         else:
              settings_to_return = loaded_settings
              # ===== CORRECT ASSIGNMENT =====
@@ -166,28 +166,28 @@ async def load_settings(
              
              # Log deployment tokens from loaded settings
              if settings_to_return.deployment_tokens:
-                 logger.info(f"Loaded deployment tokens: {list(settings_to_return.deployment_tokens.keys())}")
+                 logger.debug(f"Loaded deployment tokens: {list(settings_to_return.deployment_tokens.keys())}")
                  for service, token in settings_to_return.deployment_tokens.items():
-                     logger.info(f"Loaded token for {service}: {'[SET]' if token and token.get_secret_value().strip() else '[EMPTY]'}")
+                     logger.debug(f"Loaded token for {service}: {'[SET]' if token and token.get_secret_value().strip() else '[EMPTY]'}")
              else:
-                 logger.info("Loaded settings has NO deployment tokens")
+                 logger.debug("Loaded settings has NO deployment tokens")
 
         # Convert to the GET model for the response
         get_model = _to_get_model(settings_to_return)
         
         # Log what the GET response will contain
         if hasattr(get_model, 'deployment_tokens') and get_model.deployment_tokens:
-            logger.info(f"GET response will include masked tokens: {list(get_model.deployment_tokens.keys())}")
+            logger.debug(f"GET response will include masked tokens: {list(get_model.deployment_tokens.keys())}")
             
             # Debug: Log exact values being sent to frontend
-            logger.info(f"GET response deployment_tokens dict: {get_model.deployment_tokens}")
+            logger.debug(f"GET response deployment_tokens dict: {get_model.deployment_tokens}")
             if 'vercel' in get_model.deployment_tokens:
                 vercel_value = get_model.deployment_tokens['vercel']
-                logger.info(f"GET response vercel token: type={type(vercel_value)}, value='{vercel_value}', length={len(vercel_value) if vercel_value else 0}")
+                logger.debug(f"GET response vercel token: type={type(vercel_value)}, value='{vercel_value}', length={len(vercel_value) if vercel_value else 0}")
         else:
-            logger.info("GET response will have NO deployment tokens")
+            logger.debug("GET response will have NO deployment tokens")
             
-        logger.info("=== END GET /settings DEBUG ===")
+        logger.debug("=== END GET /settings DEBUG ===")
         return get_model
 
     except HTTPException as e:
@@ -209,32 +209,32 @@ async def store_settings(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not authenticated")
 
     try:
-        logger.info(f"=== POST /settings DEBUG for user {user_id} ===")
-        logger.info(f"Frontend sent data: {settings_update.model_dump(exclude={'llm_api_key'})}")
+        logger.debug(f"=== POST /settings DEBUG for user {user_id} ===")
+        logger.debug(f"Frontend sent data: {settings_update.model_dump(exclude={'llm_api_key'})}")
         
         # Log deployment tokens specifically (without exposing values)
         if settings_update.deployment_tokens:
-            logger.info(f"Deployment tokens received: {list(settings_update.deployment_tokens.keys())}")
+            logger.debug(f"Deployment tokens received: {list(settings_update.deployment_tokens.keys())}")
             for service, token in settings_update.deployment_tokens.items():
-                logger.info(f"Token for {service}: {'[SET]' if token and token.strip() else '[EMPTY]'}")
+                logger.debug(f"Token for {service}: {'[SET]' if token and token.strip() else '[EMPTY]'}")
 
         settings_store = await SettingsStoreImpl.get_instance(config, user_id)
 
         existing_settings = await settings_store.load()
-        logger.info(f"Existing settings loaded: {'Found' if existing_settings else 'None'}")
+        logger.debug(f"Existing settings loaded: {'Found' if existing_settings else 'None'}")
         
         if existing_settings and existing_settings.deployment_tokens:
-            logger.info(f"Existing deployment tokens: {list(existing_settings.deployment_tokens.keys())}")
+            logger.debug(f"Existing deployment tokens: {list(existing_settings.deployment_tokens.keys())}")
 
         updated_settings = _from_post_model(settings_update, existing_settings)
         
         # Log the final settings before storage
         if updated_settings.deployment_tokens:
-            logger.info(f"Final settings deployment tokens: {list(updated_settings.deployment_tokens.keys())}")
+            logger.debug(f"Final settings deployment tokens: {list(updated_settings.deployment_tokens.keys())}")
             for service, token in updated_settings.deployment_tokens.items():
-                logger.info(f"Final token for {service}: {'[SET]' if token and token.get_secret_value().strip() else '[EMPTY]'}")
+                logger.debug(f"Final token for {service}: {'[SET]' if token and token.get_secret_value().strip() else '[EMPTY]'}")
         else:
-            logger.info("Final settings has NO deployment tokens")
+            logger.debug("Final settings has NO deployment tokens")
         
         # Ensure IS_NEW_USER isn't accidentally changed during update merge
         if existing_settings:
@@ -250,20 +250,20 @@ async def store_settings(
                      updated_settings.remote_runtime_resource_factor
                  )
 
-        logger.info("Storing settings to database...")
+        logger.debug("Storing settings to database...")
         await settings_store.store(updated_settings)
         
         # Verify what was actually stored by loading it back
-        logger.info("Verifying storage by loading back...")
+        logger.debug("Verifying storage by loading back...")
         verification_settings = await settings_store.load()
         if verification_settings and verification_settings.deployment_tokens:
-            logger.info(f"Verified stored deployment tokens: {list(verification_settings.deployment_tokens.keys())}")
+            logger.debug(f"Verified stored deployment tokens: {list(verification_settings.deployment_tokens.keys())}")
             for service, token in verification_settings.deployment_tokens.items():
-                logger.info(f"Verified token for {service}: {'[SET]' if token and token.get_secret_value().strip() else '[EMPTY]'}")
+                logger.debug(f"Verified token for {service}: {'[SET]' if token and token.get_secret_value().strip() else '[EMPTY]'}")
         else:
             logger.warning("Verification: NO deployment tokens found after storage!")
         
-        logger.info("=== END POST /settings DEBUG ===")
+        logger.debug("=== END POST /settings DEBUG ===")
         return {'message': 'Settings stored successfully'}
 
     except HTTPException as e:

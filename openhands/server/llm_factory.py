@@ -336,8 +336,6 @@ class LLMFactory:
         )
         if model.startswith("gpt-5"):
             llm_config.native_tool_calling = True
-        if model.startswith("claude-opus-4-1-20250805"):
-            llm_config.top_p=0.0    
         # Apply provider-specific settings
         if provider == "mistral":
             llm_config.temperature = 0.7  # Mistral works better with lower temperature

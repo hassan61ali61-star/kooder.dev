@@ -56,41 +56,33 @@ CACHE_PROMPT_SUPPORTED_MODELS = [
     'claude-3-opus-20240229',
     'claude-sonnet-4-20250514',
     'claude-opus-4-1-20250805',
-    'claude-sonnet-4',
+    'claude-sonnet-4-5-20250929',
+    'claude-sonnet-4*',
+    'claude-opus-4*',
 ]
 
 # function calling supporting models 
 FUNCTION_CALLING_SUPPORTED_MODELS = [
-    # Anthropic models
-    'claude-3-7-sonnet-20250219',
+    # Anthropic families
+    'claude-3-7-sonnet*',
+    'claude-3.7-sonnet*',
     'claude-sonnet-3-7-latest',
-    'claude-3-5-sonnet',
-    'claude-3-5-sonnet-20240620',
-    'claude-3-5-sonnet-20241022',
-    'claude-3.5-haiku',
-    'claude-3-5-haiku-20241022',
-    'claude-sonnet-4-20250514',
-    'claude-sonnet-4',
-    'claude-opus-4-20250514',
-    'claude-opus-4-1-20250805',
+    'claude-3-5-sonnet*',
+    'claude-3.5-sonnet*',  # Accept dot-notation for Sonnet 3.5 as well
+    'claude-3.5-haiku*',
+    'claude-3-5-haiku*',
+    'claude-sonnet-4*',
+    'claude-opus-4*',
     
-    # OpenAI models
-    'gpt-4o-mini',
-    'gpt-4o',
-    'o1-2024-12-17',
-    'o3-mini-2025-01-31',
-    'o3-mini',
-    'o3',
-    'o3-2025-04-16',
-    'o4-mini',
-    'o4-mini-2025-04-16',
+    # OpenAI families
+    'gpt-4o*',
     'gpt-4.1',
-    'gpt-5-2025-08-07',
-    'gpt-5-mini-2025-08-07',
-    'gpt-5-nano-2025-08-07',
-    'gpt-5',
-    'gpt-5-mini',
-    'gpt-5-nano',
+    'gpt-5*',
+    # o-series (keep exact o1 support per existing list)
+    'o1-2024-12-17',
+    'o3*',
+    'o4-mini*',
+    
     # Google Gemini models
     'gemini/gemini-2.5-pro',
     'gemini/gemini-2.5-pro-preview-05-06',
@@ -115,15 +107,12 @@ REASONING_EFFORT_SUPPORTED_MODELS = [
     'o3-mini',
     'o4-mini',
     'o4-mini-2025-04-16',
-    'gpt-5-2025-08-07',
-    'gpt-5',
-    'gpt-5-mini',
-    'gpt-5-nano',
-    'gpt-5-mini-2025-08-07',
-    'gpt-5-nano-2025-08-07',
-    
+    'gpt-5*',
     'gemini/gemini-2.5-flash',
     'gemini/gemini-2.5-pro',
+    # DeepSeek reasoning family
+    'deepseek-r1-0528*',
+    'claude-sonnet-4-5*',
 ]
 
 MODELS_WITHOUT_STOP_WORDS = [
@@ -131,7 +120,7 @@ MODELS_WITHOUT_STOP_WORDS = [
     'o1-preview',
     'o1',
     'o1-2024-12-17',
-    'gpt-5'
+    'gpt-5',
 ]
 
 
@@ -194,7 +183,16 @@ class LLM(RetryMixin, DebugMixin):
         # set up the completion function
         kwargs: dict[str, Any] = {
             'temperature': self.config.temperature,
+            'max_completion_tokens': self.config.max_output_tokens,
         }
+        if self.config.top_k is not None:
+            # openai doesn't expose top_k
+            # litellm will handle it a bit differently than the openai-compatible params
+            kwargs['top_k'] = self.config.top_k
+        if self.config.top_p is not None:
+            # openai doesn't expose top_p, but litellm does
+            kwargs['top_p'] = self.config.top_p
+
         if (
             self.config.model.lower() in REASONING_EFFORT_SUPPORTED_MODELS
             or self.config.model.split('/')[-1] in REASONING_EFFORT_SUPPORTED_MODELS
@@ -214,13 +212,33 @@ class LLM(RetryMixin, DebugMixin):
                 logger.debug(
                     f'Gemini model {self.config.model} with reasoning_effort {self.config.reasoning_effort} mapped to thinking {kwargs.get("thinking")}'
                 )
+            
+            elif 'claude-sonnet-4-5' in self.config.model:
+                kwargs.pop(
+                    'reasoning_effort', None
+                )  # don't send reasoning_effort to Claude Sonnet 4.5
 
             else:
                 kwargs['reasoning_effort'] = self.config.reasoning_effort
             kwargs.pop(
                 'temperature'
             )  # temperature is not supported for reasoning models
+            kwargs.pop('top_p')  # reasoning model like o3 doesn't support top_p
 
+
+        # Explicitly disable Anthropic extended thinking for Opus 4.1 to avoid
+        # requiring 'thinking' content blocks. See issue #10510.
+        if 'claude-opus-4-1' in self.config.model.lower():
+            kwargs['thinking'] = {'type': 'disabled'}
+
+        # Anthropic constraint: Opus 4.1 and Sonnet 4.5 models cannot accept both temperature and top_p
+        # Prefer temperature (drop top_p) if both are specified.
+        _model_lower = self.config.model.lower()
+        if (
+            ('claude-opus-4-1' in _model_lower or 'claude-sonnet-4-5' in _model_lower)
+            and ('temperature' in kwargs and 'top_p' in kwargs)
+        ):
+            kwargs.pop('top_p', None)
 
         self._completion = partial(
             litellm_completion,
@@ -231,9 +249,7 @@ class LLM(RetryMixin, DebugMixin):
             base_url=self.config.base_url,
             api_version=self.config.api_version,
             custom_llm_provider=self.config.custom_llm_provider,
-            max_completion_tokens=self.config.max_output_tokens,
             timeout=self.config.timeout,
-            top_p=self.config.top_p,
             drop_params=self.config.drop_params,
             seed=self.config.seed,            
             **kwargs,
@@ -449,12 +465,16 @@ class LLM(RetryMixin, DebugMixin):
                     'Authorization': f'Bearer {self.config.api_key.get_secret_value() if self.config.api_key else None}'
                 },
             )
-            resp_json = response.json()
-            if 'data' not in resp_json:
-                logger.error(
-                    f'Error getting model info from LiteLLM proxy: {resp_json}'
-                )
-            all_model_info = resp_json.get('data', [])
+            try:
+                resp_json = response.json()
+                if 'data' not in resp_json:
+                    logger.info(
+                        f'No data field in model info response from LiteLLM proxy: {resp_json}'
+                    )
+                all_model_info = resp_json.get('data', [])
+            except Exception as e:
+                logger.info(f'Error parsing JSON response from LiteLLM proxy: {e}')
+                all_model_info = []
             current_model_info = next(
                 (
                     info
@@ -495,24 +515,29 @@ class LLM(RetryMixin, DebugMixin):
             )
             self.config.top_p = 0.9 if self.config.top_p == 1 else self.config.top_p
 
-        # Set the max tokens in an LM-specific way if not set
-        if self.config.max_input_tokens is None:
-            if (
-                self.model_info is not None
-                and 'max_input_tokens' in self.model_info
-                and isinstance(self.model_info['max_input_tokens'], int)
-            ):
-                self.config.max_input_tokens = self.model_info['max_input_tokens']
-            else:
-                # Safe fallback for any potentially viable model
-                self.config.max_input_tokens = 4096
+        # Set max_input_tokens from model info if not explicitly set
+        if (
+            self.config.max_input_tokens is None
+            and self.model_info is not None
+            and 'max_input_tokens' in self.model_info
+            and isinstance(self.model_info['max_input_tokens'], int)
+        ):
+            self.config.max_input_tokens = self.model_info['max_input_tokens']
 
+        # Set max_output_tokens from model info if not explicitly set
         if self.config.max_output_tokens is None:
-            # Safe default for any potentially viable model
-            self.config.max_output_tokens = 4096
-            if self.model_info is not None:
-                # max_output_tokens has precedence over max_tokens, if either exists.
-                # litellm has models with both, one or none of these 2 parameters!
+            # Special case for Claude Sonnet models
+            sonnet_models = [
+                'claude-3-7-sonnet',
+                'claude-3.7-sonnet',
+                'claude-sonnet-4',
+                'claude-sonnet-4-5-20250929',
+            ]
+            if any(model in self.config.model for model in sonnet_models):
+                self.config.max_output_tokens = 64000  # litellm set max to 128k, but that requires a header to be set
+            # Try to get from model info
+            elif self.model_info is not None:
+                # max_output_tokens has precedence over max_tokens
                 if 'max_output_tokens' in self.model_info and isinstance(
                     self.model_info['max_output_tokens'], int
                 ):
@@ -521,8 +546,6 @@ class LLM(RetryMixin, DebugMixin):
                     self.model_info['max_tokens'], int
                 ):
                     self.config.max_output_tokens = self.model_info['max_tokens']
-            if 'claude-3-7-sonnet' in self.config.model:
-                self.config.max_output_tokens = 64000  # litellm set max to 128k, but that requires a header to be set
 
         # Initialize function calling capability
         # Check if model name is in our supported list
@@ -807,6 +830,12 @@ class LLM(RetryMixin, DebugMixin):
             message.vision_enabled = self.vision_is_active()
             message.function_calling_enabled = self.is_function_calling_active()
             if 'deepseek' in self.config.model:
+                message.force_string_serializer = True
+            if 'kimi-k2-instruct' in self.config.model and 'groq' in self.config.model:
+                message.force_string_serializer = True
+            if 'openrouter/anthropic/claude-sonnet-4' in self.config.model:
+                message.force_string_serializer = True
+            if 'openrouter/anthropic/claude-sonnet-4-5-20250929' in self.config.model:
                 message.force_string_serializer = True
 
         # let pydantic handle the serialization

@@ -64,7 +64,7 @@ class StandaloneConversationManager(ConversationManager):
         
         # Store the main event loop
         self._main_loop = asyncio.get_running_loop()
-        logger.info(
+        logger.debug(
             f"🔍 SOLUTION_VERIFY: Stored main event loop. "
             f"Loop ID: {id(self._main_loop)}, "
             f"Is running: {self._main_loop.is_running()}, "
@@ -75,11 +75,11 @@ class StandaloneConversationManager(ConversationManager):
         return self
 
     async def __aexit__(self, exc_type, exc_value, traceback):
-        logger.info("🔍 SOLUTION_VERIFY: Cleaning up StandaloneConversationManager")
+        logger.debug("🔍 SOLUTION_VERIFY: Cleaning up StandaloneConversationManager")
         
         # Clear the loop reference on exit
         if hasattr(self, '_main_loop'):
-            logger.info(f"🔍 SOLUTION_VERIFY: Clearing main loop reference (was ID: {id(self._main_loop)})")
+            logger.debug(f"🔍 SOLUTION_VERIFY: Clearing main loop reference (was ID: {id(self._main_loop)})")
             self._main_loop = None
         
         if self._cleanup_task:
@@ -180,7 +180,7 @@ class StandaloneConversationManager(ConversationManager):
 
         NOTE: Method signature has been updated to match the parameters passed from listen_socket.py
         """
-        logger.info(
+        logger.debug(
             f"🔍plan_debugging: join_conversation called. "
             f"SID: {sid}, Connection ID: {connection_id}, "
             f"User ID: {user_id}"
@@ -226,7 +226,7 @@ class StandaloneConversationManager(ConversationManager):
             f"join_conversation: Starting or getting agent loop for SID={sid}, UserID={user_id}",
             extra={'session_id': sid, 'user_id': user_id}
         )
-        logger.info(
+        logger.debug(
             f"🔍plan_debugging: About to call maybe_start_agent_loop. "
             f"SID: {sid}, Existing session: {sid in self._local_agent_loops_by_sid}"
         )
@@ -294,7 +294,7 @@ class StandaloneConversationManager(ConversationManager):
 
     async def _cleanup_stale(self):
         """Clean up stale sessions and immediately disconnect detached conversations."""
-        logger.info("🐬verify_fixes: Cleanup task started - will disconnect detached conversations IMMEDIATELY")
+        logger.debug("🐬verify_fixes: Cleanup task started - will disconnect detached conversations IMMEDIATELY")
         while should_continue():
             try:
                 logger.debug("_cleanup_stale: Starting cleanup cycle.")
@@ -302,7 +302,7 @@ class StandaloneConversationManager(ConversationManager):
                 # Count detached conversations
                 detached_count = len(self._detached_conversations)
                 if detached_count > 0:
-                    logger.info(f"🐬verify_fixes: Found {detached_count} detached conversations - disconnecting immediately (no 60s timeout)")
+                    logger.debug(f"🐬verify_fixes: Found {detached_count} detached conversations - disconnecting immediately (no 60s timeout)")
                 
                 # CRITICAL FIX: Disconnect detached conversations IMMEDIATELY
                 # No 60-second timeout - detached means no active connections
@@ -314,7 +314,7 @@ class StandaloneConversationManager(ConversationManager):
                     for sid, (conversation, detach_time) in items:
                         # Log how long it's been detached
                         time_detached = time.time() - detach_time
-                        logger.info(f"🐬verify_fixes: Conversation {sid} has been detached for {time_detached:.2f}s - disconnecting now")
+                        logger.debug(f"🐬verify_fixes: Conversation {sid} has been detached for {time_detached:.2f}s - disconnecting now")
                         detached_sids_to_disconnect.append(sid)
 
                     # Remove from detached pool and prepare for disconnection
@@ -503,7 +503,7 @@ class StandaloneConversationManager(ConversationManager):
 
     async def is_agent_loop_running(self, user_id: str, sid: str) -> bool:
         result = sid in self._local_agent_loops_by_sid
-        logger.info(
+        logger.debug(
             f"🔍plan_debugging: is_agent_loop_running check. "
             f"SID: {sid}, User ID: {user_id}, Result: {result}"
         )
@@ -530,7 +530,7 @@ class StandaloneConversationManager(ConversationManager):
 
         self._active_requests[sid] = current_time
         try:
-            logger.info(
+            logger.debug(
                 f"🔍plan_debugging: maybe_start_agent_loop called. "
                 f"SID: {sid}, User ID: {user_id}, "
                 f"Agent loop running: {await self.is_agent_loop_running(user_id, sid)}, "
@@ -542,7 +542,7 @@ class StandaloneConversationManager(ConversationManager):
             )
             session: Session | None = None
             if not await self.is_agent_loop_running(user_id, sid):
-                logger.info(
+                logger.debug(
                     f"🔍plan_debugging: Agent loop NOT running for SID {sid}. Creating new session."
                 )
                 logger.debug(
@@ -599,7 +599,7 @@ class StandaloneConversationManager(ConversationManager):
                     user_id=user_id,  # Pass verified user_id
                 )
                 self._local_agent_loops_by_sid[sid] = session
-                logger.info(
+                logger.debug(
                     f"🔍plan_debugging: Created new Session and stored in _local_agent_loops_by_sid. "
                     f"SID: {sid}, Total sessions: {len(self._local_agent_loops_by_sid)}"
                 )
@@ -607,7 +607,7 @@ class StandaloneConversationManager(ConversationManager):
                     f"maybe_start_agent_loop: Initializing agent asynchronously for SID={sid}. InitialMsg provided: {initial_user_msg is not None}",
                     extra={'session_id': sid}
                 )
-                logger.info(
+                logger.debug(
                     f"🔍plan_debugging: About to call session.initialize_agent. "
                     f"SID: {sid}, Session object ID: {id(session)}"
                 )
@@ -639,7 +639,7 @@ class StandaloneConversationManager(ConversationManager):
                         extra={'session_id': sid}
                     )
             else:
-                logger.info(
+                logger.debug(
                     f"🔍plan_debugging: Agent loop ALREADY running for SID {sid}. Reusing existing session."
                 )
                 logger.debug(
@@ -768,7 +768,7 @@ class StandaloneConversationManager(ConversationManager):
 
 
     async def close_session(self, sid: str):
-        logger.info(
+        logger.debug(
             f"🔍plan_debugging: close_session called for SID {sid}"
         )
         logger.debug(
@@ -789,7 +789,7 @@ class StandaloneConversationManager(ConversationManager):
             )
 
     async def _close_session(self, sid: str):
-        logger.info(
+        logger.debug(
             f"🔍plan_debugging: _close_session called. "
             f"SID: {sid}, Session exists: {sid in self._local_agent_loops_by_sid}"
         )
@@ -842,7 +842,7 @@ class StandaloneConversationManager(ConversationManager):
 
     def _verify_session_tracking(self, context: str):
         """Debug method to verify session tracking state"""
-        logger.info(
+        logger.debug(
             f"🔍plan_debugging: VERIFY SESSION TRACKING at {context} - "
             f"Total agent loops: {len(self._local_agent_loops_by_sid)}, "
             f"Total connections: {len(self._local_connection_id_to_session_id)}, "
@@ -852,13 +852,13 @@ class StandaloneConversationManager(ConversationManager):
     
         # Log all active sessions
         for sid in self._local_agent_loops_by_sid:
-            logger.info(
+            logger.debug(
                 f"🔍plan_debugging: Active session: {sid}"
             )
 
     def log_timing_analysis(self):
         """Call this to analyze timing patterns"""
-        logger.info(
+        logger.debug(
             f"🔍plan_debugging: TIMING ANALYSIS - "
             # f"Active API requests: {len(_active_api_requests)}, "
             # f"Active WS connections: {len(_ws_connection_times)}, "
@@ -889,7 +889,7 @@ class StandaloneConversationManager(ConversationManager):
         import threading
         
         def callback(event, *args, **kwargs):
-            logger.info(
+            logger.debug(
                 f"🔍 SOLUTION_VERIFY: Callback triggered. "
                 f"Conversation: {conversation_id}, "
                 f"Thread: {threading.current_thread().name}, "
@@ -904,7 +904,7 @@ class StandaloneConversationManager(ConversationManager):
                     f"Loop ID: {id(current_loop)}"
                 )
             except RuntimeError:
-                logger.info("🔍 SOLUTION_VERIFY: No event loop in callback thread (expected)")
+                logger.debug("🔍 SOLUTION_VERIFY: No event loop in callback thread (expected)")
             
             try:
                 # Check if main loop is available
@@ -929,7 +929,7 @@ class StandaloneConversationManager(ConversationManager):
                     )
                     return
                 
-                logger.info(
+                logger.debug(
                     f"🔍 SOLUTION_VERIFY: Main loop available and valid. "
                     f"Loop ID: {id(self._main_loop)}, "
                     f"Is running: {self._main_loop.is_running()}, "
@@ -937,7 +937,7 @@ class StandaloneConversationManager(ConversationManager):
                 )
                 
                 # Schedule the coroutine on the main loop
-                logger.info(
+                logger.debug(
                     f"🔍 SOLUTION_VERIFY: Scheduling coroutine with run_coroutine_threadsafe..."
                 )
                 
@@ -951,7 +951,7 @@ class StandaloneConversationManager(ConversationManager):
                     self._main_loop
                 )
                 
-                logger.info(
+                logger.debug(
                     f"🔍 SOLUTION_VERIFY: ✅ Successfully scheduled! "
                     f"Future: {future}, "
                     f"Done: {future.done()}"
@@ -962,7 +962,7 @@ class StandaloneConversationManager(ConversationManager):
                 def log_completion(fut):
                     try:
                         fut.result()
-                        logger.info(
+                        logger.debug(
                             f"🔍 SOLUTION_VERIFY: ✅ Coroutine completed successfully for {conversation_id}"
                         )
                     except Exception as e:
@@ -985,7 +985,7 @@ class StandaloneConversationManager(ConversationManager):
     ):
         import threading
         
-        logger.info(
+        logger.debug(
             f"🔍 SOLUTION_VERIFY: _update_conversation_for_event started. "
             f"Thread: {threading.current_thread().name}, "
             f"Conversation: {conversation_id}"
@@ -994,7 +994,7 @@ class StandaloneConversationManager(ConversationManager):
         # Verify we're in the main loop
         try:
             current_loop = asyncio.get_running_loop()
-            logger.info(
+            logger.debug(
                 f"🔍 SOLUTION_VERIFY: Running in event loop ID: {id(current_loop)}"
             )
         except RuntimeError:
@@ -1027,7 +1027,7 @@ class StandaloneConversationManager(ConversationManager):
             if title and not title.isspace():
                 conversation.title = title
                 
-                logger.info(
+                logger.debug(
                     f"🔍 SOLUTION_VERIFY: About to emit Socket.IO event for title update. "
                     f"Conversation: {conversation_id}, New title: {title}"
                 )
@@ -1047,7 +1047,7 @@ class StandaloneConversationManager(ConversationManager):
                         to=ROOM_KEY.format(sid=conversation_id),
                     )
                     
-                    logger.info(
+                    logger.debug(
                         f"🔍 SOLUTION_VERIFY: ✅ Socket.IO emit successful for {conversation_id}"
                     )
                 except Exception as e:
@@ -1061,7 +1061,7 @@ class StandaloneConversationManager(ConversationManager):
         
         await conversation_store.save_metadata(conversation)
         
-        logger.info(
+        logger.debug(
             f"🔍 SOLUTION_VERIFY: _update_conversation_for_event completed successfully. "
             f"Conversation: {conversation_id}"
         )

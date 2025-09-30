@@ -4,6 +4,8 @@ import time
 from pydantic import BaseModel, Field
 from openhands.core.logger import openhands_logger as logger
 
+METRIX_TAG = "§METRIX_TRACE§"
+
 
 class Cost(BaseModel):
     model: str
@@ -70,6 +72,10 @@ class Metrics:
         logger.debug(
             f"🔍Debug agent_metrics: Created Metrics instance for agent: {agent_name}, model: {model_name}"
         )
+        logger.info(
+            f'{METRIX_TAG} METRICS_CREATE agent="{self.agent_name}" '
+            f'model="{self.model_name}" metrics_id={id(self)}'
+        )
 
     @property
     def accumulated_cost(self) -> float:
@@ -122,14 +128,25 @@ class Metrics:
     def add_cost(self, value: float) -> None:
         if value < 0:
             raise ValueError('Added cost cannot be negative.')
+        prev = self._accumulated_cost
         self._accumulated_cost += value
         self._costs.append(Cost(cost=value, model=self.model_name))
+        logger.info(
+            f'{METRIX_TAG} ADD_COST agent="{self.agent_name}" model="{self.model_name}" '
+            f'+${value:.4f} prev=${prev:.4f} now=${self._accumulated_cost:.4f} '
+            f'costs_count={len(self._costs)}'
+        )
 
     def add_response_latency(self, value: float, response_id: str) -> None:
         self._response_latencies.append(
             ResponseLatency(
                 latency=max(0.0, value), model=self.model_name, response_id=response_id
             )
+        )
+        logger.info(
+            f'{METRIX_TAG} ADD_LATENCY agent="{self.agent_name}" model="{self.model_name}" '
+            f'latency={max(0.0, value):.3f}s total_latencies={len(self._response_latencies)} '
+            f'response_id="{response_id}"'
         )
 
     def add_token_usage(
@@ -141,6 +158,7 @@ class Metrics:
         response_id: str,
     ) -> None:
         """Add a single usage record."""
+        before_count = len(self._token_usages)
         usage = TokenUsage(
             model=self.model_name,
             prompt_tokens=prompt_tokens,
@@ -160,6 +178,17 @@ class Metrics:
             cache_write_tokens=cache_write_tokens,
             response_id='',
         )
+        logger.info(
+            f'{METRIX_TAG} ADD_USAGE agent="{self.agent_name}" model="{self.model_name}" '
+            f'usage_count {before_count}→{len(self._token_usages)} '
+            f'(p/c/cr/cw)={prompt_tokens}/{completion_tokens}/{cache_read_tokens}/{cache_write_tokens} '
+            f'response_id="{response_id}" '
+            f'agg(p/c/cr/cw)='
+            f'{self._accumulated_token_usage.prompt_tokens}/'
+            f'{self._accumulated_token_usage.completion_tokens}/'
+            f'{self._accumulated_token_usage.cache_read_tokens}/'
+            f'{self._accumulated_token_usage.cache_write_tokens}'
+        )
 
     def merge(self, other: 'Metrics') -> None:
         """Merge 'other' metrics into this one, handling missing agent_name gracefully."""
@@ -171,6 +200,8 @@ class Metrics:
             f"🔍Debug agent_metrics: Merging metrics from {other_agent_name} into {self_agent_name}"
         )
 
+        before_cost = self._accumulated_cost
+        before_usages = len(self._token_usages)
         self._accumulated_cost += other.accumulated_cost
         self._costs += other._costs
         # use the property so older pickled objects that lack the field won't crash
@@ -188,6 +219,12 @@ class Metrics:
 
         logger.debug(
             f"🔍Debug agent_metrics: After merge - agent: {self_agent_name}, total cost: ${self._accumulated_cost:.4f}"
+        )
+        logger.info(
+            f'{METRIX_TAG} MERGE into_agent="{self_agent_name}" from_agent="{other_agent_name}" '
+            f'self_id={id(self)} other_id={id(other)} '
+            f'cost ${before_cost:.4f}+${other.accumulated_cost:.4f}→${self._accumulated_cost:.4f} '
+            f'usage_count {before_usages}+{len(other.token_usages)}→{len(self._token_usages)}'
         )
 
     def get(self) -> dict:
@@ -212,6 +249,10 @@ class Metrics:
         return result
 
     def reset(self) -> None:
+        logger.warning(
+            f'{METRIX_TAG} RESET agent="{self.agent_name}" model="{self.model_name}" '
+            f'prev_cost=${self._accumulated_cost:.4f} prev_usage_count={len(self._token_usages)}'
+        )
         self._accumulated_cost = 0.0
         self._costs = []
         self._response_latencies = []
