@@ -106,7 +106,7 @@ class DockerRuntime(ActionExecutionClient):
 
         self.runtime_builder = DockerRuntimeBuilder(self.docker_client)
 
-        self.Is_dev = os.environ.get('IS_DEV', 'false')
+        self.Is_dev = os.environ.get('IS_DEV', 'false').lower() == 'true'
 
         # Buffer for container logs
         self.log_streamer: LogStreamer | None = None
