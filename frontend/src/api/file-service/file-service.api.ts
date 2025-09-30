@@ -15,9 +15,13 @@ export class FileService {
     path?: string,
   ): Promise<GetFilesResponse> {
     const url = `${getConversationUrl(conversationId)}/list-files`;
+    console.log('🔍 FRONTEND_FILE_LIST_DEBUG: Requesting files from:', url, 'with path:', path);
     const { data } = await openHands.get<GetFilesResponse>(url, {
       params: { path },
     });
+    console.log('🔍 FRONTEND_FILE_LIST_DEBUG: Received files data:', data);
+    console.log('🔍 FRONTEND_FILE_LIST_DEBUG: Data type:', typeof data, 'Is Array:', Array.isArray(data));
+    console.log('🔍 FRONTEND_FILE_LIST_DEBUG: Data length:', Array.isArray(data) ? data.length : 'N/A');
 
     return data;
   }

@@ -29,6 +29,12 @@ export function FileExplorer({ isOpen, onToggle }: FileExplorerProps) {
   const { curAgentState } = useSelector((state: RootState) => state.agent);
 
   const { data: paths, refetch, error } = useListFiles();
+  
+  React.useEffect(() => {
+    console.log('🔍 COMPONENT_FILE_LIST_DEBUG: FileExplorer - paths data updated:', paths);
+    console.log('🔍 COMPONENT_FILE_LIST_DEBUG: FileExplorer - error:', error);
+  }, [paths, error]);
+  
   const { data: vscodeUrl } = useVSCodeUrl({
     enabled: !RUNTIME_INACTIVE_STATES.includes(curAgentState),
   });

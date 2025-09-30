@@ -57,7 +57,10 @@ async def list_files(request: Request, path: str | None = None):
     Raises:
         HTTPException: If there's an error listing the files.
     """
+    logger.info(f'🔍 FILE_LIST_DEBUG: list-files called with path={path}')
+    
     if not request.state.conversation.runtime:
+        logger.info('🔍 FILE_LIST_DEBUG: Runtime not initialized')
         return JSONResponse(
             status_code=status.HTTP_404_NOT_FOUND,
             content={'error': 'Runtime not yet initialized'},
@@ -66,16 +69,20 @@ async def list_files(request: Request, path: str | None = None):
     runtime: Runtime = request.state.conversation.runtime
     try:
         file_list = await call_sync_from_async(runtime.list_files, path)
+        logger.info(f'🔍 FILE_LIST_DEBUG: Initial file_list from runtime: {file_list}')
     except AgentRuntimeUnavailableError as e:
-        logger.error(f'Error listing files: {e}')
+        logger.error(f'🔍 FILE_LIST_DEBUG: Error listing files: {e}')
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             content={'error': f'Error listing files: {e}'},
         )
     if path:
         file_list = [os.path.join(path, f) for f in file_list]
+        logger.info(f'🔍 FILE_LIST_DEBUG: After joining with path: {file_list}')
 
+    files_before_filter = file_list.copy()
     file_list = [f for f in file_list if f not in FILES_TO_IGNORE]
+    logger.info(f'🔍 FILE_LIST_DEBUG: After FILES_TO_IGNORE filter - Before: {len(files_before_filter)}, After: {len(file_list)}, Filtered: {file_list}')
 
     async def filter_for_gitignore(file_list, base_path):
         gitignore_path = os.path.join(base_path, '.gitignore')
@@ -85,21 +92,25 @@ async def list_files(request: Request, path: str | None = None):
             spec = PathSpec.from_lines(
                 GitWildMatchPattern, observation.content.splitlines()
             )
+            logger.info(f'🔍 FILE_LIST_DEBUG: .gitignore loaded successfully from {gitignore_path}')
         except Exception as e:
-            logger.warning(e)
+            logger.warning(f'🔍 FILE_LIST_DEBUG: No .gitignore or error reading it: {e}')
             return file_list
+        files_before_gitignore = file_list.copy()
         file_list = [entry for entry in file_list if not spec.match_file(entry)]
+        logger.info(f'🔍 FILE_LIST_DEBUG: After .gitignore filter - Before: {len(files_before_gitignore)}, After: {len(file_list)}')
         return file_list
 
     try:
         file_list = await filter_for_gitignore(file_list, '')
     except AgentRuntimeUnavailableError as e:
-        logger.error(f'Error filtering files: {e}')
+        logger.error(f'🔍 FILE_LIST_DEBUG: Error filtering files: {e}')
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             content={'error': f'Error filtering files: {e}'},
         )
 
+    logger.info(f'🔍 FILE_LIST_DEBUG: Final file_list being returned: {file_list}')
     return file_list
 
 

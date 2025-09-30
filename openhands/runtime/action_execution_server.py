@@ -897,6 +897,9 @@ if __name__ == '__main__':
         # get request as dict
         request_dict = await request.json()
         path = request_dict.get('path', None)
+        
+        logger.info(f'🔍 RUNTIME_FILE_LIST_DEBUG: list_files called with path={path}')
+        logger.info(f'🔍 RUNTIME_FILE_LIST_DEBUG: client.initial_cwd={client.initial_cwd}')
 
         # Get the full path of the requested directory
         if path is None:
@@ -906,16 +909,22 @@ if __name__ == '__main__':
         else:
             full_path = os.path.join(client.initial_cwd, path)
 
+        logger.info(f'🔍 RUNTIME_FILE_LIST_DEBUG: full_path resolved to: {full_path}')
+        logger.info(f'🔍 RUNTIME_FILE_LIST_DEBUG: os.path.exists(full_path)={os.path.exists(full_path)}')
+
         if not os.path.exists(full_path):
             # if user just removed a folder, prevent server error 500 in UI
+            logger.info(f'🔍 RUNTIME_FILE_LIST_DEBUG: Path does not exist, returning empty list')
             return []
 
         try:
             # Check if the directory exists
             if not os.path.exists(full_path) or not os.path.isdir(full_path):
+                logger.info(f'🔍 RUNTIME_FILE_LIST_DEBUG: Not a directory, returning empty list')
                 return []
 
             entries = os.listdir(full_path)
+            logger.info(f'🔍 RUNTIME_FILE_LIST_DEBUG: Raw os.listdir entries: {entries}')
 
             # Separate directories and files
             directories = []
@@ -935,6 +944,11 @@ if __name__ == '__main__':
                         directories.append(entry)
                     else:
                         files.append(entry)
+                else:
+                    logger.warning(f'🔍 RUNTIME_FILE_LIST_DEBUG: Entry does not exist: {full_entry_path}')
+
+            logger.info(f'🔍 RUNTIME_FILE_LIST_DEBUG: directories={directories}')
+            logger.info(f'🔍 RUNTIME_FILE_LIST_DEBUG: files={files}')
 
             # Sort directories and files separately
             directories.sort(key=lambda s: s.lower())
@@ -942,10 +956,11 @@ if __name__ == '__main__':
 
             # Combine sorted directories and files
             sorted_entries = directories + files
+            logger.info(f'🔍 RUNTIME_FILE_LIST_DEBUG: Final sorted_entries being returned: {sorted_entries}')
             return sorted_entries
 
         except Exception as e:
-            logger.error(f'Error listing files: {e}')
+            logger.error(f'🔍 RUNTIME_FILE_LIST_DEBUG: Error listing files: {e}')
             return []
 
     @app.get('/view')
