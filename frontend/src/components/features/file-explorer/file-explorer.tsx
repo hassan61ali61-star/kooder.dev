@@ -128,6 +128,29 @@ export function FileExplorer({ isOpen, onToggle }: FileExplorerProps) {
               </div>
             )}
             <div className="flex items-center gap-1">
+              {/* Refresh button */}
+              {isOpen && (
+                <button 
+                  className="v0-button v0-button-ghost size-6 rounded-md p-1 text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+                  onClick={refreshWorkspace}
+                  aria-label="Refresh workspace"
+                  title="Refresh workspace"
+                >
+                  <svg 
+                    width="16" 
+                    height="16" 
+                    viewBox="0 0 16 16" 
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M14 8c0 3.314-2.686 6-6 6s-6-2.686-6-6 2.686-6 6-6c1.657 0 3.157.672 4.243 1.757L14 5.5" />
+                    <path d="M14 2v3.5h-3.5" />
+                  </svg>
+                </button>
+              )}
               {/* Toggle button */}
               <button 
                 className="v0-button v0-button-ghost size-5 rounded-md px-1 text-gray-500"

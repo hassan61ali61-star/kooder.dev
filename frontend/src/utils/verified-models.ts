@@ -10,7 +10,7 @@ import type { AgentName } from "#/types/agent-config";
 export type ProviderId =
   | "anthropic"
   | "openai"
-  | "vertixai"
+  // | "vertixai"
   // | "moonshot"
   // | "qwen"
   // | "mistral"
@@ -28,7 +28,7 @@ export interface ModelOption {
 export const PROVIDER_LABELS: Record<ProviderId, string> = {
   anthropic: "Anthropic",
   openai: "OpenAI",
-  vertixai: "VertixAI",
+  // vertixai: "VertixAI",
   // moonshot: "Moonshot",
   // qwen: "Qwen",
   // mistral: "Mistral",

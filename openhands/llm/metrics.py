@@ -72,7 +72,7 @@ class Metrics:
         logger.debug(
             f"🔍Debug agent_metrics: Created Metrics instance for agent: {agent_name}, model: {model_name}"
         )
-        logger.info(
+        logger.debug(
             f'{METRIX_TAG} METRICS_CREATE agent="{self.agent_name}" '
             f'model="{self.model_name}" metrics_id={id(self)}'
         )
@@ -131,7 +131,7 @@ class Metrics:
         prev = self._accumulated_cost
         self._accumulated_cost += value
         self._costs.append(Cost(cost=value, model=self.model_name))
-        logger.info(
+        logger.debug(
             f'{METRIX_TAG} ADD_COST agent="{self.agent_name}" model="{self.model_name}" '
             f'+${value:.4f} prev=${prev:.4f} now=${self._accumulated_cost:.4f} '
             f'costs_count={len(self._costs)}'
@@ -143,7 +143,7 @@ class Metrics:
                 latency=max(0.0, value), model=self.model_name, response_id=response_id
             )
         )
-        logger.info(
+        logger.debug(
             f'{METRIX_TAG} ADD_LATENCY agent="{self.agent_name}" model="{self.model_name}" '
             f'latency={max(0.0, value):.3f}s total_latencies={len(self._response_latencies)} '
             f'response_id="{response_id}"'
@@ -178,7 +178,7 @@ class Metrics:
             cache_write_tokens=cache_write_tokens,
             response_id='',
         )
-        logger.info(
+        logger.debug(
             f'{METRIX_TAG} ADD_USAGE agent="{self.agent_name}" model="{self.model_name}" '
             f'usage_count {before_count}→{len(self._token_usages)} '
             f'(p/c/cr/cw)={prompt_tokens}/{completion_tokens}/{cache_read_tokens}/{cache_write_tokens} '
@@ -220,7 +220,7 @@ class Metrics:
         logger.debug(
             f"🔍Debug agent_metrics: After merge - agent: {self_agent_name}, total cost: ${self._accumulated_cost:.4f}"
         )
-        logger.info(
+        logger.debug(
             f'{METRIX_TAG} MERGE into_agent="{self_agent_name}" from_agent="{other_agent_name}" '
             f'self_id={id(self)} other_id={id(other)} '
             f'cost ${before_cost:.4f}+${other.accumulated_cost:.4f}→${self._accumulated_cost:.4f} '
