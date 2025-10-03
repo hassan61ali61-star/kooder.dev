@@ -28,8 +28,8 @@ export interface ModelOption {
 export const PROVIDER_LABELS: Record<ProviderId, string> = {
   anthropic: "Anthropic",
   openai: "OpenAI",
-  // vertixai: "VertixAI",
-  // moonshot: "Moonshot",
+  vertixai: "VertixAI",
+  moonshot: "Moonshot",
   // qwen: "Qwen",
   // mistral: "Mistral",
   // openhands: "OpenHands",
