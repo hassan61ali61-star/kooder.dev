@@ -175,6 +175,9 @@ export const MODEL_CATALOG: Record<ProviderId, ModelOption[]> = {
   custom: [],
 };
 
+// For Unified mode dropdowns (only core providers)
+export const UNIFIED_MODE_PROVIDER_IDS: ProviderId[] = ["anthropic", "openai"];
+
 // For Unified mode dropdowns (all providers)
 export const ALL_PROVIDER_IDS = Object.keys(PROVIDER_LABELS) as ProviderId[];
 

@@ -13,7 +13,7 @@ import {
 
 import {
   PROVIDER_LABELS,
-  ALL_PROVIDER_IDS,
+  UNIFIED_MODE_PROVIDER_IDS,  // Add this
   getProvidersForAgent,
   getModelsForAgentProvider,
   getDefaultModelForAgentProvider,
@@ -285,7 +285,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
   const requiredProviders = Array.from(getRequiredProviders());
 
   // Provider list for Unified mode (dynamic from catalog)
-  const unifiedProviderIds = ALL_PROVIDER_IDS.filter((p) => p !== "custom");
+  const unifiedProviderIds = UNIFIED_MODE_PROVIDER_IDS;
 
   return (
     <div className="space-y-6">
