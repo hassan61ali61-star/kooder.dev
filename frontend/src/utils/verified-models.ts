@@ -28,8 +28,8 @@ export interface ModelOption {
 export const PROVIDER_LABELS: Record<ProviderId, string> = {
   anthropic: "Anthropic",
   openai: "OpenAI",
-  vertixai: "VertixAI",
-  moonshot: "Moonshot",
+  // vertixai: "VertixAI",
+  // moonshot: "Moonshot",
   // qwen: "Qwen",
   // mistral: "Mistral",
   // openhands: "OpenHands",
@@ -75,32 +75,32 @@ export const MODEL_CATALOG: Record<ProviderId, ModelOption[]> = {
     //   info: "Smallest GPT-5 variant",
     // },
   ],
-  vertixai: [
-    {
-      id: "gemini/gemini-2.5-pro",
-      name: "gemini-2.5-pro",
-      info: "Latest Gemini Pro",
-      recommended: true,
-    },
-  ],
-  moonshot: [
-    {
-      id: "moonshot/kimi-k2-0711-preview",
-      name: "kimi-k2-0711-preview",
-      info: "Kimi preview",
-      recommended: true,
-    },
-    {
-      id: "moonshot/kimi-k2-instruct",
-      name: "kimi-k2-instruct",
-      info: "Kimi Instruct",
-    },
-    {
-      id: "moonshot/kimi-k2-turbo-preview",
-      name: "kimi-k2-turbo-preview",
-      info: "smart, cheaper",
-    },
-  ],
+  // vertixai: [
+  //   {
+  //     id: "gemini/gemini-2.5-pro",
+  //     name: "gemini-2.5-pro",
+  //     info: "Latest Gemini Pro",
+  //     recommended: true,
+  //   },
+  // ],
+  // moonshot: [
+  //   {
+  //     id: "moonshot/kimi-k2-0711-preview",
+  //     name: "kimi-k2-0711-preview",
+  //     info: "Kimi preview",
+  //     recommended: true,
+  //   },
+  //   {
+  //     id: "moonshot/kimi-k2-instruct",
+  //     name: "kimi-k2-instruct",
+  //     info: "Kimi Instruct",
+  //   },
+  //   {
+  //     id: "moonshot/kimi-k2-turbo-preview",
+  //     name: "kimi-k2-turbo-preview",
+  //     info: "smart, cheaper",
+  //   },
+  // ],
   // qwen: [
   //   {
   //     id: "dashscope/qwen3-coder-plus-2025-07-22",
