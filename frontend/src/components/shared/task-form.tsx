@@ -20,8 +20,14 @@ import { usePromptEnhancer } from "#/hooks/usePromptEnhancer";
 import { isFileImage } from "#/utils/is-file-image";
 import { FileList } from "../features/files/file-list";
 import { AgentToolsDropdown } from "../features/agent-tools/agent-tools-dropdown";
+import { useSettings } from "#/hooks/query/use-settings";
+import { useSaveSettings } from "#/hooks/mutation/use-save-settings";
+import { PostSettings } from "#/types/settings";
+import {
+  displayErrorToast,
+} from "#/utils/custom-toast-handlers";
 
-// Agent Tools Icon component
+// --- Small icons ---
 function AgentToolsIcon() {
   return (
     <svg
@@ -39,33 +45,81 @@ function AgentToolsIcon() {
   );
 }
 
+function LockIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="12"
+      height="12"
+      className={className}
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <path d="M12 2a4 4 0 0 0-4 4v3H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2V6a4 4 0 0 0-4-4Zm-2 7V6a2 2 0 1 1 4 0v3h-4Z" />
+    </svg>
+  );
+}
+
+// --- Types ---
 interface TaskFormProps {
   ref: React.RefObject<HTMLFormElement | null>;
   text: string;
   onTextChange: (text: string) => void;
 }
 
-// COMMENTED OUT - Project types
-// type ProjectType = "General" | "Existing project" | "New project";
+type ProjectType = "General" | "Existing project" | "New project";
+type TaskComplexity = "Simple" | "Medium" | "Complex";
 
-// COMMENTED OUT - Task complexity levels
-// type TaskComplexity = "Simple" | "Medium" | "Complex";
+// Feature flags
+const COMPLEX_COMING_SOON = true;
 
 export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
   const dispatch = useDispatch();
   const navigation = useNavigation();
   const navigate = useNavigate();
   const { user } = useAuth();
-  
-  // State for Agent Tools dropdown
+
+  // Load user settings
+  const { data: settings } = useSettings();
+  const { mutate: saveSettings, isPending: isSavingSettings } = useSaveSettings();
+
+  // Agent Tools dropdown
   const [isAgentToolsOpen, setIsAgentToolsOpen] = useState(false);
   const agentToolsButtonRef = useRef<HTMLButtonElement>(null);
-  
-  // COMMENTED OUT - State for Project Type and Task Complexity
-  // const [selectedProjectType, setSelectedProjectType] = useState<ProjectType>("New project");
-  // const [selectedTaskComplexity, setSelectedTaskComplexity] = useState<TaskComplexity>("Medium");
-  // const [isProjectTypeOpen, setIsProjectTypeOpen] = useState(false);
-  // const projectTypeButtonRef = useRef<HTMLButtonElement>(null);
+
+  // Map backend to UI
+  const mapModeToProjectType = (mode: 'GP' | 'EP' | 'NP'): ProjectType => {
+    switch (mode) {
+      case 'GP': return "General";
+      case 'EP': return "Existing project";
+      case 'NP': return "New project";
+      default: return "General";
+    }
+  };
+
+  // Map backend complexity; if "complex" is stored while feature is off, fall back to Medium
+  const mapComplexityToTaskComplexity = (complexity: string | null): TaskComplexity => {
+    if (!complexity) return "Medium";
+    const normalized = (complexity.charAt(0).toUpperCase() + complexity.slice(1).toLowerCase()) as TaskComplexity;
+    if (COMPLEX_COMING_SOON && normalized === "Complex") return "Medium";
+    return normalized;
+  };
+
+  // Initialize from settings
+  const [selectedProjectType, setSelectedProjectType] = useState<ProjectType>(() =>
+    settings?.MODE ? mapModeToProjectType(settings.MODE) : "General"
+  );
+  const [selectedTaskComplexity, setSelectedTaskComplexity] = useState<TaskComplexity>(() =>
+    settings?.TASK_COMPLEXITY ? mapComplexityToTaskComplexity(settings.TASK_COMPLEXITY) : "Medium"
+  );
+  const [isProjectTypeOpen, setIsProjectTypeOpen] = useState(false);
+  const projectTypeButtonRef = useRef<HTMLButtonElement>(null);
+
+  // Sync when settings load/update
+  useEffect(() => {
+    if (settings?.MODE) setSelectedProjectType(mapModeToProjectType(settings.MODE));
+    if (settings?.TASK_COMPLEXITY) setSelectedTaskComplexity(mapComplexityToTaskComplexity(settings.TASK_COMPLEXITY));
+  }, [settings?.MODE, settings?.TASK_COMPLEXITY]);
 
   const { files } = useSelector((state: RootState) => state.initialQuery);
   const { mutate: createConversation, isPending } = useCreateConversation();
@@ -81,14 +135,62 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
 
   const isAuthenticated = !!user;
 
+  // Save: project type
+  const handleProjectTypeChange = (type: ProjectType) => {
+    setSelectedProjectType(type);
+    setIsProjectTypeOpen(false);
+
+    const mode = type === "General" ? "GP" : type === "Existing project" ? "EP" : "NP";
+
+    const taskComplexity = type === "Existing project"
+      ? (selectedTaskComplexity.toLowerCase() as 'simple' | 'medium' | 'complex')
+      : null;
+
+    const settingsUpdate: PostSettings = { MODE: mode, TASK_COMPLEXITY: taskComplexity };
+
+    saveSettings(settingsUpdate, {
+      onError: (error) => {
+        if (settings?.MODE) setSelectedProjectType(mapModeToProjectType(settings.MODE));
+        displayErrorToast("Failed to save project type");
+        console.error("Failed to save project type:", error);
+      },
+    });
+  };
+
+  // Save: complexity
+  const handleTaskComplexityChange = (complexity: TaskComplexity) => {
+    // Guard: Complex is coming soon
+    if (COMPLEX_COMING_SOON && complexity === "Complex") {
+      displayErrorToast("“Complex” is coming soon. Please choose Simple or Medium for now.");
+      return;
+    }
+
+    setSelectedTaskComplexity(complexity);
+
+    if (selectedProjectType === "Existing project") {
+      const settingsUpdate: PostSettings = {
+        MODE: "EP",
+        TASK_COMPLEXITY: complexity.toLowerCase() as 'simple' | 'medium' | 'complex',
+      };
+
+      saveSettings(settingsUpdate, {
+        onError: (error) => {
+          if (settings?.TASK_COMPLEXITY) {
+            setSelectedTaskComplexity(mapComplexityToTaskComplexity(settings.TASK_COMPLEXITY));
+          }
+          displayErrorToast("Failed to save task complexity");
+          console.error("Failed to save task complexity:", error);
+        },
+      });
+    }
+  };
+
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-
     if (!isAuthenticated) {
       navigate("/login");
       return;
     }
-
     if (text.trim() || files.length > 0) {
       createConversation({ q: text });
       resetEnhancer();
@@ -100,7 +202,6 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
       navigate("/login");
       return;
     }
-
     for (const file of uploadedFiles) {
       if (isFileImage(file)) {
         const base64 = await convertImageToBase64(file);
@@ -116,11 +217,7 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
       navigate("/login");
       return;
     }
-
-    if (!text.trim() || text.trim().length < 15) {
-      return;
-    }
-
+    if (!text.trim() || text.trim().length < 15) return;
     enhancePrompt(text, onTextChange);
   };
 
@@ -132,15 +229,12 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
   const getEnhancementTooltip = () => {
     if (!isAuthenticated) return "Sign in to enhance prompts";
     if (enhancingPrompt) return "Enhancing prompt...";
-    if (isPromptTooShort && text.trim())
-      return "This prompt is too short to enhance";
+    if (isPromptTooShort && text.trim()) return "This prompt is too short to enhance";
     return "Enhance prompt with AI";
   };
 
   const getPlaceholder = () =>
-    isAuthenticated
-      ? "Tell Kooder what to create"
-      : "Sign in to start building";
+    isAuthenticated ? "Tell Kooder what to create" : "Sign in to start building";
 
   return (
     <div className="mx-auto w-full max-w-[49rem]">
@@ -179,9 +273,8 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
               </div>
             )}
             <div className="flex items-center gap-1 p-3 relative">
-              {/* Left side: ONLY Attach and Agent Tools icons */}
+              {/* Left: Attach + Agent Tools */}
               <div className="flex items-center gap-1">
-                {/* Attach/Upload button - FIRST on left */}
                 <UploadImageInput
                   onUpload={handleFilesUpload}
                   label={<AttachImageLabel />}
@@ -189,7 +282,6 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
                   disabled={isPending || !isAuthenticated || enhancingPrompt}
                 />
 
-                {/* Agent Tools button - SECOND on left */}
                 <div className="relative">
                   <button
                     ref={agentToolsButtonRef}
@@ -214,8 +306,7 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
                   >
                     <AgentToolsIcon />
                   </button>
-                  
-                  {/* Agent Tools Dropdown */}
+
                   <AgentToolsDropdown
                     isOpen={isAgentToolsOpen}
                     onClose={() => setIsAgentToolsOpen(false)}
@@ -224,44 +315,39 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
                 </div>
               </div>
 
-              {/* Spacer */}
               <div className="flex-grow" />
 
-              {/* Right side: Enhancement and Submit icons (Project Type removed) */}
+              {/* Right: Project Type + Enhance + Submit */}
               <div className="flex items-center gap-1">
-                {/* COMMENTED OUT - Project Type Dropdown */}
-                {/*
                 <div className="relative">
                   <button
                     ref={projectTypeButtonRef}
                     type="button"
-                    className="inline-flex items-center justify-center gap-1.5 px-3 h-7 rounded-md text-xs font-medium border border-border bg-background-subtle hover:bg-accent transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-muted-foreground hover:text-foreground"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 h-7 rounded-md text-xs font-medium border border-border bg-background-subtle hover:bg-accent transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-muted-foreground hover:text-foreground disabled:opacity-50"
                     onClick={() => setIsProjectTypeOpen(!isProjectTypeOpen)}
-                    disabled={isPending || enhancingPrompt}
+                    disabled={isPending || enhancingPrompt || isSavingSettings}
                   >
                     <ProjectTypeIcon className="h-3 w-3" />
                     <span>{selectedProjectType}</span>
-                    <ChevronDownIcon className="h-3 w-3" />
+                    {isSavingSettings ? (
+                      <div className="animate-spin h-3 w-3 border border-current border-t-transparent rounded-full" />
+                    ) : (
+                      <ChevronDownIcon className="h-3 w-3" />
+                    )}
                   </button>
-                  
+
                   <ProjectTypeDropdown
                     isOpen={isProjectTypeOpen}
                     onClose={() => setIsProjectTypeOpen(false)}
                     anchorRef={projectTypeButtonRef}
                     selectedType={selectedProjectType}
-                    onTypeSelect={(type) => {
-                      setSelectedProjectType(type);
-                      setIsProjectTypeOpen(false);
-                    }}
+                    onTypeSelect={handleProjectTypeChange}
                     selectedTaskComplexity={selectedTaskComplexity}
-                    onComplexitySelect={(complexity) => {
-                      setSelectedTaskComplexity(complexity);
-                    }}
+                    onComplexitySelect={handleTaskComplexityChange}
+                    isSaving={isSavingSettings}
                   />
                 </div>
-                */}
 
-                {/* Enhancement button */}
                 {!promptEnhanced && (
                   <div title={getEnhancementTooltip()}>
                     <button
@@ -284,7 +370,6 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
                   </div>
                 )}
 
-                {/* Undo button */}
                 {promptEnhanced && originalPrompt && (
                   <div className="flex items-center gap-2">
                     <button
@@ -353,8 +438,7 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
   );
 }
 
-// COMMENTED OUT - Project Type Dropdown Component
-/*
+// --- Project Type Dropdown ---
 interface ProjectTypeDropdownProps {
   isOpen: boolean;
   onClose: () => void;
@@ -363,6 +447,7 @@ interface ProjectTypeDropdownProps {
   onTypeSelect: (type: ProjectType) => void;
   selectedTaskComplexity: TaskComplexity;
   onComplexitySelect: (complexity: TaskComplexity) => void;
+  isSaving: boolean;
 }
 
 function ProjectTypeDropdown({
@@ -373,49 +458,49 @@ function ProjectTypeDropdown({
   onTypeSelect,
   selectedTaskComplexity,
   onComplexitySelect,
+  isSaving,
 }: ProjectTypeDropdownProps) {
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const projectTypes: { 
-    type: ProjectType; 
-    description: string; 
+
+  const projectTypes: {
+    type: ProjectType;
+    description: string;
     icon: string;
   }[] = [
-    { 
-      type: "General", 
-      description: "Open-ended tasks, questions, or any general development work. No specific constraints.", 
+    {
+      type: "General",
+      description: "Open-ended tasks, questions, or any general development work. No specific constraints.",
       icon: "📝"
     },
-    { 
-      type: "Existing project", 
-      description: "Work with existing codebases. Modify, enhance, or fix existing applications and systems.", 
+    {
+      type: "Existing project",
+      description: "Work with existing codebases. Modify, enhance, or fix existing applications and systems.",
       icon: "📁"
     },
-    { 
-      type: "New project", 
-      description: "Create new applications from scratch. Build fresh projects with modern technologies.", 
+    {
+      type: "New project",
+      description: "Create new applications from scratch. Build fresh projects with modern technologies.",
       icon: "✨"
     },
   ];
 
   const complexityLevels = [
-    { 
-      level: "Simple" as TaskComplexity, 
+    {
+      level: "Simple" as TaskComplexity,
       description: "Quick fixes, basic modifications, and small feature additions"
     },
-    { 
-      level: "Medium" as TaskComplexity, 
+    {
+      level: "Medium" as TaskComplexity,
       description: "Feature development, refactoring, and moderate code changes"
     },
-    { 
-      level: "Complex" as TaskComplexity, 
+    {
+      level: "Complex" as TaskComplexity,
       description: "Major architecture changes, large feature sets, and system overhauls"
     },
   ];
 
-  // Handle click outside
   useEffect(() => {
     if (!isOpen) return;
-
     const handleClickOutside = (event: MouseEvent) => {
       if (
         dropdownRef.current &&
@@ -426,7 +511,6 @@ function ProjectTypeDropdown({
         onClose();
       }
     };
-
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [isOpen, onClose, anchorRef]);
@@ -436,7 +520,7 @@ function ProjectTypeDropdown({
   return (
     <>
       <div className="fixed inset-0 z-40" aria-hidden="true" />
-      
+
       <div
         ref={dropdownRef}
         className="absolute top-full mt-2 w-80 rounded-xl bg-popover border border-border shadow-2xl z-50 p-3"
@@ -444,43 +528,42 @@ function ProjectTypeDropdown({
         <div className="mb-2">
           <h3 className="text-sm font-semibold text-popover-foreground">Project Type</h3>
         </div>
-        
+
         <div className="space-y-1">
           {projectTypes.map(({ type, description, icon }) => (
             <div key={type}>
               <button
                 type="button"
                 className={`w-full text-left p-2 rounded-lg transition-colors border ${
-                  selectedType === type 
-                    ? 'bg-base-secondary border-border text-popover-foreground' 
+                  selectedType === type
+                    ? 'bg-base-secondary border-border text-popover-foreground'
                     : 'bg-neutral-900/50 border-border/50 text-muted-foreground hover:bg-neutral-800/60 hover:border-border hover:text-popover-foreground'
                 }`}
                 onClick={() => onTypeSelect(type)}
+                disabled={isSaving}
               >
                 <div className="flex items-start gap-3">
                   <div className={`flex items-center justify-center w-4 h-4 rounded-full border-2 mt-0.5 ${
-                    selectedType === type 
-                      ? 'border-blue-500 bg-blue-500' 
+                    selectedType === type
+                      ? 'border-blue-500 bg-blue-500'
                       : 'border-border bg-transparent'
                   }`}>
                     {selectedType === type && (
                       <span className="text-white text-xs font-bold">✓</span>
                     )}
                   </div>
-                  
+
                   <div className="flex-1">
                     <div className="flex items-center gap-2 mb-1">
                       <span className="text-sm">{icon}</span>
-                      <span className={`font-medium ${
-                        selectedType === type ? 'text-popover-foreground' : 'text-popover-foreground'
-                      }`}>
+                      <span className={`font-medium text-popover-foreground`}>
                         {type}
                       </span>
                     </div>
                     <p className="text-xs text-muted-foreground leading-tight">
                       {description}
                     </p>
-                    
+
                     {type === "Existing project" && (
                       <div className="mt-2 pt-2 border-t border-border">
                         <div className="flex items-center gap-2 mb-2">
@@ -489,33 +572,50 @@ function ProjectTypeDropdown({
                             New
                           </span>
                         </div>
-                        
+
                         <div className="flex bg-muted rounded-md p-0.5 mb-1">
                           {complexityLevels.map(({ level }) => {
                             const isSelected = selectedTaskComplexity === level;
-                            
+                            const isComingSoon = COMPLEX_COMING_SOON && level === "Complex";
+
                             return (
                               <button
                                 key={level}
                                 type="button"
-                                className={`flex-1 px-2 py-1 text-xs font-medium rounded transition-colors ${
-                                  isSelected
+                                className={`relative flex-1 px-2 py-1 text-xs font-medium rounded transition-colors ${
+                                  isSelected && !isComingSoon
                                     ? "bg-primary text-primary-foreground shadow-sm"
-                                    : "text-muted-foreground hover:text-popover-foreground"
+                                    : isComingSoon
+                                      ? "text-muted-foreground/60 cursor-not-allowed"
+                                      : "text-muted-foreground hover:text-popover-foreground"
                                 }`}
                                 onClick={(e) => {
                                   e.stopPropagation();
+                                  if (isComingSoon) return;
                                   onComplexitySelect(level);
                                 }}
+                                disabled={isSaving || isComingSoon}
+                                title={isComingSoon ? "Coming soon" : undefined}
                               >
-                                {level}
+                                <span className="inline-flex items-center gap-1">
+                                  {level}
+                                  {isComingSoon && <LockIcon className="opacity-80" />}
+                                </span>
+
+                                {isComingSoon && (
+                                  <span className="absolute -top-1.5 right-1 text-[10px] px-1 rounded bg-neutral-700 text-neutral-200">
+                                    Soon
+                                  </span>
+                                )}
                               </button>
                             );
                           })}
                         </div>
-                        
+
                         <div className="text-xs text-muted-foreground">
-                          {complexityLevels.find(c => c.level === selectedTaskComplexity)?.description}
+                          {COMPLEX_COMING_SOON && selectedTaskComplexity === "Complex"
+                            ? "“Complex” is coming soon. Please use Medium for now."
+                            : complexityLevels.find(c => c.level === selectedTaskComplexity)?.description}
                         </div>
                       </div>
                     )}
@@ -525,14 +625,18 @@ function ProjectTypeDropdown({
             </div>
           ))}
         </div>
+
+        {isSaving && (
+          <div className="mt-2 text-center">
+            <span className="text-xs text-muted-foreground">Saving...</span>
+          </div>
+        )}
       </div>
     </>
   );
 }
-*/
 
-// COMMENTED OUT - Icon Components
-/*
+// --- Small icon components ---
 function ProjectTypeIcon({ className }: { className?: string }) {
   return (
     <svg
@@ -560,4 +664,3 @@ function ChevronDownIcon({ className }: { className?: string }) {
     </svg>
   );
 }
-*/

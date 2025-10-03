@@ -408,6 +408,8 @@ def get_tools(
     enable_app_testing: bool = False,
     enable_reviewer: bool = False,
     enable_designer: bool = False,
+    mode: str = 'GP',
+    task_complexity: str | None = None,
     llm: LLM | None = None,
 ) -> list[ChatCompletionToolParam]:
     """Return the list of tools available for the KooderAgent."""
@@ -421,13 +423,10 @@ def get_tools(
     #     )
     tools = [
         # ForMediaDescriberTool,
-        # ForDesignAssistantTool,
         For_UserTool,
         # FinishTool,
-        # ExecutorTool,
         APP_Is_Running,
         # ForDesignReviewer,
-        CodebaseDiscoveryTool,
         CondensationRequestTool,
         Request_API_ValuesTool,
         Create_str_replace_editor_tool,
@@ -439,6 +438,9 @@ def get_tools(
     if enable_reviewer:
         tools.append(ReviewerTool)
     if enable_designer:   
-        tools.append(ForDesignAssistantTool)   
+        tools.append(ForDesignAssistantTool)
+    if mode == 'EP' and task_complexity in ['medium', 'complex']:
+        tools.append(CodebaseDiscoveryTool)
+    if mode == 'EP' and task_complexity == 'complex':
+        tools.append(ExecutorTool)
     return tools
-

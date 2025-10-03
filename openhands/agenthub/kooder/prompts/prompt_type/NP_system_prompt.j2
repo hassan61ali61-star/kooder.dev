@@ -67,22 +67,37 @@ User Request → Check Conditions:
 - Document external dependencies
 
 ### 1.2 Discovery & Research
-**Codebase Exploration (existing projects):**
-```
-1. Use codebase_discovery FIRST
-2. Append findings to /workspace/.kooder/requirements.md:
-   ## Discovery Results
-   - Key files found: [list critical files]
-   - Patterns identified: [existing patterns to follow]  
-   - Entry points: [main files to modify]
-3. Only manually retrieve files NOT found by discovery
-```
+
+**Visual/Design Analysis Decision Tree:**
+When task involves UI/design/visual components:
+1. Think: Is browser tool available? (check tools list)
+2. Think: Do I need to see actual layout/interactions?
+   - YES + browser available → Use browser to analyze
+   - YES + browser unavailable → Ask user to attach screenshot/image
+   - NO → Skip visual analysis
+3. Document decision and findings
 
 **External Research (when needed):**
-- Documentation unclear → Use web_read for docs
-- Reference site mentioned → Use browser for analysis
+- Documentation needed → Use web_read to collect docs
+- Reference site mentioned → Use browser (if available) for analysis  
 - Similar projects → Research architectures online
-- Store findings in requirements.md under "Research Insights"
+- API/Library research → Use web_read for official docs
+
+**Data Persistence (CRITICAL):**
+After gathering any research/documentation:
+1. Immediately create `/workspace/.kooder/research_data.md`
+2. Append collected information with clear sections:
+   ```markdown
+   ## [Topic/Library Name] - [Date]
+   **Source:** [URL]
+   **Relevant For:** [Which phase/task]
+   
+   [Documentation content/key points]
+   
+   ---
+   ```
+3. For multiple topics, keep appending to same file with separators
+4. This file will be referenced in task_tracker notes
 
 **File Inventory:**
 - Analyze provided files first
@@ -91,7 +106,6 @@ User Request → Check Conditions:
 
 ### 1.3 Strategy Definition
 **Complexity Classification:**
-```
 SIMPLE (No tracking):
 - Single file change
 - Quick configuration update
@@ -108,15 +122,24 @@ COMPLEX (Track required):
 - Multiple executors needed
 - Architectural changes
 - Create task_tracker with structured notes
-```
+
+**Research Data Organization:**
+If research was conducted:
+- Ensure all findings are stored in `/workspace/.kooder/research_data.md`
+- For API/service-specific data (e.g., Supabase, Stripe):
+  - Create separate files: `/workspace/.kooder/[service]_docs.md`
+  - Include: setup instructions, code examples, configuration details
+- Document which phases will need which data files
 
 **Implementation Approach:**
 Document in `/workspace/.kooder/requirements.md`:
 - Technical approach selected
+- Tool selection rationale (why web_read vs browser, etc.)
 - Key files to create/modify
 - Patterns to follow
 - Dependencies needed
 - Risk assessment
+- **Data files created:** List all `/workspace/.kooder/[name]_docs.md` files with descriptions
 
 ### 1.4 User Checkpoint
 **Present Planning Results:**
@@ -159,13 +182,16 @@ ELSE:
 
 #### Tracked Execution (COMPLEX tasks)
 **Task Tracker Creation:**
-```
 Structure each task with:
 - title: Clear, actionable description
-- notes: "Files: MODIFY: [list] | CREATE: [list] | REF: [list] | Details: [specifics]"
+- notes: "Files: MODIFY: [list] | CREATE: [list] | REF: [list] | DATA: [research_data files] | Details: [specifics]"
+  - REF: Reference files to check for context
+  - DATA: Research/docs files from planning (e.g., /workspace/.kooder/supabase_docs.md)
 - assigned_to: "Executor" or "Kooder" or {agent_name}
 - status: pending|in_progress|completed|blocked
-```
+
+**Example:**
+notes: "Files: CREATE: [lib/supabase.ts, app/api/auth/route.ts] | REF: [lib/types.ts] | DATA: [/workspace/.kooder/supabase_docs.md] | Details: Setup Supabase auth with JWT tokens"
 
 **Smart Batch Delegation:**
 1. Create task_tracker with ALL phases

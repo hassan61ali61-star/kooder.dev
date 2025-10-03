@@ -53,6 +53,9 @@ export type Settings = {
   REVIEWER_ENABLED: boolean;
   DESIGNER_ENABLED: boolean;
   IMAGE_GENERATION_ENABLED: boolean;
+  // ADD THESE TWO NEW FIELDS:
+  MODE: 'GP' | 'EP' | 'NP';
+  TASK_COMPLEXITY: 'simple' | 'medium' | 'complex' | null;
 };
 
 // Type matching the backend GET /api/settings response
@@ -86,6 +89,9 @@ export type ApiSettings = {
   reviewer_enabled: boolean | null;
   designer_enabled: boolean | null;
   image_generation_enabled: boolean | null;
+  // ADD THESE TWO NEW FIELDS:
+  mode: 'GP' | 'EP' | 'NP' | null;
+  task_complexity: 'simple' | 'medium' | 'complex' | null;
 };
 
 // Type matching the frontend POST /api/settings request body
@@ -114,6 +120,9 @@ export type PostSettings = Partial<{
   REVIEWER_ENABLED: boolean;
   IMAGE_GENERATION_ENABLED: boolean;
   DESIGNER_ENABLED: boolean;
+  // ADD THESE TWO NEW FIELDS:
+  MODE: 'GP' | 'EP' | 'NP';
+  TASK_COMPLEXITY: 'simple' | 'medium' | 'complex' | null;
 }>;
 
 // Type matching the backend POST /api/settings request body
@@ -142,4 +151,7 @@ export type PostApiSettings = Partial<{
   reviewer_enabled: boolean;
   designer_enabled: boolean;
   image_generation_enabled: boolean;
+  // ADD THESE TWO NEW FIELDS:
+  mode: 'GP' | 'EP' | 'NP';
+  task_complexity: 'simple' | 'medium' | 'complex' | null;
 }>;

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -23,6 +24,10 @@ class AgentConfig(BaseModel):
 
     llm_config: str | None = Field(default=None)
     system_prompt_filename: str = Field(default='system_prompt.j2')
+    task_complexity: str | None = Field(default=None)
+    """Task complexity level for EP_mode: 'simple', 'medium', or 'complex'. Only used when EP_mode is True."""
+    mode: Literal['GP', 'EP', 'NP'] = Field(default='GP')
+    """Project mode: GP (General), EP (Existing Project), or NP (New Project)"""
     """Filename of the system prompt template file within the agent's prompt directory. Defaults to 'system_prompt.j2'."""
     enable_browsing: bool = Field(default=True)
     enable_llm_editor: bool = Field(default=True)

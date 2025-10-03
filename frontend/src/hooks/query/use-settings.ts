@@ -27,7 +27,10 @@ const mapApiSettingsToFrontend = (apiSettings: ApiSettings): Settings => {
     IS_NEW_USER: apiSettings.IS_NEW_USER ?? false,
     // ADD: Deployment tokens mapping (masked from backend)
     deployment_tokens: apiSettings.deployment_tokens,
-    // ADD: Agent Tools Settings mapping
+    // ADD THESE TWO NEW MAPPINGS:
+    MODE: apiSettings.mode ?? DEFAULT_SETTINGS.MODE,
+    TASK_COMPLEXITY: apiSettings.task_complexity ?? DEFAULT_SETTINGS.TASK_COMPLEXITY,
+    // Agent Tools Settings mapping
     APP_TESTING_ENABLED: apiSettings.app_testing_enabled ?? DEFAULT_SETTINGS.APP_TESTING_ENABLED,
     HIGH_POWER_MODEL_ENABLED: apiSettings.high_power_model_enabled ?? DEFAULT_SETTINGS.HIGH_POWER_MODEL_ENABLED,
     MAX_AUTONOMY_ENABLED: apiSettings.max_autonomy_enabled ?? DEFAULT_SETTINGS.MAX_AUTONOMY_ENABLED,

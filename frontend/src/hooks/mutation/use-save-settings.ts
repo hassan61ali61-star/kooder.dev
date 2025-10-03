@@ -5,7 +5,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import posthog from "posthog-js";
 import OpenHands from '#/api/open-hands';
 import { PostSettings, PostApiSettings } from '#/types/settings';
-import { d } from 'node_modules/@react-router/dev/dist/routes-DHIOx0R9';
 
 // Helper function maps frontend structure to API structure
 const mapFrontendToApi = (frontendSettings: Partial<PostSettings>): Partial<PostApiSettings> => {
@@ -30,7 +29,9 @@ const mapFrontendToApi = (frontendSettings: Partial<PostSettings>): Partial<Post
         mcp_config: frontendSettings.mcp_config, // Note: PostSettings uses lowercase
         // ADD: Deployment tokens mapping
         deployment_tokens: frontendSettings.deployment_tokens,
-        // ADD: Agent Tools Settings mapping
+        mode: frontendSettings.MODE,
+        task_complexity: frontendSettings.TASK_COMPLEXITY,
+        // Agent Tools Settings mapping
         app_testing_enabled: frontendSettings.APP_TESTING_ENABLED,
         high_power_model_enabled: frontendSettings.HIGH_POWER_MODEL_ENABLED,
         max_autonomy_enabled: frontendSettings.MAX_AUTONOMY_ENABLED,

@@ -1103,14 +1103,9 @@ class AgentController:
 
             # 👉 Type-1 (Sub-delegation) close-the-loop handling
             # When a sub-delegate reports back (AgentDelegateObservation), make the parent visibly RUNNING again.
-            try:
-                from your_events_module import AgentDelegateAction, AgentDelegateObservation  # adjust import if needed
-            except Exception:
-                pass
-
             is_type1_return = (
-                'AgentDelegateAction' in str(type(matched_action).__name__) and
-                'AgentDelegateObservation' in str(type(observation).__name__)
+                isinstance(matched_action, AgentDelegateAction) and
+                isinstance(observation, AgentDelegateObservation)
             )
 
             if is_type1_return:
@@ -1165,6 +1160,11 @@ class AgentController:
                     f'Outputs: {observation.outputs}, Current state: {self.get_agent_state()}'
                 )
 
+                # Clear a pending inter-agent delegate action (if set) so _step() won't be blocked
+                if isinstance(self._pending_action, DelegateToExistingAgentAction):
+                    self._pending_action = None
+                    logger.debug('🔍 DELEGATION_DEBUG: Cleared pending DelegateToExistingAgentAction after inter-agent result')
+
                 # If the delegate echoed metadata, great; otherwise, attach from our open map
                 if self._inter_agent_tool_call_id and getattr(observation, "tool_call_metadata", None) is None:
                     meta = self._open_tool_calls.pop(self._inter_agent_tool_call_id, None)
@@ -1188,6 +1188,10 @@ class AgentController:
                     f'🔍 DELEGATION_DEBUG: Set _waiting_on_delegate=False for agent {self.agent.name}'
                 )
 
+                # Always emit a visible "resume → RUNNING" for the UI (even if we were already RUNNING)
+                self._emit_parent_resume_state(getattr(observation, "id", None))
+
+                # If for some reason we weren't RUNNING (e.g., UI or prior state change), set it now
                 if self.get_agent_state() != AgentState.RUNNING:
                     logger.debug(
                         f'🔍 DELEGATION_DEBUG: Setting agent {self.agent.name} state to RUNNING after receiving delegation result'

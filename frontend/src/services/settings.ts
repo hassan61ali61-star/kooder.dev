@@ -21,6 +21,9 @@ export type Settings = {
     stdio_servers: MCPStdioServer[];
     shttp_servers: (string | MCPSHTTPServer)[];
   };
+  // ADD THESE TWO NEW FIELDS:
+  MODE: 'GP' | 'EP' | 'NP';
+  TASK_COMPLEXITY: 'simple' | 'medium' | 'complex' | null;
   // Agent Tools Settings
   APP_TESTING_ENABLED: boolean;
   HIGH_POWER_MODEL_ENABLED: boolean;
@@ -57,6 +60,9 @@ export const DEFAULT_SETTINGS: Settings = {
     stdio_servers: [],
     shttp_servers: [],
   },
+  // ADD THESE TWO NEW DEFAULTS:
+  MODE: 'GP',  // Default to General mode
+  TASK_COMPLEXITY: 'medium',  // Default to medium complexity
   // Agent Tools Settings defaults
   APP_TESTING_ENABLED: true,
   HIGH_POWER_MODEL_ENABLED: false,

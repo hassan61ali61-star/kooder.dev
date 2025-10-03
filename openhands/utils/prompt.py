@@ -54,6 +54,9 @@ class PromptManager:
         self.llm = llm
         self.base_system_prompt_filename = system_prompt_filename
         
+        # Extract mode from agent config
+        self.mode = agent_config.mode if agent_config and hasattr(agent_config, 'mode') else None
+        
         # Load environment
         self.env = Environment(loader=FileSystemLoader(prompt_dir))
         
@@ -119,19 +122,74 @@ class PromptManager:
             template_path = os.path.join(self.prompt_dir, template_name)
             raise FileNotFoundError(f'Prompt file {template_path} not found')
     
+    def _load_mode_aware_template(
+        self, 
+        base_filename: str, 
+        model_prefix: str = '', 
+        optional: bool = False
+    ) -> Template | None:
+        """
+        Load a template with mode-awareness, trying in this order:
+        1. {mode}_{model_prefix}{base_filename} (e.g., EP_anthropic_system_prompt.j2)
+        2. {mode}_{base_filename} (e.g., EP_system_prompt.j2)
+        3. {model_prefix}{base_filename} (e.g., anthropic_system_prompt.j2)
+        4. {base_filename} (e.g., system_prompt.j2)
+        
+        Args:
+            base_filename: Base template filename
+            model_prefix: Model-specific prefix (e.g., 'anthropic_', 'gpt_')
+            optional: If True, return None instead of raising error when not found
+        
+        Returns:
+            Template or None if optional and not found
+        """
+        attempts = []
+        
+        # Priority 1: Mode + Model specific (EP_anthropic_system_prompt.j2)
+        if self.mode and model_prefix:
+            attempts.append(f"{self.mode}_{model_prefix}{base_filename}")
+        
+        # Priority 2: Mode specific (EP_system_prompt.j2)
+        if self.mode:
+            attempts.append(f"{self.mode}_{base_filename}")
+        
+        # Priority 3: Model specific (anthropic_system_prompt.j2)
+        if model_prefix:
+            attempts.append(f"{model_prefix}{base_filename}")
+        
+        # Priority 4: Base filename (system_prompt.j2)
+        attempts.append(base_filename)
+        
+        # Try each option in order
+        for template_name in attempts:
+            template = self._try_load_template(template_name)
+            if template:
+                logger.debug(f"Loaded template: {template_name}")
+                return template
+        
+        # If we get here, nothing was found
+        if optional:
+            return None
+        
+        # Raise error with all attempted filenames
+        raise FileNotFoundError(
+            f"Could not find template. Tried: {', '.join(attempts)}"
+        )
+    
     def _build_system_prompt(self):
         """
         Build the composite system prompt by combining base and conditional sections.
+        Tries mode-specific prompts first, then falls back to generic prompts.
         """
         sections = []
         model_prefix = self._get_model_prefix()
         
-        # 1. Determine and load base system prompt
+        # 1. Determine and load base system prompt with mode priority
         base_prompt_filename = self._determine_base_system_prompt()
-        base_template = self._load_template(base_prompt_filename)
+        base_template = self._load_mode_aware_template(base_prompt_filename, model_prefix)
         sections.append(base_template.render().strip())
         
-        logger.info(f"Base system prompt: {base_prompt_filename}")
+        logger.info(f"Base system prompt loaded")
         
         # 2. Conditionally add sections based on config
         if self.agent_config:
@@ -152,25 +210,17 @@ class PromptManager:
                 # Derive human-readable name from setting name
                 feature_name = setting_name.replace('enable_', '').replace('_', ' ')
                 
-                section_template = None
-                
-                # Try model-specific version first if we have a model prefix
-                if model_prefix:
-                    model_specific_filename = f"{model_prefix}{section_base_name}.j2"
-                    section_template = self._try_load_template(model_specific_filename)
-                    if section_template:
-                        logger.info(f"Adding model-specific {feature_name} section")
-                
-                # Fall back to generic version if model-specific not found
-                if not section_template:
-                    generic_filename = f"{section_base_name}.j2"
-                    section_template = self._try_load_template(generic_filename)
-                    if section_template:
-                        logger.info(f"Adding {feature_name} section")
+                # Try to load mode-aware version of this section
+                section_template = self._load_mode_aware_template(
+                    f"{section_base_name}.j2", 
+                    model_prefix, 
+                    optional=True
+                )
                 
                 # Add the section if found
                 if section_template:
                     sections.append(section_template.render().strip())
+                    logger.info(f"Added {feature_name} section")
         
         # Combine all sections with clear separation
         self.system_prompt = '\n\n'.join(sections)

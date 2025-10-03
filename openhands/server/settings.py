@@ -2,7 +2,7 @@
 # Keep exactly as your original - NO multi_agent_config field
 
 from __future__ import annotations
-from typing import Dict
+from typing import Dict, Literal
 from openhands.core.logger import openhands_logger as logger
 from pydantic import (
     BaseModel,
@@ -43,6 +43,10 @@ class Settings(BaseModel):
     
     # Deployment tokens for various deployment services
     deployment_tokens: Dict[str, SecretStr] = Field(default_factory=dict, description="Deployment service tokens (vercel, etc.)")
+    
+    # ADD THESE TWO NEW FIELDS:
+    mode: Literal['GP', 'EP', 'NP'] | None = Field(default='GP', description="Project mode: General, Existing Project, or New Project")
+    task_complexity: Literal['simple', 'medium', 'complex'] | None = Field(default=None, description="Task complexity level for EP mode")
     
     model_config = ConfigDict( 
         validate_assignment=True,
@@ -209,6 +213,10 @@ class POSTSettingsModel(BaseModel):
     # Deployment tokens - Dict[service_name, token_value]  
     deployment_tokens: Dict[str, str] | None = None
 
+    # ADD THESE TWO NEW FIELDS:
+    mode: Literal['GP', 'EP', 'NP'] | None = None
+    task_complexity: Literal['simple', 'medium', 'complex'] | None = None
+    
     model_config = ConfigDict(
         extra= 'ignore'
     )
@@ -243,6 +251,10 @@ class GETSettingsModel(BaseModel):
     # Deployment tokens - masked in GET responses
     deployment_tokens: Dict[str, SecretStr] = Field(default_factory=dict)
 
+    # ADD THESE TWO NEW FIELDS:
+    mode: Literal['GP', 'EP', 'NP'] | None = None
+    task_complexity: Literal['simple', 'medium', 'complex'] | None = None
+    
     model_config = ConfigDict(
         arbitrary_types_allowed=True
     )

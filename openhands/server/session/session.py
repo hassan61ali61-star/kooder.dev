@@ -259,7 +259,17 @@ class Session:
             planner_agent_config.enable_browsing = settings.web_search_enabled
             executor_agent_config.enable_browsing = settings.web_search_enabled
             logger.info(f"Set enable_browsing to {settings.web_search_enabled} for agents")
- 
+
+        if hasattr(settings, 'mode') and settings.mode is not None:
+            planner_agent_config.mode = settings.mode
+            executor_agent_config.mode = settings.mode
+            logger.info(f"Set mode to {settings.mode} for agents")
+
+        if hasattr(settings, 'task_complexity') and settings.task_complexity is not None:
+            planner_agent_config.task_complexity = settings.task_complexity
+            executor_agent_config.task_complexity = settings.task_complexity
+            logger.info(f"Set task_complexity to {settings.task_complexity} for agents")
+            
         # Default condenser chains three condensers together:
         # 1. a conversation window condenser that handles explicit 
         # condensation requests,

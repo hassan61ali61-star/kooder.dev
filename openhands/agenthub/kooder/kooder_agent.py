@@ -44,6 +44,8 @@ class KooderAgent(Agent):
             enable_app_testing=self.config.enable_app_testing,
             enable_reviewer=self.config.enable_reviewer,
             enable_designer=self.config.enable_designer,
+            mode=self.config.mode,
+            task_complexity=self.config.task_complexity,
             llm=self.llm,
         )
         

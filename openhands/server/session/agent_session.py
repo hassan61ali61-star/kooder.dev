@@ -39,6 +39,9 @@ from openhands.utils.shutdown_listener import should_continue
 WAIT_TIME_BEFORE_CLOSE = 90
 WAIT_TIME_BEFORE_CLOSE_INTERVAL = 5
 
+# NEW: Needed for planner-stream error surfacing from the executor gate
+from openhands.events.observation.error import ErrorObservation
+
 
 class AgentSession:
     sid: str
@@ -120,6 +123,43 @@ class AgentSession:
         self.loop = asyncio.get_event_loop() # Get loop in init
 
     # ────────────────────────────────────────────────────────────────
+    # Executor gating helpers
+    # ────────────────────────────────────────────────────────────────
+    def _extract_mode_and_complexity(self) -> tuple[str | None, str | None]:
+        """
+        Return normalized strings for mode and task_complexity from the *effective*
+        Executor config (falling back to Planner's if needed).
+        """
+        def norm(x):
+            if x is None:
+                return None
+            return str(getattr(x, "value", getattr(x, "name", x))).lower()
+
+        cfg = None
+        if self.agent_configs and "ExecutorAgent" in self.agent_configs:
+            cfg = self.agent_configs["ExecutorAgent"]
+        elif self.planner_controller and getattr(self.planner_controller, "agent", None):
+            cfg = self.planner_controller.agent.config  # fallback
+
+        mode = norm(getattr(cfg, "mode", None)) if cfg else None
+        task_complexity = norm(getattr(cfg, "task_complexity", None)) if cfg else None
+        return mode, task_complexity
+
+    def is_executor_allowed(self) -> tuple[bool, str]:
+        """
+        Policy: allow executor ONLY when mode == 'ep' and task_complexity == 'complex'.
+        Returns (allowed, reason_if_denied).
+        """
+        mode, complexity = self._extract_mode_and_complexity()
+        if mode == "ep" and complexity == "complex":
+            return True, ""
+        reason = (
+            f"Executor gated: requires mode=EP and task_complexity=complex "
+            f"(got mode={mode or 'unset'}, task_complexity={complexity or 'unset'})."
+        )
+        return False, reason
+
+    # ────────────────────────────────────────────────────────────────
     # ensure_executor() – safe to call any time, idempotent
     # ────────────────────────────────────────────────────────────────
     def ensure_executor(self) -> None:
@@ -135,6 +175,20 @@ class AgentSession:
         )
         # 0️⃣ Executor already running? – bail out
         if self.executor_controller is not None:
+            return
+
+        # 0.5️⃣ Policy gate — only allow when (mode == EP) AND (task_complexity == complex)
+        allowed, reason = self.is_executor_allowed()
+        if not allowed:
+            self.logger.warning(f"[ExecutorGate] {reason}")
+            # Surface a helpful message to the Planner stream so the UI explains why delegation failed
+            try:
+                self.planner_event_stream.add_event(
+                    ErrorObservation(content=reason), EventSource.AGENT
+                )
+            except Exception:
+                # best-effort; never block
+                pass
             return
 
         # 1️⃣ Build a fresh event-stream for the Executor
