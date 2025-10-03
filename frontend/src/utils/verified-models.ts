@@ -10,8 +10,8 @@ import type { AgentName } from "#/types/agent-config";
 export type ProviderId =
   | "anthropic"
   | "openai"
-  // | "vertixai"
-  // | "moonshot"
+  | "vertixai"
+  | "moonshot"
   // | "qwen"
   // | "mistral"
   // | "openhands"
@@ -28,8 +28,8 @@ export interface ModelOption {
 export const PROVIDER_LABELS: Record<ProviderId, string> = {
   anthropic: "Anthropic",
   openai: "OpenAI",
-  // vertixai: "VertixAI",
-  // moonshot: "Moonshot",
+  vertixai: "VertixAI",
+  moonshot: "Moonshot",
   // qwen: "Qwen",
   // mistral: "Mistral",
   // openhands: "OpenHands",
@@ -75,32 +75,32 @@ export const MODEL_CATALOG: Record<ProviderId, ModelOption[]> = {
     //   info: "Smallest GPT-5 variant",
     // },
   ],
-  // vertixai: [
-  //   {
-  //     id: "gemini/gemini-2.5-pro",
-  //     name: "gemini-2.5-pro",
-  //     info: "Latest Gemini Pro",
-  //     recommended: true,
-  //   },
-  // ],
-  // moonshot: [
-  //   {
-  //     id: "moonshot/kimi-k2-0711-preview",
-  //     name: "kimi-k2-0711-preview",
-  //     info: "Kimi preview",
-  //     recommended: true,
-  //   },
-  //   {
-  //     id: "moonshot/kimi-k2-instruct",
-  //     name: "kimi-k2-instruct",
-  //     info: "Kimi Instruct",
-  //   },
-  //   {
-  //     id: "moonshot/kimi-k2-turbo-preview",
-  //     name: "kimi-k2-turbo-preview",
-  //     info: "smart, cheaper",
-  //   },
-  // ],
+  vertixai: [
+    {
+      id: "gemini/gemini-2.5-pro",
+      name: "gemini-2.5-pro",
+      info: "Latest Gemini Pro",
+      recommended: true,
+    },
+  ],
+  moonshot: [
+    {
+      id: "moonshot/kimi-k2-0711-preview",
+      name: "kimi-k2-0711-preview",
+      info: "Kimi preview",
+      recommended: true,
+    },
+    {
+      id: "moonshot/kimi-k2-instruct",
+      name: "kimi-k2-instruct",
+      info: "Kimi Instruct",
+    },
+    {
+      id: "moonshot/kimi-k2-turbo-preview",
+      name: "kimi-k2-turbo-preview",
+      info: "smart, cheaper",
+    },
+  ],
   // qwen: [
   //   {
   //     id: "dashscope/qwen3-coder-plus-2025-07-22",
@@ -276,8 +276,17 @@ export const AGENT_MODEL_ALLOWLIST: Record<
     providers: ["anthropic", "openai"],
     modelsByProvider: {
       anthropic: ["claude-sonnet-4-5-20250929", "claude-sonnet-4-20250514", "claude-opus-4-1-20250805"],
-      openai: ["gpt-5"], // Updated to include all GPT-5 models
-      // vertixai: ["gemini/gemini-2.5-pro"], // Simplified to only keep one model
+      openai: ["gpt-5"],
+      moonshot: ["moonshot/kimi-k2-0711-preview", "moonshot/kimi-k2-instruct"],
+      vertixai: ["gemini/gemini-2.5-flash", "gemini/gemini-2.5-flash-lite"],
+    },
+  },
+  // Add this:
+  Reviewer: {
+    providers: ["anthropic", "openai"],
+    modelsByProvider: {
+      anthropic: ["claude-sonnet-4-5-20250929", "claude-sonnet-4-20250514", "claude-opus-4-1-20250805"],
+      openai: ["gpt-5"],
     },
   },
 };

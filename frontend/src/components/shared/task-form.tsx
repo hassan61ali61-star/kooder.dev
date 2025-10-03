@@ -18,7 +18,6 @@ import { useAuth } from "#/context/auth-context";
 import { BrandButton } from "#/components/features/settings/brand-button";
 import { usePromptEnhancer } from "#/hooks/usePromptEnhancer";
 import { isFileImage } from "#/utils/is-file-image";
-import { FileList } from "../features/files/file-list";
 import { AgentToolsDropdown } from "../features/agent-tools/agent-tools-dropdown";
 import { useSettings } from "#/hooks/query/use-settings";
 import { useSaveSettings } from "#/hooks/mutation/use-save-settings";
