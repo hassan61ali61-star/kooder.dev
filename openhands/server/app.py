@@ -37,6 +37,7 @@ from openhands.server.routes import agent_config as agent_config_routes
 
 
 from openhands.server.shared import conversation_manager # Assuming conversation_manager needs lifespan
+from openhands.server.fastapi_timing import TimingMiddleware
 
 
 mcp_app = mcp_server.http_app(path='/mcp')
@@ -71,6 +72,9 @@ app = FastAPI(
     lifespan=combine_lifespans(_lifespan, mcp_app.lifespan),
     routes=[Mount(path='/mcp', app=mcp_app)],   
 )
+
+# Add timing middleware for diagnostics
+app.add_middleware(TimingMiddleware)
 
 # Health check endpoint
 @app.get('/health')

@@ -5,6 +5,7 @@ import { SuggestionPill } from "#/components/features/suggestions/SuggestionPill
 import { GitHubRepositoriesSuggestionBox } from "#/components/features/github/github-repositories-suggestion-box";
 import { Footer } from "#/components/shared/footer"; // Add this import
 import { useAuth } from "#/context/auth-context";
+import { t0, dt, diag } from "#/utils/diag";
 
 const suggestions = [
   "Build an app to view pull requests",
@@ -16,6 +17,15 @@ function Home() {
   const formRef = React.useRef<HTMLFormElement>(null);
   const { user } = useAuth();
   const [text, setText] = React.useState("");
+
+  // Track first screen ready
+  React.useEffect(() => {
+    const start = t0();
+    const timer = setTimeout(() => {
+      diag("firstScreenReady", { ms: dt(start), route: "home" });
+    }, 100);
+    return () => clearTimeout(timer);
+  }, []);
 
   const handleSuggestionClick = (suggestion: string) => {
     setText(suggestion);

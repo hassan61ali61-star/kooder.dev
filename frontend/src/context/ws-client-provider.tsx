@@ -21,6 +21,7 @@ import {
   UserMessageAction,
 } from "#/types/core/actions";
 import { Conversation } from "#/api/open-hands.types";
+import { t0, dt, diag } from "#/utils/diag";
 
 // Type guards for event handling
 const isOpenHandsEvent = (event: unknown): event is OpenHandsParsedEvent =>
@@ -156,8 +157,14 @@ export function WsClientProvider({
     sioRef.current.emit("oh_user_action", event);
   }
 
+  const wsConnectStartRef = React.useRef<number>(0);
+
   function handleConnect() {
     console.info("WebSocket connected successfully.");
+    if (wsConnectStartRef.current > 0) {
+      diag("ws_connected", { ms: dt(wsConnectStartRef.current) });
+      wsConnectStartRef.current = 0;
+    }
     setStatus(WsClientProviderStatus.CONNECTED);
   }
 
@@ -215,6 +222,7 @@ export function WsClientProvider({
 
   function handleDisconnect(reason: string) {
     console.warn(`WebSocket disconnected. Reason: ${reason}`);
+    diag("ws_disconnect", { reason });
     setStatus(WsClientProviderStatus.DISCONNECTED);
     const sio = sioRef.current;
     if (!sio) {
@@ -233,6 +241,7 @@ export function WsClientProvider({
       window.location.protocol + "//" + window.location.host,
     );
     console.error("WS: Origin:", window.location.origin);
+    diag("ws_connect_error", { error: String(error) });
     setStatus(WsClientProviderStatus.DISCONNECTED);
     updateStatusWhenErrorMessagePresent(error);
   }
@@ -281,6 +290,9 @@ export function WsClientProvider({
     }
 
     // Create new Socket.IO instance
+    wsConnectStartRef.current = t0();
+    diag("ws_connect_start", { conversationId });
+
     const newSio = io(baseUrl, {
       transports: ["websocket"],
       path: "/socket.io",
@@ -292,7 +304,9 @@ export function WsClientProvider({
       timeout: 60000, // give the server more time to finish handshake
       // Send fresh token during the Socket.IO CONNECT packet
       auth: async (cb) => {
+        const authStart = t0();
         const { data } = await supabase.auth.getSession();
+        diag("getSession", { ms: dt(authStart), context: "ws_auth" });
         cb({
           token: data.session?.access_token || null,
           user_id: userId,
@@ -303,7 +317,10 @@ export function WsClientProvider({
 
     // Before each reconnect attempt, refresh the token we attach
     newSio.io.on("reconnect_attempt", async () => {
+      diag("ws_reconnect_attempt", { conversationId });
+      const authStart = t0();
       const { data } = await supabase.auth.getSession();
+      diag("getSession", { ms: dt(authStart), context: "ws_reconnect" });
       newSio.auth = {
         ...(newSio.auth as any),
         token: data.session?.access_token || null,

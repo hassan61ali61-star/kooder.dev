@@ -30,6 +30,7 @@ import { displayErrorToast } from "#/utils/custom-toast-handlers";
 import { useAuth } from "#/context/auth-context"; // Import the auth context
 import { useUserConversation } from '#/hooks/query/use-user-conversation';
 import { Workspace } from '#/components/features/workspace/Workspace';
+import { t0, dt, diag } from "#/utils/diag";
 
 function AppContent() {
   useConversationConfig();
@@ -48,6 +49,17 @@ function AppContent() {
 
   // Get authentication state and user information
   const { user, isLoading: isAuthLoading, session } = useAuth();
+
+  // Track first screen ready for conversation view
+  React.useEffect(() => {
+    if (conversation && isFetched) {
+      const start = t0();
+      const timer = setTimeout(() => {
+        diag("firstScreenReady", { ms: dt(start), route: "conversation", conversationId });
+      }, 100);
+      return () => clearTimeout(timer);
+    }
+  }, [conversation, isFetched, conversationId]);
 
   const [width, setWidth] = React.useState(window.innerWidth);
 

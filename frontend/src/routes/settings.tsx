@@ -1,17 +1,30 @@
 // Path: frontend/src/routes/settings.tsx
 // Updated with "Agent Configuration" tab name
 
+import React from "react";
 import { NavLink, Outlet } from "react-router";
 import { useTranslation } from "react-i18next";
 import SettingsIcon from "#/icons/settings.svg?react";
 import { cn } from "#/utils/utils";
 import { useConfig } from "#/hooks/query/use-config";
+import { t0, dt, diag } from "#/utils/diag";
 
 function SettingsScreen() {
   const { t } = useTranslation();
   const { data: config } = useConfig();
   const isSaas = config?.APP_MODE === "saas";
   const billingIsEnabled = config?.FEATURE_FLAGS.ENABLE_BILLING;
+
+  // Track first screen ready
+  React.useEffect(() => {
+    if (config) {
+      const start = t0();
+      const timer = setTimeout(() => {
+        diag("firstScreenReady", { ms: dt(start), route: "settings" });
+      }, 100);
+      return () => clearTimeout(timer);
+    }
+  }, [config]);
 
   // Define navigation tabs
   const navTabs = [

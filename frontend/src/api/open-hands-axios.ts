@@ -5,6 +5,7 @@
 
 import axios, { AxiosError, AxiosRequestConfig, AxiosResponse } from 'axios';
 import { supabase } from '#/lib/supabaseClient';
+import { t0, dt, diag } from '#/utils/diag';
 
 // ---------------------- axios instance ----------------------
 export const openHands = axios.create({
@@ -16,10 +17,13 @@ export const openHands = axios.create({
 
 // ---------------------- helpers ----------------------
 async function getAccessToken(): Promise<string | null> {
+  const start = t0();
   try {
     const { data } = await supabase.auth.getSession();
+    diag("getSession", { ms: dt(start), context: "axios_interceptor" });
     return data.session?.access_token ?? null;
   } catch {
+    diag("getSession", { ms: dt(start), context: "axios_interceptor", error: true });
     return null;
   }
 }
@@ -56,6 +60,9 @@ openHands.interceptors.request.use(
       delete (config.headers as any)['X-GitHub-Token'];
     }
 
+    // Mark request start time for timing
+    (config.headers as any)['x-diag-start'] = t0();
+
     const token = await getAccessToken();
     if (token) {
       ensureAuthHeader(config, token);
@@ -82,8 +89,34 @@ async function refreshAuth(): Promise<string | null> {
 }
 
 openHands.interceptors.response.use(
-  (res) => res,
+  (res) => {
+    // Log request timing on success
+    const startTime = (res.config.headers as any)?.['x-diag-start'];
+    if (startTime) {
+      const url = res.config.url || 'unknown';
+      diag("axios_response", { 
+        ms: dt(startTime), 
+        url, 
+        status: res.status,
+        method: res.config.method?.toUpperCase() 
+      });
+    }
+    return res;
+  },
   async (error: AxiosError) => {
+    // Log request timing on error
+    const startTime = (error.config?.headers as any)?.['x-diag-start'];
+    if (startTime) {
+      const url = error.config?.url || 'unknown';
+      diag("axios_response", { 
+        ms: dt(startTime), 
+        url, 
+        status: error.response?.status || 'ERROR',
+        method: error.config?.method?.toUpperCase(),
+        error: true
+      });
+    }
+
     const original = error.config as (AxiosRequestConfig & { _retry?: boolean }) | undefined;
     const status = error.response?.status;
 
