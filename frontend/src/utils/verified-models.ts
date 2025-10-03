@@ -273,7 +273,7 @@ export const AGENT_MODEL_ALLOWLIST: Record<
     },
   },
   CodeSeeker: {
-    providers: ["anthropic", "openai"],
+    providers: ["anthropic", "openai","vertixai", "moonshot"],
     modelsByProvider: {
       anthropic: ["claude-sonnet-4-5-20250929", "claude-sonnet-4-20250514", "claude-opus-4-1-20250805"],
       openai: ["gpt-5"],
