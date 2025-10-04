@@ -59,6 +59,14 @@ async def list_files(request: Request, path: str | None = None):
     """
     logger.info(f'🔍 FILE_LIST_DEBUG: list-files called with path={path}')
     
+    # Guard: Check if conversation exists
+    if not hasattr(request.state, 'conversation') or not request.state.conversation:
+        logger.warning('🔍 FILE_LIST_DEBUG: Conversation not attached to request')
+        return JSONResponse(
+            status_code=status.HTTP_404_NOT_FOUND,
+            content={'error': 'Conversation not found'},
+        )
+    
     if not request.state.conversation.runtime:
         logger.info('🔍 FILE_LIST_DEBUG: Runtime not initialized')
         return JSONResponse(

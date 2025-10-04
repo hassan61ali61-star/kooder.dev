@@ -241,14 +241,25 @@ class SupabaseAuthMiddleware(BaseHTTPMiddleware):
         # logger.debug(f"{log_prefix} Token obtained. Proceeding to verification.")
         try:
             # ----------------------------------------------------------------
-            #  Verify token via Supabase
+            #  Verify token via Supabase with timeout protection
             # ----------------------------------------------------------------
             # logger.debug(f"{log_prefix} Attempting to get Supabase client for verification.")
             supabase_client = await _get_supabase()
             # logger.debug(f"{log_prefix} Verifying Supabase token...")
-            response = await supabase_client.auth.get_user(token)
-            user = response.user
-            # logger.debug(f"{log_prefix} Supabase get_user response: {'User found' if user else 'User not found'}")
+            try:
+                response = await asyncio.wait_for(
+                    supabase_client.auth.get_user(token),
+                    timeout=5.0  # 5 second timeout
+                )
+                user = response.user
+                # logger.debug(f"{log_prefix} Supabase get_user response: {'User found' if user else 'User not found'}")
+            except asyncio.TimeoutError:
+                logger.error(f"{log_prefix} Supabase auth timeout (>5s). Service may be unavailable.")
+                return JSONResponse(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    content={"error": "Authentication service temporarily unavailable"},
+                    headers={"Retry-After": "3"}
+                )
 
             if not user:
                 logger.warning(f"{log_prefix} Supabase token verification failed for token: {token[:10]}...")
@@ -336,10 +347,26 @@ class SupabaseAuthMiddleware(BaseHTTPMiddleware):
         except HTTPException as e:
             logger.error(f"{log_prefix} HTTPException during auth: {e.status_code} - {e.detail}")
             return JSONResponse(status_code=e.status_code, content={"error": e.detail})
+        except (ConnectionError, OSError) as e:
+            # Network/connection errors should be retryable 503s
+            logger.error(f"{log_prefix} Connection error to Supabase auth: {e}", exc_info=True)
+            return JSONResponse(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                content={"error": "Authentication service temporarily unavailable"},
+                headers={"Retry-After": "3"}
+            )
         except Exception as e:
             logger.error(
                 f"{log_prefix} Unexpected error during Supabase auth middleware: {e}", exc_info=True
             )
+            # Check if it's a connection-related error that should be 503
+            error_str = str(e).lower()
+            if any(keyword in error_str for keyword in ['timeout', 'connection', 'network', 'unavailable']):
+                return JSONResponse(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    content={"error": "Authentication service temporarily unavailable"},
+                    headers={"Retry-After": "3"}
+                )
             return JSONResponse(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 content={"error": "Internal server error during authentication"},
