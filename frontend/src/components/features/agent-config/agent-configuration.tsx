@@ -1,7 +1,7 @@
 // Path: frontend/src/components/features/agent-config/agent-configuration.tsx
 // Fixed type mismatch for providerApiKeys (nullables → strings) and wired to new verified-models helpers.
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   MultiAgentConfig,
   AGENT_METADATA,
@@ -115,11 +115,14 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
   const getRequiredProviders = (): Set<string> => {
     const required = new Set<string>();
     if (configMode === "unified") {
-      required.add(selectedProvider);
+      required.add((selectedProvider || "").toLowerCase());
     } else {
       Object.values(agentConfigs).forEach((cfg: any) => {
-        if (cfg.useDefault) required.add(selectedProvider);
-        else if (cfg.provider) required.add(String(cfg.provider));
+        if (cfg.useDefault) {
+          required.add((selectedProvider || "").toLowerCase());
+        } else if (cfg.provider) {
+          required.add(String(cfg.provider).toLowerCase());
+        }
       });
     }
     return required;
@@ -128,10 +131,11 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
     const required = getRequiredProviders();
     const missing: string[] = [];
     required.forEach((provider) => {
-      // Check provider-specific key in provider_api_keys
-      const hasKey = apiKeys[provider] || initialConfig?.providerApiKeys?.[provider] || "";
+      // Check provider-specific key in provider_api_keys (normalize key to lower-case)
+      const p = (provider || "").toLowerCase();
+      const hasKey = apiKeys[p] || initialConfig?.providerApiKeys?.[p] || "";
       
-      if (!hasKey) missing.push(provider);
+      if (!hasKey) missing.push(p);
     });
     return missing;
   };
@@ -514,13 +518,15 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                       <span
                         className={`text-xs px-2 py-0.5 rounded ${
                           (() => {
-                            const hasProviderKey = apiKeys[provider] || initialConfig?.providerApiKeys?.[provider];
+                            const p = (provider || "").toLowerCase();
+                            const hasProviderKey = apiKeys[p] || initialConfig?.providerApiKeys?.[p];
                             return hasProviderKey ? "bg-success/20 text-success" : "bg-red-500/20 text-red-400";
                           })()
                         }`}
                       >
                         {(() => {
-                          const hasProviderKey = apiKeys[provider] || initialConfig?.providerApiKeys?.[provider];
+                          const p = (provider || "").toLowerCase();
+                          const hasProviderKey = apiKeys[p] || initialConfig?.providerApiKeys?.[p];
                           return hasProviderKey ? "Configured" : "Required";
                         })()}
                       </span>
@@ -528,8 +534,13 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                     <div className="relative">
                       <input
                         type={showApiKeys[provider] ? "text" : "password"}
-                        value={apiKeys[provider] || ""}
-                        onChange={(e) => setApiKeys((prev) => ({ ...prev, [provider]: e.target.value }))}
+                        value={apiKeys[(provider || "").toLowerCase()] || ""}
+                        onChange={(e) =>
+                          setApiKeys((prev) => ({
+                            ...prev,
+                            [(provider || "").toLowerCase()]: e.target.value,
+                          }))
+                        }
                         placeholder={`Enter ${provider || "provider"} API key`}
                         className={`w-full px-3 py-2 pr-10 bg-base-primary border ${
                           missingApiKeys.includes(provider) ? "border-yellow-600" : "border-tertiary"

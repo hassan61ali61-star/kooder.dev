@@ -20,24 +20,21 @@ class AgentConfigService {
       // Map snake_case API response to camelCase frontend types
       return this.mapApiResponseToFrontend(response);
     } catch (error) {
-      console.error('Error fetching agent configuration:', error);
-      // Return default config on error
-      return {
-        configurationMode: 'unified',
-        unifiedProvider: 'anthropic',
-        unifiedModel: 'claude-sonnet-4-20250514',
-        unifiedBaseUrl: null,
-        unifiedReasoningEffort: 'high',
-        agentConfigs: {},
-        providerApiKeys: {
-          anthropic: null,
-          openai: null,
-          google: null,
-          // moonshot: null,
-          // qwen: null,
-          custom: null
+      // IMPORTANT: Surface errors so React Query can apply correct retry logic (incl. 503 backoff).
+      // Where possible, annotate the error with status and retryAfterMs for hook-level retryDelay.
+      const anyErr: any = error ?? {};
+      try {
+        const status = anyErr?.status ?? anyErr?.response?.status;
+        const retryAfter = anyErr?.response?.headers?.get?.('Retry-After');
+        const wrapped = new Error(anyErr?.message || 'Failed to fetch agent configuration');
+        (wrapped as any).status = status;
+        if (retryAfter && !Number.isNaN(Number(retryAfter))) {
+          (wrapped as any).retryAfterMs = Number(retryAfter) * 1000;
         }
-      };
+        throw wrapped;
+      } catch {
+        throw error as Error;
+      }
     }
   }
 
@@ -54,7 +51,20 @@ class AgentConfigService {
       await OpenHands.updateAgentConfig(apiPayload);
     } catch (error) {
       console.error('Error updating agent configuration:', error);
-      throw error;
+      // Annotate error for retry (503) and respect Retry-After if present
+      const anyErr: any = error ?? {};
+      try {
+        const status = anyErr?.status ?? anyErr?.response?.status;
+        const retryAfter = anyErr?.response?.headers?.get?.('Retry-After');
+        const wrapped = new Error(anyErr?.message || 'Failed to update agent configuration');
+        (wrapped as any).status = status;
+        if (retryAfter && !Number.isNaN(Number(retryAfter))) {
+          (wrapped as any).retryAfterMs = Number(retryAfter) * 1000;
+        }
+        throw wrapped;
+      } catch {
+        throw error as Error;
+      }
     }
   }
 
