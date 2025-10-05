@@ -40,7 +40,10 @@ class Operator(Agent):
         self.reset()
 
         # Retrieve the enabled tools
-        self.tools = Operator_function_calling.get_tools(role=role)
+        self.tools = Operator_function_calling.get_tools(
+            enable_browsing=self.config.enable_app_testing,
+            role=role
+        )
         # logger.info(
         #     f"TOOLS loaded for Operator: {', '.join([tool.get('function').get('name') for tool in self.tools])}"
         # )

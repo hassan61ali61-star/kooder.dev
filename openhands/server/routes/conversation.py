@@ -38,8 +38,8 @@ async def get_vscode_url(request: Request):
     """
     try:
         runtime: Runtime = request.state.conversation.runtime
-        # logger.info(f'Runtime type: {type(runtime)}')
-        # logger.info(f'Runtime VSCode URL: {runtime.vscode_url}')
+        # logger.debug(f'Runtime type: {type(runtime)}')
+        # logger.debug(f'Runtime VSCode URL: {runtime.vscode_url}')
         return JSONResponse(
             status_code=status.HTTP_200_OK, content={'vscode_url': runtime.vscode_url}
         )
@@ -79,8 +79,8 @@ async def get_hosts(request: Request):
             )
 
         runtime: Runtime = request.state.conversation.runtime
-        # logger.info(f'Runtime type: {type(runtime)}')
-        # logger.info(f'Runtime hosts: {runtime.web_hosts}')
+        # logger.debug(f'Runtime type: {type(runtime)}')
+        # logger.debug(f'Runtime hosts: {runtime.web_hosts}')
         return JSONResponse(status_code=200, content={'hosts': runtime.web_hosts})
     except Exception as e:
         logger.error(f'Error getting runtime hosts: {e}')

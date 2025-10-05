@@ -51,7 +51,7 @@ async def create_pr(
 ) -> str:
     """Open a draft PR in GitHub"""
 
-    logger.info('Calling OpenHands MCP create_pr')
+    logger.debug('Calling OpenHands MCP create_pr')
 
     request = get_http_request()
     headers = request.headers
@@ -102,7 +102,7 @@ async def create_mr(
 ) -> str:
     """Open a draft MR in GitLab"""
     
-    logger.info('Calling OpenHands MCP create_mr')
+    logger.debug('Calling OpenHands MCP create_mr')
 
     request = get_http_request()
     headers = request.headers
@@ -164,14 +164,14 @@ async def deploy_to_vercel(
 ) -> str:
     """Deploy a GitHub repository to Vercel"""
 
-    logger.info('Calling OpenHands MCP deploy_to_vercel')
+    logger.debug('Calling OpenHands MCP deploy_to_vercel')
     
     # Normalize target
     clean_target = (target or "").strip().lower()
     normalized_target = None if clean_target in ("", "preview") else clean_target
     
     env_keys = list(env_vars.keys()) if env_vars else []
-    logger.info(f'MCP Parameters - repo: {repo_name}, project: {project_name}, branch: {branch}, target: {normalized_target}, env_vars: {len(env_keys)} keys')
+    logger.debug(f'MCP Parameters - repo: {repo_name}, project: {project_name}, branch: {branch}, target: {normalized_target}, env_vars: {len(env_keys)} keys')
 
     request = get_http_request()
     headers = request.headers
@@ -193,7 +193,7 @@ async def deploy_to_vercel(
             deployment_tokens = json.loads(tokens_header)
             vercel_token_value = deployment_tokens.get('vercel')
             if vercel_token_value:
-                logger.info("Using Vercel token from deployment tokens header")
+                logger.debug("Using Vercel token from deployment tokens header")
         except Exception as e:
             logger.debug(f"Could not parse deployment tokens header: {e}")
     
@@ -207,7 +207,7 @@ async def deploy_to_vercel(
                 vercel_secret = user_settings.deployment_tokens.get('vercel')
                 if vercel_secret:
                     vercel_token_value = vercel_secret.get_secret_value()
-                    logger.info("Using Vercel token from user settings")
+                    logger.debug("Using Vercel token from user settings")
         except Exception as e:
             logger.debug(f"Could not load user settings for Vercel token: {e}")
     
@@ -252,7 +252,7 @@ async def deploy_to_vercel(
         # Save metadata on success
         if "✅" in response and conversation_id and user_id:
             await save_deployment_metadata(user_id, conversation_id, response)
-            logger.info(f"Deployment successful for {project_name}")
+            logger.debug(f"Deployment successful for {project_name}")
 
         return response
 
@@ -271,7 +271,7 @@ async def save_deployment_metadata(user_id: str, conversation_id: str, tool_resu
         if "Deployment URL" in tool_result:
             # Add deployment info to conversation metadata
             # This could be extended to store deployment URLs, IDs, etc.
-            logger.info(f"Deployment completed for conversation {conversation_id}")
+            logger.debug(f"Deployment completed for conversation {conversation_id}")
             
         await conversation_store.save_metadata(conversation)
     except Exception as e:

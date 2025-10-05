@@ -188,11 +188,11 @@ class EventStream:
         # === VERIFICATION LOGS FOR STREAM.PY ===
         # In EventStream.close method:
         if self._closed:
-            logger.info(f"🐬verify_fixes: EventStream already closed for {self.sid}/{self.agent_name}")
+            logger.debug(f"🐬verify_fixes: EventStream already closed for {self.sid}/{self.agent_name}")
             return
         
         queue_size = self._queue.qsize()
-        logger.info(f"🐬verify_fixes: Closing EventStream for {self.sid}/{self.agent_name} with {queue_size} events in queue")
+        logger.debug(f"🐬verify_fixes: Closing EventStream for {self.sid}/{self.agent_name} with {queue_size} events in queue")
         
         # Set closed flag to prevent new events
         self._closed = True
@@ -203,12 +203,12 @@ class EventStream:
         
         while not self._queue.empty() and (time.time() - start_time) < max_wait:
             current_size = self._queue.qsize()
-            logger.info(f"🐬verify_fixes: Waiting for queue to flush... {current_size} events remaining")
+            logger.debug(f"🐬verify_fixes: Waiting for queue to flush... {current_size} events remaining")
             time.sleep(0.1)
         
         final_size = self._queue.qsize()
         if final_size == 0:
-            logger.info(f"🐬verify_fixes: ✅ Successfully flushed all events before closing {self.sid}/{self.agent_name}")
+            logger.debug(f"🐬verify_fixes: ✅ Successfully flushed all events before closing {self.sid}/{self.agent_name}")
         else:
             logger.warning(f"🐬verify_fixes: ⚠️ Closing with {final_size} events still in queue for {self.sid}/{self.agent_name}")
         
@@ -236,7 +236,7 @@ class EventStream:
             except queue.Empty:
                 break
         
-        logger.info(f"EventStream closed for sid={self.sid}, agent={self.agent_name}")
+        logger.debug(f"EventStream closed for sid={self.sid}, agent={self.agent_name}")
 
     def _clean_up_subscriber(self, subscriber_id: str, callback_id: str) -> None:
         logger.debug(f"Cleaning up subscriber {subscriber_id}/{callback_id} for agent {self.agent_name}")
@@ -331,7 +331,7 @@ class EventStream:
                     event = self.get_event(current_event_id)
                     # quick probe 2 – inside events/stream.py get_events(), just before `if filter_hidden …`
                     if isinstance(event, PlanAction):
-                        logger.info("PLAN‑DEBUG on read : hidden attr present? %s", hasattr(event, 'hidden'))
+                        logger.debug("PLAN‑DEBUG on read : hidden attr present? %s", hasattr(event, 'hidden'))
                     if not should_filter(event):
                         yield event
                 except FileNotFoundError:
@@ -346,7 +346,7 @@ class EventStream:
                     event = self.get_event(current_event_id)
                     # quick probe 2 – inside events/stream.py get_events(), just before `if filter_hidden …`
                     if isinstance(event, PlanAction):
-                        logger.info("PLAN‑DEBUG on read : hidden attr present? %s", hasattr(event, 'hidden'))
+                        logger.debug("PLAN‑DEBUG on read : hidden attr present? %s", hasattr(event, 'hidden'))
                     if not should_filter(event):
                         yield event
                 except FileNotFoundError:
@@ -437,7 +437,7 @@ class EventStream:
 
         self._subscribers[sub_id_val][callback_id] = callback
         self._thread_pools[sub_id_val][callback_id] = pool
-        logger.info(f"Subscribed {sub_id_val}/{callback_id} to event stream for sid={self.sid}, agent={self.agent_name or 'shared'}")
+        logger.debug(f"Subscribed {sub_id_val}/{callback_id} to event stream for sid={self.sid}, agent={self.agent_name or 'shared'}")
 
 
     def unsubscribe(
@@ -453,7 +453,7 @@ class EventStream:
             return
 
         self._clean_up_subscriber(sub_id_val, callback_id)
-        logger.info(f"Unsubscribed {sub_id_val}/{callback_id} from event stream for sid={self.sid}, agent={self.agent_name or 'shared'}")
+        logger.debug(f"Unsubscribed {sub_id_val}/{callback_id} from event stream for sid={self.sid}, agent={self.agent_name or 'shared'}")
 
 
     def add_event(self, event: Event, source: EventSource) -> None:
@@ -480,7 +480,7 @@ class EventStream:
                     break
         
         event_type_name = type(event).__name__
-        logger.info(f'🔍plan_debugging: Adding {event_type_name} id={event.id} from {source.name} to stream for agent {self.agent_name or "shared"}')
+        logger.debug(f'🔍plan_debugging: Adding {event_type_name} id={event.id} from {source.name} to stream for agent {self.agent_name or "shared"}')
         
         event._timestamp = datetime.now().isoformat()
         event._source = source  # type: ignore [attr-defined]
@@ -488,11 +488,11 @@ class EventStream:
         
         # Add logging here to see the serialized data
         if isinstance(event, PlanAction):
-            logger.info(f'🔍plan_debugging: PlanAction serialized data: {json.dumps(data, indent=2)}')
+            logger.debug(f'🔍plan_debugging: PlanAction serialized data: {json.dumps(data, indent=2)}')
         
         # quick probe 1 – inside events/stream.py add_event()
         if isinstance(event, PlanAction):
-            logger.info("PLAN‑DEBUG on write: wait_for_response=%s  hidden=%s",
+            logger.debug("PLAN‑DEBUG on write: wait_for_response=%s  hidden=%s",
                         getattr(event, 'wait_for_response', None),
                         getattr(event, 'hidden', None))
         
@@ -500,18 +500,18 @@ class EventStream:
         
         if event.id is not None:
             filename_to_write = get_conversation_event_filename(self.sid, event.id, self.user_id, self.agent_name)
-            logger.info(f"🔍plan_debugging: Writing {event_type_name} with id={event.id} to {filename_to_write}")
+            logger.debug(f"🔍plan_debugging: Writing {event_type_name} with id={event.id} to {filename_to_write}")
             try:
                 # LOG LOCATION 1: in EventStream.add_event, just before write
                 logger.debug("STREAM‑ADD: id=%s type=%s hidden=%s",
                              event.id, type(event).__name__, getattr(event, 'hidden', None))
                 self.file_store.write(filename_to_write, json.dumps(data))
-                logger.info(f"🔍plan_debugging: Successfully wrote {event_type_name} to storage")
+                logger.debug(f"🔍plan_debugging: Successfully wrote {event_type_name} to storage")
                 
                 # Immediately read it back to verify
                 if isinstance(event, PlanAction):
                     read_back = self.file_store.read(filename_to_write)
-                    logger.info(f"🔍plan_debugging: Read back PlanAction from storage: {read_back}")
+                    logger.debug(f"🔍plan_debugging: Read back PlanAction from storage: {read_back}")
             except Exception as e:
                 logger.error(f"🔍plan_debugging: Failed to write {event_type_name}: {e}", exc_info=True)
         

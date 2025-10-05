@@ -171,7 +171,7 @@ class OpenHandsMCPConfig:
             app_config.search_api_key
             and app_config.search_api_key.get_secret_value().startswith('tvly-')
         ):
-            logger.info('Adding search engine to MCP config')
+            logger.debug('Adding search engine to MCP config')
             return MCPStdioServerConfig(
                 name='tavily',
                 command='npx',

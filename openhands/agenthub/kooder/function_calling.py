@@ -50,7 +50,6 @@ from openhands.events.action import (
     AgentDelegateAction,
     AgentFinishAction,
     BrowseInteractiveAction,
-    BrowseURLAction,
     DelegateToExistingAgentAction,
     CmdRunAction,
     AppIsRunning,
@@ -138,7 +137,7 @@ def response_to_actions(
                     if context_content:
                         original_task = arguments.get('task', '')
                         arguments['task'] = f"{original_task}\n\n{context_content}"
-                        logger.info(f"Added context for flags: {context_flags} for role: {arguments['role']}")
+                        logger.debug(f"Added context for flags: {context_flags} for role: {arguments['role']}")
 
                 # Route to appropriate action based on role
                 # if arguments['role'] == 'General_Executor':
@@ -148,7 +147,7 @@ def response_to_actions(
                 #         inputs=arguments,
                 #         # role='General_Executor',
                 #     )
-                #     logger.info(f"Delegating to ExecutorAgent as General_Executor with context flags: {context_flags}")
+                #     logger.debug(f"Delegating to ExecutorAgent as General_Executor with context flags: {context_flags}")
                 # else:
                     # Other roles (including 'Executor') use DelegateToExistingAgentAction
                 action = DelegateToExistingAgentAction(
@@ -156,7 +155,7 @@ def response_to_actions(
                     task_input=arguments,
                     thought=arguments.get('thought', '')
                 )
-                logger.info(f"Delegating to ExecutorAgent with context flags: {context_flags}")
+                logger.debug(f"Delegating to ExecutorAgent with context flags: {context_flags}")
             
             # ================================================
             # ReviewerTool
@@ -423,7 +422,6 @@ def get_tools(
     #     )
     tools = [
         # ForMediaDescriberTool,
-        For_UserTool,
         # FinishTool,
         APP_Is_Running,
         # ForDesignReviewer,
@@ -439,6 +437,8 @@ def get_tools(
         tools.append(ReviewerTool)
     if enable_designer:   
         tools.append(ForDesignAssistantTool)
+    if mode == 'GP' or mode == 'NP':
+        tools.append(For_UserTool)
     if mode == 'EP' and task_complexity in ['medium', 'complex']:
         tools.append(CodebaseDiscoveryTool)
     if mode == 'EP' and task_complexity == 'complex':

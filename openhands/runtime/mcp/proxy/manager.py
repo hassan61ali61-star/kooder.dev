@@ -58,7 +58,7 @@ class MCPProxyManager:
         Initialize the FastMCP proxy with the current configuration.
         """
         if len(self.config['mcpServers']) == 0:
-            logger.info(
+            logger.debug(
                 'No MCP servers configured for FastMCP Proxy, skipping initialization.'
             )
             return None
@@ -70,7 +70,7 @@ class MCPProxyManager:
             api_key=self.api_key,
         )
 
-        logger.info(f"FastMCP Proxy initialized successfully")
+        logger.debug(f"FastMCP Proxy initialized successfully")
 
     async def mount_to_app(
         self, app: FastAPI, allow_origins: Optional[list[str]] = None
@@ -83,7 +83,7 @@ class MCPProxyManager:
             allow_origins: List of allowed origins for CORS
         """
         if len(self.config['mcpServers']) == 0:
-            logger.info('No MCP servers configured for FastMCP Proxy, skipping mount.')
+            logger.debug('No MCP servers configured for FastMCP Proxy, skipping mount.')
             return
 
         if not self.proxy:
@@ -99,7 +99,7 @@ class MCPProxyManager:
             app.routes.remove('/mcp')
 
         app.mount('/', mcp_app)
-        logger.info(f"Mounted FastMCP Proxy app at /mcp")
+        logger.debug(f"Mounted FastMCP Proxy app at /mcp")
 
     async def update_and_remount(
         self,

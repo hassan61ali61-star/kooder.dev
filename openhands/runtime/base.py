@@ -620,7 +620,13 @@ class Runtime(FileEditRuntimeMixin):
                             'in_progress': '🔄',
                             'done': '✅',
                         }.get(task.get('status', 'todo'), '⏳')
-                        content += f'{i}. {status_icon} {task.get("title", "")}\n{task.get("notes", "")}\n'
+                        content += f'{i}. {status_icon} {task.get("title", "")}\n'
+                        content += f'   ID: {task.get("id", "")}\n'
+                        if task.get("notes"):
+                            content += f'   Notes: {task.get("notes", "")}\n'
+                        if task.get("assigned_to"):
+                            content += f'   Assigned to: {task.get("assigned_to", "")}\n'
+                        content += '\n'
                     write_obs = self.write(
                         FileWriteAction(path=task_file_path, content=content)
                     )

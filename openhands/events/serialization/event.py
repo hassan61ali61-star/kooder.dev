@@ -90,15 +90,6 @@ def event_from_dict(data: dict[str, Any]) -> 'Event':
                         if 'model' not in acc or not acc.get('model'):
                             acc['model'] = metrics.model_name
                         metrics._accumulated_token_usage = TokenUsage(**acc)
-                    # Trace replayed metrics to verify we didn't create a "fresh" one
-                    logger.info(
-                        '§METRIX_TRACE§ METRICS_FROM_DICT agent="%s" model="%s" '
-                        'usage_count=%d cost=$%.4f',
-                        metrics.agent_name,
-                        metrics.model_name,
-                        len(metrics.token_usages),
-                        metrics.accumulated_cost,
-                    )
                 value = metrics
             setattr(evt, '_' + key, value)
     return evt

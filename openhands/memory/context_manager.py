@@ -37,7 +37,7 @@ def load_context_file(filename: str, base_path: Optional[Path] = None) -> Option
     try:
         with open(file_path, 'r', encoding='utf-8') as f:
             content = f.read().strip()
-        logger.info(f"Successfully loaded context file: {filename}")
+        logger.debug(f"Successfully loaded context file: {filename}")
         return content
     except Exception as e:
         logger.error(f"Error reading context file {file_path}: {e}")
@@ -90,7 +90,7 @@ def load_context_for_triggers(context_flags: List[str], base_path: Optional[Path
     for flag in context_flags:
         # Direct filename approach: flag.md
         filename = f"{flag.lower()}.md"
-        logger.info(f"Loading context file for flag '{flag}': {filename}")
+        logger.debug(f"Loading context file for flag '{flag}': {filename}")
         
         # Load the context file
         content = load_context_file(filename, base_path)

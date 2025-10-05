@@ -410,7 +410,7 @@ class AttachConversationMiddleware(SessionMiddlewareInterface, BaseHTTPMiddlewar
         method = request.method
         log_prefix = f"[{method} {path}]"
         
-        logger.info(f"🔍 REQUEST_TRACKING: [{request_id}] {method} {path} started")
+        logger.debug(f"🔍 REQUEST_TRACKING: [{request_id}] {method} {path} started")
         
         # Add verification log
         logger.debug(f"🐬verify_fixes: AttachConversationMiddleware processing {method} {path}")
@@ -418,7 +418,7 @@ class AttachConversationMiddleware(SessionMiddlewareInterface, BaseHTTPMiddlewar
         # Skip if we shouldn't attach
         if not self._should_attach(request):
             response = await call_next(request)
-            logger.info(f"🔍 REQUEST_TRACKING: [{request_id}] {method} {path} completed")
+            logger.debug(f"🔍 REQUEST_TRACKING: [{request_id}] {method} {path} completed")
             return response
 
         sid = getattr(request.state, "sid", "N/A")
@@ -438,7 +438,7 @@ class AttachConversationMiddleware(SessionMiddlewareInterface, BaseHTTPMiddlewar
             
             # Call next handler
             response = await call_next(request)
-            logger.info(f"🔍 REQUEST_TRACKING: [{request_id}] {method} {path} completed")
+            logger.debug(f"🔍 REQUEST_TRACKING: [{request_id}] {method} {path} completed")
             
             # CRITICAL VERIFICATION LOG
             logger.debug(f"🐬verify_fixes: {method} request completed for {sid} - NOT DETACHING (fix applied)")

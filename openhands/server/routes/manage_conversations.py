@@ -76,12 +76,6 @@ async def _create_new_conversation(
         "has_images": bool(image_urls and len(image_urls) > 0)
     }
     
-    # Legacy logging for backward compatibility
-    logger.info(
-        'Creating conversation',
-        extra={'signal': 'create_conversation', 'user_id': user_id},
-    )
-    
     settings_time_start = time.time()
     
     try:
@@ -97,7 +91,7 @@ async def _create_new_conversation(
 
         # Handle GitHub App installation token for repository cloning
         if selected_repository and user_id:
-            logger.info(f"Getting GitHub App installation token for repository: {selected_repository}")
+            logger.debug(f"Getting GitHub App installation token for repository: {selected_repository}")
             
             try:
                 # Get the installation ID for this user
@@ -109,14 +103,14 @@ async def _create_new_conversation(
                     if resp.data and len(resp.data) > 0:
                         # Use the first installation (in production, you might want to match by repo)
                         installation_id = resp.data[0]["installation_id"]
-                        logger.info(f"Found installation ID: {installation_id} for user {user_id}")
+                        logger.debug(f"Found installation ID: {installation_id} for user {user_id}")
                         
                         # Create GitHub service to get installation token
                         github_service = GithubServiceImpl(user_id=user_id, token=None)
                         
                         # Get installation token
                         installation_token = await github_service._get_installation_token(installation_id)
-                        logger.info(f"Successfully obtained GitHub App installation token for installation {installation_id}")
+                        logger.debug(f"Successfully obtained GitHub App installation token for installation {installation_id}")
                         
                         # Create ProviderToken
                         github_token = ProviderToken(
@@ -133,7 +127,7 @@ async def _create_new_conversation(
                         
                         # Add the GitHub token
                         git_provider_tokens[ProviderType.GITHUB] = github_token
-                        logger.info("GitHub App installation token added to provider tokens")
+                        logger.debug("GitHub App installation token added to provider tokens")
                         
                         # Convert back to MappingProxyType as required by ConversationInitData
                         git_provider_tokens = MappingProxyType(git_provider_tokens)
@@ -168,21 +162,15 @@ async def _create_new_conversation(
         context["conversation_id"] = conversation_id
         
         # Add the specifically requested info log
-        logger.info(
+        logger.debug(
             f"CREATE | sid={conversation_id} user_id={user_id}"
-        )
-        
-        # Legacy logging
-        logger.info(
-            f'New conversation ID: {conversation_id}',
-            extra={'user_id': user_id, 'session_id': conversation_id},
         )
 
         # Generate conversation title
         conversation_title = get_default_conversation_title(conversation_id)
 
         # Legacy logging
-        logger.info(f'Saving metadata for conversation {conversation_id}')
+        logger.debug(f'Saving metadata for conversation {conversation_id}')
         
         metadata = ConversationMetadata(
             trigger=conversation_trigger,
@@ -194,12 +182,6 @@ async def _create_new_conversation(
         )
         
         await conversation_store.save_metadata(metadata)
-
-        # Legacy logging
-        logger.info(
-            f'Starting agent loop for conversation {conversation_id}',
-            extra={'user_id': user_id, 'session_id': conversation_id},
-        )
         
         # Handle initial message
         initial_message_action = None
@@ -223,7 +205,7 @@ async def _create_new_conversation(
         )
         
         # Legacy logging
-        logger.info(f'Finished initializing conversation {conversation_id}')
+        logger.debug(f'Finished initializing conversation {conversation_id}')
 
         return conversation_id
         
@@ -262,7 +244,7 @@ async def new_conversation(request: Request, data: InitSessionRequest):
     }
     
     # Legacy logging
-    logger.info(f'Initializing new conversation for user {user_id} with repository: {data.selected_repository}')
+    logger.debug(f'Initializing new conversation for user {user_id} with repository: {data.selected_repository}')
     
     provider_tokens = get_provider_tokens(request)
     selected_repository = data.selected_repository

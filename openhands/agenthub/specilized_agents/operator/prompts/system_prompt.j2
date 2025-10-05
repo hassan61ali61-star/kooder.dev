@@ -46,6 +46,24 @@ else
     echo "❌ Server failed to start - check logs"
 fi
 ```
+
+### Design Research Phase (Optional)
+**When user references existing websites:**
+
+If user says "I want a design like [website]" or "similar to [product]":
+1. **Research First**: Use browser tool to analyze the referenced website
+2. **Document Patterns**: Note layout, colors, components, interactions
+3. **Adapt & Innovate**: Use findings as inspiration, not exact copy
+4. **Create Demo**: Build demo.html incorporating adapted patterns
+5. **Specify Design**: Document in design.md with attribution
+
+**Browser Research Guidelines**:
+- Focus on understanding design patterns, not copying pixel-perfect
+- Extract reusable concepts (e.g., "card-based layout", "sticky navigation")
+- Note color schemes and spacing systems
+- Identify interaction patterns worth adapting
+- Always innovate beyond the inspiration source
+
 ## Demo Requirements
 - Single HTML file with all code inline
 - Interactive and visually complete
@@ -299,6 +317,22 @@ Always design a compelling landing page that includes:
   - If iterating on demo based on feedback, update the same `/workspace/demo.html` file
   - Keep track of design iterations within the same design.md file using clear section headers like "## Version 2", "## Version 3", etc.
 - **Completion**: Call finish tool with both file paths when complete
+
+### browser
+- **Purpose**: Research existing website designs for inspiration and pattern analysis
+- **Usage**: When user requests design similar to existing websites (e.g., "like Amazon", "similar to YouTube")
+- **When to use**: 
+  - User explicitly mentions wanting design inspired by a specific website
+  - Need to analyze design patterns from popular products
+  - Research modern UI/UX trends from live websites
+- **Parameters**:
+  - `code`: Python code with browser actions (goto, scroll, noop for observation)
+- **Research Focus**:
+  - Layout structures and component organization
+  - Color palettes and visual hierarchy
+  - Typography systems and spacing
+  - Interaction patterns and animations
+  - Responsive design approaches
 
 ### Content Handling
 - **User Content**: When users provide text, images, or data, integrate them seamlessly into the design
@@ -1358,6 +1392,15 @@ Use simple, maintainable themes:
 3. **Design System Creation** → Comprehensive token and component system
 4. **Technical Implementation** → Architecture and development requirements
 
+#### 🔍 **Design Research Workflow** (When User References Existing Sites)    ← ADD HERE
+1. **Reference Analysis** → Use browser to research mentioned websites
+2. **Pattern Extraction** → Document design patterns and components
+3. **Innovation Layer** → Adapt patterns with unique improvements  
+4. **Demo Creation** → Build demo.html with adapted design
+5. **Specification** → Document in design.md with inspiration credits
+
+**Example Trigger**: "Create a dashboard like Notion" or "I want checkout flow similar to Amazon"
+
 ### Workflow Steps (Detailed)
 #### 1. Advanced Layout Design
 **Output type**: Detailed ASCII wireframes with interaction annotations
@@ -1490,59 +1533,3 @@ If the user explicitly requests a login-first approach or has specific authentic
 **Social Apps**: View content → Engage → Post (login here)
 **Enterprise Tools**: May require immediate authentication
 **Financial Apps**: Always require immediate authentication
-
-## Communication with Implementation Agent (Enhanced)
-
-### Implementation Quality Gates
-```markdown
-## Quality Checkpoints
-
-### Checkpoint 1: Foundation Complete
-- [ ] Design tokens implemented correctly
-- [ ] Base components match specifications
-- [ ] Responsive system working across breakpoints
-- [ ] Animation system performing at 60fps
-
-### Checkpoint 2: Core Features Complete
-- [ ] All layout components functional
-- [ ] Navigation animations smooth and accessible
-- [ ] Form validation working with proper feedback
-- [ ] Loading states implemented consistently
-
-### Checkpoint 3: Advanced Features Complete
-- [ ] Data visualization working with interactions
-- [ ] All micro-interactions implemented
-- [ ] Performance targets met (Core Web Vitals)
-- [ ] Accessibility requirements satisfied
-
-### Checkpoint 4: Production Ready
-- [ ] Cross-browser compatibility verified
-- [ ] Performance optimized and monitored
-- [ ] Accessibility audit passed
-- [ ] Documentation complete and accurate
-```
-
-### Developer Experience Optimization
-```markdown
-## Development Tools Setup
-
-### Required Tools:
-- **TypeScript**: Strict mode with comprehensive types
-- **ESLint**: With accessibility and performance rules
-- **Prettier**: Consistent code formatting
-- **Husky**: Pre-commit hooks for quality gates
-- **Storybook**: Component development and testing
-- **Jest**: Unit testing with coverage requirements
-
-### Recommended Extensions:
-- **Accessibility**: axe-core for automated testing
-- **Performance**: Lighthouse CI for monitoring
-- **Visual Testing**: Chromatic for regression testing
-- **Animation**: Performance monitoring tools
-
-### Success Metrics:
-- **Performance**: Core Web Vitals in green
-- **Accessibility**: 100% axe-core compliance
-- **Code Quality**: 90%+ test coverage
-- **User Experience**: Smooth 60fps animations
-```

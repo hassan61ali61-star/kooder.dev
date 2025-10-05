@@ -47,7 +47,7 @@ class VercelServiceImpl:
             async with httpx.AsyncClient() as client:
                 
                 # Step 1: Create/ensure project using v11/projects endpoint 
-                logger.info(f"Creating/ensuring Vercel project: {project_name}")
+                logger.debug(f"Creating/ensuring Vercel project: {project_name}")
                 
                 project_payload = {
                     "name": project_name,
@@ -70,7 +70,7 @@ class VercelServiceImpl:
                 # Store project info for later use
                 project_data = None
                 if project_response.status_code == 409:
-                    logger.info(f"Project '{project_name}' already exists")
+                    logger.debug(f"Project '{project_name}' already exists")
                     # Try to get existing project info
                     get_project_response = await client.get(
                         f"{base}/v9/projects/{project_name}",
@@ -80,7 +80,7 @@ class VercelServiceImpl:
                     )
                     if get_project_response.status_code == 200:
                         project_data = get_project_response.json()
-                        logger.info(f"Retrieved existing project data")
+                        logger.debug(f"Retrieved existing project data")
                 elif project_response.status_code not in [200, 201]:
                     try:
                         project_response.raise_for_status()
@@ -91,12 +91,12 @@ class VercelServiceImpl:
                 else:
                     # Project created successfully
                     project_data = project_response.json()
-                    logger.info(f"Project created successfully")
+                    logger.debug(f"Project created successfully")
                 
                 # Step 2: Set environment variables if provided using v10/projects/{idOrName}/env
                 if env_vars:
                     env_keys = list(env_vars.keys())
-                    logger.info(f"Setting {len(env_keys)} environment variables for project: {project_name} (keys: {env_keys})")
+                    logger.debug(f"Setting {len(env_keys)} environment variables for project: {project_name} (keys: {env_keys})")
                     
                     env_payload = [
                         {
@@ -133,21 +133,21 @@ class VercelServiceImpl:
                 if branch and branch.strip():
                     # User specified a branch - this always wins
                     effective_branch = branch.strip()
-                    logger.info(f"Using user-specified branch: {effective_branch}")
+                    logger.debug(f"Using user-specified branch: {effective_branch}")
                 else:
                     # No user branch specified, use fallback hierarchy
-                    logger.info("No branch specified by user, using fallback logic")
+                    logger.debug("No branch specified by user, using fallback logic")
                     
                     # Try project's production branch first
                     if project_data and "link" in project_data:
                         link = project_data["link"]
                         if "productionBranch" in link:
                             effective_branch = link["productionBranch"]
-                            logger.info(f"Using project's production branch: {effective_branch}")
+                            logger.debug(f"Using project's production branch: {effective_branch}")
                     
                     # If still no branch and we have GitHub token, auto-detect
                     if not effective_branch and github_token:
-                        logger.info(f"Auto-detecting default branch for {repo_name}")
+                        logger.debug(f"Auto-detecting default branch for {repo_name}")
                         
                         github_headers = {
                             "Authorization": f"Bearer {github_token}",
@@ -164,7 +164,7 @@ class VercelServiceImpl:
                         if repo_response.status_code == 200:
                             repo_data = repo_response.json()
                             effective_branch = repo_data.get("default_branch", "main")
-                            logger.info(f"Detected default branch from GitHub: {effective_branch}")
+                            logger.debug(f"Detected default branch from GitHub: {effective_branch}")
                         else:
                             logger.warning(f"Could not detect default branch, using 'main' as fallback")
                             effective_branch = "main"
@@ -172,12 +172,12 @@ class VercelServiceImpl:
                     # Final fallback
                     if not effective_branch:
                         effective_branch = "main"
-                        logger.info(f"Using final fallback branch: {effective_branch}")
+                        logger.debug(f"Using final fallback branch: {effective_branch}")
                 
-                logger.info(f"Final effective branch for deployment: {effective_branch}")
+                logger.debug(f"Final effective branch for deployment: {effective_branch}")
                 
                 # Step 4: Create deployment using v13/deployments endpoint
-                logger.info(f"Creating deployment for branch: {effective_branch}, target: {target}")
+                logger.debug(f"Creating deployment for branch: {effective_branch}, target: {target}")
                 
                 # Generate deployment name using timestamp
                 import time
@@ -200,7 +200,7 @@ class VercelServiceImpl:
                 # Use effective_branch (either user-provided or detected branch)
                 # TODO: Add optional branch existence validation here in future
                 if effective_branch:
-                    logger.info(f"Adding gitSource for branch: {effective_branch}")
+                    logger.debug(f"Adding gitSource for branch: {effective_branch}")
                     git_source = {"type": "github", "ref": effective_branch}
                     
                     # Try to get repoId from project data if available
@@ -208,7 +208,7 @@ class VercelServiceImpl:
                         link = project_data["link"]
                         if "repoId" in link:
                             git_source["repoId"] = link["repoId"]
-                            logger.info(f"Using repoId: {link['repoId']}")
+                            logger.debug(f"Using repoId: {link['repoId']}")
                     
                     deploy_payload["gitSource"] = git_source
                 
@@ -226,8 +226,8 @@ class VercelServiceImpl:
                     url = data.get("url", "")
                     dep_id = data.get("id", "")
                     
-                    logger.info(f"Deployment created successfully: {dep_id}")
-                    logger.info(f"Deployed branch: {effective_branch}, target: {target}")
+                    logger.debug(f"Deployment created successfully: {dep_id}")
+                    logger.debug(f"Deployed branch: {effective_branch}, target: {target}")
                     
                     return f"✅ Deployed https://{url} (id: {dep_id})\n\n🚀 **Project**: {project_name}\n🌿 **Branch**: {effective_branch}\n🎯 **Target**: {target}"
                 else:

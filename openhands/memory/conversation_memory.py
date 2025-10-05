@@ -203,7 +203,7 @@ class ConversationMemory:
             # We do NOT copy tool_calls: they were never executed and would leave the
             # message "pending" (hidden) in the UI.
 
-            logger.info(
+            logger.debug(
                 "🔍plan_debugging: Emitting PlanAction as assistant message "
                 "(tool=%s, phases=%d)",
                 getattr(tool_metadata, "function_name", "direct"),
@@ -221,7 +221,7 @@ class ConversationMemory:
         # 2. PlanResponseAction ― unchanged (turns into user message)
         # ──────────────────────────
         elif isinstance(action, PlanResponseAction):
-            logger.info(
+            logger.debug(
                 "🔍plan_debugging: Processing PlanResponseAction "
                 "(message_id=%s, response_type=%s)",
                 action.message_id,
@@ -244,7 +244,7 @@ class ConversationMemory:
             for idx, value_name in enumerate(action.required_values, 1):
                 api_request_md += f"{idx}. {value_name}\n"
 
-            logger.info(
+            logger.debug(
                 "🔍api_values_debugging: Emitting APIValuesRequestAction as assistant message "
                 "(tool=%s, values=%d)",
                 getattr(tool_metadata, "function_name", "direct"),
@@ -262,7 +262,7 @@ class ConversationMemory:
         # 4. APIValuesResponseAction ― convert to user message
         # ──────────────────────────
         elif isinstance(action, APIValuesResponseAction):
-            logger.info(
+            logger.debug(
                 "🔍api_values_debugging: Processing APIValuesResponseAction "
                 "(message_id=%s, values_count=%d)",
                 action.message_id,
@@ -336,7 +336,7 @@ class ConversationMemory:
                         else assistant_msg.content
                     )
                 action.tool_call_metadata = None  # we're done with it
-            logger.info("AgentFinishAction processed (role=%s)", role)
+            logger.debug("AgentFinishAction processed (role=%s)", role)
             return [Message(role=role, content=[TextContent(text=action.thought or "")])]
 
         # ──────────────────────────
@@ -370,7 +370,7 @@ class ConversationMemory:
         # ──────────────────────────
         # 9. Any other action type (should not happen)
         # ──────────────────────────
-        logger.info(
+        logger.debug(
             "⚠️  _process_action encountered unhandled action type: %s", type(action)
         )
         return []
@@ -824,14 +824,14 @@ class ConversationMemory:
         # We expect events[0] to be SystemMessageAction after _ensure_system_message
         if len(events) == 1:
             # Only system message exists
-            logger.info(
+            logger.debug(
                 'Initial user message action was missing. Inserting the initial user message.'
             )
             events.insert(1, initial_user_action)
         elif not isinstance(events[1], MessageAction) or events[1].source != 'user':
             # The second event exists but is not the correct initial user message action.
             # We will insert the correct one provided.
-            logger.info(
+            logger.debug(
                 'Second event was not the initial user message action. Inserting correct one at index 1.'
             )
 

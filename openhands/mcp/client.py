@@ -47,7 +47,7 @@ class MCPClient(BaseModel):
             self.tool_map[tool.name] = server_tool
             self.tools.append(server_tool)
 
-        logger.info(f'Connected to server with tools: {[tool.name for tool in tools]}')
+        logger.debug(f'Connected to server with tools: {[tool.name for tool in tools]}')
 
 
     async def connect_http(

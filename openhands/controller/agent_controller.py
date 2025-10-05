@@ -1224,7 +1224,7 @@ class AgentController:
                 f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} received inter-agent task message: {action.content[:200]}...'
             )
 
-            self.log('info', f'Received an inter-agent task: {action.content}')
+            self.log('debug', f'Received an inter-agent task: {action.content}')
             try:
                 payload_str = action.content[len(INTER_AGENT_TASK_PREFIX) :]
                 payload = json.loads(payload_str)
@@ -1366,7 +1366,7 @@ class AgentController:
         if action.app_is_running:
             # App is starting
             if action.port:
-                self.log('info', f'Application started on port {action.port}')
+                self.log('debug', f'Application started on port {action.port}')
                 
                 # Simple confirmation - let the agent decide what to do next
                 obs = AgentThinkObservation(
@@ -1389,7 +1389,7 @@ class AgentController:
         else:
             # App is stopping
             port_msg = f'on port {action.port}' if action.port else ''
-            self.log('info', f'Application stopped {port_msg}')
+            self.log('debug', f'Application stopped {port_msg}')
             
             obs = AgentThinkObservation(
                 content=f'App is not running{f" on port {action.port}" if action.port else ""}.'

@@ -35,11 +35,6 @@ from openhands.storage.conversation.conversation_validator import (
 @sio.event
 async def connect(connection_id: str, environ, auth):
     """Handle WebSocket connection requests with improved user validation."""
-    logger.info(
-        f"🔍plan_debugging: WebSocket connect event. "
-        f"Connection ID: {connection_id}, "
-        f"Query string: {environ.get('QUERY_STRING', '')[:100]}"  # First 100 chars for safety
-    )
     try:
         # Log connection attempt
         logger.debug(f'sio:connect: {connection_id}')
@@ -121,12 +116,6 @@ async def connect(connection_id: str, environ, auth):
 
         # Join conversation with proper parameters
         try:
-            # Pass exactly the parameters expected by join_conversation
-            logger.info(
-                f"🔍plan_debugging: About to join conversation. "
-                f"Conversation ID: {conversation_id}, Connection ID: {connection_id}, "
-                f"User ID: {user_id}"
-            )
             logger.info(f"🐬verify_fixes: WebSocket connection {connection_id} attempting to join conversation {conversation_id}")
             event_stream = await conversation_manager.join_conversation(
                 conversation_id, connection_id, settings, user_id
@@ -206,11 +195,5 @@ async def oh_action(connection_id: str, data: dict):
 @sio.event
 async def disconnect(connection_id: str):
     """Handle WebSocket disconnection."""
-    logger.info(
-        f"🔍plan_debugging: WebSocket disconnect event. "
-        f"Connection ID: {connection_id}"
-    )
-    logger.info(f"🐬verify_fixes: WebSocket disconnect event for connection {connection_id}")
-    logger.debug(f'sio:disconnect:{connection_id}')
     await conversation_manager.disconnect_from_session(connection_id)
     logger.info(f"🐬verify_fixes: ✅ Completed disconnect handling for {connection_id}")

@@ -19,6 +19,7 @@ from openhands.agenthub.specilized_agents.operator.tools import (
     Create_str_replace_editor_tool,
     CondensationRequestTool,
     APP_Is_Running,
+    BrowserTool,
 )
 from openhands.core.exceptions import (
     FunctionCallNotExistsError,
@@ -29,6 +30,7 @@ from openhands.events.action import (
     Action,
     AgentFinishAction,
     CmdRunAction,
+    BrowseInteractiveAction,
     FileEditAction,
     FileReadAction,
     MessageAction,
@@ -93,6 +95,16 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
             elif tool_call.function.name == FinishTool['function']['name']:
                 # logger.info(f'End of the agent task, task status:- {arguments.get('message')}')
                 action = AgentFinishAction(outputs={'content': arguments.get('message')}, for_agent=True)
+                
+            # ================================================
+            # BrowserTool
+            # ================================================
+            elif tool_call.function.name == BrowserTool['function']['name']:
+                if 'code' not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "code" in tool call {tool_call.function.name}'
+                    )
+                action = BrowseInteractiveAction(browser_actions=arguments['code'])
                 
             # ================================================
             # LLMBasedFileEditTool (LLM-based file editor, deprecated)
@@ -206,7 +218,10 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
 
 
 
-def get_tools(role: str) -> list[ChatCompletionToolParam]:
+def get_tools(
+    role: str,
+    enable_browsing: bool = False,
+) -> list[ChatCompletionToolParam]:
     tools = [
         CmdRunTool,
         FinishTool,
@@ -215,6 +230,6 @@ def get_tools(role: str) -> list[ChatCompletionToolParam]:
         CondensationRequestTool,
         APP_Is_Running,
     ]
+    if enable_browsing:
+        tools.append(BrowserTool)
     return tools
-
-

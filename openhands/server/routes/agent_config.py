@@ -46,7 +46,7 @@ async def get_agent_config(
             raw_settings = await settings_store.get_raw_settings()
             logger.debug(f"GET: raw_settings keys: {list(raw_settings.keys()) if raw_settings else 'None'}")
         except (NotImplementedError, AttributeError):
-            logger.info("get_raw_settings not implemented, using defaults")
+            logger.debug("get_raw_settings not implemented, using defaults")
             raw_settings = {}
         
         if raw_settings and "multi_agent_config" in raw_settings:
@@ -124,7 +124,7 @@ async def update_agent_config(
 ) -> dict[str, str]:
     """Update multi-agent configuration for the current user."""
     
-    logger.info(f"POST /api/agent-config called for user: {user_id}")
+    logger.debug(f"POST /api/agent-config called for user: {user_id}")
     
     if not user_id:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not authenticated")
@@ -228,9 +228,9 @@ async def update_agent_config(
         # Save the configuration
         try:
             await settings_store.update_agent_config(config_dict)
-            logger.info(f"Successfully updated agent config via update_agent_config")
+            logger.debug(f"Successfully updated agent config via update_agent_config")
         except (NotImplementedError, AttributeError):
-            logger.info("update_agent_config not available, using fallback")
+            logger.debug("update_agent_config not available, using fallback")
             
             # Fallback: update raw settings directly
             if not raw_settings:
@@ -251,7 +251,7 @@ async def update_agent_config(
                     logger.error(f"Supabase error: {resp.error}")
                     raise RuntimeError(f"Failed to update: {resp.error}")
                     
-                logger.info("Successfully updated via Supabase direct")
+                logger.debug("Successfully updated via Supabase direct")
             else:
                 logger.error("No suitable storage method available")
                 raise RuntimeError("Storage backend doesn't support agent configuration")

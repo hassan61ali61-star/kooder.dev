@@ -64,7 +64,7 @@ async def create_mcp_clients(
     for server in servers:
         is_shttp = isinstance(server, MCPSHTTPServerConfig)
         connection_type = 'SHTTP' if is_shttp else 'SSE'
-        logger.info(
+        logger.debug(
             f'Initializing MCP agent for {server} with {connection_type} connection...'
         )
         client = MCPClient()
@@ -101,14 +101,14 @@ async def fetch_mcp_tools_from_config(
     mcp_clients = []
     mcp_tools = []
     try:
-        logger.info(f'Creating MCP clients with config: {mcp_config}')
+        logger.debug(f'Creating MCP clients with config: {mcp_config}')
         # Create clients - this will fetch tools but not maintain active connections
         mcp_clients = await create_mcp_clients(
             mcp_config.sse_servers, mcp_config.shttp_servers, conversation_id
         )
 
         if not mcp_clients:
-            logger.info('No MCP clients were successfully connected')
+            logger.debug('No MCP clients were successfully connected')
             return []
 
         # Convert tools to the format expected by the agent
@@ -118,7 +118,7 @@ async def fetch_mcp_tools_from_config(
         logger.error(f'Error fetching MCP tools: {str(e)}')
         return []
 
-    logger.info(f'MCP tools: {mcp_tools}')
+    logger.debug(f'MCP tools: {mcp_tools}')
     return mcp_tools
 
 
@@ -136,15 +136,15 @@ async def call_tool_mcp(mcp_clients: list[MCPClient], action: MCPAction) -> Obse
     if not mcp_clients:
         raise ValueError('No MCP clients found')
 
-    logger.info(f'MCP action received: {action}')
+    logger.debug(f'MCP action received: {action}')
     
     # Find the MCP client that has the matching tool name
     matching_client = None
-    logger.info(f'MCP clients: {mcp_clients}')
-    logger.info(f'MCP action name: {action.name}')
+    logger.debug(f'MCP clients: {mcp_clients}')
+    logger.debug(f'MCP action name: {action.name}')
     
     for client in mcp_clients:
-        logger.info(f'MCP client tools: {client.tools}')
+        logger.debug(f'MCP client tools: {client.tools}')
         if action.name in [tool.name for tool in client.tools]:
             matching_client = client
             break
@@ -152,11 +152,11 @@ async def call_tool_mcp(mcp_clients: list[MCPClient], action: MCPAction) -> Obse
     if matching_client is None:
         raise ValueError(f'No matching MCP agent found for tool name: {action.name}')
     
-    logger.info(f'Matching client: {matching_client}')
+    logger.debug(f'Matching client: {matching_client}')
     
     # Call the tool - this will create a new connection internally
     response = await matching_client.call_tool(action.name, action.arguments)
-    logger.info(f'MCP response: {response}')
+    logger.debug(f'MCP response: {response}')
 
     return MCPObservation(content=json.dumps(response.model_dump(mode='json')))
 
@@ -192,7 +192,7 @@ async def add_mcp_tools_to_agent(agent: 'Agent', runtime: Runtime, memory: 'Memo
                 # Check if this stdio server is already in the config
                 if stdio_server not in extra_stdio_servers:
                     extra_stdio_servers.append(stdio_server)
-                    logger.info(f'Added microagent stdio server: {stdio_server.name}')
+                    logger.debug(f'Added microagent stdio server: {stdio_server.name}')
     
     # Add the runtime as another MCP server
     updated_mcp_config = runtime.get_mcp_config(extra_stdio_servers)
@@ -200,7 +200,7 @@ async def add_mcp_tools_to_agent(agent: 'Agent', runtime: Runtime, memory: 'Memo
     # Fetch the MCP tools
     mcp_tools = await fetch_mcp_tools_from_config(updated_mcp_config)
 
-    logger.info(
+    logger.debug(
         f"Loaded {len(mcp_tools)} MCP tools: {[tool['function']['name'] for tool in mcp_tools]}"
     )
 

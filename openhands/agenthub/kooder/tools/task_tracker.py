@@ -39,6 +39,54 @@ Avoid using this tool when:
 Note: For single straightforward tasks, proceed with direct implementation
 rather than creating tracking overhead.
 
+## Task Structure Format
+
+Each task should include:
+- **title** (REQUIRED): Clear, descriptive task name
+- **status** (REQUIRED): todo | in_progress | done
+- **id** (REQUIRED): Unique task identifier
+- **notes** (OPTIONAL): Use format: "Files: MODIFY: [list] | CREATE: [list] | REF: [list] | Details: [specifics]"
+  - MODIFY: Files to modify
+  - CREATE: Files to create
+  - REF: Reference files for context (existing source code files)
+  - Details: Implementation specifics
+- **phase_context** (OPTIONAL): Array of documentation/research file paths to review before implementing this phase
+  - Requirements: /workspace/.kooder/project_requirements.md
+  - API docs: /workspace/.kooder/[service]_docs.md
+  - Design: /workspace/design.md (for UI tasks, if design workflow was used)
+  - Research: /workspace/.kooder/research_data.md
+- **assigned_to** (OPTIONAL): "Executor" or "Kooder" or agent name
+
+**Example 1 (API Integration):**
+```
+{
+  "id": "1",
+  "title": "Setup Stripe Payment Integration",
+  "status": "todo",
+  "notes": "Files: CREATE: [lib/stripe.ts, app/api/checkout/route.ts] | REF: [lib/types.ts] | Details: Implement checkout flow with webhook handling",
+  "phase_context": [
+    "/workspace/.kooder/stripe_docs.md",
+    "/workspace/.kooder/payment_requirements.md"
+  ],
+  "assigned_to": "Executor"
+}
+```
+
+**Example 2 (UI Task with Design):**
+```
+{
+  "id": "5",
+  "title": "Implement Product Card Component with Animations",
+  "status": "todo",
+  "notes": "Files: CREATE: [components/ProductCard.tsx, components/ProductCard.css] | REF: [lib/types.ts] | Details: Hover effects, image lazy loading, responsive grid",
+  "phase_context": [
+    "/workspace/design.md",
+    "/workspace/.kooder/project_requirements.md"
+  ],
+  "assigned_to": "Executor"
+}
+```
+
 ## Usage Scenarios
 
 **Scenario A: Feature Development with Validation**
@@ -84,13 +132,7 @@ components into manageable implementation phases.
 **Counter-example A: Simple inquiry**
 User request: "What's the syntax for a for loop in JavaScript?"
 
-Response approach: Here's how to write a for loop in JavaScript:
-
-```javascript
-for (let i = 0; i < array.length; i++) {
-    console.log(array[i]);
-}
-```
+Response approach: Here's how to write a for loop in JavaScript:.....
 
 *No task tracking needed - single informational response*
 
@@ -188,7 +230,15 @@ def create_task_tracker_tool(
                                 },
                                 'notes': {
                                     'type': 'string',
-                                    'description': 'Optional additional context or details',
+                                    'description': 'Additional context following this format: "Files: MODIFY: [list] | CREATE: [list] | REF: [list] | Details: [specifics]" where REF are existing source code reference files for context.',
+                                },
+                                'phase_context': {
+                                    'type': 'array',
+                                    'description': 'Optional array of documentation/research file paths to review before implementing this phase. Include requirements docs, API documentation, design specs, or research notes relevant to this specific task.',
+                                    'items': {
+                                        'type': 'string',
+                                        'description': 'File path to documentation (e.g., /workspace/.kooder/stripe_docs.md, /workspace/design.md)',
+                                    },
                                 },
                             },
                             'required': ['title', 'status', 'id'],

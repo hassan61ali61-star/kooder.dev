@@ -141,9 +141,9 @@ class State:
             )
             pickled = base64.b64decode(encoded)
             state = pickle.loads(pickled)
-            logger.info(f"State restored for session {sid}. Agent name in state: {state.agent_name if hasattr(state, 'agent_name') else 'N/A'}")
+            logger.debug(f"State restored for session {sid}. Agent name in state: {state.agent_name if hasattr(state, 'agent_name') else 'N/A'}")
         except FileNotFoundError:
-            logger.info(f'No state file found for session {sid}. A new state will be created.')
+            logger.debug(f'No state file found for session {sid}. A new state will be created.')
             # This should not re-raise FileNotFoundError if it's okay for state to be missing.
             # The caller (AgentSession._maybe_restore_state) handles this gracefully.
             raise # Re-raise so caller knows it wasn't found
