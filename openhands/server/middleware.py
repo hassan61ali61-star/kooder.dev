@@ -193,9 +193,8 @@ class SupabaseAuthMiddleware(BaseHTTPMiddleware):
         auth_header_present = "authorization" in received_headers
         # logger.debug(f"{log_prefix} 'authorization' header present: {auth_header_present}")  # CORE LOG 2
         if auth_header_present:
-            logger.debug(
-                f"{log_prefix} Authorization Header Value: {received_headers.get('authorization')}"
-            )  # CORE LOG 3
+            # Security: Never log raw bearer tokens
+            logger.debug(f"{log_prefix} Authorization Header: [PRESENT]")  # CORE LOG 3
         else:
             logger.warning(f"{log_prefix} Authorization header IS MISSING!")  # CORE LOG 4
 

@@ -42,7 +42,7 @@ class Settings(BaseModel):
     mcp_config: MCPConfig = Field(default_factory=MCPConfig)
     
     # Deployment tokens for various deployment services
-    deployment_tokens: Dict[str, SecretStr] = Field(default_factory=dict, description="Deployment service tokens (vercel, etc.)")
+    deployment_tokens: Dict[str, SecretStr | None] = Field(default_factory=dict, description="Deployment service tokens (vercel, etc.)")
     
     # ADD THESE TWO NEW FIELDS:
     mode: Literal['GP', 'EP', 'NP'] | None = Field(default='GP', description="Project mode: General, Existing Project, or New Project")
@@ -102,19 +102,19 @@ class Settings(BaseModel):
         return v or {}
 
     @field_serializer('deployment_tokens')
-    def deployment_tokens_serializer(self, deployment_tokens: Dict[str, SecretStr], info: SerializationInfo):
+    def deployment_tokens_serializer(self, deployment_tokens: Dict[str, SecretStr | None], info: SerializationInfo):
         """Custom serializer for deployment tokens."""
         context = info.context
         expose_secrets = context and context.get('expose_secrets', False)
         
         result = {}
         for service, token in deployment_tokens.items():
-            if expose_secrets and token:
-                result[service] = token.get_secret_value()
-            elif token:
-                result[service] = pydantic_encoder(token)
-            else:
+            if token is None:
                 result[service] = None
+            elif expose_secrets:
+                result[service] = token.get_secret_value()
+            else:
+                result[service] = pydantic_encoder(token)
         return result
 
     def get_api_key_for_provider(self, provider: str, multi_agent_config=None) -> SecretStr | None:
@@ -249,7 +249,7 @@ class GETSettingsModel(BaseModel):
     IS_NEW_USER: bool | None = None
     
     # Deployment tokens - masked in GET responses
-    deployment_tokens: Dict[str, SecretStr] = Field(default_factory=dict)
+    deployment_tokens: Dict[str, SecretStr | None] = Field(default_factory=dict)
 
     # ADD THESE TWO NEW FIELDS:
     mode: Literal['GP', 'EP', 'NP'] | None = None
@@ -273,11 +273,13 @@ class GETSettingsModel(BaseModel):
         return "**********" if llm_api_key and llm_api_key.get_secret_value() else None
 
     @field_serializer('deployment_tokens')
-    def deployment_tokens_serializer(self, deployment_tokens: Dict[str, SecretStr], info: SerializationInfo):
+    def deployment_tokens_serializer(self, deployment_tokens: Dict[str, SecretStr | None], info: SerializationInfo):
         """Custom serializer for deployment tokens in GET responses - always masks tokens."""
         result = {}
         for service, token in deployment_tokens.items():
-            if token and token.get_secret_value():
+            if token is None:
+                result[service] = None
+            elif token.get_secret_value():
                 # For GET responses, always mask tokens (no expose_secrets context)
                 result[service] = "**********"
             else:

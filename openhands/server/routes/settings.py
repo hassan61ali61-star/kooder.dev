@@ -169,15 +169,9 @@ async def load_settings(
         # Convert to the GET model for the response
         get_model = _to_get_model(settings_to_return)
         
-        # Log what the GET response will contain
+        # Log what the GET response will contain (safe logging - no token values)
         if hasattr(get_model, 'deployment_tokens') and get_model.deployment_tokens:
             logger.debug(f"GET response will include masked tokens: {list(get_model.deployment_tokens.keys())}")
-            
-            # Debug: Log exact values being sent to frontend
-            logger.debug(f"GET response deployment_tokens dict: {get_model.deployment_tokens}")
-            if 'vercel' in get_model.deployment_tokens:
-                vercel_value = get_model.deployment_tokens['vercel']
-                logger.debug(f"GET response vercel token: type={type(vercel_value)}, value='{vercel_value}', length={len(vercel_value) if vercel_value else 0}")
         else:
             logger.debug("GET response will have NO deployment tokens")
             
@@ -203,7 +197,8 @@ async def store_settings(
 ) -> dict[str, str]:
     try:
         logger.debug(f"=== POST /settings DEBUG (using cached UserAuth) ===")
-        logger.debug(f"Frontend sent data: {settings_update.model_dump(exclude={'llm_api_key'})}")
+        # Security: Don't log sensitive fields (llm_api_key, deployment_tokens)
+        logger.debug(f"Frontend sent data: {settings_update.model_dump(exclude={'llm_api_key', 'deployment_tokens'})}")
         
         # Log deployment tokens specifically (without exposing values)
         if settings_update.deployment_tokens:
@@ -243,6 +238,11 @@ async def store_settings(
 
         logger.debug("Storing settings to database...")
         await settings_store.store(updated_settings)
+        
+        # Invalidate request-scoped cache to reflect updated settings
+        if hasattr(request.state, 'user_auth') and hasattr(request.state.user_auth, '_settings'):
+            request.state.user_auth._settings = updated_settings
+            logger.debug("Updated request-scoped settings cache with new values")
         
         # Verify what was actually stored by loading it back
         logger.debug("Verifying storage by loading back...")
