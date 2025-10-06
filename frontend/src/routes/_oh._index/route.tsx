@@ -72,18 +72,7 @@ function Home() {
           </div>
 
           <div className="w-full max-w-sm mx-auto mt-4">
-            {/* "Required" indicator when Existing project is selected */}
-            {isExistingProject && (
-              <div className="flex items-center gap-2 mb-2 text-sm">
-                <span className="text-gray-400">Open a Repo</span>
-                <span className="text-blue-400 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-blue-400"></span>
-                  Required
-                </span>
-              </div>
-            )}
-            
-            {/* Enhanced visual feedback container */}
+            {/* Enhanced visual feedback container - glow ring provides all the guidance needed */}
             <div className={`transition-all duration-300 ${
               repoValidationError
                 ? 'ring-2 ring-red-500 shadow-lg shadow-red-500/50 rounded-lg p-2 animate-pulse'
