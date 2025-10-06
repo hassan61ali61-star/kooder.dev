@@ -91,12 +91,14 @@ class SupabaseSettingsStore(SettingsStore):
                         
                         if 'deployment_tokens' in settings_data:
                             dt_value = settings_data['deployment_tokens']
-                            logger.debug(f"Raw deployment_tokens from DB: type={type(dt_value)}, value={dt_value}")
+                            keys = list(dt_value.keys()) if isinstance(dt_value, dict) else None
+                            logger.debug(f"Raw deployment_tokens from DB keys: {keys}")
                             
                             if dt_value:
                                 logger.debug(f"Raw deployment tokens from DB has {len(dt_value)} entries")
-                                for service, token in dt_value.items():
-                                    logger.debug(f"Raw DB token for {service}: type={type(token)}, value={'[SET]' if token and str(token).strip() else '[EMPTY]'}")
+                                for service in dt_value.keys():
+                                    token = dt_value[service]
+                                    logger.debug(f"Raw DB token for {service}: type={type(token)}, present={'[SET]' if token and str(token).strip() else '[EMPTY]'}")
                             else:
                                 logger.debug("Raw deployment_tokens from DB is empty/falsy")
                         else:
@@ -108,7 +110,7 @@ class SupabaseSettingsStore(SettingsStore):
                         # Log what we're passing to Settings constructor
                         if 'deployment_tokens' in settings_data_copy:
                             dt_copy = settings_data_copy['deployment_tokens']
-                            logger.debug(f"Passing to Settings constructor - deployment_tokens: type={type(dt_copy)}, value={dt_copy}")
+                            logger.debug(f"Passing to Settings constructor - deployment_tokens keys: {list(dt_copy.keys()) if isinstance(dt_copy, dict) else None}")
                         else:
                             logger.debug("Passing to Settings constructor - NO deployment_tokens key")
                         

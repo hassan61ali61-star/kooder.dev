@@ -261,7 +261,7 @@ class SupabaseAuthMiddleware(BaseHTTPMiddleware):
                 )
 
             if not user:
-                logger.warning(f"{log_prefix} Supabase token verification failed for token: {token[:10]}...")
+                logger.warning(f"{log_prefix} Supabase token verification failed")
                 if requires_auth:
                     return JSONResponse(
                         status_code=status.HTTP_401_UNAUTHORIZED,

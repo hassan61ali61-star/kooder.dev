@@ -72,7 +72,8 @@ class Settings(BaseModel):
     @classmethod
     def deployment_tokens_validator(cls, v):
         """Convert plain strings back to SecretStr objects when loading from database."""
-        logger.debug(f"=== VALIDATOR DEBUG: deployment_tokens_validator received type={type(v)}, value={v} ===")
+        keys = list(v.keys()) if isinstance(v, dict) else None
+        logger.debug(f"=== VALIDATOR DEBUG: deployment_tokens_validator received type={type(v)}, keys={keys} ===")
         
         if isinstance(v, dict):
             result = {}
