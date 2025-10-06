@@ -36,11 +36,11 @@ export const selectedFilesSlice = createSlice({
       state.initialPrompt = null;
     },
     setSelectedRepository(state, action: PayloadAction<string | null>) {
-      state.selectedRepository = action.payload;
-      // Clear branch when repository changes
-      if (!action.payload) {
+      // Clear branch when repository changes (including when switching between different repos)
+      if (state.selectedRepository !== action.payload) {
         state.selectedBranch = null;
       }
+      state.selectedRepository = action.payload;
     },
     clearSelectedRepository(state) {
       state.selectedRepository = null;

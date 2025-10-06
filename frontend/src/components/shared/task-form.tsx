@@ -4,7 +4,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { useNavigation, useNavigate } from "react-router";
 import { useDispatch, useSelector } from "react-redux";
 import { RootState } from "#/store";
-import { addFile, removeFile } from "#/state/initial-query-slice";
+import { addFile, removeFile, clearSelectedRepository } from "#/state/initial-query-slice";
 import { convertImageToBase64 } from "#/utils/convert-image-to-base-64";
 import { ChatInput } from "#/components/features/chat/chat-input";
 import { AttachImageLabel } from "../features/images/attach-image-label";
@@ -140,6 +140,11 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
     setIsProjectTypeOpen(false);
 
     const mode = type === "General" ? "GP" : type === "Existing project" ? "EP" : "NP";
+
+    // Clear repository and branch selections when switching away from "Existing project"
+    if (type !== "Existing project") {
+      dispatch(clearSelectedRepository());
+    }
 
     const taskComplexity = type === "Existing project"
       ? (selectedTaskComplexity.toLowerCase() as 'simple' | 'medium' | 'complex')
