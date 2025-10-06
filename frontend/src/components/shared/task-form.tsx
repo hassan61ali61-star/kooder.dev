@@ -64,6 +64,7 @@ interface TaskFormProps {
   ref: React.RefObject<HTMLFormElement | null>;
   text: string;
   onTextChange: (text: string) => void;
+  onRepoValidationError?: () => void;
 }
 
 type ProjectType = "General" | "Existing project" | "New project";
@@ -72,7 +73,7 @@ type TaskComplexity = "Simple" | "Medium" | "Complex";
 // Feature flags
 const COMPLEX_COMING_SOON = true;
 
-export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
+export function TaskForm({ ref, text, onTextChange, onRepoValidationError }: TaskFormProps) {
   const dispatch = useDispatch();
   const navigation = useNavigation();
   const navigate = useNavigate();
@@ -200,11 +201,13 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
     if (selectedProjectType === "Existing project") {
       if (!selectedRepository) {
         displayErrorToast("Please select a repository from the 'Open a Repo' section below");
+        onRepoValidationError?.();
         return;
       }
       
       if (!selectedBranch) {
         displayErrorToast("Please select a branch for the repository");
+        onRepoValidationError?.();
         return;
       }
     }
