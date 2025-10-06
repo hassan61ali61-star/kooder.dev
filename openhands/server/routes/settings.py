@@ -41,16 +41,16 @@ def _to_get_model(settings: Settings) -> GETSettingsModel:
          
          # Debug: Check what's in the model instance before returning
          logger.debug(f"=== _to_get_model DEBUG ===")
-         logger.debug(f"Model instance deployment_tokens: {model_instance.deployment_tokens}")
+         logger.debug(f"Model instance deployment_tokens keys: {list(model_instance.deployment_tokens.keys()) if model_instance.deployment_tokens else None}")
          if hasattr(model_instance, 'deployment_tokens') and model_instance.deployment_tokens:
              logger.debug(f"Model instance has {len(model_instance.deployment_tokens)} deployment tokens")
              if 'vercel' in model_instance.deployment_tokens:
-                 vercel_token = model_instance.deployment_tokens['vercel'] 
-                 logger.debug(f"Model instance vercel token: type={type(vercel_token)}, value='{vercel_token}'")
+                 logger.debug("Model instance has vercel token: [PRESENT]")
          
          # Test the actual JSON serialization
          serialized = model_instance.model_dump()
-         logger.debug(f"model_dump() result deployment_tokens: {serialized.get('deployment_tokens', 'NOT_FOUND')}")
+         dt_keys = list(serialized.get('deployment_tokens', {}).keys()) if serialized.get('deployment_tokens') else None
+         logger.debug(f"model_dump() result deployment_tokens keys: {dt_keys}")
          logger.debug(f"=== END _to_get_model DEBUG ===")
          
          return model_instance
