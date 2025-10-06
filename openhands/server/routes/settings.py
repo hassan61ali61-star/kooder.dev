@@ -14,6 +14,8 @@ from openhands.server.auth import require_user # Use dependency to ensure user i
 from openhands.server.settings import Settings, GETSettingsModel, POSTSettingsModel # Ensure these are updated
 from openhands.server.shared import SettingsStoreImpl, config # Assuming shared holds config
 from openhands.storage.settings.settings_store import SettingsStore
+# Import cached UserAuth dependencies
+from openhands.server.user_auth import get_user_settings, get_user_settings_store
 
 
 app = APIRouter(prefix='/api')
@@ -137,40 +139,32 @@ def _from_post_model(post_model: POSTSettingsModel, existing_settings: Settings 
 
 @app.get('/settings', response_model=GETSettingsModel)
 async def load_settings(
-    user_id: str = Depends(require_user) # Require authentication
+    request: Request,
+    settings: Settings | None = Depends(get_user_settings),  # ✅ Use cached settings
+    settings_store: SettingsStore = Depends(get_user_settings_store)  # ✅ Use cached store
 ) -> GETSettingsModel:
-    if not user_id:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not authenticated")
-
     try:
-        logger.debug(f"=== GET /settings DEBUG for user {user_id} ===")
-        settings_store = await SettingsStoreImpl.get_instance(config, user_id)
-
-        loaded_settings: Settings | None = await settings_store.load()
+        logger.debug(f"=== GET /settings DEBUG (using cached UserAuth) ===")
         
-        logger.debug(f"Loaded settings from database: {'Found' if loaded_settings else 'None'}")
-
-        if loaded_settings is None:
+        # Settings are already loaded via UserAuth cache
+        if settings is None:
+             # New user - no settings in database yet
              settings_to_return = Settings.from_config() or Settings()
-             # ===== CORRECT ASSIGNMENT =====
-             # Set IS_NEW_USER on the valid Settings object
              settings_to_return.IS_NEW_USER = True
-             # ==============================
              logger.debug("Using default settings (new user)")
         else:
-             settings_to_return = loaded_settings
-             # ===== CORRECT ASSIGNMENT =====
-             # Set IS_NEW_USER on the valid Settings object loaded from DB
-             settings_to_return.IS_NEW_USER = False # Mark as not new if loaded
-             # ==============================
+             # Existing user - settings loaded from cache
+             settings_to_return = settings
+             settings_to_return.IS_NEW_USER = False
+             logger.debug("Using cached settings (existing user)")
              
-             # Log deployment tokens from loaded settings
+             # Log deployment tokens from cached settings
              if settings_to_return.deployment_tokens:
-                 logger.debug(f"Loaded deployment tokens: {list(settings_to_return.deployment_tokens.keys())}")
+                 logger.debug(f"Cached deployment tokens: {list(settings_to_return.deployment_tokens.keys())}")
                  for service, token in settings_to_return.deployment_tokens.items():
-                     logger.debug(f"Loaded token for {service}: {'[SET]' if token and token.get_secret_value().strip() else '[EMPTY]'}")
+                     logger.debug(f"Cached token for {service}: {'[SET]' if token and token.get_secret_value().strip() else '[EMPTY]'}")
              else:
-                 logger.debug("Loaded settings has NO deployment tokens")
+                 logger.debug("Cached settings has NO deployment tokens")
 
         # Convert to the GET model for the response
         get_model = _to_get_model(settings_to_return)
@@ -202,14 +196,13 @@ async def load_settings(
 
 @app.post('/settings', status_code=status.HTTP_200_OK)
 async def store_settings(
+    request: Request,
     settings_update: POSTSettingsModel, # Receive the simplified POST model
-    user_id: str = Depends(require_user), # Require authentication
+    existing_settings: Settings | None = Depends(get_user_settings),  # ✅ Use cached settings
+    settings_store: SettingsStore = Depends(get_user_settings_store)  # ✅ Use cached store
 ) -> dict[str, str]:
-    if not user_id:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not authenticated")
-
     try:
-        logger.debug(f"=== POST /settings DEBUG for user {user_id} ===")
+        logger.debug(f"=== POST /settings DEBUG (using cached UserAuth) ===")
         logger.debug(f"Frontend sent data: {settings_update.model_dump(exclude={'llm_api_key'})}")
         
         # Log deployment tokens specifically (without exposing values)
@@ -218,10 +211,8 @@ async def store_settings(
             for service, token in settings_update.deployment_tokens.items():
                 logger.debug(f"Token for {service}: {'[SET]' if token and token.strip() else '[EMPTY]'}")
 
-        settings_store = await SettingsStoreImpl.get_instance(config, user_id)
-
-        existing_settings = await settings_store.load()
-        logger.debug(f"Existing settings loaded: {'Found' if existing_settings else 'None'}")
+        # existing_settings already loaded via UserAuth cache
+        logger.debug(f"Using cached existing settings: {'Found' if existing_settings else 'None'}")
         
         if existing_settings and existing_settings.deployment_tokens:
             logger.debug(f"Existing deployment tokens: {list(existing_settings.deployment_tokens.keys())}")
