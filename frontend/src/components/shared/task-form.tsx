@@ -120,7 +120,7 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
     if (settings?.TASK_COMPLEXITY) setSelectedTaskComplexity(mapComplexityToTaskComplexity(settings.TASK_COMPLEXITY));
   }, [settings?.MODE, settings?.TASK_COMPLEXITY]);
 
-  const { files } = useSelector((state: RootState) => state.initialQuery);
+  const { files, selectedRepository, selectedBranch } = useSelector((state: RootState) => state.initialQuery);
   const { mutate: createConversation, isPending } = useCreateConversation();
 
   const {
@@ -190,6 +190,20 @@ export function TaskForm({ ref, text, onTextChange }: TaskFormProps) {
       navigate("/login");
       return;
     }
+    
+    // Validation: If "Existing project" is selected, require repository selection
+    if (selectedProjectType === "Existing project") {
+      if (!selectedRepository) {
+        displayErrorToast("Please select a repository from the 'Open a Repo' section below");
+        return;
+      }
+      
+      if (!selectedBranch) {
+        displayErrorToast("Please select a branch for the repository");
+        return;
+      }
+    }
+    
     if (text.trim() || files.length > 0) {
       createConversation({ q: text });
       resetEnhancer();

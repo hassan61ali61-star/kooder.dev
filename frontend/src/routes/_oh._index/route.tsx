@@ -6,6 +6,7 @@ import { GitHubRepositoriesSuggestionBox } from "#/components/features/github/gi
 import { Footer } from "#/components/shared/footer"; // Add this import
 import { useAuth } from "#/context/auth-context";
 import { t0, dt, diag } from "#/utils/diag";
+import { useSettings } from "#/hooks/query/use-settings";
 
 const suggestions = [
   "Build an app to view pull requests",
@@ -17,6 +18,7 @@ function Home() {
   const formRef = React.useRef<HTMLFormElement>(null);
   const { user } = useAuth();
   const [text, setText] = React.useState("");
+  const { data: settings } = useSettings();
 
   // Track first screen ready
   React.useEffect(() => {
@@ -30,6 +32,9 @@ function Home() {
   const handleSuggestionClick = (suggestion: string) => {
     setText(suggestion);
   };
+  
+  // Check if Existing project is selected
+  const isExistingProject = settings?.MODE === 'EP';
 
   return (
     <div
@@ -52,7 +57,11 @@ function Home() {
             ))}
           </div>
 
-          <div className="w-full max-w-sm mx-auto mt-4">
+          <div className={`w-full max-w-sm mx-auto mt-4 transition-all ${
+            isExistingProject 
+              ? 'ring-2 ring-blue-500 ring-opacity-50 rounded-lg p-2 shadow-lg' 
+              : ''
+          }`}>
             <GitHubRepositoriesSuggestionBox
               handleSubmit={() => formRef.current?.requestSubmit()}
               user={user}
