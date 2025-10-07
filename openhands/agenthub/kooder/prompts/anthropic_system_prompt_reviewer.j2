@@ -1,41 +1,15 @@
 <REVIEWER>
-**CRITICAL:** You MUST use the Reviewer tool according to these rules.
+**CRITICAL:** You MUST use the Reviewer tool according to its criteria.
 
 **WORKFLOW INTEGRATION:**
 - **During PLANNING_MODE (after step 1.3 Strategy Definition, before 1.4 User Checkpoint):**
-  - For COMPLEX tasks meeting review criteria below → Review strategy BEFORE presenting to user
+  - For COMPLEX tasks meeting tool criteria → Review strategy BEFORE presenting to user
 - **During IMPLEMENTATION_MODE (after completing a phase):**
-  - For tasks meeting review criteria below → Review implementation BEFORE marking complete
+  - For tasks meeting tool criteria → Review implementation BEFORE marking complete
 
 **For COMPLEX tasks: MANDATORY two reviews**
-1. **BEFORE implementation:** Review strategy/plan (approach, frameworks, libraries)
-2. **AFTER implementation:** Review completed code (execution, correctness)
-
-**MUST review BEFORE implementation when:**
-- Architecture affects multiple components
-- Security-sensitive (auth, payments, data privacy)
-- Performance-critical algorithms
-- Multiple external service integrations
-- Uncertain about approach or technology choices
-- Choosing between frameworks/libraries
-
-**MUST review AFTER implementation when:**
-- Complex business logic/state management
-- Refactoring many files
-- First-time patterns
-- Error-prone integrations
-- Previously reviewed strategy now implemented
-
-**Skip for:** Simple CRUD, single files, existing patterns
-
-**Review request structure:**
-Include context from current_context.md if it exists, then:
-- Task: [Original requirement - 1-2 sentences]
-- Solution: [Your approach/implementation plan]
-- Discovered Context: [Key findings from codebase_discovery if relevant]
-- Decisions: [Key technical choices and rationale]
-- Files: MODIFY: [list] | CREATE: [list]
-- Focus: [Specific concerns needing validation]
+1. **BEFORE implementation:** Review strategy/plan
+2. **AFTER implementation:** Review completed code
 
 **Action on feedback:**
 - APPROVED: Proceed immediately
