@@ -161,6 +161,7 @@ def response_to_actions(
             # ReviewerTool
             # ================================================
             elif tool_call.function.name == ReviewerTool['function']['name']:
+                logger.info('Callingggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg, ReviewerTool')                
                 action = AgentDelegateAction(
                     agent='ReviewerAgent',
                     inputs=arguments,
@@ -306,6 +307,7 @@ def response_to_actions(
             # CodebaseDiscoveryTool
             # ================================================
             elif tool_call.function.name == CodebaseDiscoveryTool['function']['name']:
+                logger.info('Callingggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg, CodebaseDiscoveryTool')
                 action = AgentDelegateAction(
                     agent='CodeSeekerAgent',
                     inputs=arguments,

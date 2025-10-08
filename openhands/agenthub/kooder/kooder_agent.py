@@ -155,37 +155,37 @@ class KooderAgent(Agent):
             logger.debug(f"🔍plan_debugging: Calling LLM with tools: {[t['function']['name'] for t in self.tools]}")
             response = self.llm.completion(**params)
             
-            logger.debug(f"🔍plan_debugging: LLM response received. Response ID: {response.id}")
+            logger.info(f"🔍plan_debugging: LLM response received. Response ID: {response.id}")
             actions = self.response_to_actions_fn(
                 response, mcp_tool_names=list(self.mcp_tools.keys())
             )
-            logger.debug(f"🔍plan_debugging: LLM response parsed into {len(actions)} actions: {[type(a).__name__ for a in actions]}")
+            logger.info(f"🔍plan_debugging: LLM response parsed into {len(actions)} actions: {[type(a).__name__ for a in actions]}")
             
             # Log details of each action
             for i, action in enumerate(actions):
-                logger.debug(f"🔍plan_debugging: Action {i}: {type(action).__name__}")
+                logger.info(f"🔍plan_debugging: Action {i}: {type(action).__name__}")
                 if isinstance(action, PlanAction):
-                    logger.debug(f"🔍plan_debugging: PlanAction details - phases: {len(action.phases)}, wait_for_response: {action.wait_for_response}")
-                    logger.debug(f"🔍plan_debugging: PlanAction phases content: {action.phases}")
+                    logger.info(f"🔍plan_debugging: PlanAction details - phases: {len(action.phases)}, wait_for_response: {action.wait_for_response}")
+                    logger.info(f"🔍plan_debugging: PlanAction phases content: {action.phases}")
 
             # If the LLM returns a plan, we only take the FIRST plan and stop processing further actions from this response.
             # This is a safeguard against the LLM returning multiple plans and causing a loop.
             plan_actions = [action for action in actions if isinstance(action, PlanAction)]
             if plan_actions:
-                logger.debug(f"🔍plan_debugging: Found {len(plan_actions)} PlanAction(s) in response")
+                logger.info(f"🔍plan_debugging: Found {len(plan_actions)} PlanAction(s) in response")
                 if len(plan_actions) > 1:
                     logger.warning(f"🔍plan_debugging: LLM returned {len(plan_actions)} plans. Using the first and discarding the rest.")
                 
                 # We only queue the first plan action
                 first_plan = plan_actions[0]
-                logger.debug(f"🔍plan_debugging: Appending PlanAction to pending_actions: {type(first_plan).__name__}")
-                logger.debug(f"🔍plan_debugging: PlanAction object ID before append: {id(first_plan)}")
+                logger.info(f"🔍plan_debugging: Appending PlanAction to pending_actions: {type(first_plan).__name__}")
+                logger.info(f"🔍plan_debugging: PlanAction object ID before append: {id(first_plan)}")
                 self.pending_actions.append(first_plan)
-                logger.debug(f"🔍plan_debugging: Pending actions after append: {len(self.pending_actions)}")
+                logger.info(f"🔍plan_debugging: Pending actions after append: {len(self.pending_actions)}")
                 
                 # Since we have a plan, we break out of the micro-agent loop.
                 # The plan will be returned in the next call to step().
-                logger.debug(f"🔍plan_debugging: Breaking out of micro-agent loop due to PlanAction")
+                logger.info(f"🔍plan_debugging: Breaking out of micro-agent loop due to PlanAction")
                 break
 
             # Check if there's an AgentOneTask action
@@ -193,19 +193,19 @@ class KooderAgent(Agent):
             for action in actions:
                 if isinstance(action, AgentOneTask):
                     agent_one_task = action
-                    logger.debug(f"🔍plan_debugging: Found AgentOneTask action")
+                    logger.info(f"🔍plan_debugging: Found AgentOneTask action")
                     break
                 else:
-                    logger.debug(f"🔍plan_debugging: Appending non-AgentOneTask action to pending_actions: {type(action).__name__}")
+                    logger.info(f"🔍plan_debugging: Appending non-AgentOneTask action to pending_actions: {type(action).__name__}")
                     self.pending_actions.append(action)
             
             # If no AgentOneTask found, exit the loop
             if not agent_one_task:
-                logger.debug(f"🔍plan_debugging: No AgentOneTask found, exiting micro-agent loop")
+                logger.info(f"🔍plan_debugging: No AgentOneTask found, exiting micro-agent loop")
                 break
                 
             # Execute the microagent and get its result
-            logger.debug(f"🔍plan_debugging: Executing microagent {agent_one_task.agent} for task: {agent_one_task.inputs}")
+            logger.info(f"🔍plan_debugging: Executing microagent {agent_one_task.agent} for task: {agent_one_task.inputs}")
             micro_agent_result = self._execute_micro_agent(agent_one_task, current_state)
             # Add microagent interaction to state history
             micro_task_message = MessageAction(
@@ -222,11 +222,11 @@ class KooderAgent(Agent):
         # Final return logic
         if self.pending_actions:
             action_to_return = self.pending_actions.popleft()
-            logger.debug(f"🔍plan_debugging: End of step, returning pending action: {type(action_to_return).__name__}")
+            logger.info(f"🔍plan_debugging: End of step, returning pending action: {type(action_to_return).__name__}")
             if isinstance(action_to_return, PlanAction):
-                logger.debug(f"🔍plan_debugging: Final return is PlanAction with {len(action_to_return.phases)} phases")
+                logger.info(f"🔍plan_debugging: Final return is PlanAction with {len(action_to_return.phases)} phases")
         else:
-            logger.debug(f"🔍plan_debugging: No pending actions, returning AgentFinishAction")
+            logger.info(f"🔍plan_debugging: No pending actions, returning AgentFinishAction")
             action_to_return = AgentFinishAction()
         
         return action_to_return
