@@ -1,4 +1,4 @@
-from .report_to_delegator import ReviewerReportTool
+from .finish import ReviewerFinishTool
 __all__ = [
-    'ReviewerReportTool',
+    'ReviewerFinishTool',
 ]

@@ -19,7 +19,7 @@ from openhands.agenthub.kooder.tools import (
 )
 
 from openhands.agenthub.specilized_agents.reviewer.tools import (
-    ReviewerReportTool,
+    ReviewerFinishTool,
 )
 
 from openhands.core.exceptions import (
@@ -92,7 +92,7 @@ def response_to_actions(response: ModelResponse) -> list[Action]:
             # ================================================
             # AgentFinishAction
             # ================================================
-            elif tool_call.function.name == ReviewerReportTool['function']['name']:
+            elif tool_call.function.name == ReviewerFinishTool['function']['name']:
                 # logger.info(f'End of the agent task, task status:- {arguments.get('message')}')
                 action = AgentFinishAction(outputs={'content': arguments.get('message')}, for_agent=True)                
             elif (
@@ -194,6 +194,6 @@ def get_tools(role: str, llm: LLM | None = None,) -> list[ChatCompletionToolPara
         CondensationRequestTool,
         BrowserTool,
         ThinkTool,
-        ReviewerReportTool,
+        ReviewerFinishTool,
     ]
     return tools
