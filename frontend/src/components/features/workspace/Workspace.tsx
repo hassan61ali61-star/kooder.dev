@@ -33,6 +33,7 @@ export function Workspace({ Terminal, secrets }: WorkspaceProps) {
   const [startY, setStartY] = useState(0);
   const [startHeight, setStartHeight] = useState(200);
   const containerRef = useRef<HTMLDivElement>(null);
+  const hasAutoNavigatedRef = useRef(false);
 
   // Check which tab is active
   const isWorkspaceTab = !location.pathname.includes('served') && 
@@ -44,13 +45,32 @@ export function Workspace({ Terminal, secrets }: WorkspaceProps) {
 
   // Auto-navigate to preview when shouldAutoNavigate becomes true
   useEffect(() => {
-    if (shouldAutoNavigate && isWorkspaceTab) {
+    if (shouldAutoNavigate && isWorkspaceTab && !hasAutoNavigatedRef.current) {
       console.log('Auto-navigating to preview tab due to app start');
-      navigate('served');
-      // Clear the auto-navigate flag after navigation
+      hasAutoNavigatedRef.current = true;
+      // Clear the flag immediately to prevent re-triggering
       dispatch(clearAutoNavigate());
+      // Small delay to ensure state update completes
+      setTimeout(() => {
+        navigate('served');
+      }, 0);
     }
   }, [shouldAutoNavigate, isWorkspaceTab, navigate, dispatch]);
+
+  // Reset the auto-navigate ref when shouldAutoNavigate becomes false
+  useEffect(() => {
+    if (!shouldAutoNavigate) {
+      hasAutoNavigatedRef.current = false;
+    }
+  }, [shouldAutoNavigate]);
+
+  // Clear auto-navigate flag when user manually navigates to non-workspace tabs
+  useEffect(() => {
+    if (!isWorkspaceTab && shouldAutoNavigate) {
+      // User manually switched tabs, clear the auto-navigate flag
+      dispatch(clearAutoNavigate());
+    }
+  }, [isWorkspaceTab, shouldAutoNavigate, dispatch]);
 
   const startResizing = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
