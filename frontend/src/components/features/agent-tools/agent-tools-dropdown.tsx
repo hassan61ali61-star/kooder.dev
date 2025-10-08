@@ -16,6 +16,7 @@ interface AgentToolsDropdownProps {
   onClose: () => void;
   anchorRef: React.RefObject<HTMLElement | null>;
   className?: string;
+  readOnly?: boolean; // New prop for conversation view
 }
 
 export function AgentToolsDropdown({
@@ -23,6 +24,7 @@ export function AgentToolsDropdown({
   onClose,
   anchorRef,
   className,
+  readOnly = false,
 }: AgentToolsDropdownProps) {
   const [view, setView] = useState<"main" | "other">("main");
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -169,9 +171,15 @@ export function AgentToolsDropdown({
           {/* Header */}
           <div className="flex items-center justify-between mb-3">
             <span className="text-sm font-medium text-popover-foreground">Agent Tools</span>
-            <span className="text-xs text-muted-foreground">
-              These options may result in higher costs.
-            </span>
+            {!readOnly ? (
+              <span className="text-xs text-muted-foreground">
+                These options may result in higher costs.
+              </span>
+            ) : (
+              <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                <LockIcon />
+              </span>
+            )}
           </div>
 
           {/* Main View */}
@@ -185,7 +193,7 @@ export function AgentToolsDropdown({
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-medium text-popover-foreground">App testing</span>
-                    <span className="px-1.5 py-0.5 text-[10px] font-medium bg-yellow-500/20 text-yellow-400 rounded">
+                    <span className="px-1.5 py-0.5 text-[10px] font-medium bg-blue-500/20 text-blue-400 rounded">
                       New
                     </span>
                   </div>
@@ -196,7 +204,7 @@ export function AgentToolsDropdown({
                 <ToggleSwitch 
                   enabled={appTesting} 
                   onChange={(value) => handleToggleChange('APP_TESTING_ENABLED', value, setAppTesting)}
-                  disabled={isSavingSettings}
+                  disabled={isSavingSettings || readOnly}
                 />
               </div>
 
@@ -228,7 +236,7 @@ export function AgentToolsDropdown({
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-medium text-popover-foreground">Designer</span>
-                    <span className="px-1.5 py-0.5 text-[10px] font-medium bg-purple-500/20 text-purple-400 rounded">
+                    <span className="px-1.5 py-0.5 text-[10px] font-medium bg-blue-500/20 text-blue-400 rounded">
                       New
                     </span>
                   </div>
@@ -239,7 +247,7 @@ export function AgentToolsDropdown({
                 <ToggleSwitch 
                   enabled={designer} 
                   onChange={(value) => handleToggleChange('DESIGNER_ENABLED', value, setDesigner)}
-                  disabled={isSavingSettings}
+                  disabled={isSavingSettings || readOnly}
                 />
               </div>
 
@@ -262,7 +270,7 @@ export function AgentToolsDropdown({
                 <ToggleSwitch 
                   enabled={reviewer} 
                   onChange={(value) => handleToggleChange('REVIEWER_ENABLED', value, setReviewer)}
-                  disabled={isSavingSettings}
+                  disabled={isSavingSettings || readOnly}
                 />
               </div>
 
@@ -534,6 +542,20 @@ function ChevronLeftIcon({ className }: { className?: string }) {
       className={className}
     >
       <path fillRule="evenodd" clipRule="evenodd" d="M8.47 11.47a.75.75 0 0 0 0 1.06l6 6a.75.75 0 1 0 1.06-1.06L10.06 12l5.47-5.47a.75.75 0 0 0-1.06-1.06l-6 6Z" />
+    </svg>
+  );
+}
+
+function LockIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className={className}
+    >
+      <path d="M12 2a4 4 0 0 0-4 4v3H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2V6a4 4 0 0 0-4-4Zm-2 7V6a2 2 0 1 1 4 0v3h-4Z" />
     </svg>
   );
 }

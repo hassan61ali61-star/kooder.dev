@@ -1,6 +1,7 @@
 // frontend/src/components/features/chat/interactive-chat-box.tsx
 
 import React, { useState, useRef } from "react";
+import { useParams } from "react-router";
 import { ChatInput } from "./chat-input";
 import { SubmitButton } from "#/components/shared/buttons/submit-button";
 import { StopButton } from "#/components/shared/buttons/stop-button";
@@ -75,6 +76,10 @@ export function InteractiveChatBox({
   const agentToolsButtonRef = useRef<HTMLButtonElement>(null);
   const { user, isLoading: isAuthLoading } = useAuth();
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  
+  // Detect if we're in an active conversation (read-only mode for agent tools)
+  const { conversationId } = useParams<{ conversationId?: string }>();
+  const isInConversation = !!conversationId;
 
   const {
     enhancingPrompt,
@@ -267,6 +272,7 @@ export function InteractiveChatBox({
                       isOpen={isAgentToolsOpen}
                       onClose={() => setIsAgentToolsOpen(false)}
                       anchorRef={agentToolsButtonRef}
+                      readOnly={isInConversation}
                     />
                   </div>
                 </>
