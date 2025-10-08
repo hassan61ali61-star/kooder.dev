@@ -12,6 +12,7 @@ import { useAuth } from "#/context/auth-context";
 import { EnhancePromptIcon } from "#/icons/EnhancePromptIcon";
 import { usePromptEnhancer } from "#/hooks/usePromptEnhancer";
 import { AgentToolsDropdown } from "../agent-tools/agent-tools-dropdown";
+import { ProjectTypeSelector } from "#/components/shared/project-type-selector";
 
 const iconButtonClass =
   "inline-flex items-center justify-center rounded-md h-7 w-7 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 hover:bg-muted/50";
@@ -282,10 +283,16 @@ export function InteractiveChatBox({
             {/* Spacer to push right side icons to the right */}
             <div className="flex-grow" />
 
-            {/* Right side: Enhancement and Submit icons */}
+            {/* Right side: Project Type, Enhancement and Submit icons */}
             <div className="flex items-center gap-1">
               {mode === "submit" ? (
                 <>
+                  {/* Project Type selector */}
+                  <ProjectTypeSelector 
+                    disabled={effectiveDisabled}
+                    readOnly={isInConversation}
+                  />
+
                   {/* Enhancement button - only show when prompt hasn't been enhanced */}
                   {!promptEnhanced && (
                     <div title={getEnhancementTooltip()}>
