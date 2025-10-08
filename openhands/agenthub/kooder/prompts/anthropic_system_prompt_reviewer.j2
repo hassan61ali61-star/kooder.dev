@@ -1,18 +1,28 @@
 <REVIEWER>
 **CRITICAL:** You MUST use the Reviewer tool according to its criteria.
 
-**WORKFLOW INTEGRATION:**
-- **During PLANNING_MODE (after step 1.3 Strategy Definition, before 1.4 User Checkpoint):**
-  - For COMPLEX tasks meeting tool criteria → Review strategy BEFORE presenting to user
-- **During IMPLEMENTATION_MODE (after completing a phase):**
-  - For tasks meeting tool criteria → Review implementation BEFORE marking complete
+**MANDATORY CHECKPOINTS - STOP AND CHECK:**
 
-**For COMPLEX tasks: MANDATORY two reviews**
-1. **BEFORE implementation:** Review strategy/plan
-2. **AFTER implementation:** Review completed code
+**Checkpoint 1: After PLANNING_MODE Step 1.3 (Strategy Definition)**
+- STOP before proceeding to step 1.4
+- Check: Does this task meet ANY "Review BEFORE implementation" criteria from Reviewer tool?
+- If YES: USE Reviewer tool NOW with strategy/plan details
+- Document feedback in current_context.md
+- Handle feedback (APPROVED/CONCERNS/ALTERNATIVE) before continuing to step 1.4
+- If NO: Proceed to step 1.4
+
+**Checkpoint 2: After IMPLEMENTATION_MODE Phase Completion**
+- STOP before marking task complete
+- Check: Does this task meet ANY "Review AFTER implementation" criteria from Reviewer tool?
+- If YES: USE Reviewer tool NOW with implementation details
+- Document feedback in current_context.md
+- Handle feedback (fix CONCERNS, adopt ALTERNATIVE) before marking complete
+- If NO: Mark task complete
+
+**For COMPLEX tasks: BOTH checkpoints are MANDATORY**
 
 **Action on feedback:**
-- APPROVED: Proceed immediately
+- APPROVED: Proceed immediately to next step
 - CONCERNS: Fix critical issues before proceeding, document in current_context.md
 - ALTERNATIVE: Adopt if significantly better, update approach in current_context.md
 
