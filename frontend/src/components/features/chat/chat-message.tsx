@@ -69,87 +69,93 @@ const CheckIcon = () => (
   </svg>
 );
 
-export function ChatMessage({
-  type,
-  message,
-  children,
-}: React.PropsWithChildren<ChatMessageProps>) {
-  const [isCopy, setIsCopy] = React.useState(false);
+export const ChatMessage = React.memo<React.PropsWithChildren<ChatMessageProps>>(
+  function ChatMessage({ type, message, children }) {
+    const [isCopy, setIsCopy] = React.useState(false);
 
-  const handleCopyToClipboard = async () => {
-    await navigator.clipboard.writeText(message);
-    setIsCopy(true);
-  };
-
-  React.useEffect(() => {
-    let timeout: NodeJS.Timeout;
-
-    if (isCopy) {
-      timeout = setTimeout(() => {
-        setIsCopy(false);
-      }, 2000);
-    }
-
-    return () => {
-      clearTimeout(timeout);
+    const handleCopyToClipboard = async () => {
+      await navigator.clipboard.writeText(message);
+      setIsCopy(true);
     };
-  }, [isCopy]);
 
-  return (
-    <div
-      className={cn(
-        "group flex w-full items-start",
-        type === "user" ? "justify-end" : "justify-start gap-2",
-      )}
-    >
-      {type === "assistant" && <AssistantAvatar />}
+    React.useEffect(() => {
+      let timeout: NodeJS.Timeout;
+
+      if (isCopy) {
+        timeout = setTimeout(() => {
+          setIsCopy(false);
+        }, 2000);
+      }
+
+      return () => {
+        clearTimeout(timeout);
+      };
+    }, [isCopy]);
+
+    // Memoize markdown rendering to prevent re-parsing on every render
+    const markdownContent = React.useMemo(
+      () => (
+        <Markdown
+          components={{
+            code,
+            ul,
+            ol,
+            a: anchor,
+          }}
+          remarkPlugins={[remarkGfm]}
+        >
+          {message}
+        </Markdown>
+      ),
+      [message] // Only re-parse when message content changes
+    );
+
+    return (
       <div
         className={cn(
-          "flex flex-col gap-1.5 max-w-[85%]",
-          type === "user" ? "items-end" : "items-start",
+          "group flex w-full items-start",
+          type === "user" ? "justify-end" : "justify-start gap-2",
         )}
       >
-        <article
-          data-testid={`${type}-message`}
+        {type === "assistant" && <AssistantAvatar />}
+        <div
           className={cn(
-            "relative flex flex-col",
-            type === "user"
-              ? "rounded-xl gap-2 p-4 bg-secondary"
-              : "pt-1",
+            "flex flex-col gap-1.5 max-w-[85%]",
+            type === "user" ? "items-end" : "items-start",
           )}
         >
-          <div
+          <article
+            data-testid={`${type}-message`}
             className={cn(
-              "text-sm overflow-auto break-words break-all prose prose-sm dark:prose-invert leading-normal prose-p:my-0 prose-headings:my-2 prose-ul:my-0 prose-ol:my-0 prose-pre:my-0",
-              "[--tw-prose-body:hsl(var(--foreground))] [--tw-prose-invert-body:hsl(var(--foreground))]",
+              "relative flex flex-col",
+              type === "user"
+                ? "rounded-xl gap-2 p-4 bg-secondary"
+                : "pt-1",
             )}
           >
-            <Markdown
-              components={{
-                code,
-                ul,
-                ol,
-                a: anchor,
-              }}
-              remarkPlugins={[remarkGfm]}
+            <div
+              className={cn(
+                "text-sm overflow-auto break-words break-all prose prose-sm dark:prose-invert leading-normal prose-p:my-0 prose-headings:my-2 prose-ul:my-0 prose-ol:my-0 prose-pre:my-0",
+                "[--tw-prose-body:hsl(var(--foreground))] [--tw-prose-invert-body:hsl(var(--foreground))]",
+              )}
             >
-              {message}
-            </Markdown>
-          </div>
-          {children}
-        </article>
+              {markdownContent}
+            </div>
+            {children}
+          </article>
 
-        <button
-          onClick={handleCopyToClipboard}
-          className={cn(
-            "w-6 h-6 flex items-center justify-center rounded-md opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-foreground hover:bg-background-subtle",
-            isCopy && "!opacity-100",
-          )}
-          aria-label="Copy message"
-        >
-          {isCopy ? <CheckIcon /> : <CopyIcon />}
-        </button>
+          <button
+            onClick={handleCopyToClipboard}
+            className={cn(
+              "w-6 h-6 flex items-center justify-center rounded-md opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-foreground hover:bg-background-subtle",
+              isCopy && "!opacity-100",
+            )}
+            aria-label="Copy message"
+          >
+            {isCopy ? <CheckIcon /> : <CopyIcon />}
+          </button>
+        </div>
       </div>
-    </div>
-  );
-}
+    );
+  }
+);

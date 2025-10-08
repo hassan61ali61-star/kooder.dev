@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, memo } from "react";
 import { useTranslation, Trans } from "react-i18next";
 import { PayloadAction } from "@reduxjs/toolkit";
 import Markdown from "react-markdown";
@@ -30,7 +30,7 @@ interface ExpandableMessageProps {
   action?: PayloadAction<OpenHandsAction>;
 }
 
-export function ExpandableMessage({
+export const ExpandableMessage = memo(function ExpandableMessage({
   id,
   message,
   type,
@@ -43,6 +43,48 @@ export function ExpandableMessage({
   const [showDetails, setShowDetails] = useState(true);
   const [headline, setHeadline] = useState("");
   const [details, setDetails] = useState(message);
+
+  // Memoize markdown components to prevent recreation on every render
+  const markdownComponents = useMemo(
+    () => ({
+      code: ({ children, className, ...props }: any) => {
+        const match = /language-(\w+)/.exec(className || "");
+        if (!match) {
+          const isMultiline = String(children).includes("\n");
+          if (isMultiline) {
+            return (
+              <div className="bg-background-subtle border border-border rounded p-2 my-1 font-mono text-[11px] text-foreground overflow-x-auto">
+                <code>{String(children).replace(/\n$/, "")}</code>
+              </div>
+            );
+          }
+          return (
+            <code className="bg-secondary text-secondary-foreground px-1 py-0.5 rounded text-[11px] font-mono">
+              {children}
+            </code>
+          );
+        }
+        return (
+          <div className="bg-background-subtle border border-border rounded p-2 my-1 font-mono text-[11px] text-foreground overflow-x-auto">
+            <code>{String(children).replace(/\n$/, "")}</code>
+          </div>
+        );
+      },
+      ul,
+      ol,
+    }),
+    []
+  );
+
+  // Memoize markdown rendering to prevent re-parsing on every render
+  const markdownContent = useMemo(
+    () => (
+      <Markdown components={markdownComponents} remarkPlugins={[remarkGfm]}>
+        {details}
+      </Markdown>
+    ),
+    [details, markdownComponents]
+  );
 
   useEffect(() => {
     if (id && i18n.exists(id)) {
@@ -178,41 +220,10 @@ export function ExpandableMessage({
       {(!headline || showDetails) && (
         <div className="px-2 py-2">
           <div className="text-xs text-muted-foreground overflow-auto break-words break-all">
-            <Markdown
-              components={{
-                code: ({ children, className, ...props }) => {
-                  const match = /language-(\w+)/.exec(className || "");
-                  if (!match) {
-                    const isMultiline = String(children).includes("\n");
-                    if (isMultiline) {
-                      return (
-                        <div className="bg-background-subtle border border-border rounded p-2 my-1 font-mono text-[11px] text-foreground overflow-x-auto">
-                          <code>{String(children).replace(/\n$/, "")}</code>
-                        </div>
-                      );
-                    }
-                    return (
-                      <code className="bg-secondary text-secondary-foreground px-1 py-0.5 rounded text-[11px] font-mono">
-                        {children}
-                      </code>
-                    );
-                  }
-                  return (
-                    <div className="bg-background-subtle border border-border rounded p-2 my-1 font-mono text-[11px] text-foreground overflow-x-auto">
-                      <code>{String(children).replace(/\n$/, "")}</code>
-                    </div>
-                  );
-                },
-                ul,
-                ol,
-              }}
-              remarkPlugins={[remarkGfm]}
-            >
-              {details}
-            </Markdown>
+            {markdownContent}
           </div>
         </div>
       )}
     </div>
   );
-}
+});

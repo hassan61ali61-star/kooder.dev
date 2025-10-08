@@ -1,4 +1,5 @@
 import React from "react";
+import { VariableSizeList as List } from "react-window";
 import type { Message } from "#/message";
 import { ChatMessage } from "#/components/features/chat/chat-message";
 import { ConfirmationButtons } from "#/components/shared/buttons/confirmation-buttons";
