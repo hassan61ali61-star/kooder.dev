@@ -82,6 +82,7 @@ function ProjectTypeDropdown({
   readOnly = false,
 }: ProjectTypeDropdownProps) {
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const [dropdownPosition, setDropdownPosition] = useState({ bottom: 0, left: 0 });
 
   const projectTypes: {
     type: ProjectType;
@@ -136,6 +137,29 @@ function ProjectTypeDropdown({
     },
   ];
 
+  // Calculate position based on anchor element
+  useEffect(() => {
+    if (isOpen && anchorRef.current) {
+      const rect = anchorRef.current.getBoundingClientRect();
+      const dropdownWidth = 320; // w-80 = 20rem = 320px
+      
+      let left = rect.left + (rect.width / 2) - (dropdownWidth / 2);
+      
+      if (left + dropdownWidth > window.innerWidth) {
+        left = window.innerWidth - dropdownWidth - 10;
+      }
+      
+      if (left < 10) {
+        left = 10;
+      }
+      
+      setDropdownPosition({
+        bottom: window.innerHeight - rect.top + 8,
+        left: left,
+      });
+    }
+  }, [isOpen, anchorRef]);
+
   useEffect(() => {
     if (!isOpen) return;
     const handleClickOutside = (event: MouseEvent) => {
@@ -160,7 +184,11 @@ function ProjectTypeDropdown({
 
       <div
         ref={dropdownRef}
-        className="absolute top-full mt-2 w-80 rounded-xl bg-popover border border-border shadow-2xl z-50 p-3"
+        className="fixed z-50 w-80 rounded-xl bg-popover border border-border shadow-2xl animate-in fade-in-0 zoom-in-95 p-3"
+        style={{
+          bottom: `${dropdownPosition.bottom}px`,
+          left: `${dropdownPosition.left}px`,
+        }}
       >
         <div className="flex items-center justify-between mb-2">
           <h3 className="text-sm font-semibold text-popover-foreground">Project Type</h3>
