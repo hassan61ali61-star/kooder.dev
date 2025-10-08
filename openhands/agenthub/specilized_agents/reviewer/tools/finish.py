@@ -1,6 +1,5 @@
 from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChunk
 
-# Updated Finish Tool for Reviewer
 _REVIEWER_FINISH_DESCRIPTION = """Returns completed review analysis to the delegating agent.
 
 ## When to Use:
@@ -45,6 +44,15 @@ If you successfully created review files:
 - Include complete structured analysis in message parameter
 - Never output review reports outside this tool
 - If filesystem writes failed, your HISTORY_ENTRY in message enables delegator persistence
+
+## GUIDANCE FOR KOODER (receiving agent):
+After receiving review results:
+- APPROVED → Proceed immediately to next workflow step (implementation or completion)
+- CONCERNS → Address issues, document in current_context.md, then proceed
+- CRITICAL_ISSUES → Fix immediately before proceeding
+- ALTERNATIVE suggested → Evaluate and adopt if better, update plan
+- DO NOT call Reviewer again on same task - apply feedback and move forward
+- Next step: Continue your workflow (planning→implementation or implementation→completion)
 """
 
 ReviewerFinishTool = ChatCompletionToolParam(

@@ -21,6 +21,12 @@ DO NOT include:
 - Implementation suggestions
 - Analysis of problems
 - Next steps
+
+## GUIDANCE FOR KOODER (receiving agent):
+After receiving discovery results:
+- Use findings to proceed with planning/implementation
+- DO NOT call discovery again - results are complete
+- Next step: Incorporate discovered files into your strategy or implementation phase
 """
 
 FinishTool = ChatCompletionToolParam(
