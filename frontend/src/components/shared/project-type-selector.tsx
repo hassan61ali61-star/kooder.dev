@@ -235,7 +235,7 @@ function ProjectTypeDropdown({
 
                         <div className="text-xs text-muted-foreground">
                           {COMPLEX_COMING_SOON && selectedTaskComplexity === "Complex"
-                            ? ""Complex" is coming soon. Please use Medium for now."
+                            ? '"Complex" is coming soon. Please use Medium for now.'
                             : complexityLevels.find(c => c.level === selectedTaskComplexity)?.description}
                         </div>
                       </div>
@@ -338,7 +338,7 @@ export function ProjectTypeSelector({ disabled = false, readOnly = false }: Proj
     
     // Guard: Complex is coming soon
     if (COMPLEX_COMING_SOON && complexity === "Complex") {
-      displayErrorToast(""Complex" is coming soon. Please choose Simple or Medium for now.");
+      displayErrorToast('"Complex" is coming soon. Please choose Simple or Medium for now.');
       return;
     }
 
