@@ -489,9 +489,9 @@ function ProjectTypeDropdown({
     icon: string;
   }[] = [
     {
-      type: "General",
-      description: "Open-ended tasks, questions, or any general development work. No specific constraints.",
-      icon: "📝"
+      type: "New project",
+      description: "Create new applications from scratch. Build fresh projects with modern technologies.",
+      icon: "✨"
     },
     {
       type: "Existing project",
@@ -499,9 +499,9 @@ function ProjectTypeDropdown({
       icon: "📁"
     },
     {
-      type: "New project",
-      description: "Create new applications from scratch. Build fresh projects with modern technologies.",
-      icon: "✨"
+      type: "General",
+      description: "Open-ended tasks, questions, or any general development work. No specific constraints.",
+      icon: "📝"
     },
   ];
 
@@ -589,7 +589,7 @@ function ProjectTypeDropdown({
                       <div className="mt-2 pt-2 border-t border-border">
                         <div className="flex items-center gap-2 mb-2">
                           <span className="text-xs font-medium text-popover-foreground">Task Complexity</span>
-                          <span className="text-xs px-1.5 py-0.5 rounded bg-primary/10 text-primary">
+                          <span className="px-1.5 py-0.5 text-[10px] font-medium bg-blue-500/20 text-blue-400 rounded">
                             New
                           </span>
                         </div>
