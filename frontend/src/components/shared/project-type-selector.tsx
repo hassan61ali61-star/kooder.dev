@@ -105,6 +105,22 @@ function ProjectTypeDropdown({
     },
   ];
 
+  const handleTypeClick = (type: ProjectType) => {
+    if (readOnly) {
+      // In read-only mode, do nothing
+      return;
+    }
+    onTypeSelect(type);
+  };
+
+  const handleComplexityClick = (complexity: TaskComplexity) => {
+    if (readOnly) {
+      // In read-only mode, do nothing
+      return;
+    }
+    onComplexitySelect(complexity);
+  };
+
   const complexityLevels = [
     {
       level: "Simple" as TaskComplexity,
@@ -146,8 +162,13 @@ function ProjectTypeDropdown({
         ref={dropdownRef}
         className="absolute top-full mt-2 w-80 rounded-xl bg-popover border border-border shadow-2xl z-50 p-3"
       >
-        <div className="mb-2">
+        <div className="flex items-center justify-between mb-2">
           <h3 className="text-sm font-semibold text-popover-foreground">Project Type</h3>
+          {readOnly && (
+            <span className="flex items-center gap-1 text-xs text-muted-foreground">
+              <LockIcon />
+            </span>
+          )}
         </div>
 
         <div className="space-y-1">
@@ -159,9 +180,9 @@ function ProjectTypeDropdown({
                   selectedType === type
                     ? 'bg-base-secondary border-border text-popover-foreground'
                     : 'bg-neutral-900/50 border-border/50 text-muted-foreground hover:bg-neutral-800/60 hover:border-border hover:text-popover-foreground'
-                } ${readOnly ? 'cursor-not-allowed opacity-70' : ''}`}
-                onClick={() => !readOnly && onTypeSelect(type)}
-                disabled={isSaving || readOnly}
+                } ${readOnly ? 'cursor-not-allowed' : ''}`}
+                onClick={() => handleTypeClick(type)}
+                disabled={isSaving}
               >
                 <div className="flex items-start gap-3">
                   <div className={`flex items-center justify-center w-4 h-4 rounded-full border-2 mt-0.5 ${
@@ -212,10 +233,10 @@ function ProjectTypeDropdown({
                                 } ${readOnly ? 'cursor-not-allowed' : ''}`}
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  if (isComingSoon || readOnly) return;
-                                  onComplexitySelect(level);
+                                  if (isComingSoon) return;
+                                  handleComplexityClick(level);
                                 }}
-                                disabled={isSaving || isComingSoon || readOnly}
+                                disabled={isSaving || isComingSoon}
                                 title={isComingSoon ? "Coming soon" : undefined}
                               >
                                 <span className="inline-flex items-center gap-1">
@@ -367,12 +388,10 @@ export function ProjectTypeSelector({ disabled = false, readOnly = false }: Proj
       <button
         ref={projectTypeButtonRef}
         type="button"
-        className={`inline-flex items-center justify-center gap-1.5 px-3 h-7 rounded-md text-xs font-medium border border-border bg-background-subtle hover:bg-accent transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-muted-foreground hover:text-foreground disabled:opacity-50 ${
-          readOnly ? 'cursor-not-allowed' : ''
-        }`}
-        onClick={() => !readOnly && setIsProjectTypeOpen(!isProjectTypeOpen)}
-        disabled={disabled || isSavingSettings || readOnly}
-        title={readOnly ? "Project type is read-only in conversations" : "Select project type"}
+        className={`inline-flex items-center justify-center gap-1.5 px-3 h-7 rounded-md text-xs font-medium border border-border bg-background-subtle hover:bg-accent transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-muted-foreground hover:text-foreground disabled:opacity-50`}
+        onClick={() => setIsProjectTypeOpen(!isProjectTypeOpen)}
+        disabled={disabled || isSavingSettings}
+        title={readOnly ? "Project type (read-only in conversations)" : "Select project type"}
       >
         <ProjectTypeIcon className="h-3 w-3" />
         <span>{selectedProjectType}</span>
