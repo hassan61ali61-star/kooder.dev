@@ -2,15 +2,13 @@ from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChun
 
 _REVIEWER_DESCRIPTION = """Analyzes strategies and implementations for quality, correctness, and potential issues.
 
-## WHEN TO USE:
-
-**MANDATORY for COMPLEX tasks - Review TWICE:**
-1. BEFORE implementation: Validate strategy/approach
-2. AFTER implementation: Verify execution/correctness
+**USAGE:**
+- MODERATE or COMPLEX tasks: Review TWICE (before + after implementation)
+- SIMPLE tasks: Skip review
 
 **Review BEFORE implementation when:**
 - Architecture affecting multiple components
-- Security features (auth, payments, data privacy)  
+- Security features (auth, payments, data privacy)
 - Performance-critical algorithms
 - Multi-service integrations
 - Uncertain about approach or technology choices
@@ -21,8 +19,6 @@ _REVIEWER_DESCRIPTION = """Analyzes strategies and implementations for quality, 
 - Refactoring affecting many files
 - First-time patterns in codebase
 - Completed error-prone integrations
-
-**SKIP FOR:** Simple CRUD, single file changes, existing patterns
 
 The reviewer evaluates: correctness, security, performance, maintainability, edge cases"""
 

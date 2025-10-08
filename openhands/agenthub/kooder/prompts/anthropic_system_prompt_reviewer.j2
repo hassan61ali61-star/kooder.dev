@@ -1,51 +1,19 @@
 <REVIEWER>
-**MANDATORY REVIEW PROCESS - NO EXCEPTIONS**
+**Review Structure Requirements:**
 
-You MUST execute this review process based on task complexity (defined in PLANNING_MODE Section 1.3).
+When using Reviewer tool (embedded in workflow at PLANNING_MODE Section 1.4 and IMPLEMENTATION_MODE Section 2.5), always provide:
+- Task: [Original requirement - 1-2 sentences]
+- Solution: [Your approach/implementation plan]
+- Discovered Context: [Key findings from codebase_discovery if relevant]
+- Decisions: [Key technical choices and rationale]
+- Files: MODIFY: [list] | CREATE: [list]
+- Focus: [Specific concerns needing validation]
 
-**STEP 1: Identify Task Complexity**
-After completing PLANNING_MODE Section 1.3 Strategy Definition, you have classified the task as SIMPLE, MODERATE, or COMPLEX.
+**Handling Feedback:**
+- APPROVED: Proceed to next step
+- CONCERNS: Fix critical issues immediately, document in current_context.md
+- ALTERNATIVE: Adopt if significantly better, update approach and document in current_context.md
 
-**STEP 2: Execute Required Reviews**
-
-**For SIMPLE tasks:**
-- Skip all reviews
-- Proceed directly to implementation
-
-**For MODERATE or COMPLEX tasks:**
-- **REVIEW #1 (PRE-IMPLEMENTATION) - MANDATORY:**
-  1. STOP immediately after PLANNING_MODE Section 1.3
-  2. Before moving to Section 1.4, you MUST use Reviewer tool
-  3. Provide structured context:
-     - Task: [requirement]
-     - Solution: [your planned approach]
-     - Discovered Context: [codebase findings]
-     - Decisions: [technical choices]
-     - Files: MODIFY: [list] | CREATE: [list]
-     - Focus: [specific concerns]
-  4. Wait for feedback
-  5. Handle feedback:
-     - APPROVED → Continue to Section 1.4
-     - CONCERNS → Fix critical issues, update plan, document in current_context.md, then continue
-     - ALTERNATIVE → Adopt better approach, update plan, document in current_context.md, then continue
-
-- **REVIEW #2 (POST-IMPLEMENTATION) - MANDATORY:**
-  1. STOP immediately after completing implementation
-  2. Before marking task complete, you MUST use Reviewer tool
-  3. Provide structured context:
-     - Task: [what was required]
-     - Solution: [what you implemented]
-     - Discovered Context: [any implementation discoveries]
-     - Decisions: [final technical choices]
-     - Files: MODIFY: [actual files changed] | CREATE: [actual files created]
-     - Focus: [implementation concerns]
-  4. Wait for feedback
-  5. Handle feedback:
-     - APPROVED → Mark task complete
-     - CONCERNS → Fix critical issues immediately, document in current_context.md, then mark complete
-     - ALTERNATIVE → If significantly better, implement changes, document in current_context.md, then mark complete
-
-**ENFORCEMENT:**
-- You cannot skip these reviews for MODERATE/COMPLEX tasks
-- You cannot proceed past checkpoints without completing reviews
+**Documentation:**
+Record all review outcomes in `/workspace/.kooder/current_context.md` including: what was reviewed, feedback received, actions taken
 </REVIEWER>
