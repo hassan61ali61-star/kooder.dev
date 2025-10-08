@@ -28,11 +28,25 @@ class WaitlistService {
   static async submitToWaitlist(
     email: string,
     useCase?: string,
+    referralSource?: string,
+    projectType?: string,
   ): Promise<WaitlistResponse> {
+    const metadata: Record<string, any> = {};
+    
+    if (useCase) {
+      metadata.use_case = useCase;
+    }
+    if (referralSource) {
+      metadata.referral_source = referralSource;
+    }
+    if (projectType) {
+      metadata.project_type = projectType;
+    }
+
     const payload: WaitlistData = {
       email,
       source: 'website',
-      metadata: useCase ? { use_case: useCase } : undefined,
+      metadata: Object.keys(metadata).length > 0 ? metadata : undefined,
     };
 
     const { data } = await openHands.post<WaitlistResponse>(

@@ -12,6 +12,8 @@ export default function Waitlist() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [email, setEmail] = useState("");
+  const [referralSource, setReferralSource] = useState("");
+  const [projectType, setProjectType] = useState("");
   const [useCase, setUseCase] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,6 +37,18 @@ export default function Waitlist() {
       setIsLoading(false);
       return;
     }
+
+    if (!referralSource) {
+      setError("Please select how you heard about us.");
+      setIsLoading(false);
+      return;
+    }
+
+    if (!projectType) {
+      setError("Please select your project type.");
+      setIsLoading(false);
+      return;
+    }
     
     // Use case is optional but recommended
     if (useCase && useCase.trim().length < 10) {
@@ -46,7 +60,9 @@ export default function Waitlist() {
     try {
       const response = await WaitlistService.submitToWaitlist(
         email, 
-        useCase.trim() || undefined
+        useCase.trim() || undefined,
+        referralSource,
+        projectType
       );
 
       if (response.already_exists) {
@@ -57,6 +73,8 @@ export default function Waitlist() {
         displaySuccessToast("Successfully joined the waitlist! We'll review your request shortly.");
         // Clear form and go to pending page
         setEmail("");
+        setReferralSource("");
+        setProjectType("");
         setUseCase("");
         setTimeout(() => navigate('/waitlist-pending'), 1500);
       }
@@ -104,9 +122,66 @@ export default function Waitlist() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 block w-full appearance-none rounded-md border border-neutral-600 bg-neutral-800 px-3 py-2 text-white placeholder-neutral-500 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-blue-500 sm:text-sm"
+              className="mt-1 block w-full appearance-none rounded-md border border-neutral-600 bg-neutral-800 px-3 py-2 text-white placeholder-neutral-500 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 sm:text-sm transition-all duration-200"
               placeholder="you@example.com"
             />
+          </div>
+
+          <div>
+            <label
+              htmlFor="referral-source"
+              className="block text-sm font-medium text-gray-300"
+            >
+              How did you hear about us?
+            </label>
+            <select
+              id="referral-source"
+              name="referral-source"
+              required
+              value={referralSource}
+              onChange={(e) => setReferralSource(e.target.value)}
+              className="mt-1 block w-full appearance-none rounded-md border border-neutral-600 bg-neutral-800 px-3 py-2 pr-10 text-white shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 sm:text-sm transition-all duration-200"
+              style={{
+                backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3E%3C/svg%3E")`,
+                backgroundPosition: 'right 0.5rem center',
+                backgroundRepeat: 'no-repeat',
+                backgroundSize: '1.5em 1.5em',
+              }}
+            >
+              <option value="" disabled>Select an option...</option>
+              <option value="linkedin">LinkedIn</option>
+              <option value="x-twitter">X (Twitter)</option>
+              <option value="product-hunt">Product Hunt</option>
+              <option value="hacker-news">Hacker News</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="project-type"
+              className="block text-sm font-medium text-gray-300"
+            >
+              What type of project will you work on?
+            </label>
+            <select
+              id="project-type"
+              name="project-type"
+              required
+              value={projectType}
+              onChange={(e) => setProjectType(e.target.value)}
+              className="mt-1 block w-full appearance-none rounded-md border border-neutral-600 bg-neutral-800 px-3 py-2 pr-10 text-white shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 sm:text-sm transition-all duration-200"
+              style={{
+                backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3E%3C/svg%3E")`,
+                backgroundPosition: 'right 0.5rem center',
+                backgroundRepeat: 'no-repeat',
+                backgroundSize: '1.5em 1.5em',
+              }}
+            >
+              <option value="" disabled>Select an option...</option>
+              <option value="new-project">Building a new project</option>
+              <option value="existing-project">Working on existing project</option>
+              <option value="both">Both new and existing projects</option>
+            </select>
           </div>
 
           <div>
@@ -123,7 +198,7 @@ export default function Waitlist() {
               rows={4}
               value={useCase}
               onChange={(e) => setUseCase(e.target.value)}
-              className="mt-1 block w-full appearance-none rounded-md border border-neutral-600 bg-neutral-800 px-3 py-2 text-white placeholder-neutral-500 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-blue-500 sm:text-sm"
+              className="mt-1 block w-full appearance-none rounded-md border border-neutral-600 bg-neutral-800 px-3 py-2 text-white placeholder-neutral-500 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 sm:text-sm transition-all duration-200"
               placeholder="e.g., Refactoring legacy code, generating unit tests, building new features..."
             />
           </div>

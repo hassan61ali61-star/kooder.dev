@@ -42,15 +42,22 @@ class WaitlistStore:
                     'data': existing_response.data[0]
                 }
 
-            # Extract use_case from metadata if provided
+            # Extract fields from metadata if provided
             use_case = None
+            referral_source = None
+            project_type = None
+            
             if metadata and isinstance(metadata, dict):
                 use_case = metadata.get('use_case')
+                referral_source = metadata.get('referral_source')
+                project_type = metadata.get('project_type')
 
             # Insert new email - match YOUR exact schema
             waitlist_data = {
                 'email': email,
                 'use_case': use_case,
+                'referral_source': referral_source,
+                'project_type': project_type,
                 'approved': False  # Default to not approved
                 # Let Supabase handle created_at with its default
             }
