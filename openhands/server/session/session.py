@@ -284,7 +284,7 @@ class Session:
                 ConversationWindowCondenserConfig(),
                 BrowserOutputCondenserConfig(attention_window=2),
                 LLMSummarizingCondenserConfig(            
-                    llm_config=planner_llm.config, keep_first=4, max_size=80
+                    llm_config=planner_llm.config, keep_first=4, max_size=120
                 ),
             ]
         )
@@ -293,7 +293,7 @@ class Session:
                 ConversationWindowCondenserConfig(),
                 BrowserOutputCondenserConfig(attention_window=2),
                 LLMSummarizingCondenserConfig(            
-                    llm_config=executor_llm.config, keep_first=3, max_size=80
+                    llm_config=executor_llm.config, keep_first=3, max_size=120
                 ),
             ]
         )

@@ -1758,13 +1758,13 @@ class AgentController:
             LLMSummarizingCondenserConfig(
                 llm_config=llm_config,
                 keep_first=2,
-                max_size=50
+                max_size=120
             ),
         ]
         
         # Customize per agent type
         if agent_name == 'CodeSeekerAgent':
-            base_condensers[1].max_size = 50  # Less context for code exploration        
+            base_condensers[1].max_size = 120  # Less context for code exploration        
         return CondenserPipelineConfig(condensers=base_condensers)
         
     # For original AgentDelegateAction (sub-tasking)
