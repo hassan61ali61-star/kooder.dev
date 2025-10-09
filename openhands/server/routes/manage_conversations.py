@@ -148,13 +148,12 @@ async def _create_new_conversation(
         # Validate API keys for all agents before starting conversation
         is_valid, missing_providers, agents_affected = await _validate_agent_api_keys(user_id)
         if not is_valid:
-            # Construct detailed error message
-            error_details = []
-            for provider, agents in agents_affected.items():
-                agent_list = ", ".join(agents)
-                error_details.append(f"Provider '{provider}' is missing API key. Affected agents: {agent_list}")
-            
-            error_message = "Cannot start conversation: Missing API keys for agents. " + "; ".join(error_details)
+            # Construct simple error message showing missing providers
+            if len(missing_providers) == 1:
+                error_message = f"Missing API key for provider '{missing_providers[0]}'. Please configure it in settings."
+            else:
+                providers_list = "', '".join(missing_providers)
+                error_message = f"Missing API keys for providers: '{providers_list}'. Please configure them in settings."
             
             logger.warning(
                 f'Missing API keys for conversation creation. User: {user_id}, '
