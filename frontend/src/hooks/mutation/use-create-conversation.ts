@@ -19,6 +19,9 @@ export const useCreateConversation = () => {
   );
 
   return useMutation({
+    meta: {
+      disableToast: true, // Disable global toast handler since we have custom error handling
+    },
     mutationFn: async (variables: { q?: string }) => {
       if (variables.q) dispatch(setInitialPrompt(variables.q));
 
