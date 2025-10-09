@@ -192,6 +192,10 @@ export function TaskForm({ ref, text, onTextChange, onRepoValidationError }: Tas
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    
+    // Prevent double submission
+    if (isPending) return;
+    
     if (!isAuthenticated) {
       navigate("/login");
       return;
