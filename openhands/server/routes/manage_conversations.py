@@ -40,8 +40,68 @@ from openhands.server.types import LLMAuthenticationError, MissingSettingsError
 from openhands.storage.data_models.conversation_metadata import ConversationMetadata, ConversationTrigger
 from openhands.storage.data_models.conversation_status import ConversationStatus
 from openhands.utils.async_utils import wait_all
+from openhands.server.agent_config import MultiAgentConfig, AVAILABLE_AGENTS, AGENT_METADATA
 
 app = APIRouter(prefix='/api')
+
+
+async def _validate_agent_api_keys(user_id: str) -> tuple[bool, list[str], dict[str, list[str]]]:
+    """
+    Validate that all agents in the multi-agent system have API keys configured.
+    
+    Returns:
+        tuple: (is_valid, missing_providers, agents_affected_by_provider)
+        - is_valid: True if all agents have API keys, False otherwise
+        - missing_providers: List of provider names that are missing API keys
+        - agents_affected_by_provider: Dict mapping provider names to list of affected agents
+    """
+    try:
+        # Load settings
+        settings_store = await SettingsStoreImpl.get_instance(config, user_id)
+        settings = await settings_store.load()
+        
+        # Load multi-agent configuration
+        try:
+            raw_settings = await settings_store.get_raw_settings()
+        except (NotImplementedError, AttributeError):
+            raw_settings = {}
+        
+        if raw_settings and "multi_agent_config" in raw_settings:
+            config_data = raw_settings["multi_agent_config"]
+            multi_agent_config = MultiAgentConfig(**config_data)
+        else:
+            multi_agent_config = MultiAgentConfig()
+        
+        # Get missing API keys using the unified validation system
+        missing_providers = multi_agent_config.get_missing_api_keys(settings)
+        
+        if not missing_providers:
+            return True, [], {}
+        
+        # Map which agents are affected by each missing provider
+        agents_affected_by_provider = {}
+        for provider in missing_providers:
+            affected_agents = []
+            for agent_name in AVAILABLE_AGENTS:
+                agent_config = multi_agent_config.get_agent_config(agent_name)
+                # Determine which provider this agent is using
+                if agent_config.use_default or multi_agent_config.configuration_mode == "unified":
+                    agent_provider = multi_agent_config.unified_provider
+                else:
+                    agent_provider = agent_config.provider
+                
+                if agent_provider == provider:
+                    agent_role = AGENT_METADATA.get(agent_name, {}).get("role", agent_name)
+                    affected_agents.append(f"{agent_name} ({agent_role})")
+            
+            agents_affected_by_provider[provider] = affected_agents
+        
+        return False, missing_providers, agents_affected_by_provider
+        
+    except Exception as e:
+        logger.error(f"Error validating agent API keys: {e}", exc_info=True)
+        # On error, assume invalid to be safe
+        return False, ["unknown"], {"unknown": ["All agents"]}
 
 
 class InitSessionRequest(BaseModel):
@@ -84,6 +144,24 @@ async def _create_new_conversation(
         settings = await settings_store.load()
         
         settings_time_ms = round((time.time() - settings_time_start) * 1000)
+
+        # Validate API keys for all agents before starting conversation
+        is_valid, missing_providers, agents_affected = await _validate_agent_api_keys(user_id)
+        if not is_valid:
+            # Construct detailed error message
+            error_details = []
+            for provider, agents in agents_affected.items():
+                agent_list = ", ".join(agents)
+                error_details.append(f"Provider '{provider}' is missing API key. Affected agents: {agent_list}")
+            
+            error_message = "Cannot start conversation: Missing API keys for agents. " + "; ".join(error_details)
+            
+            logger.warning(
+                f'Missing API keys for conversation creation. User: {user_id}, '
+                f'Missing providers: {missing_providers}, Affected agents: {agents_affected}'
+            )
+            
+            raise LLMAuthenticationError(error_message)
 
         session_init_args: dict = {}
         if settings:

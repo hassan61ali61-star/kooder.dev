@@ -2,9 +2,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import posthog from "posthog-js";
 import { useDispatch, useSelector } from "react-redux";
+import { AxiosError } from "axios";
 import OpenHands from "#/api/open-hands";
 import { setInitialPrompt } from "#/state/initial-query-slice";
 import { RootState } from "#/store";
+import { displayErrorToast } from "#/utils/custom-toast-handlers";
 
 export const useCreateConversation = () => {
   const navigate = useNavigate();
@@ -42,6 +44,28 @@ export const useCreateConversation = () => {
         queryKey: ["user", "conversations"],
       });
       navigate(`/conversations/${conversationId}`);
+    },
+    onError: (error: unknown) => {
+      // Handle API key validation errors and other errors
+      if (error instanceof AxiosError && error.response?.data) {
+        const errorData = error.response.data;
+        const errorMessage = errorData.message || "Failed to create conversation";
+        const errorMsgId = errorData.msg_id;
+
+        // Display the error message from backend
+        // If it's an API key error, the backend will provide detailed information
+        displayErrorToast(errorMessage);
+
+        console.error("Failed to create conversation:", {
+          message: errorMessage,
+          msg_id: errorMsgId,
+          status: error.response.status,
+        });
+      } else {
+        // Generic error
+        displayErrorToast("Failed to create conversation. Please try again.");
+        console.error("Failed to create conversation:", error);
+      }
     },
   });
 };
