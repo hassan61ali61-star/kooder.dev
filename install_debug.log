@@ -1,0 +1,200 @@
+Loading configuration file /home/ahmed/.config/pypoetry/config.toml
+Using virtualenv: /home/ahmed/.cache/pypoetry/virtualenvs/openhands-ai-Kwi7v3rh-py3.12
+Installing dependencies from lock file
+
+  Stack trace:
+
+  3  ~/.local/lib/python3.12/site-packages/poetry/core/version/requirements.py:69 in __init__
+       67│ 
+       68│         try:
+    →  69│             self.constraint = parse_constraint(constraint)
+       70│         except ParseConstraintError:
+       71│             raise InvalidRequirement(
+
+  2  ~/.local/lib/python3.12/site-packages/poetry/core/constraints/version/parser.py:19 in parse_constraint
+       17│ @functools.lru_cache(maxsize=None)
+       18│ def parse_constraint(constraints: str) -> VersionConstraint:
+    →  19│     return _parse_constraint(constraints=constraints)
+       20│ 
+       21│ 
+
+  1  ~/.local/lib/python3.12/site-packages/poetry/core/constraints/version/parser.py:54 in _parse_constraint
+       52│         else:
+       53│             constraint_objects.append(
+    →  54│                 parse_single_constraint(
+       55│                     and_constraints[0], is_marker_constraint=is_marker_constraint
+       56│                 )
+
+  ParseConstraintError
+
+  Could not parse version constraint: <empty>
+
+  at ~/.local/lib/python3.12/site-packages/poetry/core/constraints/version/parser.py:188 in parse_single_constraint
+      184│             return VersionUnion(VersionRange(max=version), VersionRange(min=version))
+      185│ 
+      186│         return version
+      187│ 
+    → 188│     raise ParseConstraintError(f"Could not parse version constraint: {constraint}")
+      189│ 
+      190│ 
+      191│ def _make_x_constraint_range(
+      192│     version: Version, *, invert: bool = False, is_marker_constraint: bool = False
+
+The following error occurred when trying to handle this error:
+
+
+  Stack trace:
+
+  2  ~/.local/lib/python3.12/site-packages/poetry/packages/locker.py:181 in locked_repository
+      179│                     for dep in deps:
+      180│                         try:
+    → 181│                             dependency = Dependency.create_from_pep_508(dep)
+      182│                         except InvalidRequirement:
+      183│                             # handle lock files with invalid PEP 508
+
+  1  ~/.local/lib/python3.12/site-packages/poetry/core/packages/dependency.py:396 in create_from_pep_508
+      394│                 name += " ;" + rest.split(" ;", 1)[1]
+      395│ 
+    → 396│         req = Requirement(name)
+      397│ 
+      398│         name = req.name
+
+  InvalidRequirement
+
+  The requirement is invalid: invalid version constraint "<empty>"
+
+  at ~/.local/lib/python3.12/site-packages/poetry/core/version/requirements.py:71 in __init__
+       67│ 
+       68│         try:
+       69│             self.constraint = parse_constraint(constraint)
+       70│         except ParseConstraintError:
+    →  71│             raise InvalidRequirement(
+       72│                 f'The requirement is invalid: invalid version constraint "{constraint}"'
+       73│             )
+       74│ 
+       75│         self.pretty_constraint = constraint
+
+The following error occurred when trying to handle this error:
+
+
+  Stack trace:
+
+  15  ~/.local/lib/python3.12/site-packages/cleo/application.py:327 in run
+       325│ 
+       326│             try:
+     → 327│                 exit_code = self._run(io)
+       328│             except BrokenPipeError:
+       329│                 # If we are piped to another process, it may close early and send a
+
+  14  ~/.local/lib/python3.12/site-packages/poetry/console/application.py:190 in _run
+       188│         self._load_plugins(io)
+       189│ 
+     → 190│         exit_code: int = super()._run(io)
+       191│         return exit_code
+       192│ 
+
+  13  ~/.local/lib/python3.12/site-packages/cleo/application.py:431 in _run
+       429│             io.input.interactive(interactive)
+       430│ 
+     → 431│         exit_code = self._run_command(command, io)
+       432│         self._running_command = None
+       433│ 
+
+  12  ~/.local/lib/python3.12/site-packages/cleo/application.py:473 in _run_command
+       471│ 
+       472│         if error is not None:
+     → 473│             raise error
+       474│ 
+       475│         return terminate_event.exit_code
+
+  11  ~/.local/lib/python3.12/site-packages/cleo/application.py:457 in _run_command
+       455│ 
+       456│             if command_event.command_should_run():
+     → 457│                 exit_code = command.run(io)
+       458│             else:
+       459│                 exit_code = ConsoleCommandEvent.RETURN_CODE_DISABLED
+
+  10  ~/.local/lib/python3.12/site-packages/cleo/commands/base_command.py:117 in run
+       115│         io.input.validate()
+       116│ 
+     → 117│         return self.execute(io) or 0
+       118│ 
+       119│     def merge_application_definition(self, merge_args: bool = True) -> None:
+
+   9  ~/.local/lib/python3.12/site-packages/cleo/commands/command.py:61 in execute
+        59│ 
+        60│         try:
+     →  61│             return self.handle()
+        62│         except KeyboardInterrupt:
+        63│             return 1
+
+   8  ~/.local/lib/python3.12/site-packages/poetry/console/commands/install.py:153 in handle
+       151│         self.installer.verbose(self.io.is_verbose())
+       152│ 
+     → 153│         return_code = self.installer.run()
+       154│ 
+       155│         if return_code != 0:
+
+   7  ~/.local/lib/python3.12/site-packages/poetry/installation/installer.py:104 in run
+       102│             self.verbose(True)
+       103│ 
+     → 104│         return self._do_install()
+       105│ 
+       106│     def dry_run(self, dry_run: bool = True) -> Installer:
+
+   6  ~/.local/lib/python3.12/site-packages/poetry/installation/installer.py:245 in _do_install
+       243│             self._io.write_line("Installing dependencies from lock file")
+       244│ 
+     → 245│             locked_repository = self._locker.locked_repository()
+       246│ 
+       247│             if not self._locker.is_fresh():
+
+   5  ~/.local/lib/python3.12/site-packages/poetry/packages/locker.py:190 in locked_repository
+       188│                             extras = m.group(2) or ""
+       189│                             constraint = m.group(3) or "*"
+     → 190│                             dependency = Dependency(
+       191│                                 dep_name, constraint, extras=extras.split(",")
+       192│                             )
+
+   4  ~/.local/lib/python3.12/site-packages/poetry/core/packages/dependency.py:70 in __init__
+        68│         self._constraint: VersionConstraint
+        69│         self._pretty_constraint: str
+     →  70│         self.constraint = constraint  # type: ignore[assignment]
+        71│ 
+        72│         self._optional = optional
+
+   3  ~/.local/lib/python3.12/site-packages/poetry/core/packages/dependency.py:105 in constraint
+       103│     def constraint(self, constraint: str | VersionConstraint) -> None:
+       104│         if isinstance(constraint, str):
+     → 105│             self._constraint = parse_constraint(constraint)
+       106│         else:
+       107│             self._constraint = constraint
+
+   2  ~/.local/lib/python3.12/site-packages/poetry/core/constraints/version/parser.py:19 in parse_constraint
+        17│ @functools.lru_cache(maxsize=None)
+        18│ def parse_constraint(constraints: str) -> VersionConstraint:
+     →  19│     return _parse_constraint(constraints=constraints)
+        20│ 
+        21│ 
+
+   1  ~/.local/lib/python3.12/site-packages/poetry/core/constraints/version/parser.py:54 in _parse_constraint
+        52│         else:
+        53│             constraint_objects.append(
+     →  54│                 parse_single_constraint(
+        55│                     and_constraints[0], is_marker_constraint=is_marker_constraint
+        56│                 )
+
+  ParseConstraintError
+
+  Could not parse version constraint: <empty>
+
+  at ~/.local/lib/python3.12/site-packages/poetry/core/constraints/version/parser.py:188 in parse_single_constraint
+      184│             return VersionUnion(VersionRange(max=version), VersionRange(min=version))
+      185│ 
+      186│         return version
+      187│ 
+    → 188│     raise ParseConstraintError(f"Could not parse version constraint: {constraint}")
+      189│ 
+      190│ 
+      191│ def _make_x_constraint_range(
+      192│     version: Version, *, invert: bool = False, is_marker_constraint: bool = False
