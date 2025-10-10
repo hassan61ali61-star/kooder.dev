@@ -192,7 +192,13 @@ class PromptManager:
         
         # 1. Determine and load base system prompt with mode priority
         base_prompt_filename = self._determine_base_system_prompt()
-        base_template = self._load_mode_aware_template(base_prompt_filename, model_prefix)
+        base_template = self._load_mode_aware_template(base_prompt_filename, model_prefix, optional=True)
+        
+        # If the resolved filename doesn't exist, fall back to default system_prompt.j2
+        if not base_template:
+            logger.warning(f"Could not find {base_prompt_filename}, falling back to system_prompt.j2")
+            base_template = self._load_mode_aware_template('system_prompt.j2', model_prefix)
+        
         sections.append(base_template.render().strip())
         
         logger.info(f"Base system prompt loaded")
