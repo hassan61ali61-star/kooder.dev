@@ -54,11 +54,12 @@ class PromptManager:
         self.llm = llm
         self.base_system_prompt_filename = system_prompt_filename
         
-        # Extract mode from agent config
+        # Extract mode and task_complexity from agent config
         self.mode = agent_config.mode if agent_config and hasattr(agent_config, 'mode') else None
+        self.task_complexity = agent_config.task_complexity if agent_config and hasattr(agent_config, 'task_complexity') else None
         
-        # Load environment
-        self.env = Environment(loader=FileSystemLoader(prompt_dir))
+        # Load environment - include prompt_type subdirectory for complexity-based prompts
+        self.env = Environment(loader=FileSystemLoader([prompt_dir, os.path.join(prompt_dir, 'prompt_type')]))
         
         # Build the composite system prompt
         self._build_system_prompt()
@@ -79,22 +80,16 @@ class PromptManager:
     
     def _determine_base_system_prompt(self) -> str:
         """
-        Determine the base system prompt filename based on model type.
+        Determine the base system prompt filename (without model prefix).
+        Returns just 'system_prompt.j2' so that the model prefix can be added in _load_mode_aware_template.
         """
-        if self.llm:
-            from openhands.core.config.model_utils import is_anthropic_model, is_gpt_model
-            
-            if is_anthropic_model(self.llm):
-                return 'anthropic_system_prompt.j2'
-            elif is_gpt_model(self.llm):
-                return 'gpt_system_prompt.j2'
-        
         # Check if agent config has a resolved system prompt filename
         if self.agent_config and hasattr(self.agent_config, 'resolved_system_prompt_filename'):
             return self.agent_config.resolved_system_prompt_filename
         
-        # Use the filename passed in constructor or default
-        return self.base_system_prompt_filename
+        # Return the base filename without model prefix
+        # The model prefix will be added by _load_mode_aware_template
+        return 'system_prompt.j2'
     
     def _get_model_prefix(self) -> str:
         """Get the model-specific prefix for prompt files."""
@@ -129,9 +124,14 @@ class PromptManager:
         optional: bool = False
     ) -> Template | None:
         """
-        Load a template with mode-awareness, trying in this order:
-        1. {mode}_{model_prefix}{base_filename} (e.g., EP_anthropic_system_prompt.j2)
-        2. {mode}_{base_filename} (e.g., EP_system_prompt.j2)
+        Load a template with mode and task_complexity awareness, trying in this order:
+        For EP mode with task_complexity:
+        1. prompt_type/{mode}_{complexity}_{model_prefix}{base_filename} (e.g., prompt_type/EP_S_anthropic_system_prompt.j2)
+        2. {mode}_{model_prefix}{base_filename} (e.g., EP_anthropic_system_prompt.j2)
+        
+        For other modes or EP without complexity:
+        1. {mode}_{model_prefix}{base_filename} (e.g., NP_anthropic_system_prompt.j2)
+        2. {mode}_{base_filename} (e.g., NP_system_prompt.j2)
         3. {model_prefix}{base_filename} (e.g., anthropic_system_prompt.j2)
         4. {base_filename} (e.g., system_prompt.j2)
         
@@ -145,26 +145,32 @@ class PromptManager:
         """
         attempts = []
         
-        # Priority 1: Mode + Model specific (EP_anthropic_system_prompt.j2)
+        # Priority 1: For EP mode with task_complexity, try complexity-specific prompts from prompt_type folder
+        if self.mode == 'EP' and self.task_complexity and model_prefix:
+            complexity_template = f"{self.mode}_{self.task_complexity}_{model_prefix}{base_filename}"
+            attempts.append(complexity_template)
+            logger.debug(f"EP mode with task_complexity {self.task_complexity}, will try: {complexity_template}")
+        
+        # Priority 2: Mode + Model specific (EP_anthropic_system_prompt.j2, NP_anthropic_system_prompt.j2)
         if self.mode and model_prefix:
             attempts.append(f"{self.mode}_{model_prefix}{base_filename}")
         
-        # Priority 2: Mode specific (EP_system_prompt.j2)
+        # Priority 3: Mode specific (EP_system_prompt.j2, NP_system_prompt.j2)
         if self.mode:
             attempts.append(f"{self.mode}_{base_filename}")
         
-        # Priority 3: Model specific (anthropic_system_prompt.j2)
+        # Priority 4: Model specific (anthropic_system_prompt.j2)
         if model_prefix:
             attempts.append(f"{model_prefix}{base_filename}")
         
-        # Priority 4: Base filename (system_prompt.j2)
+        # Priority 5: Base filename (system_prompt.j2)
         attempts.append(base_filename)
         
         # Try each option in order
         for template_name in attempts:
             template = self._try_load_template(template_name)
             if template:
-                logger.debug(f"Loaded template: {template_name}")
+                logger.info(f"✓ Loaded template: {template_name}")
                 return template
         
         # If we get here, nothing was found

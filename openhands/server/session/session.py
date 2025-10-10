@@ -229,47 +229,60 @@ class Session:
             agent_name="ExecutorAgent",
         )
         
-        # Store additional LLM configs for other agents (Designer)
+        # Store additional LLM configs for other agents (Designer/Operator)
         # These will be used when delegating to these agents
-        self.config.llms["Designer"] = llm_configs.get("Designer", self.config.get_llm_config())
+        designer_llm_config = llm_configs.get("Designer", self.config.get_llm_config())
+        self.config.llms["Designer"] = designer_llm_config
+        self.config.llms["Operator"] = designer_llm_config  # Alias: Operator agent uses Designer LLM config
         self.config.llms["CodeSeekerAgent"] = llm_configs.get("CodeSeekerAgent", self.config.get_llm_config())
         self.config.llms["ReviewerAgent"] = llm_configs.get("ReviewerAgent", self.config.get_llm_config())
-        # Agent configurations (rest remains the same)
-        self.config.agents["Designer"] = self.config.get_agent_config("KooderAgent")
+        
+        # Get agent configurations
         planner_agent_config = self.config.get_agent_config("KooderAgent")
         executor_agent_config = self.config.get_agent_config("ExecutorAgent")
+        designer_agent_config = self.config.get_agent_config("KooderAgent")  # Designer/Operator uses Kooder's config
 
         # ========== UPDATE AGENT CONFIGS WITH USER SETTINGS ==========
         # Now that we have the agent configs, update them with user settings
         if hasattr(settings, 'app_testing_enabled') and settings.app_testing_enabled is not None:
             planner_agent_config.enable_app_testing = settings.app_testing_enabled
             executor_agent_config.enable_app_testing = settings.app_testing_enabled
+            designer_agent_config.enable_app_testing = settings.app_testing_enabled
             logger.info(f"Set enable_app_testing to {settings.app_testing_enabled} for agents")
         
         if hasattr(settings, 'reviewer_enabled') and settings.reviewer_enabled is not None:
             planner_agent_config.enable_reviewer = settings.reviewer_enabled
             executor_agent_config.enable_reviewer = settings.reviewer_enabled
+            designer_agent_config.enable_reviewer = settings.reviewer_enabled
             logger.info(f"Set enable_reviewer to {settings.reviewer_enabled} for agents")
         
         if hasattr(settings, 'designer_enabled') and settings.designer_enabled is not None:
             planner_agent_config.enable_designer = settings.designer_enabled
             executor_agent_config.enable_designer = settings.designer_enabled
+            designer_agent_config.enable_designer = settings.designer_enabled
             logger.info(f"Set enable_designer to {settings.designer_enabled} for agents")
         
         if hasattr(settings, 'web_search_enabled') and settings.web_search_enabled is not None:
             planner_agent_config.enable_browsing = settings.web_search_enabled
             executor_agent_config.enable_browsing = settings.web_search_enabled
+            designer_agent_config.enable_browsing = settings.web_search_enabled
             logger.info(f"Set enable_browsing to {settings.web_search_enabled} for agents")
 
         if hasattr(settings, 'mode') and settings.mode is not None:
             planner_agent_config.mode = settings.mode
             executor_agent_config.mode = settings.mode
+            designer_agent_config.mode = settings.mode
             logger.info(f"Set mode to {settings.mode} for agents")
 
         if hasattr(settings, 'task_complexity') and settings.task_complexity is not None:
             planner_agent_config.task_complexity = settings.task_complexity
             executor_agent_config.task_complexity = settings.task_complexity
+            designer_agent_config.task_complexity = settings.task_complexity
             logger.info(f"Set task_complexity to {settings.task_complexity} for agents")
+        
+        # Store Designer/Operator config AFTER applying settings
+        self.config.agents["Designer"] = designer_agent_config  # User-facing name
+        self.config.agents["Operator"] = designer_agent_config  # Actual agent class name (used in delegation)
             
         # Default condenser chains three condensers together:
         # 1. a conversation window condenser that handles explicit 
