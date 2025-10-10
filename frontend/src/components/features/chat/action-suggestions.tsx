@@ -54,7 +54,8 @@ export function ActionSuggestions({
                 onClick={(value) => {
                   posthog.capture("create_pr_button_clicked");
                   onSuggestionsClick(value);
-                  setHasPullRequest(true);
+                  // Note: setHasPullRequest should be called after PR is actually created,
+                  // not when button is clicked, since user may edit/cancel the message
                 }}
               />
             </>

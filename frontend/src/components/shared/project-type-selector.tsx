@@ -139,7 +139,11 @@ function ProjectTypeDropdown({
 
   // Calculate position based on anchor element
   useEffect(() => {
-    if (isOpen && anchorRef.current) {
+    if (!isOpen || !anchorRef.current) return;
+
+    const updatePosition = () => {
+      if (!anchorRef.current) return;
+      
       const rect = anchorRef.current.getBoundingClientRect();
       const dropdownWidth = 320; // w-80 = 20rem = 320px
       
@@ -157,7 +161,36 @@ function ProjectTypeDropdown({
         bottom: window.innerHeight - rect.top + 8,
         left: left,
       });
+    };
+
+    // Initial position
+    updatePosition();
+
+    // Update position on scroll, resize, or any layout change
+    const handleUpdate = () => {
+      requestAnimationFrame(updatePosition);
+    };
+
+    window.addEventListener('scroll', handleUpdate, true);
+    window.addEventListener('resize', handleUpdate);
+    
+    // Use MutationObserver to detect DOM changes that might affect position
+    const observer = new MutationObserver(handleUpdate);
+    if (anchorRef.current) {
+      // Observe the entire document body for changes that might affect layout
+      observer.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['style', 'class'],
+      });
     }
+
+    return () => {
+      window.removeEventListener('scroll', handleUpdate, true);
+      window.removeEventListener('resize', handleUpdate);
+      observer.disconnect();
+    };
   }, [isOpen, anchorRef]);
 
   useEffect(() => {

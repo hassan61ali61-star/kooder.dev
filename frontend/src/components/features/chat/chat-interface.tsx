@@ -247,13 +247,16 @@ export function ChatInterface() {
             onAPIValuesSubmit={handleAPIValuesSubmit}
           />
         )}
+      </div>
 
-        {isWaitingForUserInput && (
+      {/* Action Suggestions - Fixed above input */}
+      {isWaitingForUserInput && (
+        <div className="px-2">
           <ActionSuggestions
             onSuggestionsClick={handleSuggestionClick}
           />
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Input Area */}
       <div className="flex flex-col gap-1 px-2 pb-1">
