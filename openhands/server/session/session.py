@@ -235,6 +235,7 @@ class Session:
         self.config.llms["CodeSeekerAgent"] = llm_configs.get("CodeSeekerAgent", self.config.get_llm_config())
         self.config.llms["ReviewerAgent"] = llm_configs.get("ReviewerAgent", self.config.get_llm_config())
         # Agent configurations (rest remains the same)
+        self.config.agents["Designer"] = self.config.get_agent_config("KooderAgent")
         planner_agent_config = self.config.get_agent_config("KooderAgent")
         executor_agent_config = self.config.get_agent_config("ExecutorAgent")
 
