@@ -11,73 +11,75 @@ export default function Login() {
   const { user, isLoading: isAuthLoading } = useAuth();
   const location = useLocation();
   const [searchParams] = useSearchParams();
-  const [email, setEmail] = useState('');
-  const [isCheckingEmail, setIsCheckingEmail] = useState(false);
-  const [approvalStatus, setApprovalStatus] = useState<{
-    checked: boolean;
-    approved: boolean;
-    message: string;
-    status?: string;
-  } | null>(null);
+  // WAITLIST DISABLED: Commenting out email approval check
+  // const [email, setEmail] = useState('');
+  // const [isCheckingEmail, setIsCheckingEmail] = useState(false);
+  // const [approvalStatus, setApprovalStatus] = useState<{
+  //   checked: boolean;
+  //   approved: boolean;
+  //   message: string;
+  //   status?: string;
+  // } | null>(null);
 
   const callbackError = searchParams.get('error');
   const callbackErrorDesc = searchParams.get('error_description');
 
+  // WAITLIST DISABLED: Email approval check no longer required
   // Check email approval before showing OAuth
-  const checkEmailApproval = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    if (!email || !/\S+@\S+\.\S+/.test(email)) {
-      displayErrorToast('Please enter a valid email address');
-      return;
-    }
+  // const checkEmailApproval = async (e: React.FormEvent) => {
+  //   e.preventDefault();
+  //   
+  //   if (!email || !/\S+@\S+\.\S+/.test(email)) {
+  //     displayErrorToast('Please enter a valid email address');
+  //     return;
+  //   }
 
-    setIsCheckingEmail(true);
-    
-    try {
-      // Check if email is approved
-      const response = await fetch(`/api/waitlist/status?email=${encodeURIComponent(email)}`);
-      const data = await response.json();
+  //   setIsCheckingEmail(true);
+  //   
+  //   try {
+  //     // Check if email is approved
+  //     const response = await fetch(`/api/waitlist/status?email=${encodeURIComponent(email)}`);
+  //     const data = await response.json();
 
-      if (response.ok) {
-        if (data.can_sign_in) {
-          // Email is approved, show OAuth buttons
-          setApprovalStatus({
-            checked: true,
-            approved: true,
-            message: 'Email verified! You can now sign in.',
-            status: 'approved'
-          });
-          
-          // Store email for later reference
-          sessionStorage.setItem('approved_email', email);
-        } else {
-          // Email is pending
-          setApprovalStatus({
-            checked: true,
-            approved: false,
-            message: 'Your access request is pending approval. We\'ll email you once approved.',
-            status: 'pending'
-          });
-        }
-      } else if (response.status === 404) {
-        // Email not in waitlist
-        setApprovalStatus({
-          checked: true,
-          approved: false,
-          message: 'Email not found. Please request access first.',
-          status: 'not_found'
-        });
-      } else {
-        throw new Error('Failed to check approval status');
-      }
-    } catch (error) {
-      console.error('Error checking email:', error);
-      displayErrorToast('Failed to check email status. Please try again.');
-    } finally {
-      setIsCheckingEmail(false);
-    }
-  };
+  //     if (response.ok) {
+  //       if (data.can_sign_in) {
+  //         // Email is approved, show OAuth buttons
+  //         setApprovalStatus({
+  //           checked: true,
+  //           approved: true,
+  //           message: 'Email verified! You can now sign in.',
+  //           status: 'approved'
+  //         });
+  //         
+  //         // Store email for later reference
+  //         sessionStorage.setItem('approved_email', email);
+  //       } else {
+  //         // Email is pending
+  //         setApprovalStatus({
+  //           checked: true,
+  //           approved: false,
+  //           message: 'Your access request is pending approval. We\'ll email you once approved.',
+  //           status: 'pending'
+  //         });
+  //       }
+  //     } else if (response.status === 404) {
+  //       // Email not in waitlist
+  //       setApprovalStatus({
+  //         checked: true,
+  //         approved: false,
+  //         message: 'Email not found. Please request access first.',
+  //         status: 'not_found'
+  //       });
+  //     } else {
+  //       throw new Error('Failed to check approval status');
+  //     }
+  //   } catch (error) {
+  //     console.error('Error checking email:', error);
+  //     displayErrorToast('Failed to check email status. Please try again.');
+  //   } finally {
+  //     setIsCheckingEmail(false);
+  //   }
+  // };
 
   // If user is logged in, redirect
   if (isAuthLoading) {
@@ -101,14 +103,12 @@ export default function Login() {
             <KooderLogo width={128} height={88} />
           </div>
           <h2 className="mt-6 text-3xl font-bold text-white">
-            {!approvalStatus?.checked ? 'Welcome to Kooder' : 'Sign In'}
+            {/* WAITLIST DISABLED: Always show "Sign In" */}
+            Sign In
           </h2>
           <p className="mt-2 text-sm text-gray-400">
-            {!approvalStatus?.checked 
-              ? 'Enter your email to get started'
-              : approvalStatus.approved 
-                ? 'Choose your sign-in method' 
-                : ''}
+            {/* WAITLIST DISABLED: Always show sign-in method message */}
+            Choose your sign-in method
           </p>
         </div>
 
@@ -122,8 +122,9 @@ export default function Login() {
           </div>
         )}
 
+        {/* WAITLIST DISABLED: Email check form commented out */}
         {/* Step 1: Email Check */}
-        {!approvalStatus?.checked && (
+        {/* {!approvalStatus?.checked && (
           <form onSubmit={checkEmailApproval} className="mt-8 space-y-4">
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-gray-300">
@@ -166,26 +167,27 @@ export default function Login() {
               </p>
             </div>
           </form>
-        )}
+        )} */}
 
+        {/* WAITLIST DISABLED: Show OAuth buttons directly without approval check */}
         {/* Step 2A: Show OAuth if approved */}
-        {approvalStatus?.checked && approvalStatus.approved && (
+        {/* {approvalStatus?.checked && approvalStatus.approved && ( */}
           <>
-            <div className="mt-4 p-3 bg-green-900/30 border border-green-700 rounded-md">
+            {/* <div className="mt-4 p-3 bg-green-900/30 border border-green-700 rounded-md">
               <p className="text-sm text-green-300">
                 ✓ {approvalStatus.message}
               </p>
               <p className="text-xs text-green-400 mt-1">
                 Signing in as: {email}
               </p>
-            </div>
+            </div> */}
 
             <div className="mt-6 space-y-4">
               <GoogleButton />
               <GitHubButton />
             </div>
 
-            <button
+            {/* <button
               onClick={() => {
                 setApprovalStatus(null);
                 setEmail('');
@@ -194,12 +196,13 @@ export default function Login() {
               className="w-full text-sm text-gray-400 hover:text-white transition-colors"
             >
               Use a different email
-            </button>
+            </button> */}
           </>
-        )}
+        {/* )} */}
 
+        {/* WAITLIST DISABLED: Unapproved message section commented out */}
         {/* Step 2B: Show message if not approved */}
-        {approvalStatus?.checked && !approvalStatus.approved && (
+        {/* {approvalStatus?.checked && !approvalStatus.approved && (
           <>
             <div className={`mt-4 p-4 border rounded-md ${
               approvalStatus.status === 'pending' 
@@ -243,7 +246,7 @@ export default function Login() {
               </button>
             </div>
           </>
-        )}
+        )} */}
       </div>
     </div>
   );

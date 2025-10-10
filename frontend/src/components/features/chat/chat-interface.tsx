@@ -79,6 +79,21 @@ export function ChatInterface() {
   >("positive");
   const [feedbackModalIsOpen, setFeedbackModalIsOpen] = React.useState(false);
   const [messageToSend, setMessageToSend] = React.useState<string | null>(null);
+
+  // Handler for action suggestions that populates the input and focuses it
+  const handleSuggestionClick = (value: string) => {
+    setMessageToSend(value);
+    
+    // Focus the input after a brief delay to ensure state is updated
+    setTimeout(() => {
+      const textarea = document.querySelector('textarea[name="chat-input"]') as HTMLTextAreaElement;
+      if (textarea) {
+        textarea.focus();
+        // Move cursor to end of text
+        textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+      }
+    }, 100);
+  };
   
   const { selectedRepository, importedProjectZip } = useSelector(
     (state: RootState) => state.initialQuery,
@@ -235,7 +250,7 @@ export function ChatInterface() {
 
         {isWaitingForUserInput && (
           <ActionSuggestions
-            onSuggestionsClick={(value) => handleSendMessage(value, [], [])}
+            onSuggestionsClick={handleSuggestionClick}
           />
         )}
       </div>

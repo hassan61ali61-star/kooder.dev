@@ -24,10 +24,11 @@ export function AuthPromptModal({ isOpen, onClose }: AuthPromptModalProps) {
     navigate("/login");
   };
 
-  const handleJoinWaitlist = () => {
-    onClose(); // Close modal before navigating
-    navigate("/waitlist");
-  };
+  // WAITLIST DISABLED: handleJoinWaitlist function commented out
+  // const handleJoinWaitlist = () => {
+  //   onClose(); // Close modal before navigating
+  //   navigate("/waitlist");
+  // };
 
   if (!isOpen) {
     return null;
@@ -45,8 +46,8 @@ export function AuthPromptModal({ isOpen, onClose }: AuthPromptModalProps) {
           Authentication Required
         </h2>
         <p className="text-sm text-center text-gray-400 mb-6">
-          Please sign in or join the waitlist to continue interacting with All
-          Hands.
+          {/* WAITLIST DISABLED: Updated message */}
+          Please sign in to continue interacting with Kooder.
         </p>
 
         <div className="flex flex-col gap-4">
@@ -59,14 +60,15 @@ export function AuthPromptModal({ isOpen, onClose }: AuthPromptModalProps) {
             Login / Sign Up
           </BrandButton>
 
-          <BrandButton
+          {/* WAITLIST DISABLED: Join Waitlist button commented out */}
+          {/* <BrandButton
             type="button"
             variant="secondary"
             onClick={handleJoinWaitlist}
             className="w-full"
           >
             Join Waitlist
-          </BrandButton>
+          </BrandButton> */}
         </div>
 
         <button

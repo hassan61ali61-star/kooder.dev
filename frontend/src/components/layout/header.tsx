@@ -30,13 +30,14 @@ export function Header() {
         >
           Sign In
         </BrandButton>
-        <BrandButton
+        {/* WAITLIST DISABLED: Join Waitlist button commented out */}
+        {/* <BrandButton
           type="button"
           variant="primary"
           onClick={() => navigate("/waitlist")}
         >
           Join Waitlist
-        </BrandButton>
+        </BrandButton> */}
       </div>
     </header>
   );
