@@ -147,7 +147,7 @@ class PromptManager:
         
         # Priority 1: For EP mode with task_complexity, try complexity-specific prompts from prompt_type folder
         if self.mode == 'EP' and self.task_complexity and model_prefix:
-            complexity_template = f"{self.mode}_{self.task_complexity}_{model_prefix}{base_filename}"
+            complexity_template = f"prompt_type/{self.mode}_{self.task_complexity}_{model_prefix}{base_filename}"
             attempts.append(complexity_template)
             logger.debug(f"EP mode with task_complexity {self.task_complexity}, will try: {complexity_template}")
         
