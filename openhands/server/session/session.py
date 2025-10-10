@@ -279,6 +279,9 @@ class Session:
             executor_agent_config.task_complexity = settings.task_complexity
             designer_agent_config.task_complexity = settings.task_complexity
             logger.info(f"Set task_complexity to {settings.task_complexity} for agents")
+            logger.info(f"Verification - planner_agent_config.task_complexity: {planner_agent_config.task_complexity}")
+            logger.info(f"Verification - self.config.agents['KooderAgent'].task_complexity: {self.config.agents['KooderAgent'].task_complexity if 'KooderAgent' in self.config.agents else 'N/A'}")
+
         
         # Store Designer/Operator config AFTER applying settings
         self.config.agents["Designer"] = designer_agent_config  # User-facing name

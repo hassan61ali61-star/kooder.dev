@@ -57,6 +57,9 @@ class PromptManager:
         # Extract mode and task_complexity from agent config
         self.mode = agent_config.mode if agent_config and hasattr(agent_config, 'mode') else None
         self.task_complexity = agent_config.task_complexity if agent_config and hasattr(agent_config, 'task_complexity') else None
+  
+        logger.info(f"PromptManager initialized: mode={self.mode}, task_complexity={self.task_complexity}")
+  
         
         # Load environment - include prompt_type subdirectory for complexity-based prompts
         self.env = Environment(loader=FileSystemLoader([prompt_dir, os.path.join(prompt_dir, 'prompt_type')]))
@@ -146,10 +149,13 @@ class PromptManager:
         attempts = []
         
         # Priority 1: For EP mode with task_complexity, try complexity-specific prompts from prompt_type folder
+        logger.debug(f"_load_mode_aware_template: mode={self.mode}, task_complexity={self.task_complexity}, model_prefix={model_prefix}")
         if self.mode == 'EP' and self.task_complexity and model_prefix:
             complexity_template = f"prompt_type/{self.mode}_{self.task_complexity}_{model_prefix}{base_filename}"
             attempts.append(complexity_template)
-            logger.debug(f"EP mode with task_complexity {self.task_complexity}, will try: {complexity_template}")
+            logger.info(f"EP mode with task_complexity {self.task_complexity}, will try: {complexity_template}")
+        else:
+            logger.info(f"Skipping complexity template: mode={self.mode}, task_complexity={self.task_complexity}, model_prefix={model_prefix}")
         
         # Priority 2: Mode + Model specific (EP_anthropic_system_prompt.j2, NP_anthropic_system_prompt.j2)
         if self.mode and model_prefix:
