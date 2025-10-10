@@ -59,16 +59,16 @@ export const MODEL_CATALOG: Record<ProviderId, ModelOption[]> = {
   ],
   openai: [
     {
+      id: "gpt-5-codex",
+      name: "gpt-5-codex",
+      info: "Best OpenAI model for coding tasks",
+      recommended: true,
+    },
+    {
       id: "gpt-5",
       name: "gpt-5",
       info: "Latest GPT-5 model",
-      recommended: true,
     },
-    // {
-    //   id: "gpt-5-mini",
-    //   name: "gpt-5-mini",
-    //   info: "Compact GPT-5 variant",
-    // },
     // {
     //   id: "gpt-5-nano",
     //   name: "gpt-5-nano",
@@ -254,7 +254,7 @@ export const AGENT_MODEL_ALLOWLIST: Record<
   Kooder: {
     providers: ["openai", "anthropic"], // Removed moonshot
     modelsByProvider: {
-      openai: ["gpt-5"], // Updated to use only specified GPT-5 models
+      openai: ["gpt-5-codex","gpt-5"],
       anthropic: ["claude-sonnet-4-5-20250929", "claude-sonnet-4-20250514", "claude-opus-4-1-20250805"], // Fixed typo
       // moonshot: ["moonshot/kimi-k2-0711-preview", "moonshot/kimi-k2-instruct"],
     },
@@ -262,7 +262,7 @@ export const AGENT_MODEL_ALLOWLIST: Record<
   Executor: {
     providers: ["anthropic", "openai"], // Removed moonshot
     modelsByProvider: {
-      openai: ["gpt-5"], // Updated to include all GPT-5 models
+      openai: ["gpt-5-codex","gpt-5"],
       anthropic: ["claude-sonnet-4-5-20250929", "claude-sonnet-4-20250514", "claude-opus-4-1-20250805"],
       // moonshot: ["moonshot/kimi-k2-0711-preview", "moonshot/kimi-k2-instruct"],
     },
@@ -279,7 +279,7 @@ export const AGENT_MODEL_ALLOWLIST: Record<
     providers: ["anthropic", "openai","vertixai", "moonshot"],
     modelsByProvider: {
       anthropic: ["claude-sonnet-4-5-20250929", "claude-sonnet-4-20250514", "claude-opus-4-1-20250805"],
-      openai: ["gpt-5"],
+      openai: ["gpt-5-codex","gpt-5"],
       moonshot: ["moonshot/kimi-k2-0711-preview", "moonshot/kimi-k2-instruct"],
       vertixai: ["gemini/gemini-2.5-flash", "gemini/gemini-2.5-flash-lite"],
     },
@@ -289,7 +289,7 @@ export const AGENT_MODEL_ALLOWLIST: Record<
     providers: ["anthropic", "openai"],
     modelsByProvider: {
       anthropic: ["claude-sonnet-4-5-20250929", "claude-sonnet-4-20250514", "claude-opus-4-1-20250805"],
-      openai: ["gpt-5"],
+      openai: ["gpt-5-codex","gpt-5"],
     },
   },
 };

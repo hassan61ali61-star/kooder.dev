@@ -22,10 +22,10 @@ from openhands.memory.conversation_memory import ConversationMemory
 
 from openhands.utils.prompt import PromptManager
 from openhands.agenthub.specilized_agents.one_task_agents.onetask_agent import OneTaskAgent
-from openhands.runtime.plugins import (
-    AgentSkillsRequirement,
-    PluginRequirement,
-)
+# from openhands.runtime.plugins import (
+#     AgentSkillsRequirement,
+#     PluginRequirement,
+# )
 from openhands.llm.llm_utils import check_tools
 
 

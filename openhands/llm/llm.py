@@ -81,6 +81,7 @@ FUNCTION_CALLING_SUPPORTED_MODELS = [
     'gpt-4o*',
     'gpt-4.1',
     'gpt-5*',
+    'gpt-5-codex',
     # o-series (keep exact o1 support per existing list)
     'o1-2024-12-17',
     'o3*',
@@ -111,11 +112,13 @@ REASONING_EFFORT_SUPPORTED_MODELS = [
     'o4-mini',
     'o4-mini-2025-04-16',
     'gpt-5*',
+    'gpt-5-codex',
     'gemini/gemini-2.5-flash',
     'gemini/gemini-2.5-pro',
     # DeepSeek reasoning family
     'deepseek-r1-0528*',
     'claude-sonnet-4-5*',
+    
 ]
 
 MODELS_WITHOUT_STOP_WORDS = [
