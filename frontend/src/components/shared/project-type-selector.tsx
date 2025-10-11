@@ -12,7 +12,7 @@ export type ProjectType = "General" | "Existing project" | "New project";
 export type TaskComplexity = "Simple" | "Medium" | "Complex";
 
 // Feature flags
-const COMPLEX_COMING_SOON = true;
+const COMPLEX_COMING_SOON = false;
 
 // Icon Components
 function ProjectTypeIcon({ className }: { className?: string }) {
@@ -280,6 +280,7 @@ function ProjectTypeDropdown({
                           {complexityLevels.map(({ level }) => {
                             const isSelected = selectedTaskComplexity === level;
                             const isComingSoon = COMPLEX_COMING_SOON && level === "Complex";
+                            const isBeta = level === "Complex";
 
                             return (
                               <button
@@ -308,6 +309,11 @@ function ProjectTypeDropdown({
                                 {isComingSoon && (
                                   <span className="absolute -top-1.5 right-1 text-[10px] px-1 rounded bg-neutral-700 text-neutral-200">
                                     Soon
+                                  </span>
+                                )}
+                                {isBeta && !isComingSoon && (
+                                  <span className="absolute -top-1.5 right-1 text-[10px] px-1 rounded bg-blue-500/80 text-white">
+                                    Beta
                                   </span>
                                 )}
                               </button>
