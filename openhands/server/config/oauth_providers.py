@@ -76,7 +76,18 @@ class OAuthProviders:
                 client_secret=client_secret,
                 authorize_url="https://www.figma.com/oauth",
                 token_url="https://www.figma.com/api/oauth/token",
-                scopes=None,  # Figma doesn't use scope parameter - permissions configured in app settings
+                scopes=[
+                    "file_comments:read",
+                    "file_comments:write",
+                    "file_content:read",
+                    "file_metadata:read",
+                    "file_versions:read",
+                    "file_dev_resources:read",
+                    "file_dev_resources:write",
+                    "projects:read",
+                    "webhooks:read",
+                    "webhooks:write",
+                ],  # Scopes must match Figma app configuration
                 redirect_uri=redirect_uri,
                 user_info_url="https://api.figma.com/v1/me",
             )
