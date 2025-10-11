@@ -42,7 +42,9 @@ class OAuthHandler:
         }
         
         # Add scopes if specified
-        if self.config.scopes:
+        # Note: None means don't send scope parameter at all (e.g., Figma)
+        # Empty list [] would send empty scope, non-empty list sends joined scopes
+        if self.config.scopes is not None and len(self.config.scopes) > 0:
             params["scope"] = " ".join(self.config.scopes)
         
         # Add any provider-specific parameters

@@ -17,7 +17,7 @@ class OAuthProviderConfig:
     client_secret: str
     authorize_url: str
     token_url: str
-    scopes: list[str]
+    scopes: Optional[list[str]]  # None means don't send scope parameter at all
     redirect_uri: str
     
     # Optional provider-specific fields
@@ -76,7 +76,7 @@ class OAuthProviders:
                 client_secret=client_secret,
                 authorize_url="https://www.figma.com/oauth",
                 token_url="https://www.figma.com/api/oauth/token",
-                scopes=["files:read"],  # Figma requires scope parameter with colon format
+                scopes=None,  # Figma doesn't use scope parameter - permissions configured in app settings
                 redirect_uri=redirect_uri,
                 user_info_url="https://api.figma.com/v1/me",
             )
