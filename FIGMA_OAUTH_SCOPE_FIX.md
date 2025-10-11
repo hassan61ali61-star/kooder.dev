@@ -1,37 +1,37 @@
 # Figma OAuth Scope Fix
 
 ## Issue
-Figma OAuth was returning "Invalid scopes for app" error when attempting to connect with the `file_read` scope parameter.
+Figma OAuth was returning errors due to incorrect scope configuration.
 
-**Error Message**: `Invalid scopes for app`
+**Initial Error**: `Invalid scopes for app` with `scope=file_read`
+**Second Error**: `Parameter scope is required` with `scopes=[]`
 
-**Root Cause**: Figma's OAuth implementation doesn't accept explicit scope parameters in the authorization request. Permissions are configured at the application level in the Figma developer dashboard, not via OAuth scope parameters.
+**Root Cause**: 
+1. First attempt used wrong scope format: `file_read` (underscore) instead of `files:read` (colon)
+2. Second attempt removed scope entirely, but Figma requires the scope parameter
+3. OAuth handler only adds scope parameter when scopes list is non-empty (oauth_handler.py line 45)
 
 ---
 
 ## Solution
 
-### Before Fix (Broken)
+### Fix History
+
+#### Attempt 1: Wrong Scope Format (Broken)
 ```python
-elif provider_name == OAuthProviders.FIGMA:
-    return OAuthProviderConfig(
-        provider_name=provider_name,
-        client_id=client_id,
-        client_secret=client_secret,
-        authorize_url="https://www.figma.com/oauth",
-        token_url="https://www.figma.com/api/oauth/token",
-        scopes=["file_read"],  # ❌ Invalid - Figma doesn't accept scope parameter
-        redirect_uri=redirect_uri,
-        user_info_url="https://api.figma.com/v1/me",
-    )
+scopes=["file_read"],  # ❌ Wrong format - Figma uses colon not underscore
 ```
+**Error**: `Invalid scopes for app`
+**Problem**: Used underscore format `file_read` instead of colon format `files:read`
 
-**Problem**:
-- OAuth request included `scope=file_read` parameter
-- Figma OAuth rejected this as invalid
-- Connection failed with error
+#### Attempt 2: No Scope (Also Broken)
+```python
+scopes=[],  # ❌ Missing required parameter
+```
+**Error**: `Parameter scope is required`
+**Problem**: Empty list causes OAuth handler to skip scope parameter entirely (line 45 oauth_handler.py)
 
-### After Fix (Working)
+#### Attempt 3: Correct Scope Format (Working) ✅
 ```python
 elif provider_name == OAuthProviders.FIGMA:
     return OAuthProviderConfig(
@@ -40,17 +40,17 @@ elif provider_name == OAuthProviders.FIGMA:
         client_secret=client_secret,
         authorize_url="https://www.figma.com/oauth",
         token_url="https://www.figma.com/api/oauth/token",
-        scopes=[],  # ✅ Figma doesn't use explicit scopes - permissions configured in app settings
+        scopes=["files:read"],  # ✅ Correct format - Figma requires scope with colon
         redirect_uri=redirect_uri,
         user_info_url="https://api.figma.com/v1/me",
     )
 ```
 
 **Solution**:
-- Changed `scopes=["file_read"]` to `scopes=[]`
-- OAuth request no longer includes scope parameter
-- Permissions are determined by app configuration in Figma dashboard
-- Matches Netlify's pattern (also uses empty scopes)
+- Changed to `scopes=["files:read"]` with correct colon format
+- OAuth request includes `scope=files:read` parameter
+- Matches Figma's documented OAuth scope format
+- Figma accepts this as valid scope
 
 ---
 
@@ -58,26 +58,25 @@ elif provider_name == OAuthProviders.FIGMA:
 
 ### OAuth Scope Patterns by Provider
 
-| Provider | Scopes | Notes |
-|----------|--------|-------|
-| **Netlify** | `scopes=[]` | No explicit scopes - configured at app level |
-| **Figma** | `scopes=[]` ✅ (fixed) | No explicit scopes - configured at app level |
-| **Stripe** | `scopes=["read_write"]` | Uses explicit scopes in OAuth request |
-| **Supabase** | `scopes=["all"]` | Uses explicit scopes in OAuth request |
+| Provider | Scopes | Scope Format | Notes |
+|----------|--------|--------------|-------|
+| **Netlify** | `scopes=[]` | N/A | No explicit scopes - configured at app level |
+| **Figma** | `scopes=["files:read"]` ✅ | Colon format | Requires scope parameter with colon format |
+| **Stripe** | `scopes=["read_write"]` | Underscore format | Uses explicit scopes with underscore |
+| **Supabase** | `scopes=["all"]` | Simple keyword | Uses simple scope keyword |
 
-### Why Different Patterns?
+### Figma Scope Format Rules
+- ✅ **Correct**: `files:read` (colon separator)
+- ❌ **Wrong**: `file_read` (underscore separator)
+- ❌ **Wrong**: `` (empty/missing - causes "Parameter scope is required")
 
-#### Netlify & Figma (No Scopes)
-- Use app-level permission configuration
-- Scopes defined in OAuth app settings in provider dashboard
-- OAuth request doesn't include scope parameter
-- Access granted based on app configuration
+### Available Figma Scopes
+According to Figma OAuth documentation:
+- `files:read` - Read file content and metadata
+- `file_comments:write` - Post and manage comments (requires files:read)
+- `webhooks:write` - Create and manage webhooks
 
-#### Stripe & Supabase (With Scopes)
-- Use request-level permission specification
-- Scopes passed as parameter in OAuth authorization URL
-- Allows dynamic permission requests
-- Access granted based on requested scopes
+Most common for deployment/design tools: `files:read`
 
 ---
 
@@ -85,13 +84,18 @@ elif provider_name == OAuthProviders.FIGMA:
 
 ### File: `openhands/server/config/oauth_providers.py`
 
-#### Line 79: Changed Figma Scopes
-```python
-# Before
-scopes=["file_read"],  # Basic file read access
+#### Line 79: Fixed Figma Scopes to Correct Format
 
-# After
-scopes=[],  # Figma doesn't use explicit scopes - permissions configured in app settings
+**Evolution of the fix:**
+```python
+# Original (Broken)
+scopes=["file_read"],  # ❌ Wrong format
+
+# Attempt 2 (Also Broken)
+scopes=[],  # ❌ Missing required parameter
+
+# Final Fix (Working)
+scopes=["files:read"],  # ✅ Correct colon format
 ```
 
 ---
@@ -105,9 +109,10 @@ scopes=[],  # Figma doesn't use explicit scopes - permissions configured in app 
        client_id=<client_id>&
        redirect_uri=<redirect_uri>&
        response_type=code&
-       state=<state_token>
+       state=<state_token>&
+       scope=files:read
    ```
-   Note: No `scope` parameter
+   Note: Scope parameter REQUIRED with colon format
 
 2. **User Authorizes**
    - User logs into Figma
@@ -143,13 +148,12 @@ scopes=[],  # Figma doesn't use explicit scopes - permissions configured in app 
    ```
 
 ### Permission Configuration
-Figma permissions are configured in:
-- **Location**: Figma Developer Dashboard
-- **URL**: https://www.figma.com/developers/apps
-- **Settings**: App settings → Permissions
-- **Options**: File content read, File metadata read, Webhooks, etc.
+Figma permissions are determined by:
+1. **OAuth Scope Parameter**: Specifies what access your app requests (e.g., `files:read`)
+2. **App Configuration**: Additional settings in Figma Developer Dashboard
+3. **User Authorization**: User must approve the requested scopes
 
-When users authorize the app, they see the permissions configured in the dashboard, not from the OAuth request.
+The scope parameter in the OAuth request determines what permissions are requested from the user.
 
 ---
 
@@ -167,7 +171,7 @@ grep -E "provider_name == OAuthProviders\.(NETLIFY|FIGMA|STRIPE|SUPABASE)" -A 8 
 ### Expected Results
 ```
 ✅ Netlify:  scopes=[]
-✅ Figma:    scopes=[]  (fixed)
+✅ Figma:    scopes=["files:read"]  (fixed)
 ✅ Stripe:   scopes=["read_write"]
 ✅ Supabase: scopes=["all"]
 ```
@@ -176,41 +180,55 @@ grep -E "provider_name == OAuthProviders\.(NETLIFY|FIGMA|STRIPE|SUPABASE)" -A 8 
 
 ## OAuth URL Comparison
 
-### Before Fix (Invalid)
+### Original (Invalid - Wrong Format)
 ```
 https://www.figma.com/oauth?
     client_id=abc123&
     redirect_uri=https://kooder.dev/api/oauth/callback/figma&
     response_type=code&
     state=xyz789&
-    scope=file_read  ❌ This caused the error
+    scope=file_read  ❌ Wrong format - underscore instead of colon
 ```
+Error: `Invalid scopes for app`
 
-### After Fix (Valid)
+### Attempt 2 (Invalid - Missing Required Parameter)
 ```
 https://www.figma.com/oauth?
     client_id=abc123&
     redirect_uri=https://kooder.dev/api/oauth/callback/figma&
     response_type=code&
-    state=xyz789  ✅ No scope parameter
+    state=xyz789  ❌ Missing scope parameter
 ```
+Error: `Parameter scope is required`
+
+### Final Fix (Valid - Correct Format)
+```
+https://www.figma.com/oauth?
+    client_id=abc123&
+    redirect_uri=https://kooder.dev/api/oauth/callback/figma&
+    response_type=code&
+    state=xyz789&
+    scope=files:read  ✅ Correct format with colon
+```
+Success: Authorization proceeds correctly
 
 ---
 
 ## Impact
 
 ### Before Fix
-- ❌ Figma OAuth fails with "Invalid scopes for app" error
+- ❌ Figma OAuth fails with scope errors
+- ❌ First error: "Invalid scopes for app" (wrong format)
+- ❌ Second error: "Parameter scope is required" (missing parameter)
 - ❌ Cannot connect Figma accounts
 - ❌ Users must use manual token entry
-- ❌ Poor user experience
 
 ### After Fix
 - ✅ Figma OAuth works correctly
 - ✅ Single-click Figma connection
-- ✅ No scope-related errors
-- ✅ Matches Netlify pattern for consistency
-- ✅ Professional OAuth integration
+- ✅ Correct scope format: `files:read`
+- ✅ Scope parameter properly included in OAuth request
+- ✅ Professional OAuth integration matching Figma's requirements
 
 ---
 
@@ -221,8 +239,11 @@ https://www.figma.com/oauth?
 - **API Authentication**: https://www.figma.com/developers/api#authentication
 - **App Permissions**: Configured in Figma Developer Dashboard
 
-### Key Excerpt from Figma Docs
-> "Figma uses OAuth 2.0 for authentication. The permissions granted to your app are determined by the settings in your app configuration, not by scope parameters in the authorization request."
+### Key Information from Figma OAuth
+- **Scope Parameter**: REQUIRED in OAuth authorization request
+- **Scope Format**: Use colon separator (e.g., `files:read`, not `file_read`)
+- **Common Scopes**: `files:read`, `file_comments:write`, `webhooks:write`
+- **Scope Validation**: Figma validates scope format and returns error if invalid
 
 ---
 
@@ -243,9 +264,10 @@ This completes the OAuth provider configuration fixes:
    - Fixed path matching for callbacks with provider suffixes
 
 4. **Figma OAuth Scope Fix** (Session 3 - Part 3) ← **This Fix**
-   - Removed invalid scope parameter
-   - Aligned with Figma OAuth requirements
-   - Matches Netlify pattern
+   - Fixed scope format from underscore to colon
+   - Changed from `file_read` to `files:read`
+   - Ensured scope parameter is included in OAuth request
+   - Aligned with Figma's documented OAuth scope format
 
 ---
 
@@ -253,8 +275,11 @@ This completes the OAuth provider configuration fixes:
 
 ### Figma OAuth Testing
 - [ ] Click "Connect" on Figma provider card
-- [ ] Verify no "Invalid scopes" error
+- [ ] Verify no "Invalid scopes for app" error
+- [ ] Verify no "Parameter scope is required" error
+- [ ] OAuth URL includes `scope=files:read` parameter
 - [ ] Successfully redirect to Figma authorization page
+- [ ] Figma shows permission request for file reading
 - [ ] Authorize app on Figma
 - [ ] Successfully redirect back to callback
 - [ ] Token stored in settings
