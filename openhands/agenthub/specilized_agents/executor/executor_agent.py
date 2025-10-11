@@ -201,5 +201,5 @@ class ExecutorAgent(Agent):
         - mcp_tools (list[dict]): The list of MCP tools.
         """
         logger.warning(
-            'ReadOnlyAgent does not support MCP tools. MCP tools will be ignored by the agent.'
+            'ExecutorAgent does not support MCP tools. MCP tools will be ignored by the agent.'
         )

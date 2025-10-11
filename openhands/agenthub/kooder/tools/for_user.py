@@ -43,10 +43,10 @@ FORMATTING:
 - Focus on capabilities, not code
 - Keep each phase under 100 words
 
-USER APPROVAL:
-After presenting, wait for approval signals: "approved", "confirmed", "proceed", "looks good", "start", "yes"
-If user requests changes, revise and re-present.
-After approval, create task_tracker with detailed technical plan.
+RESPONSE HANDLING:
+After presenting, user responds via interface:
+- "Plan confirmed – proceed to execution." → Create task_tracker and proceed
+- "Plan rejected – awaiting revised plan. Feedback: ..." → Revise based on feedback and re-present
 """
 
 For_UserTool = ChatCompletionToolParam(

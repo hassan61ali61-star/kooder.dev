@@ -30,6 +30,8 @@ from openhands.agenthub.kooder.tools import (
     Create_str_replace_editor_tool,
     APP_Is_Running,
     ForDesignAssistantTool,
+    Designer_ExistingProject_Tool,
+    Designer_NewProject_Tool,
     ForDesignReviewer,
     CondensationRequestTool,
     create_task_tracker_tool,
@@ -437,12 +439,18 @@ def get_tools(
         tools.append(BrowserTool)
     if enable_reviewer:
         tools.append(ReviewerTool)
-    if enable_designer:   
-        tools.append(ForDesignAssistantTool)
     if mode == 'GP' or mode == 'NP':
         tools.append(For_UserTool)
     if mode == 'EP' and task_complexity in ['medium', 'complex']:
         tools.append(CodebaseDiscoveryTool)
     if mode == 'EP' and task_complexity == 'complex':
         tools.append(ExecutorTool)
+    if enable_designer:
+        if mode == 'EP':
+            tools.append(Designer_ExistingProject_Tool)
+        elif mode == 'NP':
+            tools.append(Designer_NewProject_Tool)
+        else:
+            tools.append(ForDesignAssistantTool)
+
     return tools

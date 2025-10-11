@@ -200,7 +200,7 @@ def create_task_tracker_tool(
         type='function',
         function=ChatCompletionToolParamFunctionChunk(
             name=TASK_TRACKER_TOOL_NAME,
-            description=description,
+            description=_DETAILED_TASK_TRACKER_DESCRIPTION,
             parameters={
                 'type': 'object',
                 'properties': {
