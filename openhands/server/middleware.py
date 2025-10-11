@@ -198,10 +198,18 @@ class SupabaseAuthMiddleware(BaseHTTPMiddleware):
         else:
             logger.warning(f"{log_prefix} Authorization header IS MISSING!")  # CORE LOG 4
 
-        public_paths = ["/api/options/config"]
+        public_paths = [
+            "/api/options/config",
+        ]
+        
+        # OAuth callback paths include provider suffix, e.g. /api/oauth/callback/netlify
+        public_path_prefixes = [
+            "/api/oauth/callback/",  # OAuth providers redirect here after authorization
+        ]
 
         # Allow public paths and OPTIONS
-        if request.method == "OPTIONS" or path in public_paths or path.startswith(("/assets", "/favicon.ico")):
+        is_public_path = path in public_paths or path.startswith(tuple(public_path_prefixes))
+        if request.method == "OPTIONS" or is_public_path or path.startswith(("/assets", "/favicon.ico")):
             if request.method == "OPTIONS":
                 logger.debug(f"{log_prefix} Allowing OPTIONS request, Origin: {request.headers.get('origin')}")
             else:

@@ -1,5 +1,6 @@
 import { useState, useCallback } from "react";
 import type { OAuthProvider } from "#/components/features/deployment/ProviderConnectButton";
+import { useAuth } from "#/context/auth-context";
 
 const BACKEND_BASE_URL = import.meta.env.VITE_BACKEND_BASE_URL || "http://localhost:3000";
 
@@ -29,6 +30,7 @@ export function useOAuthConnection({
 }: UseOAuthConnectionOptions): UseOAuthConnectionReturn {
   const [isConnecting, setIsConnecting] = useState(false);
   const [error, setError] = useState<Error | null>(null);
+  const { session } = useAuth();
 
   const connect = useCallback(async () => {
     setIsConnecting(true);
@@ -36,9 +38,19 @@ export function useOAuthConnection({
 
     try {
       // Get authorization URL from backend
+      const headers: HeadersInit = {
+        "Content-Type": "application/json",
+      };
+      
+      // Add Authorization header if session token is available
+      if (session?.access_token) {
+        headers["Authorization"] = `Bearer ${session.access_token}`;
+      }
+
       const response = await fetch(`${BACKEND_BASE_URL}/api/oauth/authorize/${provider}`, {
         method: "GET",
         credentials: "include", // Include cookies for session
+        headers,
       });
 
       if (!response.ok) {
@@ -72,13 +84,23 @@ export function useOAuthConnection({
     } finally {
       setIsConnecting(false);
     }
-  }, [provider, onSuccess, onError]);
+  }, [provider, onSuccess, onError, session]);
 
   const disconnect = useCallback(async () => {
     try {
+      const headers: HeadersInit = {
+        "Content-Type": "application/json",
+      };
+      
+      // Add Authorization header if session token is available
+      if (session?.access_token) {
+        headers["Authorization"] = `Bearer ${session.access_token}`;
+      }
+
       const response = await fetch(`${BACKEND_BASE_URL}/api/oauth/disconnect/${provider}`, {
         method: "POST",
         credentials: "include",
+        headers,
       });
 
       if (!response.ok) {
@@ -92,7 +114,7 @@ export function useOAuthConnection({
       setError(error);
       onError?.(error);
     }
-  }, [provider, onSuccess, onError]);
+  }, [provider, onSuccess, onError, session]);
 
   return {
     connect,
