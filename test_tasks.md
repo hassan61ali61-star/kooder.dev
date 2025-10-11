@@ -29,7 +29,12 @@ I want you to build a full stack appliction e-commerce using Nextjs and I want e
 
 # Fourth Task:-
 =============================================================================================
+I see many apps like Claude and builder.io they allow users to connect apps via click on connect and then they redireced to the application and then they became connect with claude or other provider like supbase vercel, other providers and I need to do the same i have some providers and I only click connect and it allow used to be connected with this provider.
+1. I have one provider in deyploment in my app for vercel and user has to enter his api to connect him with vercel.
 
+I expect you to search to understand how the other provider build these integrations or they call it in claude connectors and then understand how my system work and what is already handled what needed to be done,etc. to at the end give me complete solution.
+
+Note, these two pictures for anthropic connectors and chatgpt.
 =============================================================================================
 
 

@@ -438,12 +438,13 @@ def get_tools(
     ]
     if enable_app_testing:
         tools.append(BrowserTool)
-    if enable_reviewer:
+    if enable_reviewer or (mode == 'EP' and task_complexity == 'complex'):
         tools.append(ReviewerTool)
     if mode == 'EP' and task_complexity in ['medium', 'complex']:
         tools.append(CodebaseDiscoveryTool)
     if mode == 'EP' and task_complexity == 'complex':
         tools.append(ExecutorTool)
+        
     if enable_designer:
         if mode == 'EP':
             tools.append(Designer_ExistingProject_Tool)
