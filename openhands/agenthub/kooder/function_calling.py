@@ -427,6 +427,7 @@ def get_tools(
     tools = [
         # ForMediaDescriberTool,
         # FinishTool,
+        For_UserTool,
         APP_Is_Running,
         # ForDesignReviewer,
         CondensationRequestTool,
@@ -439,8 +440,6 @@ def get_tools(
         tools.append(BrowserTool)
     if enable_reviewer:
         tools.append(ReviewerTool)
-    if mode == 'GP' or mode == 'NP':
-        tools.append(For_UserTool)
     if mode == 'EP' and task_complexity in ['medium', 'complex']:
         tools.append(CodebaseDiscoveryTool)
     if mode == 'EP' and task_complexity == 'complex':
