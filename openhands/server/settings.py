@@ -2,7 +2,7 @@
 # Keep exactly as your original - NO multi_agent_config field
 
 from __future__ import annotations
-from typing import Dict, Literal
+from typing import Any, Dict, Literal
 from openhands.core.logger import openhands_logger as logger
 from pydantic import (
     BaseModel,
@@ -51,7 +51,7 @@ class Settings(BaseModel):
     token_expiry: Dict[str, int] = Field(default_factory=dict, description="Token expiration timestamps (Unix timestamp)")
     
     # Provider-specific metadata (e.g., Stripe account info)
-    provider_metadata: Dict[str, Dict[str, any]] = Field(default_factory=dict, description="Provider-specific metadata")
+    provider_metadata: Dict[str, Dict[str, Any]] = Field(default_factory=dict, description="Provider-specific metadata")
     
     # ADD THESE TWO NEW FIELDS:
     mode: Literal['GP', 'EP', 'NP'] | None = Field(default='GP', description="Project mode: General, Existing Project, or New Project")
@@ -145,7 +145,7 @@ class Settings(BaseModel):
             settings=self
         )
     
-    def get_effective_llm_config(self, multi_agent_config=None) -> Dict[str, any]:
+    def get_effective_llm_config(self, multi_agent_config=None) -> Dict[str, Any]:
         """
         Get the effective LLM configuration with resolved API key from all sources.
         This ensures Settings can use API keys from agent configurations.
@@ -262,7 +262,7 @@ class GETSettingsModel(BaseModel):
     deployment_tokens: Dict[str, SecretStr | None] = Field(default_factory=dict)
     deployment_refresh_tokens: Dict[str, SecretStr | None] = Field(default_factory=dict)
     token_expiry: Dict[str, int] = Field(default_factory=dict)
-    provider_metadata: Dict[str, Dict[str, any]] = Field(default_factory=dict)
+    provider_metadata: Dict[str, Dict[str, Any]] = Field(default_factory=dict)
 
     # ADD THESE TWO NEW FIELDS:
     mode: Literal['GP', 'EP', 'NP'] | None = None
