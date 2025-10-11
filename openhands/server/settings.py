@@ -44,6 +44,15 @@ class Settings(BaseModel):
     # Deployment tokens for various deployment services
     deployment_tokens: Dict[str, SecretStr | None] = Field(default_factory=dict, description="Deployment service tokens (vercel, etc.)")
     
+    # OAuth refresh tokens for providers that support token refresh
+    deployment_refresh_tokens: Dict[str, SecretStr | None] = Field(default_factory=dict, description="OAuth refresh tokens for deployment providers")
+    
+    # Token expiry timestamps (Unix timestamp)
+    token_expiry: Dict[str, int] = Field(default_factory=dict, description="Token expiration timestamps (Unix timestamp)")
+    
+    # Provider-specific metadata (e.g., Stripe account info)
+    provider_metadata: Dict[str, Dict[str, any]] = Field(default_factory=dict, description="Provider-specific metadata")
+    
     # ADD THESE TWO NEW FIELDS:
     mode: Literal['GP', 'EP', 'NP'] | None = Field(default='GP', description="Project mode: General, Existing Project, or New Project")
     task_complexity: Literal['simple', 'medium', 'complex'] | None = Field(default=None, description="Task complexity level for EP mode")
@@ -68,7 +77,7 @@ class Settings(BaseModel):
             return llm_api_key.get_secret_value()
         return pydantic_encoder(llm_api_key) if llm_api_key else None
 
-    @field_validator('deployment_tokens', mode='before')
+    @field_validator('deployment_tokens', 'deployment_refresh_tokens', mode='before')
     @classmethod
     def deployment_tokens_validator(cls, v):
         """Convert plain strings back to SecretStr objects when loading from database."""
@@ -102,7 +111,7 @@ class Settings(BaseModel):
         logger.debug(f"Validator returning default empty dict (input was not dict)")
         return v or {}
 
-    @field_serializer('deployment_tokens')
+    @field_serializer('deployment_tokens', 'deployment_refresh_tokens')
     def deployment_tokens_serializer(self, deployment_tokens: Dict[str, SecretStr | None], info: SerializationInfo):
         """Custom serializer for deployment tokens."""
         context = info.context
@@ -251,6 +260,9 @@ class GETSettingsModel(BaseModel):
     
     # Deployment tokens - masked in GET responses
     deployment_tokens: Dict[str, SecretStr | None] = Field(default_factory=dict)
+    deployment_refresh_tokens: Dict[str, SecretStr | None] = Field(default_factory=dict)
+    token_expiry: Dict[str, int] = Field(default_factory=dict)
+    provider_metadata: Dict[str, Dict[str, any]] = Field(default_factory=dict)
 
     # ADD THESE TWO NEW FIELDS:
     mode: Literal['GP', 'EP', 'NP'] | None = None
@@ -273,7 +285,7 @@ class GETSettingsModel(BaseModel):
         """Custom serializer for the LLM API key."""
         return "**********" if llm_api_key and llm_api_key.get_secret_value() else None
 
-    @field_serializer('deployment_tokens')
+    @field_serializer('deployment_tokens', 'deployment_refresh_tokens')
     def deployment_tokens_serializer(self, deployment_tokens: Dict[str, SecretStr | None], info: SerializationInfo):
         """Custom serializer for deployment tokens in GET responses - always masks tokens."""
         result = {}

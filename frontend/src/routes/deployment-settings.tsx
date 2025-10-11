@@ -10,6 +10,8 @@ import {
 } from "#/utils/custom-toast-handlers";
 import { retrieveAxiosErrorMessage } from "#/utils/retrieve-axios-error-message";
 import { Settings } from "#/services/settings";
+import { ProviderCard as OAuthProviderCard, type ProviderStatus } from "#/components/features/deployment/ProviderCard";
+import type { OAuthProvider } from "#/components/features/deployment/ProviderConnectButton";
 
 interface VercelTokenValidationResponse {
   valid: boolean;
@@ -240,8 +242,52 @@ function DeploymentSettings() {
   );
 
   const NetlifyLogo = () => <BrandMonogram letter="N" color="#00AD9F" />;
+  const FigmaLogo = () => <BrandMonogram letter="F" color="#F24E1E" />;
+  const StripeLogo = () => <BrandMonogram letter="S" color="#635BFF" />;
   const SupabaseLogo = () => <BrandMonogram letter="S" color="#3ECF8E" />;
   const NeonLogo = () => <BrandMonogram letter="N" color="#00E599" />;
+  
+  // Helper to get provider status from settings
+  const getProviderStatus = (provider: string): ProviderStatus | undefined => {
+    if (!settingsData?.deployment_tokens?.[provider]) {
+      return undefined;
+    }
+    
+    // Provider is connected if it has a token
+    return {
+      connected: true,
+      // You could fetch additional user info from provider_metadata if available
+      username: settingsData?.provider_metadata?.[provider]?.username,
+      email: settingsData?.provider_metadata?.[provider]?.email,
+    };
+  };
+
+  const handleOAuthConnect = () => {
+    // Refresh settings after OAuth connection
+    queryClient.invalidateQueries({ queryKey: ["settings"] });
+    displaySuccessToast("Successfully connected provider");
+  };
+
+  const handleOAuthDisconnect = async (provider: OAuthProvider) => {
+    // Call disconnect endpoint
+    try {
+      const backendUrl = import.meta.env.VITE_BACKEND_BASE_URL || "http://localhost:3000";
+      await axios.post(`${backendUrl}/api/oauth/disconnect/${provider}`, {}, {
+        withCredentials: true,
+      });
+      queryClient.invalidateQueries({ queryKey: ["settings"] });
+      displaySuccessToast(`Disconnected from ${provider}`);
+    } catch (error) {
+      const message = isAxiosError(error)
+        ? retrieveAxiosErrorMessage(error)
+        : "Failed to disconnect provider";
+      displayErrorToast(message);
+    }
+  };
+
+  const handleOAuthError = (error: Error) => {
+    displayErrorToast(error.message || "Failed to connect provider");
+  };
 
   return (
     <div className="space-y-4">
@@ -253,6 +299,7 @@ function DeploymentSettings() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {/* Vercel - Manual Token (existing) */}
         <ProviderCard
           name="Vercel"
           logo={<VercelLogo />}
@@ -262,20 +309,55 @@ function DeploymentSettings() {
           isLoading={isSaving}
         />
         
-        <ProviderCard
+        {/* Netlify - OAuth */}
+        <OAuthProviderCard
+          provider="netlify"
           name="Netlify"
-          logo={<NetlifyLogo />}
-          status="Deploy static sites"
-          comingSoon
+          description="Deploy static sites with OAuth"
+          icon={<NetlifyLogo />}
+          status={getProviderStatus("netlify")}
+          onConnect={handleOAuthConnect}
+          onDisconnect={() => handleOAuthDisconnect("netlify")}
+          onError={handleOAuthError}
         />
         
-        <ProviderCard
+        {/* Figma - OAuth */}
+        <OAuthProviderCard
+          provider="figma"
+          name="Figma"
+          description="Access design files"
+          icon={<FigmaLogo />}
+          status={getProviderStatus("figma")}
+          onConnect={handleOAuthConnect}
+          onDisconnect={() => handleOAuthDisconnect("figma")}
+          onError={handleOAuthError}
+        />
+        
+        {/* Stripe - OAuth */}
+        <OAuthProviderCard
+          provider="stripe"
+          name="Stripe"
+          description="Payment processing"
+          icon={<StripeLogo />}
+          status={getProviderStatus("stripe")}
+          onConnect={handleOAuthConnect}
+          onDisconnect={() => handleOAuthDisconnect("stripe")}
+          onError={handleOAuthError}
+        />
+        
+        {/* Supabase - OAuth (uses personal access tokens) */}
+        <OAuthProviderCard
+          provider="supabase"
           name="Supabase"
-          logo={<SupabaseLogo />}
-          status="Database & Auth"
-          comingSoon
+          description="Database & backend services"
+          icon={<SupabaseLogo />}
+          status={getProviderStatus("supabase")}
+          onConnect={handleOAuthConnect}
+          onDisconnect={() => handleOAuthDisconnect("supabase")}
+          onError={handleOAuthError}
         />
         
+        {/* Neon - Coming Soon */}
         <ProviderCard
           name="Neon"
           logo={<NeonLogo />}

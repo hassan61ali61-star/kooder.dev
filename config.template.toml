@@ -380,6 +380,39 @@ type = "noop"
 #temperature = 0.1
 #max_tokens = 1024
 
+#################################### OAuth ####################################
+# OAuth configuration for deployment provider integrations
+# These allow users to connect deployment providers (Netlify, Figma, Stripe, Supabase)
+# with a single click instead of manual token entry
+##############################################################################
+[oauth]
+# Base URL for OAuth callbacks (should match your deployment URL)
+#callback_base_url = "http://localhost:3000"
+
+# Netlify OAuth credentials
+# Register your OAuth app at: https://app.netlify.com/user/applications
+# Redirect URI: {callback_base_url}/api/oauth/callback/netlify
+#netlify_client_id = ""
+#netlify_client_secret = ""
+
+# Figma OAuth credentials
+# Register your OAuth app at: https://www.figma.com/developers/apps
+# Redirect URI: {callback_base_url}/api/oauth/callback/figma
+#figma_client_id = ""
+#figma_client_secret = ""
+
+# Stripe Connect OAuth credentials
+# Register your OAuth app at: https://dashboard.stripe.com/settings/applications
+# Redirect URI: {callback_base_url}/api/oauth/callback/stripe
+#stripe_client_id = ""
+#stripe_client_secret = ""
+
+# Supabase Management API credentials (if OAuth support is available)
+# Check: https://supabase.com/docs/reference/api
+# Redirect URI: {callback_base_url}/api/oauth/callback/supabase
+#supabase_oauth_client_id = ""
+#supabase_oauth_client_secret = ""
+
 #################################### Eval ####################################
 # Configuration for the evaluation, please refer to the specific evaluation
 # plugin for the available options

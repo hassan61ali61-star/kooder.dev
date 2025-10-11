@@ -34,6 +34,7 @@ from openhands.server.routes.billing import app as billing_api_router
 from openhands.server.routes.enhance_prompt import app as enhance_prompt_api_router
 from openhands.server.routes.waitlist import app as waitlist_api_router
 from openhands.server.routes import agent_config as agent_config_routes
+from openhands.server.routes.oauth import app as oauth_api_router
 
 
 from openhands.server.shared import conversation_manager # Assuming conversation_manager needs lifespan
@@ -95,3 +96,4 @@ app.include_router(billing_api_router)
 app.include_router(enhance_prompt_api_router)
 app.include_router(waitlist_api_router)
 app.include_router(agent_config_routes.app)
+app.include_router(oauth_api_router)

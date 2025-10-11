@@ -1,0 +1,113 @@
+"""OAuth provider configuration for deployment integrations.
+
+This module defines OAuth configuration for providers like Netlify, Figma, 
+Stripe Connect, and Supabase Management API.
+"""
+
+from dataclasses import dataclass
+from typing import Optional
+
+
+@dataclass
+class OAuthProviderConfig:
+    """Configuration for an OAuth provider."""
+    
+    provider_name: str
+    client_id: str
+    client_secret: str
+    authorize_url: str
+    token_url: str
+    scopes: list[str]
+    redirect_uri: str
+    
+    # Optional provider-specific fields
+    revoke_url: Optional[str] = None
+    user_info_url: Optional[str] = None
+    additional_params: Optional[dict[str, str]] = None
+
+
+class OAuthProviders:
+    """Registry of OAuth provider configurations."""
+    
+    NETLIFY = "netlify"
+    FIGMA = "figma"
+    STRIPE = "stripe"
+    SUPABASE = "supabase"
+    
+    @staticmethod
+    def get_provider_config(
+        provider_name: str,
+        client_id: str,
+        client_secret: str,
+        callback_base_url: str,
+    ) -> OAuthProviderConfig:
+        """Get OAuth configuration for a provider.
+        
+        Args:
+            provider_name: Name of the provider (netlify, figma, stripe, supabase)
+            client_id: OAuth client ID
+            client_secret: OAuth client secret
+            callback_base_url: Base URL for OAuth callbacks (e.g., https://kooder.dev)
+            
+        Returns:
+            OAuthProviderConfig for the specified provider
+            
+        Raises:
+            ValueError: If provider is not supported
+        """
+        redirect_uri = f"{callback_base_url}/api/oauth/callback/{provider_name}"
+        
+        if provider_name == OAuthProviders.NETLIFY:
+            return OAuthProviderConfig(
+                provider_name=provider_name,
+                client_id=client_id,
+                client_secret=client_secret,
+                authorize_url="https://app.netlify.com/authorize",
+                token_url="https://api.netlify.com/oauth/token",
+                scopes=[],  # Netlify doesn't use explicit scopes
+                redirect_uri=redirect_uri,
+                user_info_url="https://api.netlify.com/api/v1/user",
+            )
+        
+        elif provider_name == OAuthProviders.FIGMA:
+            return OAuthProviderConfig(
+                provider_name=provider_name,
+                client_id=client_id,
+                client_secret=client_secret,
+                authorize_url="https://www.figma.com/oauth",
+                token_url="https://www.figma.com/api/oauth/token",
+                scopes=["file_read"],  # Basic file read access
+                redirect_uri=redirect_uri,
+                user_info_url="https://api.figma.com/v1/me",
+            )
+        
+        elif provider_name == OAuthProviders.STRIPE:
+            return OAuthProviderConfig(
+                provider_name=provider_name,
+                client_id=client_id,
+                client_secret=client_secret,
+                authorize_url="https://connect.stripe.com/oauth/authorize",
+                token_url="https://connect.stripe.com/oauth/token",
+                scopes=["read_write"],
+                redirect_uri=redirect_uri,
+                additional_params={
+                    "response_type": "code",
+                }
+            )
+        
+        elif provider_name == OAuthProviders.SUPABASE:
+            # Note: Supabase Management API may use personal access tokens
+            # This is a placeholder for potential OAuth support
+            return OAuthProviderConfig(
+                provider_name=provider_name,
+                client_id=client_id,
+                client_secret=client_secret,
+                authorize_url="https://api.supabase.com/v1/oauth/authorize",
+                token_url="https://api.supabase.com/v1/oauth/token",
+                scopes=["all"],
+                redirect_uri=redirect_uri,
+                user_info_url="https://api.supabase.com/v1/projects",
+            )
+        
+        else:
+            raise ValueError(f"Unsupported OAuth provider: {provider_name}")

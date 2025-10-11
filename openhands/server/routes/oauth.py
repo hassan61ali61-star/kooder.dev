@@ -1,0 +1,347 @@
+"""OAuth routes for third-party provider integrations.
+
+This module provides endpoints for OAuth authorization and callbacks
+for deployment providers like Netlify, Figma, Stripe, and Supabase.
+"""
+
+import os
+import time
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import RedirectResponse, JSONResponse
+from pydantic import BaseModel, SecretStr
+
+from openhands.core.logger import openhands_logger as logger
+from openhands.server.auth import require_user
+from openhands.server.config.oauth_providers import OAuthProviders, OAuthProviderConfig
+from openhands.integrations.oauth.oauth_handler import OAuthHandler
+from openhands.integrations.oauth.state_manager import get_state_manager
+from openhands.server.settings import Settings
+from openhands.server.shared import get_supabase
+from openhands.storage.settings.supabase_settings_store import SupabaseSettingsStore
+
+app = APIRouter(prefix='/api/oauth')
+
+
+class OAuthInitiateResponse(BaseModel):
+    """Response for OAuth initiation."""
+    authorization_url: str
+    state: str
+
+
+class OAuthConnectionStatus(BaseModel):
+    """OAuth connection status for a provider."""
+    provider: str
+    connected: bool
+    user_info: dict | None = None
+    connected_at: int | None = None
+
+
+def _get_oauth_config(provider: str) -> OAuthProviderConfig:
+    """Get OAuth configuration for a provider from environment variables.
+    
+    Args:
+        provider: Provider name (netlify, figma, stripe, supabase)
+        
+    Returns:
+        OAuthProviderConfig
+        
+    Raises:
+        HTTPException: If provider is not configured
+    """
+    # Get credentials from environment
+    provider_upper = provider.upper()
+    client_id = os.getenv(f"{provider_upper}_CLIENT_ID")
+    client_secret = os.getenv(f"{provider_upper}_CLIENT_SECRET")
+    callback_base_url = os.getenv("OAUTH_CALLBACK_BASE_URL", "http://localhost:3000")
+    
+    if not client_id or not client_secret:
+        logger.warning(f"OAuth credentials not configured for {provider}")
+        raise HTTPException(
+            status_code=503,
+            detail=f"OAuth not configured for {provider}. Set {provider_upper}_CLIENT_ID and {provider_upper}_CLIENT_SECRET environment variables."
+        )
+    
+    try:
+        return OAuthProviders.get_provider_config(
+            provider_name=provider,
+            client_id=client_id,
+            client_secret=client_secret,
+            callback_base_url=callback_base_url,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+async def _get_settings_store() -> SupabaseSettingsStore:
+    """Get settings store instance."""
+    supabase = await get_supabase()
+    if not supabase:
+        raise HTTPException(status_code=503, detail="Settings storage unavailable")
+    return SupabaseSettingsStore(supabase)
+
+
+@app.get('/authorize/{provider}')
+async def oauth_authorize(
+    provider: str,
+    user_id: str = Depends(require_user),
+) -> OAuthInitiateResponse:
+    """Initiate OAuth authorization flow for a provider.
+    
+    Args:
+        provider: Provider name (netlify, figma, stripe, supabase)
+        user_id: Authenticated user ID
+        
+    Returns:
+        Authorization URL for user to visit
+    """
+    # Validate provider
+    supported_providers = [
+        OAuthProviders.NETLIFY,
+        OAuthProviders.FIGMA,
+        OAuthProviders.STRIPE,
+        OAuthProviders.SUPABASE,
+    ]
+    
+    if provider not in supported_providers:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported provider: {provider}. Supported: {supported_providers}"
+        )
+    
+    # Get OAuth configuration
+    config = _get_oauth_config(provider)
+    
+    # Create state token for CSRF protection
+    state_manager = get_state_manager()
+    state = state_manager.create_state(user_id, provider)
+    
+    # Generate authorization URL
+    oauth_handler = OAuthHandler(config)
+    auth_url = oauth_handler.get_authorization_url(state)
+    
+    logger.info(f"User {user_id} initiated OAuth for {provider}")
+    
+    return OAuthInitiateResponse(
+        authorization_url=auth_url,
+        state=state,
+    )
+
+
+@app.get('/callback/{provider}')
+async def oauth_callback(
+    provider: str,
+    code: str = Query(..., description="Authorization code from provider"),
+    state: str = Query(..., description="State token for CSRF protection"),
+    error: str | None = Query(None, description="Error from provider"),
+    error_description: str | None = Query(None, description="Error description"),
+):
+    """Handle OAuth callback from provider.
+    
+    This endpoint receives the authorization code and exchanges it for
+    an access token, then stores the token in user settings.
+    
+    Args:
+        provider: Provider name
+        code: Authorization code
+        state: State token for validation
+        error: Optional error from provider
+        error_description: Optional error description
+    """
+    # Check for authorization errors
+    if error:
+        logger.warning(f"OAuth error for {provider}: {error} - {error_description}")
+        # Redirect to frontend with error
+        frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
+        return RedirectResponse(
+            url=f"{frontend_url}/deployment-settings?oauth_error={error}&provider={provider}"
+        )
+    
+    # Validate state token
+    state_manager = get_state_manager()
+    validation_result = state_manager.validate_state(state, provider)
+    
+    if not validation_result:
+        logger.error(f"Invalid or expired state token for {provider}")
+        frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
+        return RedirectResponse(
+            url=f"{frontend_url}/deployment-settings?oauth_error=invalid_state&provider={provider}"
+        )
+    
+    user_id, validated_provider = validation_result
+    
+    # Get OAuth configuration
+    try:
+        config = _get_oauth_config(provider)
+    except HTTPException as e:
+        frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
+        return RedirectResponse(
+            url=f"{frontend_url}/deployment-settings?oauth_error=not_configured&provider={provider}"
+        )
+    
+    # Exchange code for token
+    oauth_handler = OAuthHandler(config)
+    
+    try:
+        token_data = await oauth_handler.exchange_code_for_token(code)
+        
+        # Get user info if available
+        access_token = token_data.get("access_token")
+        user_info = await oauth_handler.get_user_info(access_token) if access_token else None
+        
+        # Store tokens in user settings
+        settings_store = await _get_settings_store()
+        settings = await settings_store.load(user_id) or Settings(user_id=user_id)
+        
+        # Store access token in deployment_tokens
+        if not settings.deployment_tokens:
+            settings.deployment_tokens = {}
+        settings.deployment_tokens[provider] = SecretStr(access_token)
+        
+        # Store refresh token if provided
+        refresh_token = token_data.get("refresh_token")
+        if refresh_token:
+            if not settings.deployment_refresh_tokens:
+                settings.deployment_refresh_tokens = {}
+            settings.deployment_refresh_tokens[provider] = SecretStr(refresh_token)
+        
+        # Store token expiry
+        expires_in = token_data.get("expires_in")
+        if expires_in:
+            if not settings.token_expiry:
+                settings.token_expiry = {}
+            settings.token_expiry[provider] = int(time.time()) + expires_in
+        
+        # Store provider-specific data (e.g., Stripe user_id)
+        if provider == OAuthProviders.STRIPE:
+            stripe_user_id = token_data.get("stripe_user_id")
+            stripe_publishable_key = token_data.get("stripe_publishable_key")
+            if stripe_user_id or stripe_publishable_key:
+                if not settings.provider_metadata:
+                    settings.provider_metadata = {}
+                settings.provider_metadata[provider] = {
+                    "stripe_user_id": stripe_user_id,
+                    "stripe_publishable_key": stripe_publishable_key,
+                    "livemode": token_data.get("livemode", False),
+                }
+        
+        # Save settings
+        await settings_store.store(settings)
+        
+        logger.info(f"Successfully connected {provider} for user {user_id}")
+        
+        # Redirect back to frontend with success
+        frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
+        return RedirectResponse(
+            url=f"{frontend_url}/deployment-settings?oauth_success=true&provider={provider}"
+        )
+        
+    except Exception as e:
+        logger.error(f"Failed to complete OAuth flow for {provider}: {e}", exc_info=True)
+        frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
+        return RedirectResponse(
+            url=f"{frontend_url}/deployment-settings?oauth_error=token_exchange_failed&provider={provider}"
+        )
+
+
+@app.get('/status/{provider}')
+async def oauth_connection_status(
+    provider: str,
+    user_id: str = Depends(require_user),
+) -> OAuthConnectionStatus:
+    """Check OAuth connection status for a provider.
+    
+    Args:
+        provider: Provider name
+        user_id: Authenticated user ID
+        
+    Returns:
+        Connection status with user info if connected
+    """
+    try:
+        settings_store = await _get_settings_store()
+        settings = await settings_store.load(user_id)
+        
+        if not settings or not settings.deployment_tokens:
+            return OAuthConnectionStatus(
+                provider=provider,
+                connected=False,
+            )
+        
+        # Check if token exists
+        access_token = settings.deployment_tokens.get(provider)
+        connected = bool(access_token)
+        
+        # Get expiry if available
+        connected_at = None
+        if settings.token_expiry and provider in settings.token_expiry:
+            # Return when token was obtained (approximate)
+            expires_at = settings.token_expiry[provider]
+            # Assume 3600 seconds expiry if we don't know
+            connected_at = expires_at - 3600
+        
+        # Try to get user info
+        user_info = None
+        if connected and access_token:
+            try:
+                config = _get_oauth_config(provider)
+                oauth_handler = OAuthHandler(config)
+                user_info = await oauth_handler.get_user_info(access_token)
+            except Exception as e:
+                logger.debug(f"Could not fetch user info for {provider}: {e}")
+        
+        return OAuthConnectionStatus(
+            provider=provider,
+            connected=connected,
+            user_info=user_info,
+            connected_at=connected_at,
+        )
+        
+    except Exception as e:
+        logger.error(f"Error checking OAuth status for {provider}: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to check connection status")
+
+
+@app.post('/disconnect/{provider}')
+async def oauth_disconnect(
+    provider: str,
+    user_id: str = Depends(require_user),
+) -> JSONResponse:
+    """Disconnect OAuth provider by removing stored tokens.
+    
+    Args:
+        provider: Provider name
+        user_id: Authenticated user ID
+        
+    Returns:
+        Success response
+    """
+    try:
+        settings_store = await _get_settings_store()
+        settings = await settings_store.load(user_id)
+        
+        if not settings:
+            return JSONResponse(content={"ok": True, "message": "No settings found"})
+        
+        # Remove tokens
+        if settings.deployment_tokens and provider in settings.deployment_tokens:
+            del settings.deployment_tokens[provider]
+        
+        if settings.deployment_refresh_tokens and provider in settings.deployment_refresh_tokens:
+            del settings.deployment_refresh_tokens[provider]
+        
+        if settings.token_expiry and provider in settings.token_expiry:
+            del settings.token_expiry[provider]
+        
+        if settings.provider_metadata and provider in settings.provider_metadata:
+            del settings.provider_metadata[provider]
+        
+        # Save updated settings
+        await settings_store.store(settings)
+        
+        logger.info(f"Disconnected {provider} for user {user_id}")
+        
+        return JSONResponse(content={"ok": True, "message": f"Disconnected {provider}"})
+        
+    except Exception as e:
+        logger.error(f"Error disconnecting {provider}: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to disconnect provider")
