@@ -76,7 +76,7 @@ class OAuthProviders:
                 client_secret=client_secret,
                 authorize_url="https://www.figma.com/oauth",
                 token_url="https://www.figma.com/api/oauth/token",
-                scopes=["file_read"],  # Basic file read access
+                scopes=[],  # Figma doesn't use explicit scopes - permissions configured in app settings
                 redirect_uri=redirect_uri,
                 user_info_url="https://api.figma.com/v1/me",
             )
