@@ -249,7 +249,7 @@ function DeploymentSettings() {
   
   // Helper to get provider status from settings
   const getProviderStatus = (provider: string): ProviderStatus | undefined => {
-    if (!settingsData?.deployment_tokens?.[provider]) {
+    if (!currentSettings?.deployment_tokens?.[provider]) {
       return undefined;
     }
     
@@ -257,8 +257,8 @@ function DeploymentSettings() {
     return {
       connected: true,
       // You could fetch additional user info from provider_metadata if available
-      username: settingsData?.provider_metadata?.[provider]?.username,
-      email: settingsData?.provider_metadata?.[provider]?.email,
+      username: currentSettings?.provider_metadata?.[provider]?.username,
+      email: currentSettings?.provider_metadata?.[provider]?.email,
     };
   };
 
