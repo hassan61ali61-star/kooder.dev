@@ -236,17 +236,17 @@ async def oauth_callback(
         
         logger.info(f"Successfully connected {provider} for user {user_id}")
         
-        # Redirect back to frontend with success
+        # Redirect to OAuth success page (will close popup and notify parent)
         frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
         return RedirectResponse(
-            url=f"{frontend_url}/deployment-settings?oauth_success=true&provider={provider}"
+            url=f"{frontend_url}/oauth-success?provider={provider}"
         )
         
     except Exception as e:
         logger.error(f"Failed to complete OAuth flow for {provider}: {e}", exc_info=True)
         frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
         return RedirectResponse(
-            url=f"{frontend_url}/deployment-settings?oauth_error=token_exchange_failed&provider={provider}"
+            url=f"{frontend_url}/oauth-error?error=token_exchange_failed&provider={provider}"
         )
 
 

@@ -140,59 +140,66 @@ function openOAuthPopup(url: string): Window | null {
 
 /**
  * Wait for OAuth callback to complete.
- * Monitors the popup window and resolves when it closes (indicating success)
- * or rejects if it fails.
+ * Listens for postMessage from oauth-success or oauth-error pages.
+ * Also monitors popup closure (user canceled).
  */
 function waitForOAuthCallback(popup: Window): Promise<void> {
   return new Promise((resolve, reject) => {
-    const checkInterval = setInterval(() => {
-      try {
-        // Check if popup is closed
-        if (popup.closed) {
-          clearInterval(checkInterval);
-          clearTimeout(timeout);
-          
-          // Assume success if popup was closed (callback completed)
-          // The backend will have stored the token
-          resolve();
-        }
+    let isResolved = false;
 
-        // Try to access popup location to detect redirect to callback
-        // This will throw if on different origin (during OAuth flow)
-        // but will succeed if back on our domain (after callback)
-        try {
-          const popupOrigin = new URL(popup.location.href).origin;
-          const ourOrigin = window.location.origin;
-          
-          if (popupOrigin === ourOrigin && popup.location.pathname.includes("/oauth/callback")) {
-            // Callback completed successfully
-            popup.close();
-            clearInterval(checkInterval);
-            clearTimeout(timeout);
-            resolve();
-          }
-        } catch {
-          // Cross-origin error, still in OAuth flow
-          // Continue waiting
-        }
-      } catch (err) {
-        // Popup might be inaccessible
-        // Continue waiting unless it's closed
-        if (popup.closed) {
-          clearInterval(checkInterval);
-          clearTimeout(timeout);
+    // Listen for postMessage from OAuth success/error pages
+    const messageHandler = (event: MessageEvent) => {
+      // Verify message is from our origin
+      if (event.origin !== window.location.origin) {
+        return;
+      }
+
+      // Check for OAuth success/error messages
+      if (event.data?.type === "oauth_success") {
+        if (!isResolved) {
+          isResolved = true;
+          cleanup();
           resolve();
         }
+      } else if (event.data?.type === "oauth_error") {
+        if (!isResolved) {
+          isResolved = true;
+          cleanup();
+          reject(new Error(event.data.error || "OAuth authorization failed"));
+        }
+      }
+    };
+
+    // Check if popup is closed (user canceled)
+    const checkInterval = setInterval(() => {
+      if (popup.closed && !isResolved) {
+        isResolved = true;
+        cleanup();
+        // If popup closed without success message, assume user canceled
+        reject(new Error("Authorization canceled by user"));
       }
     }, 500);
 
     // Timeout after 5 minutes
     const timeout = setTimeout(() => {
-      clearInterval(checkInterval);
-      if (!popup.closed) {
-        popup.close();
+      if (!isResolved) {
+        isResolved = true;
+        cleanup();
+        if (!popup.closed) {
+          popup.close();
+        }
+        reject(new Error("OAuth authorization timed out"));
       }
-      reject(new Error("OAuth authorization timed out"));
     }, 5 * 60 * 1000);
+
+    // Cleanup function
+    const cleanup = () => {
+      window.removeEventListener("message", messageHandler);
+      clearInterval(checkInterval);
+      clearTimeout(timeout);
+    };
+
+    // Add message listener
+    window.addEventListener("message", messageHandler);
   });
 }
