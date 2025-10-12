@@ -36,6 +36,18 @@ export function useOAuthConnection({
     setIsConnecting(true);
     setError(null);
 
+    // Open popup immediately to avoid popup blockers
+    // (must be in direct response to user click)
+    const popup = openOAuthPopup("about:blank");
+    
+    if (!popup) {
+      setIsConnecting(false);
+      const error = new Error("Failed to open OAuth popup. Please allow popups for this site.");
+      setError(error);
+      onError?.(error);
+      return;
+    }
+
     try {
       // Get authorization URL from backend
       const headers: HeadersInit = {
@@ -54,6 +66,7 @@ export function useOAuthConnection({
       });
 
       if (!response.ok) {
+        popup.close(); // Close popup on error
         const errorData = await response.json().catch(() => ({}));
         throw new Error(errorData.detail || `Failed to get authorization URL for ${provider}`);
       }
@@ -62,15 +75,12 @@ export function useOAuthConnection({
       const authUrl = data.authorization_url;
 
       if (!authUrl) {
+        popup.close(); // Close popup on error
         throw new Error("No authorization URL returned from server");
       }
 
-      // Open OAuth popup
-      const popup = openOAuthPopup(authUrl);
-
-      if (!popup) {
-        throw new Error("Failed to open OAuth popup. Please allow popups for this site.");
-      }
+      // Navigate popup to authorization URL
+      popup.location.href = authUrl;
 
       // Wait for OAuth callback
       await waitForOAuthCallback(popup);
