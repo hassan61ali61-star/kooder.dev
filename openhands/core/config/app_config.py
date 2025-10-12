@@ -65,7 +65,7 @@ class AppConfig(BaseModel):
     file_store_path: str = Field(default='/tmp/openhands_file_store')
     save_trajectory_path: str | None = Field(default=None)
     save_screenshots_in_trajectory: bool = Field(default=False)    
-    search_api_key: SecretStr | None = Field(default=os.environ.get('TAVILY_API_KEY'), description="API key for Tavily search engine (https://tavily.com/). Required for search functionality.")
+    search_api_key: SecretStr | None = Field(default=None, description="API key for Tavily search engine (https://tavily.com/). Required for search functionality.")
     workspace_base: str | None = Field(default=None)
     workspace_mount_path: str | None = Field(default=None)
     workspace_mount_path_in_sandbox: str = Field(default='/workspace')
@@ -156,4 +156,17 @@ class AppConfig(BaseModel):
         """Post-initialization hook, called when the instance is created with only default values."""
         super().model_post_init(__context)
         if not AppConfig.defaults_dict:  # Only set defaults_dict if it's empty
+            AppConfig.defaults_dict = model_defaults_to_dict(self)
+
+    def model_post_init(self, __context: Any) -> None:
+        """Post-initialization hook, called when the instance is created with only default values."""
+        super().model_post_init(__context)
+        
+        # Convert TAVILY_API_KEY from environment to SecretStr if present
+        if self.search_api_key is None:
+            tavily_key = os.environ.get('TAVILY_API_KEY')
+            if tavily_key:
+                self.search_api_key = SecretStr(tavily_key)
+        
+        if not AppConfig.defaults_dict:
             AppConfig.defaults_dict = model_defaults_to_dict(self)
