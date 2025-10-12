@@ -197,7 +197,7 @@ async def oauth_callback(
         
         # Store tokens in user settings
         settings_store = await _get_settings_store(user_id)
-        settings = await settings_store.load(user_id) or Settings(user_id=user_id)
+        settings = await settings_store.load() or Settings(user_id=user_id)
         
         # Store access token in deployment_tokens
         if not settings.deployment_tokens:
@@ -266,7 +266,7 @@ async def oauth_connection_status(
     """
     try:
         settings_store = await _get_settings_store(user_id)
-        settings = await settings_store.load(user_id)
+        settings = await settings_store.load()
         
         if not settings or not settings.deployment_tokens:
             return OAuthConnectionStatus(
@@ -324,7 +324,7 @@ async def oauth_disconnect(
     """
     try:
         settings_store = await _get_settings_store(user_id)
-        settings = await settings_store.load(user_id)
+        settings = await settings_store.load()
         
         if not settings:
             return JSONResponse(content={"ok": True, "message": "No settings found"})
