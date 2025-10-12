@@ -75,7 +75,7 @@ class OAuthProviders:
                 client_id=client_id,
                 client_secret=client_secret,
                 authorize_url="https://www.figma.com/oauth",
-                token_url="https://www.figma.com/api/oauth/token",
+                token_url="https://api.figma.com/v1/oauth/token",  # Correct: api.figma.com/v1/oauth/token
                 scopes=[
                     "file_comments:read",
                     "file_comments:write",
