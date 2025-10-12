@@ -1,6 +1,7 @@
 import { useState, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import axios, { AxiosError } from 'axios';
+import { AxiosError } from 'axios';
+import { openHands } from "#/api/open-hands-axios";
 import { LoadingSpinner } from "#/components/shared/loading-spinner";
 import { useSettings } from "#/hooks/query/use-settings";
 import { useSaveSettings } from "#/hooks/mutation/use-save-settings";
@@ -269,12 +270,9 @@ function DeploymentSettings() {
   };
 
   const handleOAuthDisconnect = async (provider: OAuthProvider) => {
-    // Call disconnect endpoint
+    // Call disconnect endpoint using authenticated axios instance
     try {
-      const backendUrl = import.meta.env.VITE_BACKEND_BASE_URL || "http://localhost:3000";
-      await axios.post(`${backendUrl}/api/oauth/disconnect/${provider}`, {}, {
-        withCredentials: true,
-      });
+      await openHands.post(`/api/oauth/disconnect/${provider}`, {});
       queryClient.invalidateQueries({ queryKey: ["settings"] });
       displaySuccessToast(`Disconnected from ${provider}`);
     } catch (error) {
