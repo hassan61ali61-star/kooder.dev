@@ -72,12 +72,19 @@ def _get_oauth_config(provider: str) -> OAuthProviderConfig:
         raise HTTPException(status_code=400, detail=str(e))
 
 
-async def _get_settings_store() -> SupabaseSettingsStore:
-    """Get settings store instance."""
+async def _get_settings_store(user_id: str) -> SupabaseSettingsStore:
+    """Get settings store instance.
+    
+    Args:
+        user_id: The user ID to associate with the settings store
+    
+    Returns:
+        SupabaseSettingsStore instance for the specified user
+    """
     supabase = await get_supabase()
     if not supabase:
         raise HTTPException(status_code=503, detail="Settings storage unavailable")
-    return SupabaseSettingsStore(supabase)
+    return SupabaseSettingsStore(supabase, user_id)
 
 
 @app.get('/authorize/{provider}')
@@ -189,7 +196,7 @@ async def oauth_callback(
         user_info = await oauth_handler.get_user_info(access_token) if access_token else None
         
         # Store tokens in user settings
-        settings_store = await _get_settings_store()
+        settings_store = await _get_settings_store(user_id)
         settings = await settings_store.load(user_id) or Settings(user_id=user_id)
         
         # Store access token in deployment_tokens
@@ -258,7 +265,7 @@ async def oauth_connection_status(
         Connection status with user info if connected
     """
     try:
-        settings_store = await _get_settings_store()
+        settings_store = await _get_settings_store(user_id)
         settings = await settings_store.load(user_id)
         
         if not settings or not settings.deployment_tokens:
@@ -316,7 +323,7 @@ async def oauth_disconnect(
         Success response
     """
     try:
-        settings_store = await _get_settings_store()
+        settings_store = await _get_settings_store(user_id)
         settings = await settings_store.load(user_id)
         
         if not settings:
