@@ -16,6 +16,10 @@ export default [
 
   route("auth/callback", "routes/auth-callback.tsx"),
   route("github-app/callback", "routes/github-app-callback.tsx"),
+  
+  // OAuth callback success/error pages (for popup windows)
+  route("oauth-success", "routes/oauth-success.tsx"),
+  route("oauth-error", "routes/oauth-error.tsx"),
 
   // Existing authenticated layout
   layout("routes/_oh/route.tsx", [
