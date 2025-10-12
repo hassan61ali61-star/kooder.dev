@@ -74,20 +74,9 @@ class OAuthProviders:
                 provider_name=provider_name,
                 client_id=client_id,
                 client_secret=client_secret,
-                authorize_url="https://www.figma.com/oauth",
-                token_url="https://api.figma.com/v1/oauth/token",  # Correct: api.figma.com/v1/oauth/token
-                scopes=[
-                    "file_comments:read",
-                    "file_comments:write",
-                    "file_content:read",
-                    "file_metadata:read",
-                    "file_versions:read",
-                    "file_dev_resources:read",
-                    "file_dev_resources:write",
-                    "projects:read",
-                    "webhooks:read",
-                    "webhooks:write",
-                ],  # Scopes must match Figma app configuration
+                authorize_url="https://www.figma.com/oauth/mcp",  # MCP endpoint like Claude uses
+                token_url="https://api.figma.com/v1/oauth/token",
+                scopes=["mcp:connect"],  # MCP scope like Claude uses
                 redirect_uri=redirect_uri,
                 user_info_url="https://api.figma.com/v1/me",
             )

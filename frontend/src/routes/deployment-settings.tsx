@@ -1,5 +1,6 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router";
 import { AxiosError } from 'axios';
 import { openHands } from "#/api/open-hands-axios";
 import { LoadingSpinner } from "#/components/shared/loading-spinner";
@@ -133,6 +134,7 @@ function DeploymentSettings() {
 
   const { mutate: saveSettings } = useSaveSettings();
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [vercelToken, setVercelToken] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -144,6 +146,29 @@ function DeploymentSettings() {
   const hasExistingToken = !!(existingVercelToken && existingVercelToken.length > 0);
   
   const isFetching = isLoadingSettings || isFetchingSettings;
+
+  // Handle OAuth callback redirect
+  useEffect(() => {
+    const oauthSuccess = searchParams.get('oauth_success');
+    const oauthError = searchParams.get('oauth_error');
+    const provider = searchParams.get('provider');
+
+    if (oauthSuccess === 'true' && provider) {
+      displaySuccessToast(`Successfully connected ${provider}!`);
+      // Refresh settings to show updated connection status
+      queryClient.invalidateQueries({ queryKey: ['settings'] });
+      // Clean up URL params
+      searchParams.delete('oauth_success');
+      searchParams.delete('provider');
+      setSearchParams(searchParams);
+    } else if (oauthError && provider) {
+      displayErrorToast(`Failed to connect ${provider}: ${oauthError}`);
+      // Clean up URL params
+      searchParams.delete('oauth_error');
+      searchParams.delete('provider');
+      setSearchParams(searchParams);
+    }
+  }, [searchParams, setSearchParams, queryClient]);
 
   const handleSaveToken = async () => {
     if (!vercelToken.trim()) {

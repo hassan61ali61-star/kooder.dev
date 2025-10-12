@@ -118,13 +118,16 @@ async def oauth_authorize(
     # Get OAuth configuration
     config = _get_oauth_config(provider)
     
-    # Create state token for CSRF protection
-    state_manager = get_state_manager()
-    state = state_manager.create_state(user_id, provider)
-    
     # Generate authorization URL
     oauth_handler = OAuthHandler(config)
-    auth_url = oauth_handler.get_authorization_url(state)
+    auth_url, code_verifier = oauth_handler.get_authorization_url(state="", use_pkce=True)
+    
+    # Create state token for CSRF protection (store code_verifier for PKCE)
+    state_manager = get_state_manager()
+    state = state_manager.create_state(user_id, provider, code_verifier)
+    
+    # Regenerate auth URL with actual state token
+    auth_url, _ = oauth_handler.get_authorization_url(state, use_pkce=True)
     
     logger.info(f"User {user_id} initiated OAuth for {provider}")
     
@@ -171,10 +174,10 @@ async def oauth_callback(
         logger.error(f"Invalid or expired state token for {provider}")
         frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
         return RedirectResponse(
-            url=f"{frontend_url}/deployment-settings?oauth_error=invalid_state&provider={provider}"
+            url=f"{frontend_url}/settings/deployment?oauth_error=invalid_state&provider={provider}"
         )
     
-    user_id, validated_provider = validation_result
+    user_id, validated_provider, code_verifier = validation_result
     
     # Get OAuth configuration
     try:
@@ -189,7 +192,7 @@ async def oauth_callback(
     oauth_handler = OAuthHandler(config)
     
     try:
-        token_data = await oauth_handler.exchange_code_for_token(code)
+        token_data = await oauth_handler.exchange_code_for_token(code, code_verifier)
         
         # Get user info if available
         access_token = token_data.get("access_token")
@@ -236,17 +239,17 @@ async def oauth_callback(
         
         logger.info(f"Successfully connected {provider} for user {user_id}")
         
-        # Redirect to OAuth success page (will close popup and notify parent)
+        # Redirect back to deployment settings page (full page redirect, like Claude)
         frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
         return RedirectResponse(
-            url=f"{frontend_url}/oauth-success?provider={provider}"
+            url=f"{frontend_url}/settings/deployment?oauth_success=true&provider={provider}"
         )
         
     except Exception as e:
         logger.error(f"Failed to complete OAuth flow for {provider}: {e}", exc_info=True)
         frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
         return RedirectResponse(
-            url=f"{frontend_url}/oauth-error?error=token_exchange_failed&provider={provider}"
+            url=f"{frontend_url}/settings/deployment?oauth_error=token_exchange_failed&provider={provider}"
         )
 
 

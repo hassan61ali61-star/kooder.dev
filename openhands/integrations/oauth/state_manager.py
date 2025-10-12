@@ -19,6 +19,7 @@ class StateToken:
     provider: str
     created_at: float
     expires_at: float
+    code_verifier: Optional[str] = None  # For PKCE (Figma MCP)
 
 
 class OAuthStateManager:
@@ -48,12 +49,13 @@ class OAuthStateManager:
         """Initialize the state manager with an in-memory store."""
         self._states: Dict[str, StateToken] = {}
     
-    def create_state(self, user_id: str, provider: str) -> str:
+    def create_state(self, user_id: str, provider: str, code_verifier: Optional[str] = None) -> str:
         """Create a new state token for OAuth flow.
         
         Args:
             user_id: ID of the user initiating OAuth
             provider: Name of the OAuth provider
+            code_verifier: Optional PKCE code verifier for Figma MCP
             
         Returns:
             Cryptographically random state token
@@ -69,6 +71,7 @@ class OAuthStateManager:
             provider=provider,
             created_at=now,
             expires_at=now + self.STATE_EXPIRY_SECONDS,
+            code_verifier=code_verifier,
         )
         
         # Clean up expired tokens
@@ -80,7 +83,7 @@ class OAuthStateManager:
         self, 
         state_token: str, 
         expected_provider: str
-    ) -> Optional[Tuple[str, str]]:
+    ) -> Optional[Tuple[str, str, Optional[str]]]:
         """Validate a state token and return associated metadata.
         
         Args:
@@ -88,7 +91,7 @@ class OAuthStateManager:
             expected_provider: Expected provider name
             
         Returns:
-            Tuple of (user_id, provider) if valid, None otherwise
+            Tuple of (user_id, provider, code_verifier) if valid, None otherwise
         """
         # Check if token exists
         if state_token not in self._states:
@@ -109,7 +112,7 @@ class OAuthStateManager:
         # Remove token (single use)
         del self._states[state_token]
         
-        return (state.user_id, state.provider)
+        return (state.user_id, state.provider, state.code_verifier)
     
     def _cleanup_expired(self):
         """Remove expired state tokens from memory."""

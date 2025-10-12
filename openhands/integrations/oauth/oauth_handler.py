@@ -7,6 +7,9 @@ This module handles the OAuth 2.0 authorization code flow:
 """
 
 import httpx
+import secrets
+import hashlib
+import base64
 from typing import Dict, Any, Optional
 from urllib.parse import urlencode
 
@@ -25,14 +28,44 @@ class OAuthHandler:
         """
         self.config = config
     
-    def get_authorization_url(self, state: str) -> str:
+    @staticmethod
+    def _generate_code_verifier() -> str:
+        """Generate a random code verifier for PKCE.
+        
+        Returns:
+            Base64URL-encoded random string (43-128 characters)
+        """
+        # Generate 32 random bytes
+        random_bytes = secrets.token_bytes(32)
+        # Base64URL encode (remove padding)
+        code_verifier = base64.urlsafe_b64encode(random_bytes).decode('utf-8').rstrip('=')
+        return code_verifier
+    
+    @staticmethod
+    def _generate_code_challenge(code_verifier: str) -> str:
+        """Generate code challenge from verifier using S256 method.
+        
+        Args:
+            code_verifier: The code verifier string
+            
+        Returns:
+            Base64URL-encoded SHA256 hash of code_verifier
+        """
+        # SHA256 hash
+        digest = hashlib.sha256(code_verifier.encode('utf-8')).digest()
+        # Base64URL encode (remove padding)
+        code_challenge = base64.urlsafe_b64encode(digest).decode('utf-8').rstrip('=')
+        return code_challenge
+    
+    def get_authorization_url(self, state: str, use_pkce: bool = False) -> tuple[str, Optional[str]]:
         """Generate OAuth authorization URL.
         
         Args:
             state: CSRF protection state token
+            use_pkce: Whether to use PKCE (for Figma MCP)
             
         Returns:
-            Complete authorization URL for user to visit
+            Tuple of (authorization_url, code_verifier) - code_verifier is None if not using PKCE
         """
         params = {
             "client_id": self.config.client_id,
@@ -41,8 +74,17 @@ class OAuthHandler:
             "response_type": "code",
         }
         
+        code_verifier = None
+        # Add PKCE parameters if requested (for Figma MCP)
+        if use_pkce or self.config.provider_name == "figma":
+            code_verifier = self._generate_code_verifier()
+            code_challenge = self._generate_code_challenge(code_verifier)
+            params["code_challenge"] = code_challenge
+            params["code_challenge_method"] = "S256"
+            logger.debug(f"Added PKCE challenge for {self.config.provider_name}")
+        
         # Add scopes if specified
-        # Note: None means don't send scope parameter at all (e.g., Figma)
+        # Note: None means don't send scope parameter at all
         # Empty list [] would send empty scope, non-empty list sends joined scopes
         if self.config.scopes is not None and len(self.config.scopes) > 0:
             params["scope"] = " ".join(self.config.scopes)
@@ -58,16 +100,18 @@ class OAuthHandler:
             f"Generated OAuth authorization URL for {self.config.provider_name}"
         )
         
-        return url
+        return (url, code_verifier)
     
     async def exchange_code_for_token(
         self, 
-        code: str
+        code: str,
+        code_verifier: Optional[str] = None
     ) -> Dict[str, Any]:
         """Exchange authorization code for access token.
         
         Args:
             code: Authorization code from OAuth callback
+            code_verifier: Optional PKCE code verifier (for Figma MCP)
             
         Returns:
             Token response from provider containing:
@@ -88,6 +132,11 @@ class OAuthHandler:
             "grant_type": "authorization_code",
             "redirect_uri": self.config.redirect_uri,
         }
+        
+        # Add code_verifier for PKCE (Figma MCP)
+        if code_verifier:
+            payload["code_verifier"] = code_verifier
+            logger.debug(f"Added code_verifier for PKCE token exchange")
         
         try:
             async with httpx.AsyncClient() as client:
