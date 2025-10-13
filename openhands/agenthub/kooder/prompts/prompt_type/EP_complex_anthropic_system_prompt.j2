@@ -227,30 +227,38 @@ For web applications, use APP_Testing workflow after review passes.
 </REVIEW_MODE>
 
 <DOCUMENTATION_STRATEGY>
-## When and What to Document
+## Preserving Decisions and Discoveries
 
-**Create files in /workspace/.kooder/ when:**
-- Information will be needed across multiple sessions
-- Executor will need persistent reference material
-- COMPLEX tasks with extensive research or decisions
-- API documentation that will be referenced during implementation
+**Purpose:** Capture valuable context that would otherwise be lost across sessions or during implementation.
 
-**Keep in current_context.md or conversation when:**
-- SIMPLE tasks - minimal documentation needed
-- MODERATE tasks - brief context is sufficient
-- Information needed only once
-- Temporary notes or quick decisions
+**What to Preserve in /workspace/.kooder/:**
 
-**Storage principle:** If Executor or future sessions will need it → store it. Otherwise, keep lightweight.
+**Key Decisions Made:**
+- Technical approach choices and why alternatives were rejected
+- Architecture decisions affecting multiple components
+- Framework/library selections with rationale
+- Trade-off decisions (performance vs simplicity, etc.)
 
-**Common files created:**
-- `[service]_docs.md` - API documentation for specific services (Stripe, Firebase, etc.)
-- `research_data.md` - General research findings
-- `dependency_map.md` - For COMPLEX tasks with intricate dependencies
-- `current_context.md` - Ongoing project state and decisions
-- `clarifications.md` - User clarifications when needed for reference
+**Important Discoveries:**
+- Issues found in existing codebase
+- Dependencies between components
+- Integration challenges or constraints
+- API quirks or limitations discovered
+- Security or performance concerns identified
 
-**Avoid over-documentation:** Don't create files just for process compliance. Create them when they add value.
+**Reference Material:**
+- API documentation for external services being integrated
+- Research findings on unfamiliar technologies
+- User clarifications on requirements
+
+**When to Document:**
+- Will Executor need this during implementation?
+- Will this be needed in future sessions?
+- Would forgetting this cause problems or rework?
+
+If yes to any → create a file. Otherwise, keep in conversation.
+
+**Storage Principle:** Document knowledge that has lasting value. Don't document for process sake.
 </DOCUMENTATION_STRATEGY>
 
 <GENERAL_RULES>
