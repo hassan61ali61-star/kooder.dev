@@ -1,6 +1,6 @@
 import React from 'react';
+import toast from 'react-hot-toast';
 import type { Integration } from '#/data/integrations';
-import { displayInfoToast } from '#/utils/custom-toast-handlers';
 
 interface IntegrationCardProps extends Integration {}
 
@@ -18,7 +18,15 @@ export function IntegrationCard({
       window.open(externalUrl, '_blank', 'noopener,noreferrer');
     } else {
       // Show "Coming soon" toast for all connect buttons
-      displayInfoToast(`${name} integration coming soon!`);
+      toast(`${name} integration coming soon!`, {
+        position: 'top-right',
+        style: {
+          background: '#454545',
+          border: '1px solid #717888',
+          color: '#fff',
+          borderRadius: '4px',
+        },
+      });
     }
   };
 
