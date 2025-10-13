@@ -29,9 +29,8 @@ function SettingsScreen() {
   // Define navigation tabs
   const navTabs = [
     { to: "/settings", text: "Account Settings", end: true },
-    { to: "/settings/agent-config", text: "Agent Configuration", end: false }, // Changed text
-    { to: "/settings/mcp", text: t("SETTINGS$NAV_MCP") },
-    { to: "/settings/deployment", text: "Deployment", end: false }, // New deployment tab
+    { to: "/settings/agent-config", text: "Agent Configuration", end: false },
+    { to: "/settings/mcp", text: "MCP & Integrations", end: false },
   ];
 
   // Add billing tab if enabled

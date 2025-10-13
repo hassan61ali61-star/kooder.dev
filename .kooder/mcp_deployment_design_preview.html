@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MCP & Integration Settings - Design Preview</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #000000;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            color: #ffffff;
+            padding: 40px 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        /* Header */
+        .page-header {
+            margin-bottom: 40px;
+        }
+
+        .header-content {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 12px;
+        }
+
+        .header-icon {
+            width: 48px;
+            height: 48px;
+            background: rgba(99, 102, 241, 0.1);
+            border: 1px solid rgba(99, 102, 241, 0.2);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+
+        .header-text h1 {
+            font-size: 28px;
+            font-weight: 700;
+            color: #ffffff;
+            margin-bottom: 4px;
+        }
+
+        .header-text p {
+            font-size: 14px;
+            color: #9ca3af;
+        }
+
+        /* Navigation Tabs */
+        .nav-tabs {
+            display: flex;
+            gap: 8px;
+            background: #1a1a1a;
+            padding: 6px;
+            border-radius: 12px;
+            margin-bottom: 40px;
+            flex-wrap: wrap;
+        }
+
+        .nav-tab {
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: none;
+            background: transparent;
+        }
+
+        .nav-tab.inactive {
+            color: #6b7280;
+        }
+
+        .nav-tab.inactive:hover {
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .nav-tab.active {
+            background: #ffffff;
+            color: #000000;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        /* Section Header */
+        .section-header {
+            margin-bottom: 24px;
+        }
+
+        .section-header h2 {
+            font-size: 18px;
+            font-weight: 600;
+            color: #ffffff;
+            margin-bottom: 6px;
+        }
+
+        .section-header p {
+            font-size: 13px;
+            color: #9ca3af;
+        }
+
+        /* Provider Cards Grid */
+        .providers-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 12px;
+            margin-bottom: 48px;
+        }
+
+        .provider-card {
+            background: #0f0f0f;
+            border: 1px solid #1a1a1a;
+            border-radius: 12px;
+            padding: 20px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .provider-card:hover:not(.coming-soon) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+            border-color: #333333;
+            background: #111111;
+        }
+
+        .provider-card.connected {
+            border-color: rgba(59, 130, 246, 0.15);
+        }
+
+        .provider-card.connected::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.03), transparent);
+            pointer-events: none;
+        }
+
+        .provider-card.connected:hover {
+            border-color: rgba(59, 130, 246, 0.25);
+        }
+
+        .provider-card.coming-soon {
+            opacity: 0.7;
+            background: #0a0a0a;
+            cursor: not-allowed;
+        }
+
+        .provider-content {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .provider-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .provider-logo {
+            width: 40px;
+            height: 40px;
+            background: #000000;
+            border: 1px solid #1a1a1a;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        .provider-logo.vercel {
+            color: #ffffff;
+        }
+
+        .provider-logo.netlify {
+            color: #00AD9F;
+        }
+
+        .provider-logo.figma {
+            color: #F24E1E;
+        }
+
+        .provider-logo.stripe {
+            color: #635BFF;
+        }
+
+        .provider-logo.supabase {
+            color: #3ECF8E;
+        }
+
+        .provider-logo.neon {
+            color: #00E599;
+        }
+
+        .provider-details h3 {
+            font-size: 14px;
+            font-weight: 500;
+            color: #ffffff;
+            margin-bottom: 4px;
+        }
+
+        .provider-details p {
+            font-size: 12px;
+            color: #9ca3af;
+        }
+
+        .provider-details p.connected {
+            color: #60a5fa;
+        }
+
+        .provider-details p.coming-soon {
+            color: #6b7280;
+        }
+
+        .provider-button {
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 500;
+            border: 1px solid;
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+
+        .provider-button.connect {
+            background: rgba(99, 102, 241, 0.1);
+            color: #818cf8;
+            border-color: rgba(99, 102, 241, 0.2);
+        }
+
+        .provider-button.connect:hover {
+            background: rgba(99, 102, 241, 0.15);
+            border-color: rgba(99, 102, 241, 0.3);
+        }
+
+        .provider-button.connected {
+            background: rgba(59, 130, 246, 0.1);
+            color: #60a5fa;
+            border-color: rgba(59, 130, 246, 0.2);
+        }
+
+        .provider-button.connected:hover {
+            background: rgba(59, 130, 246, 0.15);
+            border-color: rgba(59, 130, 246, 0.3);
+        }
+
+        .provider-button.coming-soon {
+            background: #0a0a0a;
+            color: #6b7280;
+            border-color: #1a1a1a;
+            cursor: not-allowed;
+        }
+
+        /* Section Divider */
+        .section-divider {
+            border-top: 1px solid #1a1a1a;
+            margin: 48px 0 32px 0;
+            padding-top: 32px;
+        }
+
+        /* MCP Servers Section */
+        .mcp-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        .add-server-btn {
+            background: rgba(99, 102, 241, 0.1);
+            color: #818cf8;
+            border: 1px solid rgba(99, 102, 241, 0.2);
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .add-server-btn:hover {
+            background: rgba(99, 102, 241, 0.15);
+            border-color: rgba(99, 102, 241, 0.3);
+        }
+
+        .server-type-section {
+            margin-bottom: 24px;
+        }
+
+        .server-type-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #ffffff;
+            margin-bottom: 12px;
+        }
+
+        .server-card {
+            background: #0f0f0f;
+            border: 1px solid #1a1a1a;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 12px;
+        }
+
+        .server-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .server-url {
+            font-size: 14px;
+            color: #ffffff;
+            font-weight: 500;
+        }
+
+        .server-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .server-action-btn {
+            padding: 4px 12px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid #1a1a1a;
+            border-radius: 6px;
+            color: #9ca3af;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .server-action-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: #ffffff;
+        }
+
+        .server-detail {
+            font-size: 12px;
+            color: #6b7280;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .providers-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-tabs {
+                overflow-x: auto;
+                flex-wrap: nowrap;
+            }
+        }
+
+        /* Notification Badge */
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            background: rgba(34, 197, 94, 0.1);
+            color: #4ade80;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-left: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Page Header -->
+        <div class="page-header">
+            <div class="header-content">
+                <div class="header-icon">🔌</div>
+                <div class="header-text">
+                    <h1>Settings</h1>
+                    <p>Customize your workspace and preferences</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="nav-tabs">
+            <button class="nav-tab inactive">Account Settings</button>
+            <button class="nav-tab inactive">Agent Configuration</button>
+            <button class="nav-tab active">MCP & Integrations <span class="badge">NEW</span></button>
+            <button class="nav-tab inactive">Credits & Billing</button>
+        </div>
+
+        <!-- Third-Party Integrations Section -->
+        <div class="section-header">
+            <h2>Third-Party Integrations</h2>
+            <p>Connect external services for deployment, design, and more</p>
+        </div>
+
+        <div class="providers-grid">
+            <!-- Vercel - Configured -->
+            <div class="provider-card connected">
+                <div class="provider-content">
+                    <div class="provider-info">
+                        <div class="provider-logo vercel">▲</div>
+                        <div class="provider-details">
+                            <h3>Vercel</h3>
+                            <p class="connected">API token configured</p>
+                        </div>
+                    </div>
+                    <button class="provider-button connected">Configured ✓</button>
+                </div>
+            </div>
+
+            <!-- Netlify - Connected -->
+            <div class="provider-card connected">
+                <div class="provider-content">
+                    <div class="provider-info">
+                        <div class="provider-logo netlify">N</div>
+                        <div class="provider-details">
+                            <h3>Netlify</h3>
+                            <p class="connected">Connected</p>
+                        </div>
+                    </div>
+                    <button class="provider-button connected">Connected ✓</button>
+                </div>
+            </div>
+
+            <!-- Figma - Not Connected -->
+            <div class="provider-card">
+                <div class="provider-content">
+                    <div class="provider-info">
+                        <div class="provider-logo figma">F</div>
+                        <div class="provider-details">
+                            <h3>Figma</h3>
+                            <p>Access design files</p>
+                        </div>
+                    </div>
+                    <button class="provider-button connect">Connect</button>
+                </div>
+            </div>
+
+            <!-- Stripe - Not Connected -->
+            <div class="provider-card">
+                <div class="provider-content">
+                    <div class="provider-info">
+                        <div class="provider-logo stripe">S</div>
+                        <div class="provider-details">
+                            <h3>Stripe</h3>
+                            <p>Payment processing</p>
+                        </div>
+                    </div>
+                    <button class="provider-button connect">Connect</button>
+                </div>
+            </div>
+
+            <!-- Supabase - Not Connected -->
+            <div class="provider-card">
+                <div class="provider-content">
+                    <div class="provider-info">
+                        <div class="provider-logo supabase">S</div>
+                        <div class="provider-details">
+                            <h3>Supabase</h3>
+                            <p>Database & backend services</p>
+                        </div>
+                    </div>
+                    <button class="provider-button connect">Connect</button>
+                </div>
+            </div>
+
+            <!-- Neon - Coming Soon -->
+            <div class="provider-card coming-soon">
+                <div class="provider-content">
+                    <div class="provider-info">
+                        <div class="provider-logo neon">N</div>
+                        <div class="provider-details">
+                            <h3>Neon</h3>
+                            <p class="coming-soon">Serverless Postgres</p>
+                        </div>
+                    </div>
+                    <button class="provider-button coming-soon">Coming Soon</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section Divider -->
+        <div class="section-divider"></div>
+
+        <!-- MCP Servers Section -->
+        <div class="mcp-header">
+            <div class="section-header" style="margin-bottom: 0;">
+                <h2>MCP Servers</h2>
+                <p>Manage Model Context Protocol server connections</p>
+            </div>
+            <button class="add-server-btn">+ Add Server</button>
+        </div>
+
+        <!-- SSE Servers -->
+        <div class="server-type-section">
+            <div class="server-type-title">SSE Servers</div>
+            <div class="server-card">
+                <div class="server-card-header">
+                    <div class="server-url">https://api.example.com/mcp</div>
+                    <div class="server-actions">
+                        <button class="server-action-btn">Edit</button>
+                        <button class="server-action-btn">Delete</button>
+                    </div>
+                </div>
+                <div class="server-detail">API Key: ●●●●●●●●</div>
+            </div>
+        </div>
+
+        <!-- STDIO Servers -->
+        <div class="server-type-section">
+            <div class="server-type-title">STDIO Servers</div>
+            <div class="server-card">
+                <div class="server-card-header">
+                    <div class="server-url">my-mcp-server</div>
+                    <div class="server-actions">
+                        <button class="server-action-btn">Edit</button>
+                        <button class="server-action-btn">Delete</button>
+                    </div>
+                </div>
+                <div class="server-detail">Command: npx mcp-server</div>
+            </div>
+        </div>
+
+        <!-- SHTTP Servers -->
+        <div class="server-type-section">
+            <div class="server-type-title">SHTTP Servers</div>
+            <div class="server-card" style="border: 1px dashed #1a1a1a; background: transparent;">
+                <div style="text-align: center; color: #6b7280; font-size: 13px; padding: 12px;">
+                    No SHTTP servers configured
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Add hover effects
+        document.querySelectorAll('.provider-card:not(.coming-soon)').forEach(card => {
+            card.addEventListener('mouseenter', function() {
+                this.style.transform = 'translateY(-2px)';
+            });
+            card.addEventListener('mouseleave', function() {
+                this.style.transform = 'translateY(0)';
+            });
+        });
+
+        // Button interactions
+        document.querySelectorAll('.provider-button').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                if (this.classList.contains('coming-soon')) return;
+                
+                if (this.classList.contains('connect')) {
+                    alert('Opening OAuth connection flow...');
+                } else if (this.classList.contains('connected')) {
+                    if (confirm('Disconnect from this provider?')) {
+                        alert('Disconnecting...');
+                    }
+                }
+            });
+        });
+
+        // Card click (for Vercel modal)
+        document.querySelectorAll('.provider-card').forEach(card => {
+            card.addEventListener('click', function() {
+                const providerName = this.querySelector('h3').textContent;
+                if (providerName === 'Vercel') {
+                    alert('Opening Vercel token configuration modal...');
+                } else if (!this.classList.contains('coming-soon') && !this.classList.contains('connected')) {
+                    alert(`Opening ${providerName} OAuth connection...`);
+                }
+            });
+        });
+    </script>
+</body>
+</html>

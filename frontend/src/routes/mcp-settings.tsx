@@ -10,6 +10,8 @@ import { MCPServerForm } from "#/components/features/settings/mcp-settings/mcp-s
 import { ConfirmationModal } from "#/components/shared/modals/confirmation-modal";
 import { BrandButton } from "#/components/features/settings/brand-button";
 import { MCPConfig } from "#/types/settings";
+import { IntegrationCard } from "#/components/features/settings/mcp-settings/integration-card";
+import { integrations } from "#/data/integrations";
 
 type MCPServerType = "sse" | "stdio" | "shttp";
 
@@ -137,6 +139,38 @@ function MCPSettingsScreen() {
     <div className="px-11 py-9 flex flex-col gap-5">
       {view === "list" && (
         <>
+          {/* Built-in Integrations Section */}
+          <div className="mb-12">
+            <div className="mb-6">
+              <h2 className="text-xl font-semibold text-white mb-2">
+                Built-in Integrations
+              </h2>
+              <p className="text-sm text-neutral-400">
+                Connect to external services through MCP servers
+              </p>
+            </div>
+
+            {/* Integration Cards Grid - 2 columns on desktop */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {integrations.map((integration) => (
+                <IntegrationCard key={integration.id} {...integration} />
+              ))}
+            </div>
+          </div>
+
+          {/* Divider */}
+          <div className="border-t border-neutral-800 my-8" />
+
+          {/* MCP Servers Section */}
+          <div className="mb-6">
+            <h2 className="text-xl font-semibold text-white mb-2">
+              MCP Servers
+            </h2>
+            <p className="text-sm text-neutral-400 mb-4">
+              Manage Model Context Protocol server connections
+            </p>
+          </div>
+
           <BrandButton
             testId="add-mcp-server-button"
             type="button"

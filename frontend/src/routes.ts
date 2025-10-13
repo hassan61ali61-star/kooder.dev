@@ -28,7 +28,6 @@ export default [
       index("routes/account-settings.tsx"),
       route("agent-config", "routes/agent-config.tsx"), // Multi-agent configuration
       route("mcp", "routes/mcp-settings.tsx"),
-      route("deployment", "routes/deployment-settings.tsx"), // NEW: Deployment settings
       route("billing", "routes/billing.tsx"),
     ]),
     route("conversations/:conversationId", "routes/_oh.app/route.tsx", [
