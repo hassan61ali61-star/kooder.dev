@@ -68,3 +68,13 @@ code {
   scroll-behavior: smooth;
   scroll-timeline: 100ms;
 }
+
+/* Hide scrollbar for integration carousel */
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

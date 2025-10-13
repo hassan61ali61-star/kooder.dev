@@ -10,7 +10,7 @@ import { MCPServerForm } from "#/components/features/settings/mcp-settings/mcp-s
 import { ConfirmationModal } from "#/components/shared/modals/confirmation-modal";
 import { BrandButton } from "#/components/features/settings/brand-button";
 import { MCPConfig } from "#/types/settings";
-import { IntegrationCard } from "#/components/features/settings/mcp-settings/integration-card";
+import { IntegrationCarousel } from "#/components/features/settings/mcp-settings/integration-carousel";
 import { integrations } from "#/data/integrations";
 
 type MCPServerType = "sse" | "stdio" | "shttp";
@@ -150,12 +150,8 @@ function MCPSettingsScreen() {
               </p>
             </div>
 
-            {/* Integration Cards Grid - 2 columns on desktop */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {integrations.map((integration) => (
-                <IntegrationCard key={integration.id} {...integration} />
-              ))}
-            </div>
+            {/* Integration Carousel */}
+            <IntegrationCarousel integrations={integrations} />
           </div>
 
           {/* Divider */}
