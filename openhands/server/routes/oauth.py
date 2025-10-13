@@ -163,7 +163,7 @@ async def oauth_callback(
         # Redirect to frontend with error
         frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
         return RedirectResponse(
-            url=f"{frontend_url}/deployment-settings?oauth_error={error}&provider={provider}"
+            url=f"{frontend_url}/settings/mcp?oauth_error={error}&provider={provider}"
         )
     
     # Validate state token
@@ -174,7 +174,7 @@ async def oauth_callback(
         logger.error(f"Invalid or expired state token for {provider}")
         frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
         return RedirectResponse(
-            url=f"{frontend_url}/settings/deployment?oauth_error=invalid_state&provider={provider}"
+            url=f"{frontend_url}/settings/mcp?oauth_error=invalid_state&provider={provider}"
         )
     
     user_id, validated_provider, code_verifier = validation_result
@@ -185,7 +185,7 @@ async def oauth_callback(
     except HTTPException as e:
         frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
         return RedirectResponse(
-            url=f"{frontend_url}/deployment-settings?oauth_error=not_configured&provider={provider}"
+            url=f"{frontend_url}/settings/mcp?oauth_error=not_configured&provider={provider}"
         )
     
     # Exchange code for token
@@ -239,17 +239,17 @@ async def oauth_callback(
         
         logger.info(f"Successfully connected {provider} for user {user_id}")
         
-        # Redirect back to deployment settings page (full page redirect, like Claude)
+        # Redirect back to MCP settings page (full page redirect, like Claude)
         frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
         return RedirectResponse(
-            url=f"{frontend_url}/settings/deployment?oauth_success=true&provider={provider}"
+            url=f"{frontend_url}/settings/mcp?oauth_success=true&provider={provider}"
         )
         
     except Exception as e:
         logger.error(f"Failed to complete OAuth flow for {provider}: {e}", exc_info=True)
         frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
         return RedirectResponse(
-            url=f"{frontend_url}/settings/deployment?oauth_error=token_exchange_failed&provider={provider}"
+            url=f"{frontend_url}/settings/mcp?oauth_error=token_exchange_failed&provider={provider}"
         )
 
 

@@ -6,10 +6,16 @@ import type { Integration } from "#/data/integrations";
 
 interface IntegrationCarouselProps {
   integrations: Integration[];
+  connectionStatus?: Record<string, boolean>;
+  onConnect?: (provider: string) => void;
+  onDisconnect?: (provider: string) => void;
 }
 
 export function IntegrationCarousel({
   integrations,
+  connectionStatus = {},
+  onConnect,
+  onDisconnect,
 }: IntegrationCarouselProps) {
   const scrollContainerRef = React.useRef<HTMLDivElement>(null);
   const [isScrollable, setIsScrollable] = React.useState(false);
@@ -87,7 +93,12 @@ export function IntegrationCarousel({
       >
         {integrations.map((integration) => (
           <div key={integration.id} className="flex-shrink-0 w-[280px]">
-            <IntegrationCard {...integration} />
+            <IntegrationCard
+              {...integration}
+              connected={connectionStatus[integration.id] || false}
+              onConnect={onConnect}
+              onDisconnect={onDisconnect}
+            />
           </div>
         ))}
       </div>

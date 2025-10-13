@@ -2,9 +2,14 @@ import React from 'react';
 import toast from 'react-hot-toast';
 import type { Integration } from '#/data/integrations';
 
-interface IntegrationCardProps extends Integration {}
+interface IntegrationCardProps extends Integration {
+  connected?: boolean;
+  onConnect?: (provider: string) => void;
+  onDisconnect?: (provider: string) => void;
+}
 
 export function IntegrationCard({
+  id,
   name,
   description,
   logoUrl,
@@ -12,21 +17,32 @@ export function IntegrationCard({
   action,
   actionText,
   externalUrl,
+  connected = false,
+  onConnect,
+  onDisconnect,
 }: IntegrationCardProps) {
   const handleAction = () => {
     if (action === 'external-link' && externalUrl) {
       window.open(externalUrl, '_blank', 'noopener,noreferrer');
-    } else {
-      // Show "Coming soon" toast for all connect buttons
-      toast(`${name} integration coming soon!`, {
-        position: 'top-right',
-        style: {
-          background: '#454545',
-          border: '1px solid #717888',
-          color: '#fff',
-          borderRadius: '4px',
-        },
-      });
+    } else if (action === 'connect') {
+      if (isComingSoon) {
+        // Show "Coming soon" toast for coming-soon integrations
+        toast(`${name} integration coming soon!`, {
+          position: 'top-right',
+          style: {
+            background: '#454545',
+            border: '1px solid #717888',
+            color: '#fff',
+            borderRadius: '4px',
+          },
+        });
+      } else if (connected && onDisconnect) {
+        // Disconnect if already connected
+        onDisconnect(id);
+      } else if (!connected && onConnect) {
+        // Connect if not connected
+        onConnect(id);
+      }
     }
   };
 
@@ -65,6 +81,13 @@ export function IntegrationCard({
           <div className="flex items-center gap-2 flex-wrap">
             <h3 className="text-sm font-semibold text-white truncate">{name}</h3>
             
+            {/* Connected Badge */}
+            {connected && !isComingSoon && (
+              <span className="px-1.5 py-0.5 text-[9px] font-semibold uppercase rounded bg-green-500/10 text-green-400 border border-green-500/20">
+                Connected
+              </span>
+            )}
+            
             {/* Beta Badge */}
             {isBeta && (
               <span className="px-1.5 py-0.5 text-[9px] font-semibold uppercase rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
@@ -98,7 +121,9 @@ export function IntegrationCard({
               ? 'bg-[#0a0a0a] text-neutral-700 border-[#1a1a1a] cursor-not-allowed'
               : action === 'external-link'
                 ? 'bg-blue-500/10 text-blue-400 border-blue-500/20 hover:bg-blue-500/15 hover:border-blue-500/30'
-                : 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20 hover:bg-indigo-500/15 hover:border-indigo-500/30'
+                : connected
+                  ? 'bg-red-500/10 text-red-400 border-red-500/20 hover:bg-red-500/15 hover:border-red-500/30'
+                  : 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20 hover:bg-indigo-500/15 hover:border-indigo-500/30'
           }
           disabled:opacity-50 disabled:cursor-not-allowed
         `}
@@ -121,7 +146,25 @@ export function IntegrationCard({
             {actionText}
           </span>
         )}
-        {action === 'connect' && (
+        {action === 'connect' && connected && !isComingSoon && (
+          <span className="inline-flex items-center justify-center gap-1.5">
+            <svg
+              className="w-3 h-3"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M6 18L18 6M6 6l12 12"
+              />
+            </svg>
+            Disconnect
+          </span>
+        )}
+        {action === 'connect' && !connected && (
           <span className="inline-flex items-center justify-center gap-1.5">
             <svg
               className="w-3 h-3"

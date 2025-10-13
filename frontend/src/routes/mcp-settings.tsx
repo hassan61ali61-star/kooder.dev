@@ -1,5 +1,7 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router";
+import toast from "react-hot-toast";
 import { useSettings } from "#/hooks/query/use-settings";
 import { useDeleteMcpServer } from "#/hooks/mutation/use-delete-mcp-server";
 import { useAddMcpServer } from "#/hooks/mutation/use-add-mcp-server";
@@ -12,6 +14,8 @@ import { BrandButton } from "#/components/features/settings/brand-button";
 import { MCPConfig } from "#/types/settings";
 import { IntegrationCarousel } from "#/components/features/settings/mcp-settings/integration-carousel";
 import { integrations } from "#/data/integrations";
+import { useMcpConnectionStatus } from "#/hooks/use-mcp-connection-status";
+import { useMcpOAuth } from "#/hooks/use-mcp-oauth";
 
 type MCPServerType = "sse" | "stdio" | "shttp";
 
@@ -40,6 +44,59 @@ function MCPSettingsScreen() {
   const [confirmationModalIsVisible, setConfirmationModalIsVisible] =
     useState(false);
   const [serverToDelete, setServerToDelete] = useState<string | null>(null);
+
+  // OAuth connection status and handlers
+  const { data: connectionStatus, refetch: refetchConnectionStatus } = useMcpConnectionStatus();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [activeProvider, setActiveProvider] = useState<string | null>(null);
+  
+  // Create OAuth hook for the active provider
+  const mcpOAuth = useMcpOAuth({
+    provider: activeProvider || "",
+    onSuccess: () => {
+      refetchConnectionStatus();
+    },
+    onError: (error) => {
+      toast.error(error.message, {
+        position: 'top-right',
+      });
+    },
+  });
+
+  // Handle OAuth callback (success or error)
+  useEffect(() => {
+    const oauthSuccess = searchParams.get("oauth_success");
+    const oauthError = searchParams.get("oauth_error");
+    const provider = searchParams.get("provider");
+
+    if (oauthSuccess === "true" && provider) {
+      toast.success(`Successfully connected ${provider}!`, {
+        position: 'top-right',
+      });
+      // Refresh connection status
+      refetchConnectionStatus();
+      // Clean URL parameters
+      const newSearchParams = new URLSearchParams(searchParams);
+      newSearchParams.delete("oauth_success");
+      newSearchParams.delete("provider");
+      setSearchParams(newSearchParams, { replace: true });
+    } else if (oauthError && provider) {
+      const errorMessages: Record<string, string> = {
+        invalid_state: "OAuth state validation failed. Please try again.",
+        not_configured: "OAuth is not configured for this provider.",
+        token_exchange_failed: "Failed to exchange authorization code. Please try again.",
+      };
+      const message = errorMessages[oauthError] || `Failed to connect ${provider}. Please try again.`;
+      toast.error(message, {
+        position: 'top-right',
+      });
+      // Clean URL parameters
+      const newSearchParams = new URLSearchParams(searchParams);
+      newSearchParams.delete("oauth_error");
+      newSearchParams.delete("provider");
+      setSearchParams(newSearchParams, { replace: true });
+    }
+  }, [searchParams, setSearchParams, refetchConnectionStatus]);
 
   const mcpConfig: MCPConfig = settings?.MCP_CONFIG || {
     sse_servers: [],
@@ -123,6 +180,24 @@ function MCPSettingsScreen() {
     setServerToDelete(null);
   };
 
+  // Handle OAuth connection
+  const handleConnect = (provider: string) => {
+    setActiveProvider(provider);
+    // Trigger OAuth flow - this will redirect the page
+    mcpOAuth.connect();
+  };
+
+  // Handle OAuth disconnection
+  const handleDisconnect = async (provider: string) => {
+    setActiveProvider(provider);
+    await mcpOAuth.disconnect();
+    // Refresh connection status
+    refetchConnectionStatus();
+    toast.success(`Disconnected ${provider}`, {
+      position: 'top-right',
+    });
+  };
+
   if (isLoading) {
     return (
       <div className="px-11 py-9 flex flex-col gap-5">
@@ -151,7 +226,12 @@ function MCPSettingsScreen() {
             </div>
 
             {/* Integration Carousel */}
-            <IntegrationCarousel integrations={integrations} />
+            <IntegrationCarousel
+              integrations={integrations}
+              connectionStatus={connectionStatus || {}}
+              onConnect={handleConnect}
+              onDisconnect={handleDisconnect}
+            />
           </div>
 
           {/* Divider */}
