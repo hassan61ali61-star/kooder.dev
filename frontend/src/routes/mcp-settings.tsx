@@ -140,7 +140,7 @@ function MCPSettingsScreen() {
       {view === "list" && (
         <>
           {/* Built-in Integrations Section */}
-          <div className="mb-12">
+          <div className="mb-8">
             <div className="mb-6">
               <h2 className="text-xl font-semibold text-white mb-2">
                 Built-in Integrations
@@ -155,7 +155,7 @@ function MCPSettingsScreen() {
           </div>
 
           {/* Divider */}
-          <div className="border-t border-neutral-800 my-8" />
+          <div className="border-t border-neutral-800 my-6" />
 
           {/* MCP Servers Section */}
           <div className="mb-6">

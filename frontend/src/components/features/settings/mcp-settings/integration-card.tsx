@@ -36,7 +36,7 @@ export function IntegrationCard({
   return (
     <div
       className={`
-        relative bg-[#0f0f0f] border rounded-xl p-4 h-full
+        relative bg-[#0f0f0f] border rounded-xl p-4 h-full flex flex-col
         transition-all duration-300
         ${
           isComingSoon
@@ -82,12 +82,12 @@ export function IntegrationCard({
         </div>
       </div>
 
-      {/* Description */}
-      <p className="text-xs text-neutral-400 leading-relaxed mb-4 line-clamp-2">
+      {/* Description - grows to fill space */}
+      <p className="text-xs text-neutral-400 leading-relaxed mb-4 line-clamp-2 flex-grow">
         {description}
       </p>
 
-      {/* Action Button */}
+      {/* Action Button - always at bottom */}
       <button
         onClick={handleAction}
         disabled={isComingSoon}
