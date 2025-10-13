@@ -11,7 +11,7 @@ _browser_action_space = HighLevelActionSet(
 
 _BROWSER_DESCRIPTION = """Interact with webpages requiring dynamic interaction, JavaScript execution, or visual verification.
 
-WHEN TO USE BROWSER (not web_read):
+WHEN TO USE BROWSER:
 - Websites requiring login or authentication
 - Interactive elements (forms, buttons, dropdowns)
 - JavaScript-rendered content
@@ -19,13 +19,6 @@ WHEN TO USE BROWSER (not web_read):
 - Testing user flows and interactions
 - Viewing PDFs, images, or complex layouts
 - Multi-page navigation sequences
-
-WHEN TO USE WEB_READ INSTEAD:
-- Simple text extraction from static pages
-- API documentation reading
-- Quick Google searches
-- Markdown-friendly content
-- No interaction needed
 
 FILE VIEWING:
 For local files (PDFs/images):

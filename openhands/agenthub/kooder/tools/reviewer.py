@@ -6,21 +6,42 @@ _REVIEWER_DESCRIPTION = """Analyzes strategies and implementations for quality, 
 - MODERATE or COMPLEX tasks: Review TWICE (before + after implementation)
 - SIMPLE tasks: Skip review
 
-**Review BEFORE implementation when:**
-- Architecture affecting multiple components
+**Review BEFORE implementation to validate:**
+- Plans don't miss critical code context or dependencies
+- Architecture decisions affecting multiple components
 - Security features (auth, payments, data privacy)
-- Performance-critical algorithms
-- Multi-service integrations
-- Uncertain about approach or technology choices
-- Choosing between frameworks/libraries
+- Performance-critical algorithms or multi-service integrations
+- Uncertain approaches or technology choices
 
-**Review AFTER implementation when:**
+**Review AFTER implementation to validate:**
+- Implementation correctness and completeness
 - Complex business logic/state management
 - Refactoring affecting many files
-- First-time patterns in codebase
-- Completed error-prone integrations
+- Error-prone integrations or first-time patterns
 
-The reviewer evaluates: correctness, security, performance, maintainability, edge cases"""
+**Review when Executor reports issues:**
+- Partial completion or blockers
+- Implementation concerns or uncertainties
+
+**Evaluation Criteria:**
+The reviewer validates: correctness, security, performance, maintainability, edge cases, missing context, completeness
+
+**Input Format:**
+Provide structured review request with:
+- Task: Original requirement (1-2 sentences)
+- Solution: Your approach/implementation plan
+- Discovered Context: Key findings from codebase analysis if relevant
+- Decisions: Technical choices and rationale
+- Files: MODIFY: [list] | CREATE: [list]
+- Focus: Specific validation concerns (be specific, e.g., "Validate error handling in payment flow" not "Check if okay")
+
+**Example:**
+Task: Add real-time notifications to chat
+Solution: WebSocket server with Redis pub/sub for scaling
+Discovered Context: Existing REST API uses Express, no real-time infrastructure
+Decisions: WebSockets over SSE for bidirectional. Redis for multi-server scaling.
+Files: MODIFY: server/app.js | CREATE: server/websocket.js, server/redis-client.js
+Focus: Reconnection handling and message ordering guarantees"""
 
 ReviewerTool = ChatCompletionToolParam(
     type='function',
@@ -32,22 +53,7 @@ ReviewerTool = ChatCompletionToolParam(
             'properties': {
                 'task': {
                     'type': 'string',
-                    'description': (
-                        'Structured review request (include current_context.md content if exists):\n\n'
-                        'Task: [Original requirement - 1-2 sentences]\n'
-                        'Solution: [Your approach/implementation plan]\n'
-                        'Discovered Context: [Key findings from codebase_discovery if relevant]\n'
-                        'Decisions: [Key technical choices and rationale]\n'
-                        'Files: MODIFY: [list] | CREATE: [list]\n'
-                        'Focus: [Specific concerns needing validation]\n\n'
-                        'Example:\n'
-                        'Task: Add real-time notifications to chat\n'
-                        'Solution: WebSocket server with Redis pub/sub for scaling\n'
-                        'Discovered Context: Existing REST API uses Express, no real-time infrastructure\n'
-                        'Decisions: WebSockets over SSE for bidirectional. Redis for multi-server scaling.\n'
-                        'Files: MODIFY: server/app.js | CREATE: server/websocket.js, server/redis-client.js\n'
-                        'Focus: Reconnection handling and message ordering guarantees'
-                    ),
+                    'description': 'Complete review request with task description, solution approach, discovered context, technical decisions, affected files, and specific validation focus. Follow the format shown in the tool description.',
                 },
             },
             'required': ['task'],

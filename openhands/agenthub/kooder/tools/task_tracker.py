@@ -27,6 +27,17 @@ Utilize this tool in the following situations:
 7. Task completion - Update status to done and identify any additional work
    that emerged during implementation
 
+## Strategic Planning for Complex Tasks
+
+Before creating task_tracker for multi-phase work with significant dependencies:
+- Think deeply about technical dependencies and integration points
+- Map phase execution order (which must complete before what)
+- Identify high-risk phases requiring extra validation
+- Determine validation criteria for each checkpoint
+- Consider external dependencies (APIs, credentials, services)
+
+For highly complex tasks (5+ phases, architectural impact), use extended thinking to thoroughly analyze the approach before creating the task structure.
+
 ## Situations Where Tool Usage Is Unnecessary
 
 Avoid using this tool when:
