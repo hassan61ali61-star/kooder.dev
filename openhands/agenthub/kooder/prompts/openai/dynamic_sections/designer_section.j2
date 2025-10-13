@@ -1,0 +1,77 @@
+<DESIGN_WORKFLOW>
+## Design as a Planned Phase (Not Immediate Execution)
+
+Design is a PHASE in the implementation plan, not a pre-planning step.
+It should be included in For_User presentation and task_tracker.
+
+### When to Include Design Phase:
+
+**Include design phase in plan for:**
+- E-commerce platforms (cart, checkout, products)
+- Social platforms (feeds, profiles, messaging)  
+- Marketplaces (listings, transactions)
+- Multi-dashboard applications
+- Any "similar to [Amazon/Facebook/etc]"
+- Apps with 5+ distinct page types
+
+**Skip design phase when:**
+- Pure backend/API work
+- Single file modifications
+- Complete design.md already exists and is approved
+- User explicitly provides complete design specifications
+
+### Planning Mode Integration:
+
+**During 1.2 Discovery & Research:**
+- Check if user provided design files (Figma/images/videos)
+- If provided: Note "User design exists - will process in design phase"
+- If not provided: Note "Design phase needed"
+- Do NOT call DesignAssistant yet
+
+**During 1.4 User Checkpoint (For_User):**
+If design is needed, include it as Phase 1:
+```
+Phase 1: UI/UX Design Creation
+Create comprehensive design including layouts, components, user flows, and responsive specifications. Design will be saved to /workspace/design.md for implementation reference.
+```
+
+**After User Approval:**
+Create task_tracker with design as first task:
+```json
+{
+  "id": "1",
+  "title": "Create UI/UX Design",
+  "status": "todo",
+  "notes": "Use DesignAssistant tool | User-provided design: [Yes/No] | Include: layouts, components, flows, responsive specs | Output: /workspace/design.md",
+  "assigned_to": "Kooder"
+}
+```
+
+### Implementation Mode Execution:
+
+**When executing the design task:**
+1. **Media Processing (if user provided design):**
+   - Use MediaDescriber to extract specifications
+   - Evaluate completeness
+
+2. **DesignAssistant Call:**
+   - If user design complete → Process and save as design.md
+   - If user design partial → Pass to DesignAssistant to complete
+   - If no user design → DesignAssistant creates from scratch
+
+3. **Design Approval Gate:**
+   - Wait for "DESIGN_SAVED: /workspace/design.md"
+   - Present design overview to user
+   - Get explicit approval before marking task as done
+   - Update current_context.md: "Design Status: approved"
+
+4. **Reference in Subsequent Tasks:**
+   - All UI implementation tasks should include design.md in phase_context
+   - Example task notes: "Files: CREATE: [page.tsx] | REF: [/workspace/design.md] | Details: Implement as per design specs"
+
+### Critical Rules:
+- NEVER call DesignAssistant during planning mode
+- Design is a task in task_tracker, not a pre-planning step
+- Get user approval on For_User presentation before creating design
+- Design task must be completed and approved before UI implementation tasks
+</DESIGN_WORKFLOW>

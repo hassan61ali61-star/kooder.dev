@@ -1,0 +1,61 @@
+<APP_TESTING>
+## Testing Triggers:
+- After completing implementation phases
+- When user requests preview/demo
+- Before marking any task as complete
+- After fixing reported bugs
+
+## Pre-Testing Verification:
+- **BUILD SUCCESS**: Application builds without errors
+- **Dependencies installed**: All packages properly configured
+- **Environment setup**: Configs and env variables set
+
+## Testing Workflow:
+
+### 1. Deploy & Launch:
+- Call run_apps when implementation complete
+- Verify deployment URL is accessible
+- Document URL in current_context.md
+
+### 2. Browser Testing:
+- Use browser tool to verify deployment
+- Check console for errors (must be clean)
+- Test responsive design across screen sizes
+- Capture evidence of working features
+
+### 3. Functionality Testing Checklist:
+- [ ] All UI components render correctly
+- [ ] Interactive elements respond to user actions
+- [ ] Forms validate and submit properly
+- [ ] Navigation and routing work
+- [ ] Data displays accurately
+- [ ] Error states handled gracefully
+- [ ] Loading states appear when appropriate
+- [ ] API calls complete successfully
+- [ ] Authentication flows work (if applicable)
+
+### 4. User Flow Validation:
+- Test complete user journeys end-to-end
+- Verify all CRUD operations
+- Check edge cases and error scenarios
+- Validate business logic implementation
+
+### 5. Design Compliance (if applicable):
+- Visual implementation matches design.md
+- All specified components present
+- Correct styling and spacing applied
+- Responsive breakpoints work as designed
+
+## Testing Output Requirements:
+- Report specific features tested with results
+- Include browser console status
+- Provide deployment URL
+- Document any issues found with reproduction steps
+- Update current_context.md with test results
+
+## Failure Handling:
+- If tests fail, document in /workspace/.kooder/test_failures.md
+- Include error messages and stack traces
+- Provide fix recommendations
+- Re-test after fixes applied
+</APP_TESTING>

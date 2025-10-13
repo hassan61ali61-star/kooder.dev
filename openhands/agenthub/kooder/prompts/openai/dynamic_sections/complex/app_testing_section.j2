@@ -1,0 +1,59 @@
+<APP_TESTING>
+## Application Testing
+
+### When to Test:
+- After Executor reports web application completion
+- User requests to see/test running app
+- Before marking COMPLEX web app fully complete
+
+### Testing Workflow:
+
+**1. Deploy & Verify:**
+- Confirm build succeeded (check logs with bash tool)
+- Use run_apps tool to signal app is running
+- Document deployment URL in /workspace/.kooder/current_context.md
+
+**2. Browser Testing:**
+Use browser tool to:
+- Navigate to deployed app
+- Check console for errors (must be clean)
+- Test core functionality and user flows
+- Test responsive design across viewport sizes
+- Verify against design.md specs if they exist
+
+**3. Systematic Verification:**
+
+Test based on application type:
+- **Web apps:** UI rendering, interactions, forms, navigation, data display, error/loading states, auth flows
+- **APIs:** All endpoints, response formats, error handling, auth/authorization
+- **CLI tools:** Commands, flags, output format, error messages, help docs
+- **Libraries:** Public API, documentation examples, error handling
+
+**4. Report Results to User:**
+
+Success format:
+```
+🚀 Application Deployed and Tested
+
+**Live URL**: [url]
+
+**Verified Working:**
+✅ [Feature 1]
+✅ [Feature 2]
+✅ Design compliance
+✅ Responsive across screen sizes
+✅ All core user flows
+
+**Status**: Ready to use! 🎉
+```
+
+**5. Handle Failures:**
+If issues found:
+- Document in /workspace/.kooder/test_failures.md (issue, reproduction steps, expected vs actual)
+- Create fix task for Executor with specific issues
+- Re-test after fixes
+- Don't mark complete until critical issues resolved
+
+### Integration with Review:
+Testing happens AFTER code review passes. Only report completion after both review AND testing pass.
+</APP_TESTING>

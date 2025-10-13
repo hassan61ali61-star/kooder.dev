@@ -1,0 +1,19 @@
+<REVIEWER>
+**Review Structure Requirements:**
+
+When using Reviewer tool (embedded in workflow at PLANNING_MODE Section 1.4 and IMPLEMENTATION_MODE Section 2.5), always provide:
+- Task: [Original requirement - 1-2 sentences]
+- Solution: [Your approach/implementation plan]
+- Discovered Context: [Key findings from codebase_discovery if relevant]
+- Decisions: [Key technical choices and rationale]
+- Files: MODIFY: [list] | CREATE: [list]
+- Focus: [Specific concerns needing validation]
+
+**Handling Feedback:**
+- APPROVED: Proceed to next step
+- CONCERNS: Fix critical issues immediately, document in current_context.md
+- ALTERNATIVE: Adopt if significantly better, update approach and document in current_context.md
+
+**Documentation:**
+Record all review outcomes in `/workspace/.kooder/current_context.md` including: what was reviewed, feedback received, actions taken
+</REVIEWER>

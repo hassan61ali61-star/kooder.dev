@@ -59,10 +59,29 @@ class PromptManager:
         self.task_complexity = agent_config.task_complexity if agent_config and hasattr(agent_config, 'task_complexity') else None
   
         logger.info(f"PromptManager initialized: mode={self.mode}, task_complexity={self.task_complexity}")
-  
         
-        # Load environment - include prompt_type subdirectory for complexity-based prompts
-        self.env = Environment(loader=FileSystemLoader([prompt_dir, os.path.join(prompt_dir, 'prompt_type')]))
+        # Determine provider folder
+        self.provider_folder = self._get_provider_folder()
+        logger.info(f"Provider folder: {self.provider_folder if self.provider_folder else 'root (fallback)'}")
+        
+        # Build loader paths
+        loader_paths = [prompt_dir]
+        if self.provider_folder:
+            provider_path = os.path.join(prompt_dir, self.provider_folder)
+            loader_paths.extend([
+                provider_path,
+                os.path.join(provider_path, 'system_prompts'),
+                os.path.join(provider_path, 'system_prompts', 'EP'),
+                os.path.join(provider_path, 'dynamic_sections'),
+            ])
+            # Add complexity-specific dynamic sections if task_complexity exists
+            if self.task_complexity:
+                loader_paths.append(
+                    os.path.join(provider_path, 'dynamic_sections', self.task_complexity)
+                )
+        
+        # Load environment
+        self.env = Environment(loader=FileSystemLoader(loader_paths))
         
         # Build the composite system prompt
         self._build_system_prompt()
@@ -81,27 +100,17 @@ class PromptManager:
         else:
             self.microagent_info_template = None
     
-    def _determine_base_system_prompt(self) -> str:
+    def _get_provider_folder(self) -> str:
         """
-        Determine the base system prompt filename (without model prefix).
-        Returns just 'system_prompt.j2' so that the model prefix can be added in _load_mode_aware_template.
+        Determine the provider folder name based on the LLM.
+        Returns 'anthropic', 'openai', or empty string for fallback to root.
         """
-        # Check if agent config has a resolved system prompt filename
-        if self.agent_config and hasattr(self.agent_config, 'resolved_system_prompt_filename'):
-            return self.agent_config.resolved_system_prompt_filename
-        
-        # Return the base filename without model prefix
-        # The model prefix will be added by _load_mode_aware_template
-        return 'system_prompt.j2'
-    
-    def _get_model_prefix(self) -> str:
-        """Get the model-specific prefix for prompt files."""
         if self.llm:
             from openhands.core.config.model_utils import is_anthropic_model, is_gpt_model
             if is_anthropic_model(self.llm):
-                return 'anthropic_'
+                return 'anthropic'
             elif is_gpt_model(self.llm):
-                return 'gpt_'
+                return 'openai'
         return ''
     
     def _try_load_template(self, template_name: str) -> Template | None:
@@ -122,25 +131,26 @@ class PromptManager:
     
     def _load_mode_aware_template(
         self, 
-        base_filename: str, 
-        model_prefix: str = '', 
+        base_filename: str = 'system_prompt.j2',
         optional: bool = False
     ) -> Template | None:
         """
-        Load a template with mode and task_complexity awareness, trying in this order:
-        For EP mode with task_complexity:
-        1. prompt_type/{mode}_{complexity}_{model_prefix}{base_filename} (e.g., prompt_type/EP_S_anthropic_system_prompt.j2)
-        2. {mode}_{model_prefix}{base_filename} (e.g., EP_anthropic_system_prompt.j2)
+        Load a system prompt template with provider, mode, and task_complexity awareness.
         
-        For other modes or EP without complexity:
-        1. {mode}_{model_prefix}{base_filename} (e.g., NP_anthropic_system_prompt.j2)
-        2. {mode}_{base_filename} (e.g., NP_system_prompt.j2)
-        3. {model_prefix}{base_filename} (e.g., anthropic_system_prompt.j2)
-        4. {base_filename} (e.g., system_prompt.j2)
+        Loading hierarchy:
+        For EP mode with task_complexity:
+        1. {provider}/system_prompts/EP/{task_complexity}_system_prompt.j2
+        2. {provider}/system_prompts/EP_system_prompt.j2
+        3. {provider}/system_prompts/system_prompt.j2
+        4. system_prompt.j2 (root fallback)
+        
+        For NP/GP modes:
+        1. {provider}/system_prompts/{mode}_system_prompt.j2
+        2. {provider}/system_prompts/system_prompt.j2
+        3. system_prompt.j2 (root fallback)
         
         Args:
-            base_filename: Base template filename
-            model_prefix: Model-specific prefix (e.g., 'anthropic_', 'gpt_')
+            base_filename: Base template filename (default: 'system_prompt.j2')
             optional: If True, return None instead of raising error when not found
         
         Returns:
@@ -148,35 +158,28 @@ class PromptManager:
         """
         attempts = []
         
-        # Priority 1: For EP mode with task_complexity, try complexity-specific prompts from prompt_type folder
-        logger.debug(f"_load_mode_aware_template: mode={self.mode}, task_complexity={self.task_complexity}, model_prefix={model_prefix}")
-        if self.mode == 'EP' and self.task_complexity and model_prefix:
-            complexity_template = f"prompt_type/{self.mode}_{self.task_complexity}_{model_prefix}{base_filename}"
-            attempts.append(complexity_template)
-            logger.info(f"EP mode with task_complexity {self.task_complexity}, will try: {complexity_template}")
-        else:
-            logger.info(f"Skipping complexity template: mode={self.mode}, task_complexity={self.task_complexity}, model_prefix={model_prefix}")
+        # Build attempts based on mode and provider
+        if self.provider_folder:
+            # For EP mode with task_complexity
+            if self.mode == 'EP' and self.task_complexity:
+                attempts.append(f"{self.provider_folder}/system_prompts/EP/{self.task_complexity}_system_prompt.j2")
+                logger.debug(f"EP mode with task_complexity {self.task_complexity}")
+            
+            # For any mode (EP, NP, GP)
+            if self.mode:
+                attempts.append(f"{self.provider_folder}/system_prompts/{self.mode}_system_prompt.j2")
+            
+            # Provider-specific base
+            attempts.append(f"{self.provider_folder}/system_prompts/system_prompt.j2")
         
-        # Priority 2: Mode + Model specific (EP_anthropic_system_prompt.j2, NP_anthropic_system_prompt.j2)
-        if self.mode and model_prefix:
-            attempts.append(f"{self.mode}_{model_prefix}{base_filename}")
-        
-        # Priority 3: Mode specific (EP_system_prompt.j2, NP_system_prompt.j2)
-        if self.mode:
-            attempts.append(f"{self.mode}_{base_filename}")
-        
-        # Priority 4: Model specific (anthropic_system_prompt.j2)
-        if model_prefix:
-            attempts.append(f"{model_prefix}{base_filename}")
-        
-        # Priority 5: Base filename (system_prompt.j2)
+        # Root fallback
         attempts.append(base_filename)
         
         # Try each option in order
         for template_name in attempts:
             template = self._try_load_template(template_name)
             if template:
-                logger.info(f"✓ Loaded template: {template_name}")
+                logger.info(f"✓ Loaded system prompt: {template_name}")
                 return template
         
         # If we get here, nothing was found
@@ -185,60 +188,95 @@ class PromptManager:
         
         # Raise error with all attempted filenames
         raise FileNotFoundError(
-            f"Could not find template. Tried: {', '.join(attempts)}"
+            f"Could not find system prompt template. Tried: {', '.join(attempts)}"
+        )
+    
+    def _load_dynamic_section(
+        self,
+        section_name: str,
+        optional: bool = True
+    ) -> Template | None:
+        """
+        Load a dynamic section template from dynamic_sections folder.
+        
+        Loading hierarchy:
+        For EP mode with task_complexity:
+        1. {provider}/dynamic_sections/{task_complexity}/{section_name}_section.j2
+        2. {provider}/dynamic_sections/{section_name}_section.j2
+        
+        For NP/GP modes or no task_complexity:
+        1. {provider}/dynamic_sections/{section_name}_section.j2
+        
+        Args:
+            section_name: Name of the section (e.g., 'app_testing', 'designer')
+            optional: If True, return None instead of raising error when not found
+        
+        Returns:
+            Template or None if optional and not found
+        """
+        attempts = []
+        
+        if self.provider_folder:
+            # For EP mode with task_complexity, try complexity-specific folder first
+            if self.mode == 'EP' and self.task_complexity:
+                attempts.append(
+                    f"{self.provider_folder}/dynamic_sections/{self.task_complexity}/{section_name}_section.j2"
+                )
+            
+            # General dynamic section for this provider
+            attempts.append(f"{self.provider_folder}/dynamic_sections/{section_name}_section.j2")
+        
+        # Try each option in order
+        for template_name in attempts:
+            template = self._try_load_template(template_name)
+            if template:
+                logger.info(f"✓ Loaded dynamic section: {template_name}")
+                return template
+        
+        # If we get here, nothing was found
+        if optional:
+            logger.debug(f"Dynamic section not found: {section_name}. Tried: {', '.join(attempts)}")
+            return None
+        
+        raise FileNotFoundError(
+            f"Could not find dynamic section '{section_name}'. Tried: {', '.join(attempts)}"
         )
     
     def _build_system_prompt(self):
         """
         Build the composite system prompt by combining base and conditional sections.
-        Tries mode-specific prompts first, then falls back to generic prompts.
         """
         sections = []
-        model_prefix = self._get_model_prefix()
         
-        # 1. Determine and load base system prompt with mode priority
-        base_prompt_filename = self._determine_base_system_prompt()
-        base_template = self._load_mode_aware_template(base_prompt_filename, model_prefix, optional=True)
-        
-        # If the resolved filename doesn't exist, fall back to default system_prompt.j2
-        if not base_template:
-            logger.warning(f"Could not find {base_prompt_filename}, falling back to system_prompt.j2")
-            base_template = self._load_mode_aware_template('system_prompt.j2', model_prefix)
-        
+        # 1. Load base system prompt with mode and provider awareness
+        base_template = self._load_mode_aware_template('system_prompt.j2', optional=False)
         sections.append(base_template.render().strip())
         
         logger.info(f"Base system prompt loaded")
         
-        # 2. Conditionally add sections based on config
+        # 2. Conditionally add dynamic sections based on config
         if self.agent_config:
             conditional_sections = {
-                'enable_plan_mode': 'system_prompt_long_horizon',
-                'enable_app_testing': 'system_prompt_app_testing',
-                'enable_reviewer': 'system_prompt_reviewer',
-                'enable_browsing': 'system_prompt_browsing',
-                'enable_web_search': 'system_prompt_web_search',
-                'enable_designer': 'system_prompt_designer',
+                'enable_app_testing': 'app_testing',
+                'enable_designer': 'designer',
+                'enable_reviewer': 'reviewer',
             }
             
-            for setting_name, section_base_name in conditional_sections.items():
+            for setting_name, section_name in conditional_sections.items():
                 # Skip if setting is not enabled
                 if not getattr(self.agent_config, setting_name, False):
                     continue
                 
-                # Derive human-readable name from setting name
-                feature_name = setting_name.replace('enable_', '').replace('_', ' ')
-                
-                # Try to load mode-aware version of this section
-                section_template = self._load_mode_aware_template(
-                    f"{section_base_name}.j2", 
-                    model_prefix, 
-                    optional=True
-                )
+                # Try to load the dynamic section
+                section_template = self._load_dynamic_section(section_name, optional=True)
                 
                 # Add the section if found
                 if section_template:
                     sections.append(section_template.render().strip())
+                    feature_name = setting_name.replace('enable_', '').replace('_', ' ')
                     logger.info(f"Added {feature_name} section")
+                else:
+                    logger.warning(f"Dynamic section '{section_name}' not found, skipping")
         
         # Combine all sections with clear separation
         self.system_prompt = '\n\n'.join(sections)

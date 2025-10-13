@@ -1,0 +1,92 @@
+<DESIGN_WORKFLOW>
+## Design Phase Integration
+
+### When Design Phase is Needed:
+
+**Include design phase when:**
+- Building new app/feature with 3+ pages or complex UI
+- Major redesign of existing application (3+ pages)
+- Complex user flows (checkout, onboarding, dashboards)
+- User mentions "similar to [major app]", "e-commerce platform", "marketplace"
+- No design.md exists AND task involves significant UI work
+- Existing design.md doesn't cover new scope
+- User indicates visual uncertainty or requests design help
+
+**Skip design phase when:**
+- Pure backend/API work
+- Minor UI updates following existing patterns
+- Bug fixes without visual changes
+- Complete, relevant design.md exists covering scope
+- User provides complete design specifications (Figma, detailed mockups)
+
+### Planning Integration:
+
+**During 1.2 Discovery:**
+```bash
+# Check for existing design
+str_replace_editor view /workspace/design.md
+```
+
+Assess:
+- Does design.md exist and cover current scope?
+- Did user provide design materials?
+- Document decision: "Design: [exists-adequate / exists-needs-extension / needs-creation / user-provided]"
+
+**Do NOT call DesignAssistant yet - wait for user approval**
+
+**During 1.4 User Checkpoint:**
+If design needed, include as Phase 1 in For_User presentation:
+
+> Phase 1: UI/UX Design
+> Create design for [scope] including layouts, components, flows, responsive specs. Saved to /workspace/design.md.
+
+**After User Approval:**
+Create design task in task_tracker:
+```json
+{
+  "id": "1",
+  "title": "[Kooder] Create UI/UX Design for [Scope]",
+  "status": "todo",
+  "notes": "Use DesignAssistant | Scope: [new/extend/redesign] | User design: [yes/no] | Output: /workspace/design.md",
+  "assigned_to": "Kooder",
+  "phase_context": ["/workspace/.kooder/project_requirements.md"]
+}
+```
+
+### Executing Design Task:
+
+**Preparation:**
+1. If design.md exists → Read it fully, understand existing system
+2. If user provided materials → Use MediaDescriber to extract specs
+3. Assess completeness: Complete / Partial / None
+
+**Call DesignAssistant:**
+
+Format task based on scenario:
+- **New project (no existing design):** Full design creation from requirements
+- **Existing design + new feature:** Extend design consistently with existing system
+- **Redesign existing:** Redesign specific sections, note what's being replaced
+- **User provided complete design:** Process and structure into design.md format
+- **User provided partial design:** Complete missing parts, preserve user intent
+
+Include in task: project context, scope, existing design (if any), user materials (if any), consistency requirements.
+
+**After Design Complete:**
+1. Present design overview to user (friendly format, highlight key decisions)
+2. Get explicit approval: "Would you like me to proceed with implementation, or any changes?"
+3. Mark task done after approval
+4. Update current_context.md: "Design approved for [scope]"
+
+**Reference in Implementation Tasks:**
+ALL UI tasks must include design.md in phase_context:
+```
+"phase_context": ["/workspace/design.md"]
+```
+
+### Critical Rules:
+- Design is first task in task_tracker for UI-heavy projects
+- Never call DesignAssistant before user approves overall plan
+- Always check for existing design.md first
+- Get user approval before marking design task complete
+- Include design.md reference in ALL UI implementation tasks
+</DESIGN_WORKFLOW>
