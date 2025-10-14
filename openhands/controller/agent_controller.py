@@ -959,6 +959,15 @@ class AgentController:
                         f'Content: {inter_agent_obs.content}'
                     )
 
+                    # Clear delegation marker BEFORE sending observation to prevent race conditions
+                    # where routing check happens between sending and clearing
+                    logger.debug(
+                        f'🔍 DELEGATION_DEBUG: Clearing delegated_by_agent_name EARLY '
+                        f'for {self.agent.name} (was: {self.state.delegated_by_agent_name})'
+                    )
+                    self.state.delegated_by_agent_name = None
+                    self._inbound_inter_agent_tool_meta = None
+
                     original_delegator_stream.add_event(
                         inter_agent_obs, EventSource.AGENT
                     )
@@ -981,12 +990,8 @@ class AgentController:
                         f'Could not find stream for original delegator {self.state.delegated_by_agent_name} to send results.',
                     )
 
-                # Reset the delegation marker for this agent's state
-                logger.debug(
-                    f'🔍 DELEGATION_DEBUG: Resetting delegated_by_agent_name for {self.agent.name} (was: {self.state.delegated_by_agent_name})'
-                )
-                self.state.delegated_by_agent_name = None
-                self._inbound_inter_agent_tool_meta = None
+                # Note: delegation marker already cleared earlier (before sending observation)
+                # to prevent race conditions in event routing
 
             # Proceed with normal finish for this agent's controller
             self.state.outputs = action.outputs
@@ -1201,6 +1206,14 @@ class AgentController:
                     logger.debug(
                         f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} already in RUNNING state after receiving delegation result'
                     )
+                
+                # Explicitly trigger a step now that we're ready to continue
+                if self.get_agent_state() == AgentState.RUNNING and not self._waiting_on_delegate:
+                    logger.debug(
+                        f'🔍 DELEGATION_DEBUG: Triggering step for {self.agent.name} '
+                        f'after receiving delegation result'
+                    )
+                    self.step()
             else:
                 logger.debug(
                     f'🔍 DELEGATION_DEBUG: InterAgentDelegateObservation not for this agent ({self.agent.name}). '

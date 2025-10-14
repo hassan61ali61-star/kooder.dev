@@ -484,7 +484,8 @@ class Session:
         # Check if Executor is actively working on a delegated task
         executor = self.agent_session.executor_controller
         if executor and executor.state:
-            if executor.state.delegated_by_agent_name == "KooderAgent":
+            if (executor.state.delegated_by_agent_name == "KooderAgent" and 
+                executor.get_agent_state() not in (AgentState.FINISHED, AgentState.ERROR, AgentState.REJECTED, AgentState.STOPPED)):
                 return self.agent_session.executor_event_stream
         
         return None
