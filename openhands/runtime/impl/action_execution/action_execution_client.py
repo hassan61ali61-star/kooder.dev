@@ -520,14 +520,29 @@ class ActionExecutionClient(Runtime):
     async def call_tool_mcp(self, action: MCPAction) -> Observation:
         # Import here to avoid circular imports
         from openhands.mcp.utils import create_mcp_clients, call_tool_mcp as call_tool_mcp_handler
+        from openhands.storage.settings.supabase_settings_store import SupabaseSettingsStore
         
-        # ADDED: Populate deployment tokens from environment variables
+        # ADDED: Populate deployment tokens from environment variables AND user settings
         if not action.deployment_tokens:
             action.deployment_tokens = {}
         
-        # Check for Vercel token in env vars
+        # Priority 1: Check for Vercel token in env vars (for backward compatibility)
         if 'VERCEL_API_TOKEN' in self.initial_env_vars:
             action.deployment_tokens['vercel'] = self.initial_env_vars['VERCEL_API_TOKEN']
+        
+        # Priority 2: Load OAuth tokens from user settings (takes precedence)
+        try:
+            settings_store = await SupabaseSettingsStore.get_instance(self.config, self.user_id)
+            user_settings = await settings_store.load()
+            
+            if user_settings and user_settings.deployment_tokens:
+                for service, token_secret in user_settings.deployment_tokens.items():
+                    if token_secret:
+                        # OAuth token takes precedence over env var
+                        action.deployment_tokens[service] = token_secret.get_secret_value()
+                        self.log('debug', f"Loaded OAuth token for service: {service}")
+        except Exception as e:
+            self.log('debug', f"Could not load OAuth tokens from settings: {e}")
         
         # Get the updated MCP config
         updated_mcp_config = self.get_mcp_config()

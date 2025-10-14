@@ -55,6 +55,23 @@ async def create_mcp_clients(
 ) -> list[MCPClient]:
     servers: list[MCPSSEServerConfig | MCPSHTTPServerConfig] = sse_servers.copy()
     servers.extend(shttp_servers.copy())
+    
+    # ADDED: Dynamically add Vercel MCP server if user has Vercel OAuth token
+    if deployment_tokens and 'vercel' in deployment_tokens:
+        vercel_token = deployment_tokens.get('vercel')
+        if vercel_token:
+            # Check if Vercel MCP already exists
+            vercel_exists = any(
+                isinstance(s, MCPSHTTPServerConfig) and s.url == 'https://mcp.vercel.com'
+                for s in servers
+            )
+            if not vercel_exists:
+                logger.info("Adding Vercel MCP server dynamically with OAuth token")
+                vercel_mcp_server = MCPSHTTPServerConfig(
+                    url='https://mcp.vercel.com',
+                    api_key=vercel_token
+                )
+                servers.append(vercel_mcp_server)
 
     if not servers:
         return []
