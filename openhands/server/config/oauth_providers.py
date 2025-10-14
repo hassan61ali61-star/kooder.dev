@@ -111,13 +111,16 @@ class OAuthProviders:
             )
         
         elif provider_name == OAuthProviders.VERCEL:
+            # Vercel Marketplace Integration uses marketplace installation URL
+            # Format: https://vercel.com/integrations/{slug}/new
+            # See: https://medium.com/@tony.infisical/guide-to-using-oauth-2-0-to-access-vercel-api-f2f101d33341
             return OAuthProviderConfig(
                 provider_name=provider_name,
                 client_id=client_id,
                 client_secret=client_secret,
-                authorize_url="https://api.vercel.com/oauth/authorize",
-                token_url="https://api.vercel.com/oauth/access_token",
-                scopes=["projects", "deployments"],
+                authorize_url="https://vercel.com/integrations/kooder-mcp-server/new",
+                token_url="https://api.vercel.com/v2/oauth/access_token",
+                scopes=None,  # Marketplace integrations don't use scopes in URL
                 redirect_uri=redirect_uri,
                 user_info_url="https://api.vercel.com/v2/user",
             )
