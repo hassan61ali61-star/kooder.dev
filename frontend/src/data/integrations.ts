@@ -135,7 +135,7 @@ export const integrations: Integration[] = [
     name: 'Vercel',
     description: 'Deploy and manage projects on Vercel',
     logoUrl: 'https://cdn.builder.io/api/v1/image/assets%2Ff11e2abd32874d5a81c338dbec16dcea%2Fca074a7b2f7f4afc9df7285338a3d2dc',
-    status: 'coming-soon',
+    status: 'active',
     action: 'connect',
     actionText: 'Connect',
   },

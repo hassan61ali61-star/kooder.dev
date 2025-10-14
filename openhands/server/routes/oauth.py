@@ -107,6 +107,7 @@ async def oauth_authorize(
         OAuthProviders.FIGMA,
         OAuthProviders.STRIPE,
         OAuthProviders.SUPABASE,
+        OAuthProviders.VERCEL,
     ]
     
     if provider not in supported_providers:

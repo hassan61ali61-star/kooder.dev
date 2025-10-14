@@ -33,6 +33,7 @@ class OAuthProviders:
     FIGMA = "figma"
     STRIPE = "stripe"
     SUPABASE = "supabase"
+    VERCEL = "vercel"
     
     @staticmethod
     def get_provider_config(
@@ -107,6 +108,18 @@ class OAuthProviders:
                 scopes=["all"],
                 redirect_uri=redirect_uri,
                 user_info_url="https://api.supabase.com/v1/projects",
+            )
+        
+        elif provider_name == OAuthProviders.VERCEL:
+            return OAuthProviderConfig(
+                provider_name=provider_name,
+                client_id=client_id,
+                client_secret=client_secret,
+                authorize_url="https://api.vercel.com/oauth/authorize",
+                token_url="https://api.vercel.com/oauth/access_token",
+                scopes=["projects", "deployments"],
+                redirect_uri=redirect_uri,
+                user_info_url="https://api.vercel.com/v2/user",
             )
         
         else:
