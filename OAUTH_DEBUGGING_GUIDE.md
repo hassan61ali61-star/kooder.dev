@@ -42,13 +42,11 @@ All OAuth flow logs now have `🔐 [OAUTH_FLOW]` prefix for easy filtering.
 **Cause:** User clicked "Connect Account" from Vercel Marketplace
 **Solution:** Use the Connect button from Kooder.dev settings page, not from Vercel
 
-### Issue 3: "The app ID is invalid" (Vercel error)
+### Issue 3: "The app ID is invalid" (Vercel error) - FIXED ✅
 **Symptom:** Vercel shows error page before callback
-**Causes:**
-- Client ID doesn't match what's registered in Vercel
-- Integration not published/enabled in Vercel console
-- Redirect URI mismatch
-**Solution:** Verify credentials in Vercel integration console
+**Root Cause:** Was using standard OAuth URL (`https://api.vercel.com/oauth/authorize`) instead of marketplace integration URL
+**Solution:** Now using correct marketplace URL: `https://vercel.com/integrations/kooder-mcp-server/new`
+**Status:** Fixed in commit 3eefaee0
 
 ## 🔧 How to Filter Logs
 
