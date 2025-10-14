@@ -48,11 +48,9 @@ function MCPSettingsScreen() {
   // OAuth connection status and handlers
   const { data: connectionStatus, refetch: refetchConnectionStatus } = useMcpConnectionStatus();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [activeProvider, setActiveProvider] = useState<string | null>(null);
   
-  // Create OAuth hook for the active provider
+  // Create OAuth hook (provider is passed to connect/disconnect methods)
   const mcpOAuth = useMcpOAuth({
-    provider: activeProvider || "",
     onSuccess: () => {
       refetchConnectionStatus();
     },
@@ -182,15 +180,15 @@ function MCPSettingsScreen() {
 
   // Handle OAuth connection
   const handleConnect = (provider: string) => {
-    setActiveProvider(provider);
     // Trigger OAuth flow - this will redirect the page
-    mcpOAuth.connect();
+    // Provider is now passed directly to the connect method
+    mcpOAuth.connect(provider);
   };
 
   // Handle OAuth disconnection
   const handleDisconnect = async (provider: string) => {
-    setActiveProvider(provider);
-    await mcpOAuth.disconnect();
+    // Provider is now passed directly to the disconnect method
+    await mcpOAuth.disconnect(provider);
     // Refresh connection status
     refetchConnectionStatus();
     toast.success(`Disconnected ${provider}`, {

@@ -4,14 +4,13 @@ import { useAuth } from "#/context/auth-context";
 const BACKEND_BASE_URL = import.meta.env.VITE_BACKEND_BASE_URL || "http://localhost:3000";
 
 interface UseMcpOAuthOptions {
-  provider: string;
   onSuccess?: () => void;
   onError?: (error: Error) => void;
 }
 
 interface UseMcpOAuthReturn {
-  connect: () => Promise<void>;
-  disconnect: () => Promise<void>;
+  connect: (provider: string) => Promise<void>;
+  disconnect: (provider: string) => Promise<void>;
   isConnecting: boolean;
   error: Error | null;
 }
@@ -26,7 +25,6 @@ interface UseMcpOAuthReturn {
  * with success/error query parameters.
  */
 export function useMcpOAuth({
-  provider,
   onSuccess,
   onError,
 }: UseMcpOAuthOptions): UseMcpOAuthReturn {
@@ -34,7 +32,14 @@ export function useMcpOAuth({
   const [error, setError] = useState<Error | null>(null);
   const { session } = useAuth();
 
-  const connect = useCallback(async () => {
+  const connect = useCallback(async (provider: string) => {
+    if (!provider) {
+      const error = new Error("Provider is required for OAuth connection");
+      setError(error);
+      onError?.(error);
+      return;
+    }
+
     setIsConnecting(true);
     setError(null);
 
@@ -78,9 +83,16 @@ export function useMcpOAuth({
       onError?.(error);
       setIsConnecting(false);
     }
-  }, [provider, onSuccess, onError, session]);
+  }, [onSuccess, onError, session]);
 
-  const disconnect = useCallback(async () => {
+  const disconnect = useCallback(async (provider: string) => {
+    if (!provider) {
+      const error = new Error("Provider is required for OAuth disconnection");
+      setError(error);
+      onError?.(error);
+      return;
+    }
+
     try {
       const headers: HeadersInit = {
         "Content-Type": "application/json",
@@ -108,7 +120,7 @@ export function useMcpOAuth({
       setError(error);
       onError?.(error);
     }
-  }, [provider, onSuccess, onError, session]);
+  }, [onSuccess, onError, session]);
 
   return {
     connect,
