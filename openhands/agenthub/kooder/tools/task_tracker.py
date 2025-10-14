@@ -13,10 +13,8 @@ progress effectively to users.
 
 Utilize this tool in the following situations:
 
-1. Multi-phase development work - When projects involve multiple sequential or
-   parallel activities
-2. Complex implementation tasks - Work requiring systematic planning and
-   coordination across multiple components
+1. MODERATE tasks - Multi-component work requiring coordination across multiple files with some technical decisions
+2. COMPLEX tasks - Work with multiple interdependent components, significant architectural decisions, external dependencies (APIs, services, credentials), high-risk changes, or extensive validation needs
 3. Explicit user request for task organization - When users specifically ask
    for structured task management
 4. Multiple concurrent requirements - When users present several work items
@@ -27,27 +25,29 @@ Utilize this tool in the following situations:
 7. Task completion - Update status to done and identify any additional work
    that emerged during implementation
 
+**Note:** Plans created with this tool for MODERATE/COMPLEX tasks will be reviewed by Reviewer before being shown to the user to ensure quality and completeness.
+
 ## Strategic Planning for Complex Tasks
 
-Before creating task_tracker for multi-phase work with significant dependencies:
+Before creating task_tracker for COMPLEX tasks with significant dependencies:
 - Think deeply about technical dependencies and integration points
 - Map phase execution order (which must complete before what)
 - Identify high-risk phases requiring extra validation
 - Determine validation criteria for each checkpoint
 - Consider external dependencies (APIs, credentials, services)
 
-For highly complex tasks (5+ phases, architectural impact), use extended thinking to thoroughly analyze the approach before creating the task structure.
+For highly COMPLEX tasks (significant architectural impact, many interdependencies, or high risk), use extended thinking to thoroughly analyze the approach before creating the task structure.
 
 ## Situations Where Tool Usage Is Unnecessary
 
 Avoid using this tool when:
 
-1. Single atomic tasks that require no decomposition
-2. Trivial operations where tracking adds no organizational value
-3. Simple activities completable in minimal steps
+1. SIMPLE tasks - Clear bug fixes, syntax errors, typos, single file edits with obvious approach
+2. Single atomic tasks that require no decomposition
+3. Trivial operations where tracking adds no organizational value
 4. Pure information exchange or discussion
 
-Note: For single straightforward tasks, proceed with direct implementation
+Note: For SIMPLE straightforward tasks, proceed with direct implementation
 rather than creating tracking overhead.
 
 ## Task Structure Format
@@ -191,7 +191,7 @@ systematic approach and ensures comprehensive requirement fulfillment.
 _SHORT_TASK_TRACKER_DESCRIPTION = """Provides structured task management for development workflows, enabling progress
 tracking and systematic organization of complex coding activities.
 
-* Apply to multi-phase projects (3+ distinct steps) or when managing multiple user requirements
+* Apply to MODERATE/COMPLEX tasks or when managing multiple user requirements
 * Update status (todo/in_progress/done) dynamically throughout work
 * Maintain single active task focus at any time
 * Mark completion immediately upon task finish
