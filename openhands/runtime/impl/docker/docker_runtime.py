@@ -318,6 +318,8 @@ class DockerRuntime(ActionExecutionClient):
         else:
             device_requests = None
         
+        max_memory_gb = int(os.environ.get('RUNTIME_MAX_MEMORY_GB', '4'))
+        mem_limit_str = f'{max_memory_gb}g'
         try:
             self.container = self.docker_client.containers.run(
                 self.runtime_container_image,
@@ -332,6 +334,8 @@ class DockerRuntime(ActionExecutionClient):
                 environment=environment,
                 volumes=volumes,
                 device_requests=device_requests,
+                mem_limit=mem_limit_str,  # ✅ ADD THIS
+                memswap_limit=mem_limit_str,  # ✅ ADD THIS
                 **(self.config.sandbox.docker_runtime_kwargs or {}),
             )
             self.log('debug', f'Container started. Server url: {self.api_url}')
@@ -412,11 +416,7 @@ class DockerRuntime(ActionExecutionClient):
         self.check_if_alive()
 
     def close(self, rm_all_containers: bool | None = None):
-        """Closes the DockerRuntime and associated objects
-
-        Parameters:
-        - rm_all_containers (bool): Whether to remove all containers with the 'openhands-sandbox-' prefix
-        """
+        """Closes the DockerRuntime and associated objects"""
         super().close()
         if self.log_streamer:
             self.log_streamer.close()
@@ -426,6 +426,42 @@ class DockerRuntime(ActionExecutionClient):
 
         if self.config.sandbox.keep_runtime_alive or self.attach_to_existing:
             return
+        
+        # ✅ PRODUCTION RECOMMENDATION: Cleanup in close() only
+        try:
+            self.log('debug', 'Cleaning up old runtime containers...')
+            containers = self.docker_client.containers.list(all=True)
+            current_time = time.time()
+            removed_count = 0
+            
+            for container in containers:
+                if not container.name.startswith(CONTAINER_NAME_PREFIX):
+                    continue
+                
+                # ✅ SAFETY: Only stopped containers
+                if container.status not in ['exited', 'dead']:
+                    continue
+                
+                try:
+                    created_time = container.attrs['Created']
+                    import dateutil.parser
+                    created_dt = dateutil.parser.parse(created_time)
+                    age_minutes = (current_time - created_dt.timestamp()) / 60
+                    
+                    # ✅ More aggressive: 1 hour instead of 2
+                    if age_minutes > 60:
+                        container.remove(force=True)
+                        removed_count += 1
+                        self.log('debug', f'Removed old container: {container.name} (age: {age_minutes:.1f}m)')
+                except Exception as e:
+                    self.log('warning', f'Failed to remove {container.name}: {e}')
+            
+            if removed_count > 0:
+                self.log('info', f'Cleaned up {removed_count} old containers')
+        except Exception as e:
+            self.log('warning', f'Error during container cleanup: {e}')
+        
+        # Original cleanup logic
         close_prefix = (
             CONTAINER_NAME_PREFIX if rm_all_containers else self.container_name
         )
