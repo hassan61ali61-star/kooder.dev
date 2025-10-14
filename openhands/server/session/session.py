@@ -187,6 +187,16 @@ class Session:
                     deployment_tokens[service] = token_secret.get_secret_value()
                     logger.info(f"Extracted deployment token for service: {service}")
 
+        # ========== Add Vercel MCP Server if user has Vercel OAuth token ==========
+        if 'vercel' in deployment_tokens and deployment_tokens['vercel']:
+            from openhands.core.config.mcp_config import MCPSHTTPServerConfig
+            vercel_mcp_server = MCPSHTTPServerConfig(
+                url='https://mcp.vercel.com',
+                api_key=deployment_tokens['vercel']
+            )
+            self.config.mcp.shttp_servers.append(vercel_mcp_server)
+            logger.info("Added Vercel MCP server (https://mcp.vercel.com) with OAuth authentication")
+
         # ========== Dynamic LLM Configuration ==========
         # Get appropriate LLM configurations based on user type
         try:
