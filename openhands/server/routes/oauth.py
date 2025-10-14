@@ -101,6 +101,8 @@ async def oauth_authorize(
     Returns:
         Authorization URL for user to visit
     """
+    logger.info(f"🔐 [OAUTH_FLOW] Initiating OAuth for provider={provider}, user_id={user_id}")
+    
     # Validate provider
     supported_providers = [
         OAuthProviders.NETLIFY,
@@ -130,7 +132,7 @@ async def oauth_authorize(
     # Regenerate auth URL with actual state token
     auth_url, _ = oauth_handler.get_authorization_url(state, use_pkce=True)
     
-    logger.info(f"User {user_id} initiated OAuth for {provider}")
+    logger.info(f"🔐 [OAUTH_FLOW] Generated auth URL for {provider}, state={state[:10]}..., redirect_uri={config.redirect_uri}")
     
     return OAuthInitiateResponse(
         authorization_url=auth_url,
@@ -145,6 +147,7 @@ async def oauth_callback(
     state: str | None = Query(None, description="State token for CSRF protection"),
     error: str | None = Query(None, description="Error from provider"),
     error_description: str | None = Query(None, description="Error description"),
+    request: Request = None,
 ):
     """Handle OAuth callback from provider.
     
@@ -158,6 +161,10 @@ async def oauth_callback(
         error: Optional error from provider
         error_description: Optional error description
     """
+    # Log incoming callback with all parameters
+    query_params = dict(request.query_params) if request else {}
+    logger.info(f"🔐 [OAUTH_FLOW] Callback received: provider={provider}, has_code={bool(code)}, has_state={bool(state)}, query_params={query_params}")
+    
     # Check for authorization errors
     if error:
         logger.warning(f"OAuth error for {provider}: {error} - {error_description}")
@@ -173,20 +180,22 @@ async def oauth_callback(
     code_verifier = None
     
     if state:
+        logger.info(f"🔐 [OAUTH_FLOW] Validating state: {state[:10]}...")
         state_manager = get_state_manager()
         validation_result = state_manager.validate_state(state, provider)
         
         if not validation_result:
-            logger.error(f"Invalid or expired state token for {provider}")
+            logger.error(f"🔐 [OAUTH_FLOW] ❌ Invalid or expired state token for {provider}")
             frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
             return RedirectResponse(
                 url=f"{frontend_url}/settings/mcp?oauth_error=invalid_state&provider={provider}"
             )
         
         user_id, validated_provider, code_verifier = validation_result
+        logger.info(f"🔐 [OAUTH_FLOW] ✅ State validated: user_id={user_id}, provider={validated_provider}")
     else:
         # No state - marketplace installation flow
-        logger.warning(f"OAuth callback without state for {provider} - marketplace installation")
+        logger.warning(f"🔐 [OAUTH_FLOW] ⚠️ OAuth callback without state for {provider} - marketplace installation (not supported)")
         # For now, return error since we need user_id to store tokens
         frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
         return RedirectResponse(
@@ -206,11 +215,15 @@ async def oauth_callback(
     oauth_handler = OAuthHandler(config)
     
     try:
+        logger.info(f"🔐 [OAUTH_FLOW] Exchanging code for token: provider={provider}")
         token_data = await oauth_handler.exchange_code_for_token(code, code_verifier)
+        logger.info(f"🔐 [OAUTH_FLOW] ✅ Token received: has_access_token={bool(token_data.get('access_token'))}, has_refresh_token={bool(token_data.get('refresh_token'))}")
         
         # Get user info if available
         access_token = token_data.get("access_token")
         user_info = await oauth_handler.get_user_info(access_token) if access_token else None
+        if user_info:
+            logger.info(f"🔐 [OAUTH_FLOW] User info retrieved: {list(user_info.keys())}")
         
         # Store tokens in user settings
         settings_store = await _get_settings_store(user_id)
@@ -249,9 +262,9 @@ async def oauth_callback(
                 }
         
         # Save settings
+        logger.info(f"🔐 [OAUTH_FLOW] Storing tokens for user_id={user_id}")
         await settings_store.store(settings)
-        
-        logger.info(f"Successfully connected {provider} for user {user_id}")
+        logger.info(f"🔐 [OAUTH_FLOW] ✅ Successfully connected {provider} for user {user_id}")
         
         # Redirect back to MCP settings page (full page redirect, like Claude)
         frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
@@ -260,7 +273,7 @@ async def oauth_callback(
         )
         
     except Exception as e:
-        logger.error(f"Failed to complete OAuth flow for {provider}: {e}", exc_info=True)
+        logger.error(f"🔐 [OAUTH_FLOW] ❌ Failed to complete OAuth flow for {provider}: {e}", exc_info=True)
         frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
         return RedirectResponse(
             url=f"{frontend_url}/settings/mcp?oauth_error=token_exchange_failed&provider={provider}"
