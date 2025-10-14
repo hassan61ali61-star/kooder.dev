@@ -142,7 +142,7 @@ async def oauth_authorize(
 async def oauth_callback(
     provider: str,
     code: str = Query(..., description="Authorization code from provider"),
-    state: str = Query(..., description="State token for CSRF protection"),
+    state: str | None = Query(None, description="State token for CSRF protection"),
     error: str | None = Query(None, description="Error from provider"),
     error_description: str | None = Query(None, description="Error description"),
 ):
@@ -167,18 +167,31 @@ async def oauth_callback(
             url=f"{frontend_url}/settings/mcp?oauth_error={error}&provider={provider}"
         )
     
-    # Validate state token
-    state_manager = get_state_manager()
-    validation_result = state_manager.validate_state(state, provider)
+    # Validate state token (if provided)
+    # When users click "Connect Account" from Vercel Marketplace, no state is sent
+    user_id = None
+    code_verifier = None
     
-    if not validation_result:
-        logger.error(f"Invalid or expired state token for {provider}")
+    if state:
+        state_manager = get_state_manager()
+        validation_result = state_manager.validate_state(state, provider)
+        
+        if not validation_result:
+            logger.error(f"Invalid or expired state token for {provider}")
+            frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
+            return RedirectResponse(
+                url=f"{frontend_url}/settings/mcp?oauth_error=invalid_state&provider={provider}"
+            )
+        
+        user_id, validated_provider, code_verifier = validation_result
+    else:
+        # No state - marketplace installation flow
+        logger.warning(f"OAuth callback without state for {provider} - marketplace installation")
+        # For now, return error since we need user_id to store tokens
         frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
         return RedirectResponse(
-            url=f"{frontend_url}/settings/mcp?oauth_error=invalid_state&provider={provider}"
+            url=f"{frontend_url}/settings/mcp?oauth_error=no_state&provider={provider}&message=Please+connect+from+Kooder+settings+page"
         )
-    
-    user_id, validated_provider, code_verifier = validation_result
     
     # Get OAuth configuration
     try:
