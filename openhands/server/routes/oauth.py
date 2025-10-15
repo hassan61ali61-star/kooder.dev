@@ -6,6 +6,8 @@ for providers like Netlify, Figma, Notion, Stripe, Supabase, and Vercel.
 
 import os
 import time
+import json
+from typing import Dict, Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse, JSONResponse
 from pydantic import BaseModel, SecretStr
@@ -15,6 +17,7 @@ from openhands.server.auth import require_user
 from openhands.server.config.oauth_providers import OAuthProviders, OAuthProviderConfig
 from openhands.integrations.oauth.oauth_handler import OAuthHandler
 from openhands.integrations.oauth.state_manager import get_state_manager
+from openhands.integrations.oauth.dcr import discover_oauth_metadata, register_oauth_client
 from openhands.server.settings import Settings
 from openhands.server.shared import get_supabase
 from openhands.storage.settings.supabase_settings_store import SupabaseSettingsStore
@@ -36,8 +39,11 @@ class OAuthConnectionStatus(BaseModel):
     connected_at: int | None = None
 
 
-def _get_oauth_config(provider: str) -> OAuthProviderConfig:
-    """Get OAuth configuration for a provider from environment variables.
+async def _get_oauth_config(provider: str) -> OAuthProviderConfig:
+    """Get OAuth configuration for a provider.
+    
+    For providers supporting Dynamic Client Registration (DCR) like Notion MCP,
+    this will automatically register the client if needed.
     
     Args:
         provider: Provider name (netlify, figma, notion, stripe, supabase, vercel)
@@ -48,18 +54,73 @@ def _get_oauth_config(provider: str) -> OAuthProviderConfig:
     Raises:
         HTTPException: If provider is not configured
     """
-    # Get credentials from environment
-    provider_upper = provider.upper()
-    client_id = os.getenv(f"{provider_upper}_CLIENT_ID")
-    client_secret = os.getenv(f"{provider_upper}_CLIENT_SECRET")
     callback_base_url = os.getenv("OAUTH_CALLBACK_BASE_URL", "http://localhost:3000")
     
-    if not client_id or not client_secret:
-        logger.warning(f"OAuth credentials not configured for {provider}")
-        raise HTTPException(
-            status_code=503,
-            detail=f"OAuth not configured for {provider}. Set {provider_upper}_CLIENT_ID and {provider_upper}_CLIENT_SECRET environment variables."
-        )
+    # Providers that use Dynamic Client Registration (DCR)
+    dcr_providers = {
+        "notion": "https://mcp.notion.com",
+    }
+    
+    if provider in dcr_providers:
+        # Use Dynamic Client Registration
+        logger.info(f"🔐 [DCR] Using Dynamic Client Registration for {provider}")
+        
+        # Check if we already have registered client
+        dcr_client = await _get_dcr_client(provider)
+        
+        if not dcr_client:
+            # Need to register
+            logger.info(f"🔐 [DCR] No existing client found, registering new client for {provider}")
+            
+            try:
+                # Discover OAuth endpoints
+                metadata = await discover_oauth_metadata(dcr_providers[provider])
+                registration_endpoint = metadata.get("registration_endpoint")
+                
+                if not registration_endpoint:
+                    raise HTTPException(
+                        status_code=500,
+                        detail=f"{provider} doesn't support dynamic client registration"
+                    )
+                
+                # Register client
+                redirect_uri = f"{callback_base_url}/api/oauth/callback/{provider}"
+                registration_result = await register_oauth_client(
+                    registration_endpoint=registration_endpoint,
+                    client_name="Kooder.dev",
+                    redirect_uris=[redirect_uri],
+                )
+                
+                # Store credentials
+                await _store_dcr_client(provider, registration_result)
+                
+                dcr_client = {
+                    "client_id": registration_result["client_id"],
+                    "client_secret": registration_result["client_secret"],
+                }
+                
+            except Exception as e:
+                logger.error(f"🔐 [DCR] Registration failed for {provider}: {e}")
+                raise HTTPException(
+                    status_code=500,
+                    detail=f"Failed to register OAuth client with {provider}: {str(e)}"
+                )
+        
+        client_id = dcr_client["client_id"]
+        client_secret = dcr_client["client_secret"]
+        
+    else:
+        # Traditional OAuth: Get credentials from environment
+        provider_upper = provider.upper()
+        client_id = os.getenv(f"{provider_upper}_CLIENT_ID")
+        client_secret = os.getenv(f"{provider_upper}_CLIENT_SECRET")
+        
+        if not client_id or not client_secret:
+            logger.warning(f"OAuth credentials not configured for {provider}")
+            raise HTTPException(
+                status_code=503,
+                detail=f"OAuth not configured for {provider}. Set {provider_upper}_CLIENT_ID and {provider_upper}_CLIENT_SECRET environment variables."
+            )
     
     try:
         return OAuthProviders.get_provider_config(
@@ -85,6 +146,72 @@ async def _get_settings_store(user_id: str) -> SupabaseSettingsStore:
     if not supabase:
         raise HTTPException(status_code=503, detail="Settings storage unavailable")
     return SupabaseSettingsStore(supabase, user_id)
+
+
+async def _get_dcr_client(provider: str) -> Dict[str, Any] | None:
+    """Get stored Dynamic Client Registration credentials.
+    
+    Uses a system settings entry to store DCR credentials per provider.
+    
+    Args:
+        provider: OAuth provider name
+        
+    Returns:
+        Dictionary with client_id and client_secret, or None if not found
+    """
+    supabase = await get_supabase()
+    if not supabase:
+        return None
+    
+    # Use a system user ID for DCR storage (shared across all users)
+    system_user_id = "system"
+    settings_key = f"oauth_dcr_{provider}"
+    
+    try:
+        result = await supabase.table("settings").select("*").eq("user_id", system_user_id).eq("key", settings_key).maybe_single().execute()
+        
+        if result.data:
+            dcr_data = json.loads(result.data.get("value", "{}"))
+            logger.debug(f"🔐 [DCR] Retrieved stored client for {provider}")
+            return dcr_data
+        return None
+    except Exception as e:
+        logger.warning(f"Failed to retrieve DCR client for {provider}: {e}")
+        return None
+
+
+async def _store_dcr_client(provider: str, client_data: Dict[str, Any]) -> None:
+    """Store Dynamic Client Registration credentials.
+    
+    Args:
+        provider: OAuth provider name
+        client_data: Registration response containing client_id and client_secret
+    """
+    supabase = await get_supabase()
+    if not supabase:
+        raise HTTPException(status_code=503, detail="Settings storage unavailable")
+    
+    system_user_id = "system"
+    settings_key = f"oauth_dcr_{provider}"
+    
+    # Store only essential data
+    dcr_entry = {
+        "client_id": client_data["client_id"],
+        "client_secret": client_data["client_secret"],
+        "registered_at": int(time.time()),
+    }
+    
+    try:
+        await supabase.table("settings").upsert({
+            "user_id": system_user_id,
+            "key": settings_key,
+            "value": json.dumps(dcr_entry),
+        }).execute()
+        
+        logger.info(f"🔐 [DCR] Stored client credentials for {provider}")
+    except Exception as e:
+        logger.error(f"Failed to store DCR client for {provider}: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to store OAuth client: {e}")
 
 
 @app.get('/authorize/{provider}')
@@ -120,7 +247,7 @@ async def oauth_authorize(
         )
     
     # Get OAuth configuration
-    config = _get_oauth_config(provider)
+    config = await _get_oauth_config(provider)
     
     # Generate authorization URL
     oauth_handler = OAuthHandler(config)
@@ -205,7 +332,7 @@ async def oauth_callback(
     
     # Get OAuth configuration
     try:
-        config = _get_oauth_config(provider)
+        config = await _get_oauth_config(provider)
     except HTTPException as e:
         frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
         return RedirectResponse(
@@ -336,7 +463,7 @@ async def oauth_connection_status(
             try:
                 # Extract actual token value from SecretStr
                 access_token = token_secret.get_secret_value()
-                config = _get_oauth_config(provider)
+                config = await _get_oauth_config(provider)
                 oauth_handler = OAuthHandler(config)
                 user_info = await oauth_handler.get_user_info(access_token)
             except Exception as e:
