@@ -4,7 +4,7 @@ import { useAuth } from "#/context/auth-context";
 const BACKEND_BASE_URL = import.meta.env.VITE_BACKEND_BASE_URL || "http://localhost:3000";
 
 // Supported OAuth providers
-const OAUTH_PROVIDERS = ["figma", "netlify", "notion", "stripe", "supabase", "vercel"] as const;
+const OAUTH_PROVIDERS = ["figma", "linear", "netlify", "notion", "stripe", "supabase", "vercel"] as const;
 type OAuthProvider = typeof OAUTH_PROVIDERS[number];
 
 interface ConnectionStatus {
