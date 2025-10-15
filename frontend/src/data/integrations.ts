@@ -88,9 +88,9 @@ export const integrations: Integration[] = [
   {
     id: 'notion',
     name: 'Notion',
-    description: 'Read and write Notion pages',
+    description: 'Create pages, query databases, and manage your Notion workspace through AI via official Notion MCP server',
     logoUrl: 'https://cdn.builder.io/api/v1/image/assets%2FYJIGb4i01jvw0SRdL5Bt%2F795248bfe4e3489fbaf3f7d638f0d39d',
-    status: 'coming-soon',
+    status: 'active',
     action: 'connect',
     actionText: 'Connect',
   },

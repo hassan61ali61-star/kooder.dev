@@ -200,6 +200,16 @@ class Session:
             self.config.mcp.shttp_servers.append(vercel_mcp_server)
             logger.info("Added Vercel MCP server (https://mcp.vercel.com) with OAuth authentication")
 
+        # ========== Add Notion MCP Server if user has Notion OAuth token ==========
+        if 'notion' in deployment_tokens and deployment_tokens['notion']:
+            from openhands.core.config.mcp_config import MCPSHTTPServerConfig
+            notion_mcp_server = MCPSHTTPServerConfig(
+                url='https://mcp.notion.com/mcp',
+                api_key=deployment_tokens['notion']
+            )
+            self.config.mcp.shttp_servers.append(notion_mcp_server)
+            logger.info("Added Notion MCP server (https://mcp.notion.com/mcp) with OAuth authentication")
+
         # ========== Dynamic LLM Configuration ==========
         # Get appropriate LLM configurations based on user type
         try:

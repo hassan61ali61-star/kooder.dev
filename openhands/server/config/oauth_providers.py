@@ -34,6 +34,7 @@ class OAuthProviders:
     STRIPE = "stripe"
     SUPABASE = "supabase"
     VERCEL = "vercel"
+    NOTION = "notion"
     
     @staticmethod
     def get_provider_config(
@@ -123,6 +124,25 @@ class OAuthProviders:
                 scopes=None,  # Marketplace integrations don't use scopes in URL
                 redirect_uri=redirect_uri,
                 user_info_url="https://api.vercel.com/v2/user",
+            )
+        
+        elif provider_name == OAuthProviders.NOTION:
+            # Notion uses standard OAuth 2.0 with Basic auth for token exchange
+            # Token exchange requires: Authorization: Basic base64(client_id:client_secret)
+            # See: https://developers.notion.com/docs/authorization
+            return OAuthProviderConfig(
+                provider_name=provider_name,
+                client_id=client_id,
+                client_secret=client_secret,
+                authorize_url="https://api.notion.com/v1/oauth/authorize",
+                token_url="https://api.notion.com/v1/oauth/token",
+                scopes=None,  # Notion uses fixed scopes per integration, not passed in URL
+                redirect_uri=redirect_uri,
+                user_info_url="https://api.notion.com/v1/users/me",
+                additional_params={
+                    "owner": "user",
+                    "response_type": "code",
+                }
             )
         
         else:
