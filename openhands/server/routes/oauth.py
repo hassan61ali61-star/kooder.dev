@@ -1,7 +1,7 @@
 """OAuth routes for third-party provider integrations.
 
 This module provides endpoints for OAuth authorization and callbacks
-for deployment providers like Netlify, Figma, Stripe, and Supabase.
+for providers like Netlify, Figma, Notion, Stripe, Supabase, and Vercel.
 """
 
 import os
@@ -40,7 +40,7 @@ def _get_oauth_config(provider: str) -> OAuthProviderConfig:
     """Get OAuth configuration for a provider from environment variables.
     
     Args:
-        provider: Provider name (netlify, figma, stripe, supabase)
+        provider: Provider name (netlify, figma, notion, stripe, supabase, vercel)
         
     Returns:
         OAuthProviderConfig
@@ -95,7 +95,7 @@ async def oauth_authorize(
     """Initiate OAuth authorization flow for a provider.
     
     Args:
-        provider: Provider name (netlify, figma, stripe, supabase)
+        provider: Provider name (netlify, figma, notion, stripe, supabase, vercel)
         user_id: Authenticated user ID
         
     Returns:
@@ -107,6 +107,7 @@ async def oauth_authorize(
     supported_providers = [
         OAuthProviders.NETLIFY,
         OAuthProviders.FIGMA,
+        OAuthProviders.NOTION,
         OAuthProviders.STRIPE,
         OAuthProviders.SUPABASE,
         OAuthProviders.VERCEL,
