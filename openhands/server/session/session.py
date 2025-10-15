@@ -39,7 +39,6 @@ from openhands.events.action.plan import PlanResponseAction
 from openhands.server.llm_factory import LLMFactory
 from openhands.integrations.oauth.token_manager import OAuthTokenManager
 from openhands.storage.settings.supabase_settings_store import SupabaseSettingsStore
-from openhands.server.data_models.user import get_supabase
 from openhands.server.config.oauth_providers import OAuthProviders
 from openhands.integrations.oauth.dcr import DCRClient
 import os
@@ -240,6 +239,9 @@ class Session:
                     # Lazy-initialize token manager only if needed
                     if token_manager is None:
                         try:
+                            # Import here to avoid circular dependency
+                            from openhands.server.shared import get_supabase
+                            
                             supabase = await get_supabase()
                             if supabase and self.user_id:
                                 settings_store = SupabaseSettingsStore(supabase, self.user_id)
