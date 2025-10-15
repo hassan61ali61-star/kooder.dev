@@ -168,10 +168,11 @@ async def _get_dcr_client(provider: str) -> Dict[str, Any] | None:
     system_user_id = "system"
     
     try:
-        result = await supabase.table("settings").select("settings").eq("user_id", system_user_id).maybe_single().execute()
+        # Try to get existing system settings
+        result = await supabase.table("settings").select("settings").eq("user_id", system_user_id).execute()
         
-        if result.data and result.data.get("settings"):
-            settings_json = result.data["settings"]
+        if result.data and len(result.data) > 0:
+            settings_json = result.data[0].get("settings", {})
             # DCR credentials are stored under oauth_dcr key
             oauth_dcr = settings_json.get("oauth_dcr", {})
             dcr_client = oauth_dcr.get(provider)
@@ -180,6 +181,7 @@ async def _get_dcr_client(provider: str) -> Dict[str, Any] | None:
                 logger.debug(f"🔐 [DCR] Retrieved stored client for {provider}")
                 return dcr_client
         
+        logger.debug(f"🔐 [DCR] No stored client found for {provider}")
         return None
     except Exception as e:
         logger.warning(f"Failed to retrieve DCR client for {provider}: {e}")
@@ -208,11 +210,11 @@ async def _store_dcr_client(provider: str, client_data: Dict[str, Any]) -> None:
     
     try:
         # Get existing settings or create new
-        result = await supabase.table("settings").select("settings").eq("user_id", system_user_id).maybe_single().execute()
+        result = await supabase.table("settings").select("settings").eq("user_id", system_user_id).execute()
         
-        if result.data and result.data.get("settings"):
+        if result.data and len(result.data) > 0:
             # Update existing
-            settings_json = result.data["settings"]
+            settings_json = result.data[0].get("settings", {})
             if "oauth_dcr" not in settings_json:
                 settings_json["oauth_dcr"] = {}
             settings_json["oauth_dcr"][provider] = dcr_entry
