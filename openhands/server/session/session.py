@@ -40,7 +40,6 @@ from openhands.server.llm_factory import LLMFactory
 from openhands.integrations.oauth.token_manager import OAuthTokenManager
 from openhands.storage.settings.supabase_settings_store import SupabaseSettingsStore
 from openhands.server.config.oauth_providers import OAuthProviders
-from openhands.integrations.oauth.dcr import DCRClient
 import os
 
 ROOM_KEY = 'room:{sid}'
@@ -64,11 +63,18 @@ async def _get_oauth_config_for_session(provider: str, callback_base_url: str = 
     }
     
     if provider in dcr_providers:
-        # DCR provider - get or register client
-        dcr_base_url = dcr_providers[provider]
-        dcr_client_data = await DCRClient.get_or_register_client(dcr_base_url)
-        client_id = dcr_client_data["client_id"]
-        client_secret = dcr_client_data["client_secret"]
+        # DCR provider - get stored client credentials
+        # Import here to avoid circular dependency
+        from openhands.server.routes.oauth import _get_dcr_client
+        
+        dcr_client = await _get_dcr_client(provider)
+        if dcr_client:
+            client_id = dcr_client["client_id"]
+            client_secret = dcr_client["client_secret"]
+        else:
+            # Shouldn't happen if OAuth flow completed successfully
+            logger.warning(f"No DCR credentials found for {provider} during token refresh")
+            raise ValueError(f"DCR credentials not found for {provider}")
     else:
         # Traditional OAuth - get from environment
         provider_upper = provider.upper()
