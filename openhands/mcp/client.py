@@ -80,13 +80,18 @@ class MCPClient(BaseModel):
             if deployment_tokens:
                 headers['X-Deployment-Tokens'] = json.dumps(deployment_tokens)
             
-            # Debug logging for Vercel MCP
-            if 'mcp.vercel.com' in server_url:
-                logger.info(f"🔍 Vercel MCP Connection Debug:")
+            # Debug logging for MCP connections
+            if 'mcp.vercel.com' in server_url or 'mcp.notion.com' in server_url:
+                provider = 'Vercel' if 'vercel' in server_url else 'Notion'
+                logger.info(f"🔍 {provider} MCP Connection Debug:")
                 logger.info(f"  URL: {server_url}")
                 logger.info(f"  Has api_key: {bool(api_key)}")
-                logger.info(f"  api_key starts with: {api_key[:10] if api_key else 'None'}...")
-                logger.info(f"  Headers: {[k for k in headers.keys()]}")
+                logger.info(f"  api_key type: {type(api_key)}")
+                logger.info(f"  api_key length: {len(api_key) if api_key else 0}")
+                logger.info(f"  api_key starts with: {api_key[:15] if api_key else 'None'}...")
+                logger.info(f"  api_key ends with: ...{api_key[-10:] if api_key else 'None'}")
+                logger.info(f"  Headers keys: {list(headers.keys())}")
+                logger.info(f"  Authorization header: {headers.get('Authorization', 'MISSING')[:50]}...")
             
             # Instantiate custom transports due to custom headers
             if isinstance(server, MCPSHTTPServerConfig):

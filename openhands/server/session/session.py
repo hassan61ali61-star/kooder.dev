@@ -184,11 +184,15 @@ class Session:
             for service, token_secret in settings.deployment_tokens.items():
                 if token_secret:
                     # Get the actual token value from SecretStr
-                    deployment_tokens[service] = token_secret.get_secret_value()
-                    logger.info(f"Extracted deployment token for service: {service}")
+                    token_value = token_secret.get_secret_value()
+                    deployment_tokens[service] = token_value
+                    logger.info(f"✅ Extracted deployment token for service: {service}")
+                    logger.info(f"   Token type: {type(token_value)}, Length: {len(token_value) if token_value else 0}")
+                    logger.info(f"   Token preview: {token_value[:15] if token_value else 'None'}...{token_value[-10:] if token_value else ''}")
         
         # Store deployment tokens in session for runtime access
         self.deployment_tokens = deployment_tokens
+        logger.info(f"📦 Total deployment tokens in session: {list(deployment_tokens.keys())}")
 
         # ========== Add Vercel MCP Server if user has Vercel OAuth token ==========
         if 'vercel' in deployment_tokens and deployment_tokens['vercel']:
