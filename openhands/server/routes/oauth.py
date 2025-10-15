@@ -152,6 +152,7 @@ async def _get_dcr_client(provider: str) -> Dict[str, Any] | None:
     """Get stored Dynamic Client Registration credentials.
     
     Uses a system settings entry to store DCR credentials per provider.
+    The settings table has (user_id, settings JSONB) structure.
     
     Args:
         provider: OAuth provider name
@@ -165,15 +166,20 @@ async def _get_dcr_client(provider: str) -> Dict[str, Any] | None:
     
     # Use a system user ID for DCR storage (shared across all users)
     system_user_id = "system"
-    settings_key = f"oauth_dcr_{provider}"
     
     try:
-        result = await supabase.table("settings").select("*").eq("user_id", system_user_id).eq("key", settings_key).maybe_single().execute()
+        result = await supabase.table("settings").select("settings").eq("user_id", system_user_id).maybe_single().execute()
         
-        if result.data:
-            dcr_data = json.loads(result.data.get("value", "{}"))
-            logger.debug(f"🔐 [DCR] Retrieved stored client for {provider}")
-            return dcr_data
+        if result.data and result.data.get("settings"):
+            settings_json = result.data["settings"]
+            # DCR credentials are stored under oauth_dcr key
+            oauth_dcr = settings_json.get("oauth_dcr", {})
+            dcr_client = oauth_dcr.get(provider)
+            
+            if dcr_client:
+                logger.debug(f"🔐 [DCR] Retrieved stored client for {provider}")
+                return dcr_client
+        
         return None
     except Exception as e:
         logger.warning(f"Failed to retrieve DCR client for {provider}: {e}")
@@ -192,7 +198,6 @@ async def _store_dcr_client(provider: str, client_data: Dict[str, Any]) -> None:
         raise HTTPException(status_code=503, detail="Settings storage unavailable")
     
     system_user_id = "system"
-    settings_key = f"oauth_dcr_{provider}"
     
     # Store only essential data
     dcr_entry = {
@@ -202,10 +207,27 @@ async def _store_dcr_client(provider: str, client_data: Dict[str, Any]) -> None:
     }
     
     try:
+        # Get existing settings or create new
+        result = await supabase.table("settings").select("settings").eq("user_id", system_user_id).maybe_single().execute()
+        
+        if result.data and result.data.get("settings"):
+            # Update existing
+            settings_json = result.data["settings"]
+            if "oauth_dcr" not in settings_json:
+                settings_json["oauth_dcr"] = {}
+            settings_json["oauth_dcr"][provider] = dcr_entry
+        else:
+            # Create new
+            settings_json = {
+                "oauth_dcr": {
+                    provider: dcr_entry
+                }
+            }
+        
+        # Upsert the settings
         await supabase.table("settings").upsert({
             "user_id": system_user_id,
-            "key": settings_key,
-            "value": json.dumps(dcr_entry),
+            "settings": settings_json,
         }).execute()
         
         logger.info(f"🔐 [DCR] Stored client credentials for {provider}")
