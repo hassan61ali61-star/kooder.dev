@@ -248,6 +248,24 @@ class Session:
             self.config.mcp.shttp_servers.append(linear_mcp_server)
             logger.info(f"✅ Added Linear MCP server with OAuth token (length: {len(deployment_tokens['linear'])})")
 
+        # ========== Add/Update Supabase MCP Server if user has Supabase OAuth token ==========
+        if 'supabase' in deployment_tokens and deployment_tokens['supabase']:
+            from openhands.core.config.mcp_config import MCPSHTTPServerConfig
+            
+            # Remove any existing Supabase MCP server (to replace with fresh token)
+            self.config.mcp.shttp_servers = [
+                s for s in self.config.mcp.shttp_servers 
+                if not (isinstance(s, MCPSHTTPServerConfig) and s.url == 'https://mcp.supabase.com/mcp')
+            ]
+            
+            # Add fresh Supabase MCP server with current OAuth token
+            supabase_mcp_server = MCPSHTTPServerConfig(
+                url='https://mcp.supabase.com/mcp',
+                api_key=deployment_tokens['supabase']
+            )
+            self.config.mcp.shttp_servers.append(supabase_mcp_server)
+            logger.info(f"✅ Added Supabase MCP server with OAuth token (length: {len(deployment_tokens['supabase'])})")
+
         # ========== Dynamic LLM Configuration ==========
         # Get appropriate LLM configurations based on user type
         try:

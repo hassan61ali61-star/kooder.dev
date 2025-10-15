@@ -99,17 +99,23 @@ class OAuthProviders:
             )
         
         elif provider_name == OAuthProviders.SUPABASE:
-            # Note: Supabase Management API may use personal access tokens
-            # This is a placeholder for potential OAuth support
+            # Supabase MCP uses OAuth 2.1 with DCR (same as Notion/Linear MCP)
+            # MCP Server: https://mcp.supabase.com/mcp
+            # MCP OAuth: https://api.supabase.com/v1/oauth/authorize and /v1/oauth/token
+            # DCR: https://api.supabase.com/platform/oauth/apps/register
+            # Docs: https://supabase.com/docs/guides/getting-started/mcp
             return OAuthProviderConfig(
                 provider_name=provider_name,
                 client_id=client_id,
                 client_secret=client_secret,
                 authorize_url="https://api.supabase.com/v1/oauth/authorize",
                 token_url="https://api.supabase.com/v1/oauth/token",
-                scopes=["all"],
+                scopes=None,  # Supabase MCP uses fixed scopes via DCR
                 redirect_uri=redirect_uri,
-                user_info_url="https://api.supabase.com/v1/projects",
+                user_info_url=None,  # Supabase MCP doesn't require user info endpoint
+                additional_params={
+                    "response_type": "code",
+                }
             )
         
         elif provider_name == OAuthProviders.VERCEL:

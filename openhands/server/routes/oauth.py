@@ -60,6 +60,7 @@ async def _get_oauth_config(provider: str) -> OAuthProviderConfig:
     dcr_providers = {
         "notion": "https://mcp.notion.com",
         "linear": "https://mcp.linear.app",
+        "supabase": "https://api.supabase.com",
     }
     
     if provider in dcr_providers:
