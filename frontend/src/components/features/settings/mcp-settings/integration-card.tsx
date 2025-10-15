@@ -125,8 +125,8 @@ export function IntegrationCard({
                   ? 'bg-red-500/10 text-red-400 border-red-500/20 hover:bg-red-500/15 hover:border-red-500/30'
                   : 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20 hover:bg-indigo-500/15 hover:border-indigo-500/30'
           }
-          disabled:opacity-50 disabled:cursor-not-allowed
         `}
+        style={{ pointerEvents: isComingSoon ? 'none' : 'auto' }}
       >
         {action === 'external-link' && !isComingSoon && (
           <span className="inline-flex items-center justify-center gap-1.5">
