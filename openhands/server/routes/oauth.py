@@ -306,8 +306,8 @@ async def oauth_connection_status(
             )
         
         # Check if token exists
-        access_token = settings.deployment_tokens.get(provider)
-        connected = bool(access_token)
+        token_secret = settings.deployment_tokens.get(provider)
+        connected = bool(token_secret)
         
         # Get expiry if available
         connected_at = None
@@ -319,8 +319,10 @@ async def oauth_connection_status(
         
         # Try to get user info
         user_info = None
-        if connected and access_token:
+        if connected and token_secret:
             try:
+                # Extract actual token value from SecretStr
+                access_token = token_secret.get_secret_value()
                 config = _get_oauth_config(provider)
                 oauth_handler = OAuthHandler(config)
                 user_info = await oauth_handler.get_user_info(access_token)
