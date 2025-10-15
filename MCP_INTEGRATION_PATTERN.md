@@ -286,6 +286,22 @@ If you get "unauthorized" errors:
    - **Lesson**: **ALWAYS update both files** - oauth_providers.py AND oauth.py routes
    - **Checklist Item**: After adding to OAuthProviders enum, immediately search for "supported_providers" in oauth.py and add there too
 
+6. **❗ CRITICAL: Notion requires HTTP Basic Auth for token exchange**
+   - **Problem**: Token exchange failed with 401 "invalid_client"
+   - **Error**: `{"error":"invalid_client","request_id":"..."}`
+   - **Root Cause**: Sent client_id/client_secret in body (standard OAuth), but Notion requires them in Authorization header
+   - **Solution**: Modified `oauth_handler.py` to detect Notion and use Basic auth
+   - **Code Pattern**:
+     ```python
+     # For Notion only:
+     credentials = f"{client_id}:{client_secret}"
+     encoded = base64.b64encode(credentials.encode('utf-8')).decode('utf-8')
+     headers["Authorization"] = f"Basic {encoded}"
+     # Remove client_id and client_secret from body
+     ```
+   - **Lesson**: **Check provider's token exchange requirements** - not all use standard body-based auth
+   - **Reference**: Notion docs specify "HTTP Basic Authentication" for token endpoint
+
 ---
 
 ## 🔍 Research Checklist (Before Starting)
