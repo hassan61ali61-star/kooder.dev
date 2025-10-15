@@ -125,13 +125,26 @@ class OAuthHandler:
             httpx.HTTPStatusError: If token exchange fails
             Exception: For other errors during exchange
         """
-        payload = {
-            "client_id": self.config.client_id,
-            "client_secret": self.config.client_secret,
-            "code": code,
-            "grant_type": "authorization_code",
-            "redirect_uri": self.config.redirect_uri,
-        }
+        # Notion requires HTTP Basic Auth (client_id:client_secret in header)
+        # Other providers expect credentials in body
+        use_basic_auth = self.config.provider_name == "notion"
+        
+        if use_basic_auth:
+            # Notion: credentials in Authorization header, not in body
+            payload = {
+                "code": code,
+                "grant_type": "authorization_code",
+                "redirect_uri": self.config.redirect_uri,
+            }
+        else:
+            # Standard OAuth: credentials in body
+            payload = {
+                "client_id": self.config.client_id,
+                "client_secret": self.config.client_secret,
+                "code": code,
+                "grant_type": "authorization_code",
+                "redirect_uri": self.config.redirect_uri,
+            }
         
         # Add code_verifier for PKCE (Figma MCP)
         if code_verifier:
@@ -144,13 +157,23 @@ class OAuthHandler:
                     f"Exchanging authorization code for {self.config.provider_name}"
                 )
                 
+                # Prepare headers
+                headers = {
+                    "Accept": "application/json",
+                    "Content-Type": "application/x-www-form-urlencoded",
+                }
+                
+                # Add Basic Auth for Notion
+                if use_basic_auth:
+                    credentials = f"{self.config.client_id}:{self.config.client_secret}"
+                    encoded_credentials = base64.b64encode(credentials.encode('utf-8')).decode('utf-8')
+                    headers["Authorization"] = f"Basic {encoded_credentials}"
+                    logger.debug(f"Using HTTP Basic Auth for {self.config.provider_name}")
+                
                 response = await client.post(
                     self.config.token_url,
                     data=payload,
-                    headers={
-                        "Accept": "application/json",
-                        "Content-Type": "application/x-www-form-urlencoded",
-                    },
+                    headers=headers,
                     timeout=30.0,
                 )
                 
