@@ -80,6 +80,14 @@ class MCPClient(BaseModel):
             if deployment_tokens:
                 headers['X-Deployment-Tokens'] = json.dumps(deployment_tokens)
             
+            # Debug logging for Vercel MCP
+            if 'mcp.vercel.com' in server_url:
+                logger.info(f"🔍 Vercel MCP Connection Debug:")
+                logger.info(f"  URL: {server_url}")
+                logger.info(f"  Has api_key: {bool(api_key)}")
+                logger.info(f"  api_key starts with: {api_key[:10] if api_key else 'None'}...")
+                logger.info(f"  Headers: {[k for k in headers.keys()]}")
+            
             # Instantiate custom transports due to custom headers
             if isinstance(server, MCPSHTTPServerConfig):
                 transport = StreamableHttpTransport(

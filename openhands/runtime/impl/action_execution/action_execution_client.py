@@ -520,9 +520,8 @@ class ActionExecutionClient(Runtime):
     async def call_tool_mcp(self, action: MCPAction) -> Observation:
         # Import here to avoid circular imports
         from openhands.mcp.utils import create_mcp_clients, call_tool_mcp as call_tool_mcp_handler
-        from openhands.storage.settings.supabase_settings_store import SupabaseSettingsStore
         
-        # ADDED: Populate deployment tokens from environment variables AND user settings
+        # ADDED: Populate deployment tokens from action, environment variables, and session
         if not action.deployment_tokens:
             action.deployment_tokens = {}
         
@@ -530,25 +529,16 @@ class ActionExecutionClient(Runtime):
         if 'VERCEL_API_TOKEN' in self.initial_env_vars:
             action.deployment_tokens['vercel'] = self.initial_env_vars['VERCEL_API_TOKEN']
         
-        # Priority 2: Load OAuth tokens from user settings (takes precedence)
-        try:
-            settings_store = await SupabaseSettingsStore.get_instance(self.config, self.user_id)
-            user_settings = await settings_store.load()
-            
-            if user_settings and user_settings.deployment_tokens:
-                for service, token_secret in user_settings.deployment_tokens.items():
-                    if token_secret:
-                        # OAuth token takes precedence over env var
-                        action.deployment_tokens[service] = token_secret.get_secret_value()
-                        self.log('debug', f"Loaded OAuth token for service: {service}")
-        except Exception as e:
-            self.log('debug', f"Could not load OAuth tokens from settings: {e}")
+        # Priority 2: Load OAuth tokens from MCP config (already extracted in session.py)
+        # The Vercel token is already in the MCPSHTTPServerConfig.api_key field
+        # So we just pass through what's in action.deployment_tokens or extract from config
+        self.log('debug', f"Deployment tokens available: {list(action.deployment_tokens.keys())}")
         
         # Get the updated MCP config
         updated_mcp_config = self.get_mcp_config()
         self.log(
             'debug',
-            f'Creating MCP clients with servers: {updated_mcp_config.sse_servers}',
+            f'Creating MCP clients with SHTTP servers: {[s.url for s in updated_mcp_config.shttp_servers]}',
         )
         
         # MODIFIED: Pass deployment tokens when creating clients

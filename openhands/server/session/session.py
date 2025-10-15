@@ -186,6 +186,9 @@ class Session:
                     # Get the actual token value from SecretStr
                     deployment_tokens[service] = token_secret.get_secret_value()
                     logger.info(f"Extracted deployment token for service: {service}")
+        
+        # Store deployment tokens in session for runtime access
+        self.deployment_tokens = deployment_tokens
 
         # ========== Add Vercel MCP Server if user has Vercel OAuth token ==========
         if 'vercel' in deployment_tokens and deployment_tokens['vercel']:
