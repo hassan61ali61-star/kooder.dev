@@ -117,14 +117,24 @@ class Settings(BaseModel):
         context = info.context
         expose_secrets = context and context.get('expose_secrets', False)
         
+        logger.info(f"🔐 [SERIALIZER_DEBUG] deployment_tokens_serializer called")
+        logger.info(f"🔐 [SERIALIZER_DEBUG] context: {context}")
+        logger.info(f"🔐 [SERIALIZER_DEBUG] expose_secrets: {expose_secrets}")
+        logger.info(f"🔐 [SERIALIZER_DEBUG] tokens to serialize: {list(deployment_tokens.keys())}")
+        
         result = {}
         for service, token in deployment_tokens.items():
             if token is None:
                 result[service] = None
+                logger.info(f"🔐 [SERIALIZER_DEBUG] {service}: None")
             elif expose_secrets:
-                result[service] = token.get_secret_value()
+                secret_value = token.get_secret_value()
+                result[service] = secret_value
+                logger.info(f"🔐 [SERIALIZER_DEBUG] {service}: EXPOSED (length: {len(secret_value)})")
             else:
-                result[service] = pydantic_encoder(token)
+                masked = pydantic_encoder(token)
+                result[service] = masked
+                logger.info(f"🔐 [SERIALIZER_DEBUG] {service}: MASKED (value: {masked})")
         return result
 
     def get_api_key_for_provider(self, provider: str, multi_agent_config=None) -> SecretStr | None:
