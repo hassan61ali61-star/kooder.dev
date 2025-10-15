@@ -279,6 +279,13 @@ If you get "unauthorized" errors:
    - **Solution**: Search provider docs, check GitHub, test endpoints
    - **Lesson**: Verify MCP URL before implementing
 
+5. **❗ CRITICAL: Forgot to add to OAuth routes supported list**
+   - **Problem**: Added NOTION to `oauth_providers.py` but not `oauth.py` supported_providers list
+   - **Error**: `GET /api/oauth/authorize/notion` → 400 "Unsupported provider: notion"
+   - **Solution**: Add `OAuthProviders.NOTION` to supported_providers array in `oauth.py:107`
+   - **Lesson**: **ALWAYS update both files** - oauth_providers.py AND oauth.py routes
+   - **Checklist Item**: After adding to OAuthProviders enum, immediately search for "supported_providers" in oauth.py and add there too
+
 ---
 
 ## 🔍 Research Checklist (Before Starting)
@@ -337,6 +344,22 @@ elif provider_name == OAuthProvider.PROVIDER_NAME.value:
         redirect_uri=redirect_uri,
         user_info_url="https://...",  # optional
     )
+```
+
+**❗ CRITICAL: Also add to OAuth routes file:**
+```python
+# File: openhands/server/routes/oauth.py (line ~107)
+# Find supported_providers list and add your provider:
+
+supported_providers = [
+    OAuthProviders.NETLIFY,
+    OAuthProviders.FIGMA,
+    OAuthProviders.NOTION,
+    OAuthProviders.PROVIDER_NAME,  # <-- ADD HERE
+    OAuthProviders.STRIPE,
+    OAuthProviders.SUPABASE,
+    OAuthProviders.VERCEL,
+]
 ```
 
 ### Step 3: Auto-Add MCP Server
