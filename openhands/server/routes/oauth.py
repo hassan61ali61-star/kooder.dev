@@ -1,7 +1,7 @@
 """OAuth routes for third-party provider integrations.
 
 This module provides endpoints for OAuth authorization and callbacks
-for providers like Netlify, Figma, Notion, Stripe, Supabase, and Vercel.
+for providers like Netlify, Figma, Notion, Linear, Stripe, Supabase, and Vercel.
 """
 
 import os
@@ -42,11 +42,11 @@ class OAuthConnectionStatus(BaseModel):
 async def _get_oauth_config(provider: str) -> OAuthProviderConfig:
     """Get OAuth configuration for a provider.
     
-    For providers supporting Dynamic Client Registration (DCR) like Notion MCP,
+    For providers supporting Dynamic Client Registration (DCR) like Notion and Linear MCP,
     this will automatically register the client if needed.
     
     Args:
-        provider: Provider name (netlify, figma, notion, stripe, supabase, vercel)
+        provider: Provider name (netlify, figma, notion, linear, stripe, supabase, vercel)
         
     Returns:
         OAuthProviderConfig
@@ -59,6 +59,7 @@ async def _get_oauth_config(provider: str) -> OAuthProviderConfig:
     # Providers that use Dynamic Client Registration (DCR)
     dcr_providers = {
         "notion": "https://mcp.notion.com",
+        "linear": "https://mcp.linear.app",
     }
     
     if provider in dcr_providers:
@@ -249,7 +250,7 @@ async def oauth_authorize(
     """Initiate OAuth authorization flow for a provider.
     
     Args:
-        provider: Provider name (netlify, figma, notion, stripe, supabase, vercel)
+        provider: Provider name (netlify, figma, notion, linear, stripe, supabase, vercel)
         user_id: Authenticated user ID
         
     Returns:
@@ -262,6 +263,7 @@ async def oauth_authorize(
         OAuthProviders.NETLIFY,
         OAuthProviders.FIGMA,
         OAuthProviders.NOTION,
+        OAuthProviders.LINEAR,
         OAuthProviders.STRIPE,
         OAuthProviders.SUPABASE,
         OAuthProviders.VERCEL,

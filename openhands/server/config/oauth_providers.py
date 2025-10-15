@@ -1,7 +1,7 @@
 """OAuth provider configuration for deployment integrations.
 
 This module defines OAuth configuration for providers like Netlify, Figma, 
-Stripe Connect, and Supabase Management API.
+Notion, Linear, Stripe Connect, Supabase, and Vercel.
 """
 
 from dataclasses import dataclass
@@ -35,6 +35,7 @@ class OAuthProviders:
     SUPABASE = "supabase"
     VERCEL = "vercel"
     NOTION = "notion"
+    LINEAR = "linear"
     
     @staticmethod
     def get_provider_config(
@@ -46,7 +47,7 @@ class OAuthProviders:
         """Get OAuth configuration for a provider.
         
         Args:
-            provider_name: Name of the provider (netlify, figma, stripe, supabase)
+            provider_name: Name of the provider (netlify, figma, notion, linear, stripe, supabase, vercel)
             client_id: OAuth client ID
             client_secret: OAuth client secret
             callback_base_url: Base URL for OAuth callbacks (e.g., https://kooder.dev)
@@ -140,6 +141,25 @@ class OAuthProviders:
                 scopes=None,  # Notion MCP uses fixed scopes
                 redirect_uri=redirect_uri,
                 user_info_url=None,  # Notion MCP doesn't have a user info endpoint
+                additional_params={
+                    "response_type": "code",
+                }
+            )
+        
+        elif provider_name == OAuthProviders.LINEAR:
+            # Linear MCP uses OAuth 2.1 with DCR (same as Notion MCP)
+            # MCP Server: https://mcp.linear.app/mcp (SSE) or https://mcp.linear.app/sse
+            # MCP OAuth: https://mcp.linear.app/authorize and https://mcp.linear.app/token
+            # Docs: https://linear.app/docs/mcp
+            return OAuthProviderConfig(
+                provider_name=provider_name,
+                client_id=client_id,
+                client_secret=client_secret,
+                authorize_url="https://mcp.linear.app/authorize",
+                token_url="https://mcp.linear.app/token",
+                scopes=None,  # Linear MCP uses fixed scopes
+                redirect_uri=redirect_uri,
+                user_info_url=None,  # Linear MCP doesn't have a user info endpoint
                 additional_params={
                     "response_type": "code",
                 }
