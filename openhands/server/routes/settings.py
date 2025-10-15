@@ -65,13 +65,13 @@ def _from_post_model(post_model: POSTSettingsModel, existing_settings: Settings 
      logger.debug(f"Update data (excluding unset): {[k for k in update_data.keys()]}")
 
      if existing_settings:
-         base_data = existing_settings.model_dump()
+         base_data = existing_settings.model_dump(context={'expose_secrets': True})
          logger.debug("Using existing settings as base")
      else:
          default_settings_obj = Settings.from_config() or Settings()
          # Ensure IS_NEW_USER from base default is captured if needed, though it's set later
          # base_data = default_settings_obj.model_dump(exclude_defaults=False) # Use exclude_defaults=False to see all defaults
-         base_data = default_settings_obj.model_dump()
+         base_data = default_settings_obj.model_dump(context={'expose_secrets': True})
          logger.debug("Using default settings as base")
 
      # Merge update_data onto base_data

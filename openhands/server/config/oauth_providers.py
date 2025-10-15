@@ -127,20 +127,20 @@ class OAuthProviders:
             )
         
         elif provider_name == OAuthProviders.NOTION:
-            # Notion uses standard OAuth 2.0 with Basic auth for token exchange
-            # Token exchange requires: Authorization: Basic base64(client_id:client_secret)
-            # See: https://developers.notion.com/docs/authorization
+            # Notion MCP uses its own OAuth 2.0 endpoints (NOT Notion API endpoints)
+            # MCP Server: https://mcp.notion.com/mcp
+            # MCP OAuth: https://mcp.notion.com/authorize and https://mcp.notion.com/token
+            # See: https://github.com/makenotion/notion-mcp-server/issues/106
             return OAuthProviderConfig(
                 provider_name=provider_name,
                 client_id=client_id,
                 client_secret=client_secret,
-                authorize_url="https://api.notion.com/v1/oauth/authorize",
-                token_url="https://api.notion.com/v1/oauth/token",
-                scopes=None,  # Notion uses fixed scopes per integration, not passed in URL
+                authorize_url="https://mcp.notion.com/authorize",
+                token_url="https://mcp.notion.com/token",
+                scopes=None,  # Notion MCP uses fixed scopes
                 redirect_uri=redirect_uri,
-                user_info_url="https://api.notion.com/v1/users/me",
+                user_info_url=None,  # Notion MCP doesn't have a user info endpoint
                 additional_params={
-                    "owner": "user",
                     "response_type": "code",
                 }
             )
