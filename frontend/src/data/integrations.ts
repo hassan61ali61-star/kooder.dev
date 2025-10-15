@@ -81,7 +81,7 @@ export const integrations: Integration[] = [
     name: 'Linear',
     description: 'Read and write from Linear tickets',
     logoUrl: 'https://cdn.builder.io/api/v1/image/assets%2FYJIGb4i01jvw0SRdL5Bt%2Fcb9d798d7075402691b26aa7c9c967cc',
-    status: 'coming-soon',
+    status: 'active',
     action: 'connect',
     actionText: 'Connect',
   },
