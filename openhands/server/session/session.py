@@ -194,25 +194,41 @@ class Session:
         self.deployment_tokens = deployment_tokens
         logger.info(f"📦 Total deployment tokens in session: {list(deployment_tokens.keys())}")
 
-        # ========== Add Vercel MCP Server if user has Vercel OAuth token ==========
+        # ========== Add/Update Vercel MCP Server if user has Vercel OAuth token ==========
         if 'vercel' in deployment_tokens and deployment_tokens['vercel']:
             from openhands.core.config.mcp_config import MCPSHTTPServerConfig
+            
+            # Remove any existing Vercel MCP server (to replace with fresh token)
+            self.config.mcp.shttp_servers = [
+                s for s in self.config.mcp.shttp_servers 
+                if not (isinstance(s, MCPSHTTPServerConfig) and s.url == 'https://mcp.vercel.com')
+            ]
+            
+            # Add fresh Vercel MCP server with current OAuth token
             vercel_mcp_server = MCPSHTTPServerConfig(
                 url='https://mcp.vercel.com',
                 api_key=deployment_tokens['vercel']
             )
             self.config.mcp.shttp_servers.append(vercel_mcp_server)
-            logger.info("Added Vercel MCP server (https://mcp.vercel.com) with OAuth authentication")
+            logger.info(f"✅ Added Vercel MCP server with OAuth token (length: {len(deployment_tokens['vercel'])})")
 
-        # ========== Add Notion MCP Server if user has Notion OAuth token ==========
+        # ========== Add/Update Notion MCP Server if user has Notion OAuth token ==========
         if 'notion' in deployment_tokens and deployment_tokens['notion']:
             from openhands.core.config.mcp_config import MCPSHTTPServerConfig
+            
+            # Remove any existing Notion MCP server (to replace with fresh token)
+            self.config.mcp.shttp_servers = [
+                s for s in self.config.mcp.shttp_servers 
+                if not (isinstance(s, MCPSHTTPServerConfig) and s.url == 'https://mcp.notion.com/mcp')
+            ]
+            
+            # Add fresh Notion MCP server with current OAuth token
             notion_mcp_server = MCPSHTTPServerConfig(
                 url='https://mcp.notion.com/mcp',
                 api_key=deployment_tokens['notion']
             )
             self.config.mcp.shttp_servers.append(notion_mcp_server)
-            logger.info("Added Notion MCP server (https://mcp.notion.com/mcp) with OAuth authentication")
+            logger.info(f"✅ Added Notion MCP server with OAuth token (length: {len(deployment_tokens['notion'])})")
 
         # ========== Dynamic LLM Configuration ==========
         # Get appropriate LLM configurations based on user type
