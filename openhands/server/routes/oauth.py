@@ -230,11 +230,11 @@ async def _store_dcr_client(provider: str, client_data: Dict[str, Any]) -> None:
                 }
             }
         
-        # Upsert the settings
+        # Upsert the settings (on_conflict ensures UPDATE instead of INSERT if row exists)
         await supabase.table("settings").upsert({
             "user_id": system_user_id,
             "settings": settings_json,
-        }).execute()
+        }, on_conflict="user_id").execute()
         
         logger.info(f"🔐 [DCR] Stored client credentials for {provider}")
     except Exception as e:
