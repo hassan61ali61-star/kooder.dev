@@ -125,9 +125,11 @@ class OAuthHandler:
             httpx.HTTPStatusError: If token exchange fails
             Exception: For other errors during exchange
         """
-        # Notion requires HTTP Basic Auth (client_id:client_secret in header)
+        # DCR providers (Notion, Linear, Supabase) use HTTP Basic Auth
+        # as specified in their DCR registration (token_endpoint_auth_method: "client_secret_basic")
         # Other providers expect credentials in body
-        use_basic_auth = self.config.provider_name == "notion"
+        dcr_providers = ["notion", "linear", "supabase"]
+        use_basic_auth = self.config.provider_name in dcr_providers
         
         if use_basic_auth:
             # Notion: credentials in Authorization header, not in body
