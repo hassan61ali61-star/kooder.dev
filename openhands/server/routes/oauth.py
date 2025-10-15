@@ -220,6 +220,11 @@ async def oauth_callback(
         token_data = await oauth_handler.exchange_code_for_token(code, code_verifier)
         logger.info(f"🔐 [OAUTH_FLOW] ✅ Token received: has_access_token={bool(token_data.get('access_token'))}, has_refresh_token={bool(token_data.get('refresh_token'))}")
         
+        # DEBUG: Log token_data details
+        access_token_raw = token_data.get('access_token')
+        logger.info(f"🔐 [TOKEN_EXCHANGE_DEBUG] access_token type from exchange: {type(access_token_raw)}")
+        logger.info(f"🔐 [TOKEN_EXCHANGE_DEBUG] access_token length from exchange: {len(access_token_raw) if access_token_raw else 0}")
+        
         # Get user info if available
         access_token = token_data.get("access_token")
         user_info = await oauth_handler.get_user_info(access_token) if access_token else None
@@ -233,6 +238,14 @@ async def oauth_callback(
         # Store access token in deployment_tokens
         if not settings.deployment_tokens:
             settings.deployment_tokens = {}
+        
+        # DEBUG: Log token details BEFORE storing
+        logger.info(f"🔐 [TOKEN_SAVE_DEBUG] Provider: {provider}")
+        logger.info(f"🔐 [TOKEN_SAVE_DEBUG] access_token type: {type(access_token)}")
+        logger.info(f"🔐 [TOKEN_SAVE_DEBUG] access_token length: {len(access_token) if access_token else 0}")
+        logger.info(f"🔐 [TOKEN_SAVE_DEBUG] access_token value (first 15): {access_token[:15] if access_token else 'None'}")
+        logger.info(f"🔐 [TOKEN_SAVE_DEBUG] access_token value (last 10): {access_token[-10:] if access_token else 'None'}")
+        
         settings.deployment_tokens[provider] = SecretStr(access_token)
         
         # Store refresh token if provided
