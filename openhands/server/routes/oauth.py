@@ -164,8 +164,9 @@ async def _get_dcr_client(provider: str) -> Dict[str, Any] | None:
     if not supabase:
         return None
     
-    # Use a system user ID for DCR storage (shared across all users)
-    system_user_id = "system"
+    # Use a reserved UUID for DCR storage (shared across all users)
+    # Using all zeros UUID as a reserved system identifier
+    system_user_id = "00000000-0000-0000-0000-000000000000"
     
     try:
         # Try to get existing system settings
@@ -199,7 +200,9 @@ async def _store_dcr_client(provider: str, client_data: Dict[str, Any]) -> None:
     if not supabase:
         raise HTTPException(status_code=503, detail="Settings storage unavailable")
     
-    system_user_id = "system"
+    # Use a reserved UUID for DCR storage (shared across all users)
+    # Using all zeros UUID as a reserved system identifier
+    system_user_id = "00000000-0000-0000-0000-000000000000"
     
     # Store only essential data
     dcr_entry = {
