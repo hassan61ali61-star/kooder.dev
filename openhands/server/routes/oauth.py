@@ -276,16 +276,31 @@ async def oauth_authorize(
     # Get OAuth configuration
     config = await _get_oauth_config(provider)
     
-    # Generate authorization URL
+    # Generate authorization URL with PKCE
     oauth_handler = OAuthHandler(config)
+    
+    # First, generate to get code_verifier
     auth_url, code_verifier = oauth_handler.get_authorization_url(state="", use_pkce=True)
     
     # Create state token for CSRF protection (store code_verifier for PKCE)
     state_manager = get_state_manager()
     state = state_manager.create_state(user_id, provider, code_verifier)
     
-    # Regenerate auth URL with actual state token
-    auth_url, _ = oauth_handler.get_authorization_url(state, use_pkce=True)
+    # Replace state parameter in auth URL (keep same code_challenge from first generation)
+    # This avoids regenerating code_verifier which would mismatch
+    import urllib.parse
+    parsed_url = urllib.parse.urlparse(auth_url)
+    query_params = urllib.parse.parse_qs(parsed_url.query)
+    query_params['state'] = [state]
+    new_query = urllib.parse.urlencode(query_params, doseq=True)
+    auth_url = urllib.parse.urlunparse((
+        parsed_url.scheme,
+        parsed_url.netloc,
+        parsed_url.path,
+        parsed_url.params,
+        new_query,
+        parsed_url.fragment
+    ))
     
     logger.info(f"🔐 [OAUTH_FLOW] Generated auth URL for {provider}, state={state[:10]}..., redirect_uri={config.redirect_uri}")
     
