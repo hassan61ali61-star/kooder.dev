@@ -218,12 +218,24 @@ class OAuthHandler:
             httpx.HTTPStatusError: If refresh fails
             Exception: For other errors during refresh
         """
-        payload = {
-            "client_id": self.config.client_id,
-            "client_secret": self.config.client_secret,
-            "refresh_token": refresh_token,
-            "grant_type": "refresh_token",
-        }
+        # DCR providers (Notion, Linear, Supabase) use HTTP Basic Auth for token refresh too
+        dcr_providers = ["notion", "linear", "supabase"]
+        use_basic_auth = self.config.provider_name in dcr_providers
+        
+        if use_basic_auth:
+            # DCR providers: credentials in Authorization header, not in body
+            payload = {
+                "refresh_token": refresh_token,
+                "grant_type": "refresh_token",
+            }
+        else:
+            # Standard OAuth: credentials in body
+            payload = {
+                "client_id": self.config.client_id,
+                "client_secret": self.config.client_secret,
+                "refresh_token": refresh_token,
+                "grant_type": "refresh_token",
+            }
         
         try:
             async with httpx.AsyncClient() as client:
@@ -231,13 +243,23 @@ class OAuthHandler:
                     f"Refreshing access token for {self.config.provider_name}"
                 )
                 
+                # Prepare headers
+                headers = {
+                    "Accept": "application/json",
+                    "Content-Type": "application/x-www-form-urlencoded",
+                }
+                
+                # Add Basic Auth for DCR providers
+                if use_basic_auth:
+                    credentials = f"{self.config.client_id}:{self.config.client_secret}"
+                    encoded_credentials = base64.b64encode(credentials.encode('utf-8')).decode('utf-8')
+                    headers["Authorization"] = f"Basic {encoded_credentials}"
+                    logger.debug(f"Using HTTP Basic Auth for refresh: {self.config.provider_name}")
+                
                 response = await client.post(
                     self.config.token_url,
                     data=payload,
-                    headers={
-                        "Accept": "application/json",
-                        "Content-Type": "application/x-www-form-urlencoded",
-                    },
+                    headers=headers,
                     timeout=30.0,
                 )
                 

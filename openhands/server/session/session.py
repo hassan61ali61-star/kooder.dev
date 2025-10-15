@@ -37,8 +37,54 @@ from openhands.core.logger import openhands_logger as logger
 from openhands.events.action.api_values import APIValuesResponseAction
 from openhands.events.action.plan import PlanResponseAction
 from openhands.server.llm_factory import LLMFactory
+from openhands.integrations.oauth.token_manager import OAuthTokenManager
+from openhands.storage.settings.supabase_settings_store import SupabaseSettingsStore
+from openhands.server.data_models.user import get_supabase
+from openhands.server.config.oauth_providers import OAuthProviders
+from openhands.integrations.oauth.dcr import DCRClient
+import os
 
 ROOM_KEY = 'room:{sid}'
+
+
+async def _get_oauth_config_for_session(provider: str, callback_base_url: str = "https://kooder.dev"):
+    """Get OAuth config for a provider, handling DCR registration if needed.
+    
+    Args:
+        provider: Provider name (e.g., 'notion', 'linear', 'supabase')
+        callback_base_url: Base URL for OAuth callbacks
+        
+    Returns:
+        OAuthProviderConfig instance
+    """
+    # Check if this is a DCR provider
+    dcr_providers = {
+        "notion": "https://mcp.notion.com",
+        "linear": "https://api.linear.app",
+        "supabase": "https://api.supabase.com"
+    }
+    
+    if provider in dcr_providers:
+        # DCR provider - get or register client
+        dcr_base_url = dcr_providers[provider]
+        dcr_client_data = await DCRClient.get_or_register_client(dcr_base_url)
+        client_id = dcr_client_data["client_id"]
+        client_secret = dcr_client_data["client_secret"]
+    else:
+        # Traditional OAuth - get from environment
+        provider_upper = provider.upper()
+        client_id = os.getenv(f"{provider_upper}_CLIENT_ID")
+        client_secret = os.getenv(f"{provider_upper}_CLIENT_SECRET")
+        
+        if not client_id or not client_secret:
+            raise ValueError(f"OAuth not configured for {provider}")
+    
+    return OAuthProviders.get_provider_config(
+        provider_name=provider,
+        client_id=client_id,
+        client_secret=client_secret,
+        callback_base_url=callback_base_url,
+    )
 
 
 class Session:
@@ -178,17 +224,59 @@ class Session:
         self.config.mcp.stdio_servers.extend(openhands_mcp_stdio_servers)
         max_iterations = settings.max_iterations or self.config.max_iterations
 
-        # ========== ADDED: Extract deployment tokens ==========
+        # ========== ADDED: Extract deployment tokens with automatic refresh ==========
         deployment_tokens = {}
+        
+        # OAuth providers that use MCP servers and need token refresh
+        mcp_oauth_providers = ['vercel', 'notion', 'linear', 'supabase']
+        
         if hasattr(settings, 'deployment_tokens') and settings.deployment_tokens:
-            for service, token_secret in settings.deployment_tokens.items():
-                if token_secret:
-                    # Get the actual token value from SecretStr
-                    token_value = token_secret.get_secret_value()
-                    deployment_tokens[service] = token_value
-                    logger.info(f"✅ Extracted deployment token for service: {service}")
-                    logger.info(f"   Token type: {type(token_value)}, Length: {len(token_value) if token_value else 0}")
-                    logger.info(f"   Token preview: {token_value[:15] if token_value else 'None'}...{token_value[-10:] if token_value else ''}")
+            # Initialize token manager if we have any OAuth tokens
+            token_manager = None
+            settings_store = None
+            
+            for service in settings.deployment_tokens.keys():
+                if service in mcp_oauth_providers:
+                    # Lazy-initialize token manager only if needed
+                    if token_manager is None:
+                        try:
+                            supabase = await get_supabase()
+                            if supabase and self.user_id:
+                                settings_store = SupabaseSettingsStore(supabase, self.user_id)
+                                token_manager = OAuthTokenManager(settings_store)
+                                logger.info(f"🔄 Initialized OAuth token manager for user {self.user_id}")
+                        except Exception as e:
+                            logger.warning(f"Could not initialize token manager: {e}")
+                    
+                    # Try to get valid (possibly refreshed) token
+                    if token_manager:
+                        try:
+                            oauth_config = await _get_oauth_config_for_session(service)
+                            valid_token = await token_manager.get_valid_token(
+                                user_id=self.user_id,
+                                provider=service,
+                                oauth_config=oauth_config
+                            )
+                            
+                            if valid_token:
+                                deployment_tokens[service] = valid_token
+                                logger.info(f"✅ Got valid token for {service} (length: {len(valid_token)})")
+                            else:
+                                logger.warning(f"⚠️ No valid token available for {service}")
+                        except Exception as e:
+                            logger.error(f"Failed to refresh/validate token for {service}: {e}")
+                            # Fall back to stored token
+                            token_secret = settings.deployment_tokens.get(service)
+                            if token_secret:
+                                deployment_tokens[service] = token_secret.get_secret_value()
+                                logger.info(f"⚠️ Using stored (possibly expired) token for {service}")
+                else:
+                    # Non-MCP OAuth providers, use token as-is
+                    token_secret = settings.deployment_tokens.get(service)
+                    if token_secret:
+                        token_value = token_secret.get_secret_value()
+                        deployment_tokens[service] = token_value
+                        logger.info(f"✅ Extracted token for {service} (length: {len(token_value)})")
         
         # Store deployment tokens in session for runtime access
         self.deployment_tokens = deployment_tokens
