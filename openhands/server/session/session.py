@@ -387,28 +387,25 @@ class Session:
 
         # ========== Add/Update Sentry MCP Server if user has Sentry OAuth token ==========
         if 'sentry' in deployment_tokens and deployment_tokens['sentry']:
-            from openhands.core.config.mcp_config import MCPStdioServerConfig
+            from openhands.core.config.mcp_config import MCPSHTTPServerConfig
             
             # Remove any existing Sentry MCP server (to replace with fresh token)
-            self.config.mcp.stdio_servers = [
-                s for s in self.config.mcp.stdio_servers 
-                if not (isinstance(s, MCPStdioServerConfig) and s.name == 'sentry')
+            self.config.mcp.shttp_servers = [
+                s for s in self.config.mcp.shttp_servers 
+                if not (isinstance(s, MCPSHTTPServerConfig) and s.url == 'https://mcp.sentry.dev/mcp')
             ]
             
             # Add fresh Sentry MCP server with current OAuth token
-            # Using STDIO mode with pre-obtained OAuth token
-            # The hosted server (mcp.sentry.dev) requires its own OAuth flow, so we use STDIO
+            # Sentry MCP uses Dynamic Client Registration (DCR) - no manual app registration needed
+            # The MCP OAuth at mcp.sentry.dev handles everything automatically
             # Docs: https://docs.sentry.io/product/sentry-mcp/
-            sentry_token = deployment_tokens['sentry']
-            sentry_mcp_server = MCPStdioServerConfig(
-                name='sentry',
-                command='npx',
-                args=['-y', '@sentry/mcp-server@latest', '--access-token', sentry_token],
-                env={}
+            # After DCR OAuth: Token works with hosted MCP server
+            sentry_mcp_server = MCPSHTTPServerConfig(
+                url='https://mcp.sentry.dev/mcp',
+                api_key=deployment_tokens['sentry']
             )
-            self.config.mcp.stdio_servers.append(sentry_mcp_server)
-            logger.info(f"✅ Added Sentry STDIO MCP server with OAuth token (length: {len(sentry_token)})")
-            logger.info(f"🔍 [SENTRY_DEBUG] Command: npx -y @sentry/mcp-server@latest --access-token [REDACTED]")
+            self.config.mcp.shttp_servers.append(sentry_mcp_server)
+            logger.info(f"✅ Added Sentry hosted MCP server with DCR OAuth token (length: {len(deployment_tokens['sentry'])})")
 
         # ========== Dynamic LLM Configuration ==========
         # Get appropriate LLM configurations based on user type
