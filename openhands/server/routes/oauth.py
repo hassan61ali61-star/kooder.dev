@@ -309,15 +309,19 @@ async def oauth_authorize(
     # Get OAuth configuration
     config = await _get_oauth_config(provider)
     
-    # Generate authorization URL with PKCE
+    # Generate authorization URL with PKCE (only for providers that support it)
     oauth_handler = OAuthHandler(config)
     
-    # First, generate to get code_verifier
-    auth_url, code_verifier = oauth_handler.get_authorization_url(state="", use_pkce=True)
+    # Providers that support PKCE
+    pkce_providers = ['figma', 'notion', 'linear', 'supabase']
+    use_pkce = provider in pkce_providers
     
-    # Create state token for CSRF protection (store code_verifier for PKCE)
+    # Generate authorization URL (with or without PKCE)
+    auth_url, code_verifier = oauth_handler.get_authorization_url(state="", use_pkce=use_pkce)
+    
+    # Create state token for CSRF protection (store code_verifier if using PKCE)
     state_manager = get_state_manager()
-    state = state_manager.create_state(user_id, provider, code_verifier)
+    state = state_manager.create_state(user_id, provider, code_verifier if use_pkce else None)
     
     # Replace state parameter in auth URL (keep same code_challenge from first generation)
     # This avoids regenerating code_verifier which would mismatch
