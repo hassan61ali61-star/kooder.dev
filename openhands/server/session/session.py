@@ -364,22 +364,25 @@ class Session:
 
         # ========== Add/Update Netlify MCP Server if user has Netlify OAuth token ==========
         if 'netlify' in deployment_tokens and deployment_tokens['netlify']:
-            from openhands.core.config.mcp_config import MCPSHTTPServerConfig
+            from openhands.core.config.mcp_config import MCPStdioServerConfig
             
             # Remove any existing Netlify MCP server (to replace with fresh token)
-            self.config.mcp.shttp_servers = [
-                s for s in self.config.mcp.shttp_servers 
-                if not (isinstance(s, MCPSHTTPServerConfig) and 'netlify' in s.url.lower())
+            self.config.mcp.stdio_servers = [
+                s for s in self.config.mcp.stdio_servers 
+                if not (isinstance(s, MCPStdioServerConfig) and s.command == 'npx' and '@netlify/mcp' in (s.args or []))
             ]
             
             # Add fresh Netlify MCP server with current OAuth token
-            # Official Netlify MCP server URL (via npx @netlify/mcp)
-            netlify_mcp_server = MCPSHTTPServerConfig(
-                url='https://mcp.netlify.com/mcp',
-                api_key=deployment_tokens['netlify']
+            # Netlify uses STDIO MCP server (not HTTP) via npx @netlify/mcp
+            netlify_mcp_server = MCPStdioServerConfig(
+                command='npx',
+                args=['-y', '@netlify/mcp'],
+                env={
+                    'NETLIFY_AUTH_TOKEN': deployment_tokens['netlify']
+                }
             )
-            self.config.mcp.shttp_servers.append(netlify_mcp_server)
-            logger.info(f"✅ Added Netlify MCP server with OAuth token (length: {len(deployment_tokens['netlify'])})")
+            self.config.mcp.stdio_servers.append(netlify_mcp_server)
+            logger.info(f"✅ Added Netlify STDIO MCP server with OAuth token (length: {len(deployment_tokens['netlify'])})")
 
         # ========== Dynamic LLM Configuration ==========
         # Get appropriate LLM configurations based on user type
