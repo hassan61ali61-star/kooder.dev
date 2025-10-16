@@ -66,9 +66,11 @@ async def _get_oauth_config(provider: str) -> OAuthProviderConfig:
     if provider in dcr_providers:
         # Use Dynamic Client Registration
         logger.info(f"🔐 [DCR] Using Dynamic Client Registration for {provider}")
+        logger.info(f"🔐 [DCR] DCR base URL for {provider}: {dcr_providers[provider]}")
         
         # Check if we already have registered client
         dcr_client = await _get_dcr_client(provider)
+        logger.info(f"🔐 [DCR] Existing client for {provider}: {'FOUND' if dcr_client else 'NOT FOUND'}")
         
         if not dcr_client:
             # Need to register
@@ -76,10 +78,13 @@ async def _get_oauth_config(provider: str) -> OAuthProviderConfig:
             
             try:
                 # Discover OAuth endpoints
+                logger.info(f"🔐 [DCR] Discovering OAuth metadata from {dcr_providers[provider]}")
                 metadata = await discover_oauth_metadata(dcr_providers[provider])
                 registration_endpoint = metadata.get("registration_endpoint")
+                logger.info(f"🔐 [DCR] Registration endpoint for {provider}: {registration_endpoint}")
                 
                 if not registration_endpoint:
+                    logger.error(f"🔐 [DCR] No registration endpoint found for {provider}")
                     raise HTTPException(
                         status_code=500,
                         detail=f"{provider} doesn't support dynamic client registration"
@@ -87,14 +92,18 @@ async def _get_oauth_config(provider: str) -> OAuthProviderConfig:
                 
                 # Register client
                 redirect_uri = f"{callback_base_url}/api/oauth/callback/{provider}"
+                logger.info(f"🔐 [DCR] Registering client for {provider} with redirect_uri: {redirect_uri}")
                 registration_result = await register_oauth_client(
                     registration_endpoint=registration_endpoint,
                     client_name="Kooder.dev",
                     redirect_uris=[redirect_uri],
                 )
+                logger.info(f"🔐 [DCR] Registration successful for {provider}, client_id: {registration_result.get('client_id', 'N/A')[:20]}...")
                 
                 # Store credentials
+                logger.info(f"🔐 [DCR] Storing client credentials for {provider}")
                 await _store_dcr_client(provider, registration_result)
+                logger.info(f"🔐 [DCR] Client credentials stored successfully for {provider}")
                 
                 dcr_client = {
                     "client_id": registration_result["client_id"],
@@ -110,6 +119,8 @@ async def _get_oauth_config(provider: str) -> OAuthProviderConfig:
         
         client_id = dcr_client["client_id"]
         client_secret = dcr_client["client_secret"]
+        logger.info(f"🔐 [DCR] Using client_id for {provider}: {client_id[:20] if client_id else 'N/A'}...")
+        logger.info(f"🔐 [DCR] Client secret exists for {provider}: {bool(client_secret)}")
         
     else:
         # Traditional OAuth: Get credentials from environment
@@ -172,22 +183,30 @@ async def _get_dcr_client(provider: str) -> Dict[str, Any] | None:
     
     try:
         # Try to get existing system settings
+        logger.info(f"🔐 [DCR_LOOKUP] Querying database for {provider} client credentials (system_user_id={system_user_id})")
         result = await supabase.table("settings").select("settings").eq("user_id", system_user_id).execute()
+        logger.info(f"🔐 [DCR_LOOKUP] Query result for {provider}: found {len(result.data) if result.data else 0} rows")
         
         if result.data and len(result.data) > 0:
             settings_json = result.data[0].get("settings", {})
+            logger.info(f"🔐 [DCR_LOOKUP] Settings JSON keys for {provider}: {list(settings_json.keys())}")
+            
             # DCR credentials are stored under oauth_dcr key
             oauth_dcr = settings_json.get("oauth_dcr", {})
+            logger.info(f"🔐 [DCR_LOOKUP] oauth_dcr keys for {provider}: {list(oauth_dcr.keys())}")
+            
             dcr_client = oauth_dcr.get(provider)
             
             if dcr_client:
-                logger.debug(f"🔐 [DCR] Retrieved stored client for {provider}")
+                client_id_preview = dcr_client.get("client_id", "N/A")[:20] if dcr_client.get("client_id") else "N/A"
+                logger.info(f"🔐 [DCR_LOOKUP] ✅ Retrieved stored client for {provider}, client_id: {client_id_preview}...")
+                logger.info(f"🔐 [DCR_LOOKUP] Client data keys: {list(dcr_client.keys())}")
                 return dcr_client
         
-        logger.debug(f"🔐 [DCR] No stored client found for {provider}")
+        logger.warning(f"🔐 [DCR_LOOKUP] ❌ No stored client found for {provider}")
         return None
     except Exception as e:
-        logger.warning(f"Failed to retrieve DCR client for {provider}: {e}")
+        logger.error(f"🔐 [DCR_LOOKUP] ❌ Failed to retrieve DCR client for {provider}: {e}", exc_info=True)
         return None
 
 
@@ -213,18 +232,27 @@ async def _store_dcr_client(provider: str, client_data: Dict[str, Any]) -> None:
         "registered_at": int(time.time()),
     }
     
+    client_id_preview = client_data.get("client_id", "N/A")[:20] if client_data.get("client_id") else "N/A"
+    logger.info(f"🔐 [DCR_STORE] Preparing to store credentials for {provider}, client_id: {client_id_preview}...")
+    
     try:
         # Get existing settings or create new
+        logger.info(f"🔐 [DCR_STORE] Checking for existing DCR settings (system_user_id={system_user_id})")
         result = await supabase.table("settings").select("settings").eq("user_id", system_user_id).execute()
+        logger.info(f"🔐 [DCR_STORE] Found {len(result.data) if result.data else 0} existing rows")
         
         if result.data and len(result.data) > 0:
             # Update existing
             settings_json = result.data[0].get("settings", {})
+            logger.info(f"🔐 [DCR_STORE] Updating existing settings, current keys: {list(settings_json.keys())}")
             if "oauth_dcr" not in settings_json:
                 settings_json["oauth_dcr"] = {}
+                logger.info(f"🔐 [DCR_STORE] Created new oauth_dcr section")
             settings_json["oauth_dcr"][provider] = dcr_entry
+            logger.info(f"🔐 [DCR_STORE] Updated oauth_dcr with {provider}, total providers: {list(settings_json['oauth_dcr'].keys())}")
         else:
             # Create new
+            logger.info(f"🔐 [DCR_STORE] Creating new settings entry for {provider}")
             settings_json = {
                 "oauth_dcr": {
                     provider: dcr_entry
@@ -232,14 +260,16 @@ async def _store_dcr_client(provider: str, client_data: Dict[str, Any]) -> None:
             }
         
         # Upsert the settings (on_conflict ensures UPDATE instead of INSERT if row exists)
-        await supabase.table("settings").upsert({
+        logger.info(f"🔐 [DCR_STORE] Upserting settings to database for {provider}")
+        upsert_result = await supabase.table("settings").upsert({
             "user_id": system_user_id,
             "settings": settings_json,
         }, on_conflict="user_id").execute()
+        logger.info(f"🔐 [DCR_STORE] ✅ Upsert successful for {provider}, affected rows: {len(upsert_result.data) if upsert_result.data else 0}")
         
-        logger.info(f"🔐 [DCR] Stored client credentials for {provider}")
+        logger.info(f"🔐 [DCR_STORE] ✅ Stored client credentials for {provider}")
     except Exception as e:
-        logger.error(f"Failed to store DCR client for {provider}: {e}")
+        logger.error(f"🔐 [DCR_STORE] ❌ Failed to store DCR client for {provider}: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Failed to store OAuth client: {e}")
 
 
@@ -377,8 +407,11 @@ async def oauth_callback(
     
     # Get OAuth configuration
     try:
+        logger.info(f"🔐 [OAUTH_FLOW] Getting OAuth config for {provider}")
         config = await _get_oauth_config(provider)
+        logger.info(f"🔐 [OAUTH_FLOW] ✅ OAuth config loaded for {provider}: client_id={config.client_id[:20] if config.client_id else 'N/A'}..., token_url={config.token_url}")
     except HTTPException as e:
+        logger.error(f"🔐 [OAUTH_FLOW] ❌ Failed to get OAuth config for {provider}: {e}")
         frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
         return RedirectResponse(
             url=f"{frontend_url}/settings/mcp?oauth_error=not_configured&provider={provider}"
@@ -388,7 +421,9 @@ async def oauth_callback(
     oauth_handler = OAuthHandler(config)
     
     try:
-        logger.info(f"🔐 [OAUTH_FLOW] Exchanging code for token: provider={provider}")
+        logger.info(f"🔐 [OAUTH_FLOW] Exchanging authorization code for access token: provider={provider}")
+        logger.info(f"🔐 [OAUTH_FLOW] Authorization code (first 30 chars): {code[:30] if code else 'N/A'}...")
+        logger.info(f"🔐 [OAUTH_FLOW] Code verifier exists: {bool(code_verifier)}")
         token_data = await oauth_handler.exchange_code_for_token(code, code_verifier)
         logger.info(f"🔐 [OAUTH_FLOW] ✅ Token received: has_access_token={bool(token_data.get('access_token'))}, has_refresh_token={bool(token_data.get('refresh_token'))}")
         

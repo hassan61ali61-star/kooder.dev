@@ -131,6 +131,13 @@ class OAuthHandler:
         dcr_providers = ["notion", "linear", "supabase"]
         use_basic_auth = self.config.provider_name in dcr_providers
         
+        logger.info(f"🔐 [TOKEN_EXCHANGE] Starting token exchange for {self.config.provider_name}")
+        logger.info(f"🔐 [TOKEN_EXCHANGE] Using Basic Auth: {use_basic_auth}")
+        logger.info(f"🔐 [TOKEN_EXCHANGE] Token URL: {self.config.token_url}")
+        logger.info(f"🔐 [TOKEN_EXCHANGE] Redirect URI: {self.config.redirect_uri}")
+        logger.info(f"🔐 [TOKEN_EXCHANGE] Client ID (first 20): {self.config.client_id[:20] if self.config.client_id else 'N/A'}...")
+        logger.info(f"🔐 [TOKEN_EXCHANGE] Client secret exists: {bool(self.config.client_secret)}")
+        
         if use_basic_auth:
             # Notion: credentials in Authorization header, not in body
             payload = {
@@ -138,6 +145,7 @@ class OAuthHandler:
                 "grant_type": "authorization_code",
                 "redirect_uri": self.config.redirect_uri,
             }
+            logger.info(f"🔐 [TOKEN_EXCHANGE] Payload (DCR): {list(payload.keys())}")
         else:
             # Standard OAuth: credentials in body
             payload = {
@@ -147,6 +155,7 @@ class OAuthHandler:
                 "grant_type": "authorization_code",
                 "redirect_uri": self.config.redirect_uri,
             }
+            logger.info(f"🔐 [TOKEN_EXCHANGE] Payload (Standard): {list(payload.keys())}")
         
         # Add code_verifier for PKCE (Figma MCP)
         if code_verifier:
@@ -170,7 +179,11 @@ class OAuthHandler:
                     credentials = f"{self.config.client_id}:{self.config.client_secret}"
                     encoded_credentials = base64.b64encode(credentials.encode('utf-8')).decode('utf-8')
                     headers["Authorization"] = f"Basic {encoded_credentials}"
-                    logger.debug(f"Using HTTP Basic Auth for {self.config.provider_name}")
+                    logger.info(f"🔐 [TOKEN_EXCHANGE] Using HTTP Basic Auth for {self.config.provider_name}")
+                    logger.info(f"🔐 [TOKEN_EXCHANGE] Auth header (first 30): Basic {encoded_credentials[:30]}...")
+                
+                logger.info(f"🔐 [TOKEN_EXCHANGE] Sending POST request to {self.config.token_url}")
+                logger.info(f"🔐 [TOKEN_EXCHANGE] Request headers: {list(headers.keys())}")
                 
                 response = await client.post(
                     self.config.token_url,
@@ -179,21 +192,28 @@ class OAuthHandler:
                     timeout=30.0,
                 )
                 
+                logger.info(f"🔐 [TOKEN_EXCHANGE] Response status: {response.status_code}")
+                logger.info(f"🔐 [TOKEN_EXCHANGE] Response headers: {dict(response.headers)}")
+                
                 response.raise_for_status()
                 
                 token_data = response.json()
                 
-                logger.info(
-                    f"Successfully exchanged code for token: {self.config.provider_name}"
-                )
+                logger.info(f"🔐 [TOKEN_EXCHANGE] ✅ Successfully exchanged code for token: {self.config.provider_name}")
+                logger.info(f"🔐 [TOKEN_EXCHANGE] Token data keys: {list(token_data.keys())}")
+                if 'access_token' in token_data:
+                    logger.info(f"🔐 [TOKEN_EXCHANGE] Access token length: {len(token_data['access_token'])}")
+                    logger.info(f"🔐 [TOKEN_EXCHANGE] Access token (first 20): {token_data['access_token'][:20]}...")
                 
                 return token_data
                 
         except httpx.HTTPStatusError as e:
-            logger.error(
-                f"Token exchange failed for {self.config.provider_name}: "
-                f"{e.response.status_code} - {e.response.text}"
-            )
+            logger.error(f"🔐 [TOKEN_EXCHANGE] ❌ Token exchange failed for {self.config.provider_name}")
+            logger.error(f"🔐 [TOKEN_EXCHANGE] Status code: {e.response.status_code}")
+            logger.error(f"🔐 [TOKEN_EXCHANGE] Response body: {e.response.text}")
+            logger.error(f"🔐 [TOKEN_EXCHANGE] Response headers: {dict(e.response.headers)}")
+            logger.error(f"🔐 [TOKEN_EXCHANGE] Request URL: {e.request.url}")
+            logger.error(f"🔐 [TOKEN_EXCHANGE] Request headers: {dict(e.request.headers)}")
             raise
         except Exception as e:
             logger.error(
