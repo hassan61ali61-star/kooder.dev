@@ -379,7 +379,7 @@ class Session:
                 command='npx',
                 args=['-y', '@netlify/mcp'],
                 env={
-                    'NETLIFY_AUTH_TOKEN': deployment_tokens['netlify']
+                    'NETLIFY_PERSONAL_ACCESS_TOKEN': deployment_tokens['netlify']
                 }
             )
             self.config.mcp.stdio_servers.append(netlify_mcp_server)
