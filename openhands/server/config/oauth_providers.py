@@ -86,28 +86,21 @@ class OAuthProviders:
             )
         
         elif provider_name == OAuthProviders.SENTRY:
-            # Sentry OAuth for MCP STDIO server
-            # MCP Server: @sentry/mcp-server@latest (STDIO mode with --access-token)
-            # OAuth: Standard OAuth 2.0 with pre-registered application
-            # Docs: https://docs.sentry.io/api/auth/
-            # Token: User Auth Token with required scopes for MCP tools
-            # Reference: https://github.com/getsentry/sentry-oauth-example
+            # Sentry MCP OAuth (NOT Sentry main OAuth!)
+            # The MCP server has its own OAuth system at mcp.sentry.dev
+            # This is separate from Sentry's main OAuth at sentry.io
+            # Docs: https://docs.sentry.io/product/sentry-mcp/
+            # MCP OAuth: https://mcp.sentry.dev/oauth/authorize
+            # After OAuth: Token can be used with hosted MCP or STDIO mode
             return OAuthProviderConfig(
                 provider_name=provider_name,
                 client_id=client_id,
                 client_secret=client_secret,
-                authorize_url="https://sentry.io/oauth/authorize/",
-                token_url="https://sentry.io/oauth/token/",  # NOT /api/0/oauth/token/
-                scopes=[
-                    "org:read",
-                    "project:read", 
-                    "project:write",
-                    "team:read",
-                    "team:write",
-                    "event:write"
-                ],
+                authorize_url="https://mcp.sentry.dev/oauth/authorize",
+                token_url="https://mcp.sentry.dev/oauth/token",
+                scopes=None,  # MCP OAuth doesn't use scopes parameter
                 redirect_uri=redirect_uri,
-                user_info_url=None,  # User info is included in token response
+                user_info_url="https://mcp.sentry.dev/oauth/userinfo",
             )
         
         elif provider_name == OAuthProviders.STRIPE:
