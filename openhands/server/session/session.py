@@ -233,7 +233,7 @@ class Session:
         deployment_tokens = {}
         
         # OAuth providers that use MCP servers and need token refresh
-        mcp_oauth_providers = ['vercel', 'notion', 'linear', 'supabase']
+        mcp_oauth_providers = ['vercel', 'notion', 'linear', 'supabase', 'netlify']
         
         if hasattr(settings, 'deployment_tokens') and settings.deployment_tokens:
             # Initialize token manager if we have any OAuth tokens
@@ -361,6 +361,25 @@ class Session:
             )
             self.config.mcp.shttp_servers.append(supabase_mcp_server)
             logger.info(f"✅ Added Supabase MCP server with OAuth token (length: {len(deployment_tokens['supabase'])})")
+
+        # ========== Add/Update Netlify MCP Server if user has Netlify OAuth token ==========
+        if 'netlify' in deployment_tokens and deployment_tokens['netlify']:
+            from openhands.core.config.mcp_config import MCPSHTTPServerConfig
+            
+            # Remove any existing Netlify MCP server (to replace with fresh token)
+            self.config.mcp.shttp_servers = [
+                s for s in self.config.mcp.shttp_servers 
+                if not (isinstance(s, MCPSHTTPServerConfig) and 'netlify' in s.url.lower())
+            ]
+            
+            # Add fresh Netlify MCP server with current OAuth token
+            # Official Netlify MCP server URL (via npx @netlify/mcp)
+            netlify_mcp_server = MCPSHTTPServerConfig(
+                url='https://mcp.netlify.com/mcp',
+                api_key=deployment_tokens['netlify']
+            )
+            self.config.mcp.shttp_servers.append(netlify_mcp_server)
+            logger.info(f"✅ Added Netlify MCP server with OAuth token (length: {len(deployment_tokens['netlify'])})")
 
         # ========== Dynamic LLM Configuration ==========
         # Get appropriate LLM configurations based on user type
