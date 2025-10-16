@@ -680,8 +680,34 @@ class AgentController:
                 f"\n  Controller ID: {self.id}"
                 f"\n  Agent: {self.agent.name}"
                 f"\n  Response: {action.response_type}"
+                f"\n  Message ID: {action.message_id}"
                 f"\n  Current _pending_plan_action: {self._pending_plan_action.id if self._pending_plan_action else 'None'}"
             )
+
+            # Update the PlanAction status in the event stream
+            try:
+                plan_action_id = int(action.message_id)
+                plan_action = self.event_stream.get_event(plan_action_id)
+                
+                if isinstance(plan_action, PlanAction):
+                    # Update the status and feedback
+                    plan_action.planStatus = action.response_type  # "confirmed" or "rejected"
+                    plan_action.planFeedback = action.feedback
+                    
+                    # Persist the updated action to storage
+                    self.event_stream.update_event(plan_action)
+                    
+                    logger.debug(
+                        f"🔍plan_debugging: Updated PlanAction {plan_action_id} with status={action.response_type}"
+                    )
+                else:
+                    logger.warning(
+                        f"🔍plan_debugging: Event {plan_action_id} is not a PlanAction, got {type(plan_action).__name__}"
+                    )
+            except (ValueError, FileNotFoundError) as e:
+                logger.error(
+                    f"🔍plan_debugging: Failed to update PlanAction status: {e}"
+                )
 
             if not self._pending_plan_action:
                 logger.error(

@@ -517,6 +517,34 @@ class EventStream:
         
         self._queue.put(event)
 
+    def update_event(self, event: Event) -> None:
+        """Update an existing event in storage. The event must have a valid ID."""
+        if event.id == Event.INVALID_ID:
+            raise ValueError(
+                f'Cannot update event without a valid ID for agent {self.agent_name}'
+            )
+        
+        event_type_name = type(event).__name__
+        logger.debug(f'🔍plan_debugging: Updating {event_type_name} id={event.id} in stream for agent {self.agent_name or "shared"}')
+        
+        # Serialize the event
+        data = event_to_dict(event)
+        
+        # Add logging for PlanAction updates
+        if isinstance(event, PlanAction):
+            logger.debug(f'🔍plan_debugging: PlanAction update serialized data: {json.dumps(data, indent=2)}')
+        
+        data = self._replace_secrets(data)
+        
+        # Write the updated event back to storage
+        filename = get_conversation_event_filename(self.sid, event.id, self.user_id, self.agent_name)
+        logger.debug(f"🔍plan_debugging: Writing updated {event_type_name} with id={event.id} to {filename}")
+        try:
+            self.file_store.write(filename, json.dumps(data))
+            logger.debug(f"🔍plan_debugging: Successfully updated {event_type_name} in storage")
+        except Exception as e:
+            logger.error(f"🔍plan_debugging: Failed to update {event_type_name}: {e}", exc_info=True)
+
     def set_secrets(self, secrets: dict[str, str]) -> None:
         self.secrets = secrets.copy()
 

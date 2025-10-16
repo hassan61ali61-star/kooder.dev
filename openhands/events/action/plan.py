@@ -10,6 +10,8 @@ class PlanAction(Action):
     phases: List[Dict[str, str]]
     action: str = ActionType.PLAN
     wait_for_response: bool = True
+    planStatus: str = "pending"  # "pending" | "confirmed" | "rejected"
+    planFeedback: str = ""
 
     @property
     def message(self) -> str:
