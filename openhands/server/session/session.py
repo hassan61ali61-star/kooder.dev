@@ -387,26 +387,24 @@ class Session:
 
         # ========== Add/Update Sentry MCP Server if user has Sentry OAuth token ==========
         if 'sentry' in deployment_tokens and deployment_tokens['sentry']:
-            from openhands.core.config.mcp_config import MCPStdioServerConfig
+            from openhands.core.config.mcp_config import MCPSHTTPServerConfig
             
             # Remove any existing Sentry MCP server (to replace with fresh token)
-            self.config.mcp.stdio_servers = [
-                s for s in self.config.mcp.stdio_servers 
-                if not (isinstance(s, MCPStdioServerConfig) and s.name == 'sentry')
+            self.config.mcp.shttp_servers = [
+                s for s in self.config.mcp.shttp_servers 
+                if not (isinstance(s, MCPSHTTPServerConfig) and s.url == 'https://mcp.sentry.dev/mcp')
             ]
             
             # Add fresh Sentry MCP server with current OAuth token
-            # Sentry uses STDIO MCP server via npx @sentry/mcp-server@latest
-            # Token passed as CLI argument (--access-token), NOT environment variable
-            sentry_token = deployment_tokens['sentry']
-            sentry_mcp_server = MCPStdioServerConfig(
-                name='sentry',
-                command='npx',
-                args=['-y', '@sentry/mcp-server@latest', '--access-token', sentry_token],
-                env={}  # Token passed via CLI arg, not env var
+            # Sentry officially hosts a remote MCP server (recommended over STDIO)
+            # Docs: https://docs.sentry.io/product/sentry-mcp/
+            # URL: https://mcp.sentry.dev/mcp
+            sentry_mcp_server = MCPSHTTPServerConfig(
+                url='https://mcp.sentry.dev/mcp',
+                api_key=deployment_tokens['sentry']
             )
-            self.config.mcp.stdio_servers.append(sentry_mcp_server)
-            logger.info(f"✅ Added Sentry STDIO MCP server with OAuth token (length: {len(sentry_token)})")
+            self.config.mcp.shttp_servers.append(sentry_mcp_server)
+            logger.info(f"✅ Added Sentry hosted MCP server with OAuth token (length: {len(deployment_tokens['sentry'])})")
 
         # ========== Dynamic LLM Configuration ==========
         # Get appropriate LLM configurations based on user type
