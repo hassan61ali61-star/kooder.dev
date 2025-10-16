@@ -107,7 +107,7 @@ class OAuthProviders:
                     "event:write"
                 ],
                 redirect_uri=redirect_uri,
-                user_info_url="https://sentry.io/api/0/user/",  # Correct user info endpoint
+                user_info_url=None,  # User info is included in token response
             )
         
         elif provider_name == OAuthProviders.STRIPE:

@@ -402,7 +402,7 @@ class Session:
             sentry_mcp_server = MCPStdioServerConfig(
                 name='sentry',
                 command='npx',
-                args=['@sentry/mcp-server@latest', '--access-token', sentry_token],
+                args=['-y', '@sentry/mcp-server@latest', '--access-token', sentry_token],
                 env={}  # Token passed via CLI arg, not env var
             )
             self.config.mcp.stdio_servers.append(sentry_mcp_server)
