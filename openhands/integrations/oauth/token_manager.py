@@ -46,7 +46,7 @@ class OAuthTokenManager:
             Valid access token or None if unavailable/refresh failed
         """
         # Load user settings
-        settings = await self.settings_store.load(user_id)
+        settings = await self.settings_store.load()
         
         if not settings or not settings.deployment_tokens:
             logger.warning(f"No settings or tokens found for user {user_id}")
@@ -158,7 +158,7 @@ class OAuthTokenManager:
             user_id: User ID
             provider: Provider name
         """
-        settings = await self.settings_store.load(user_id)
+        settings = await self.settings_store.load()
         
         if not settings:
             return
@@ -195,7 +195,7 @@ class OAuthTokenManager:
         Returns:
             Tuple of (has_token, expiry_timestamp) or None if no token
         """
-        settings = await self.settings_store.load(user_id)
+        settings = await self.settings_store.load()
         
         if not settings or not settings.deployment_tokens:
             return None
