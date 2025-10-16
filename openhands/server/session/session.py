@@ -369,12 +369,13 @@ class Session:
             # Remove any existing Netlify MCP server (to replace with fresh token)
             self.config.mcp.stdio_servers = [
                 s for s in self.config.mcp.stdio_servers 
-                if not (isinstance(s, MCPStdioServerConfig) and s.command == 'npx' and '@netlify/mcp' in (s.args or []))
+                if not (isinstance(s, MCPStdioServerConfig) and s.name == 'netlify')
             ]
             
             # Add fresh Netlify MCP server with current OAuth token
             # Netlify uses STDIO MCP server (not HTTP) via npx @netlify/mcp
             netlify_mcp_server = MCPStdioServerConfig(
+                name='netlify',
                 command='npx',
                 args=['-y', '@netlify/mcp'],
                 env={
