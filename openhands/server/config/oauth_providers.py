@@ -91,12 +91,13 @@ class OAuthProviders:
             # OAuth: Standard OAuth 2.0 with pre-registered application
             # Docs: https://docs.sentry.io/api/auth/
             # Token: User Auth Token with required scopes for MCP tools
+            # Reference: https://github.com/getsentry/sentry-oauth-example
             return OAuthProviderConfig(
                 provider_name=provider_name,
                 client_id=client_id,
                 client_secret=client_secret,
                 authorize_url="https://sentry.io/oauth/authorize/",
-                token_url="https://sentry.io/api/0/oauth/token/",
+                token_url="https://sentry.io/oauth/token/",  # NOT /api/0/oauth/token/
                 scopes=[
                     "org:read",
                     "project:read", 
@@ -106,7 +107,7 @@ class OAuthProviders:
                     "event:write"
                 ],
                 redirect_uri=redirect_uri,
-                user_info_url="https://sentry.io/api/0/",
+                user_info_url="https://sentry.io/api/0/user/",  # Correct user info endpoint
             )
         
         elif provider_name == OAuthProviders.STRIPE:
