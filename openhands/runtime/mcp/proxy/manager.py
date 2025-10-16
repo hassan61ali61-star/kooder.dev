@@ -58,11 +58,12 @@ class MCPProxyManager:
         Initialize the FastMCP proxy with the current configuration.
         """
         if len(self.config['mcpServers']) == 0:
-            logger.debug(
-                'No MCP servers configured for FastMCP Proxy, skipping initialization.'
+            logger.info(
+                '🔍 [MCP_PROXY_MANAGER] No MCP servers configured, skipping initialization.'
             )
             return None
 
+        logger.info(f'🔍 [MCP_PROXY_MANAGER] Initializing FastMCP proxy with config: {self.config}')
         # Create a new proxy with the current configuration
         self.proxy = FastMCP.as_proxy(
             self.config,
@@ -70,7 +71,7 @@ class MCPProxyManager:
             api_key=self.api_key,
         )
 
-        logger.debug(f"FastMCP Proxy initialized successfully")
+        logger.info(f"✅ [MCP_PROXY_MANAGER] FastMCP Proxy initialized successfully with {len(self.config['mcpServers'])} servers")
 
     async def mount_to_app(
         self, app: FastAPI, allow_origins: Optional[list[str]] = None
@@ -119,14 +120,20 @@ class MCPProxyManager:
             tools: List of tool configurations
             allow_origins: List of allowed origins for CORS
         """
+        logger.info(f'🔍 [MCP_PROXY_MANAGER] Updating with {len(stdio_servers)} STDIO servers: {[s.name for s in stdio_servers]}')
         tools = {t.name: t.model_dump() for t in stdio_servers}
+        logger.info(f'🔍 [MCP_PROXY_MANAGER] Tools config: {tools}')
         self.config['mcpServers'] = tools
 
+        logger.info(f'🔍 [MCP_PROXY_MANAGER] Shutting down existing proxy...')
         del self.proxy
         self.proxy = None
 
         # Initialize a new proxy
+        logger.info(f'🔍 [MCP_PROXY_MANAGER] Initializing new proxy...')
         self.initialize()
 
         # Mount the new proxy to the app
+        logger.info(f'🔍 [MCP_PROXY_MANAGER] Mounting proxy to FastAPI app...')
         await self.mount_to_app(app, allow_origins)
+        logger.info(f'✅ [MCP_PROXY_MANAGER] Successfully mounted proxy with {len(stdio_servers)} STDIO servers')

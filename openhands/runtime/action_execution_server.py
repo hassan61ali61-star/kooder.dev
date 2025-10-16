@@ -744,15 +744,22 @@ if __name__ == '__main__':
                 status_code=400, detail='Request must be a list of MCP tools to sync'
             )
         logger.info(
-            f'Updating MCP server with tools: {json.dumps(mcp_tools_to_sync, indent=2)}'
+            f'🔍 [ACTION_SERVER] Received MCP STDIO update request with {len(mcp_tools_to_sync)} servers'
+        )
+        logger.info(
+            f'🔍 [ACTION_SERVER] STDIO servers config: {json.dumps(mcp_tools_to_sync, indent=2)}'
         )
         mcp_tools_to_sync = [MCPStdioServerConfig(**tool) for tool in mcp_tools_to_sync]
+        logger.info(
+            f'🔍 [ACTION_SERVER] Parsed STDIO server names: {[s.name for s in mcp_tools_to_sync]}'
+        )
         try:
+            logger.info(f'🔍 [ACTION_SERVER] Starting MCP Proxy Manager update_and_remount...')
             await mcp_proxy_manager.update_and_remount(app, mcp_tools_to_sync, ['*'])
-            logger.info('MCP Proxy Manager updated and remounted successfully')
+            logger.info('✅ [ACTION_SERVER] MCP Proxy Manager updated and remounted successfully')
             router_error_log = ''
         except Exception as e:
-            logger.error(f'Error updating MCP Proxy Manager: {e}', exc_info=True)
+            logger.error(f'❌ [ACTION_SERVER] Error updating MCP Proxy Manager: {e}', exc_info=True)
             router_error_log = str(e)
 
         return JSONResponse(

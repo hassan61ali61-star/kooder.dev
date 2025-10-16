@@ -458,8 +458,16 @@ class ActionExecutionClient(Runtime):
         ]
 
         self.log(
-            'debug',
-            f'adding {len(new_servers)} new stdio servers to MCP config: {new_servers}',
+            'info',
+            f'🔍 [MCP_STDIO] Current stdio servers in config: {[s.name for s in current_stdio_servers]}',
+        )
+        self.log(
+            'info',
+            f'🔍 [MCP_STDIO] Previously tracked servers: {[s.name for s in self._last_updated_mcp_stdio_servers]}',
+        )
+        self.log(
+            'info',
+            f'🔍 [MCP_STDIO] New servers to add: {[s.name for s in new_servers]}',
         )
 
         # Only send update request if there are new servers
@@ -477,9 +485,14 @@ class ActionExecutionClient(Runtime):
             stdio_tools.sort(key=lambda x: x.get('name', ''))  # Sort by server name
 
             self.log(
-                'debug',
-                f'Updating MCP server with {len(new_servers)} new stdio servers (total: {len(combined_servers)})',
+                'info',
+                f'🔍 [MCP_STDIO] Sending {len(new_servers)} new stdio servers to action execution server (total: {len(combined_servers)})',
             )
+            self.log(
+                'info',
+                f'🔍 [MCP_STDIO] Server configs being sent: {stdio_tools}',
+            )
+            
             response = self._send_action_server_request(
                 'POST',
                 f'{self.action_execution_server_url}/update_mcp_server',
@@ -488,19 +501,15 @@ class ActionExecutionClient(Runtime):
             )
             
             if response.status_code != 200:
-                self.log('warning', f'Failed to update MCP server: {response.text}')
+                self.log('error', f'❌ [MCP_STDIO] Failed to update MCP server: {response.status_code} - {response.text}')
 
             else:
                 # Update our cached list with combined servers after successful update
                 self._last_updated_mcp_stdio_servers = combined_servers.copy()
                 self.log(
-                    'debug',
-                    f'Successfully updated MCP stdio servers, now tracking {len(combined_servers)} servers',
+                    'info',
+                    f'✅ [MCP_STDIO] Successfully sent STDIO servers to action execution server, now tracking {len(combined_servers)} servers: {[s.name for s in combined_servers]}',
                 )
-            self.log(
-                'info',
-                f'Updated MCP config: {updated_mcp_config.sse_servers}',
-            )
         else:
             self.log('debug', 'No new stdio servers to update')
 
