@@ -32,6 +32,7 @@ class OAuthProviders:
     NETLIFY = "netlify"
     FIGMA = "figma"
     STRIPE = "stripe"
+    SENTRY = "sentry"
     SUPABASE = "supabase"
     VERCEL = "vercel"
     NOTION = "notion"
@@ -47,7 +48,7 @@ class OAuthProviders:
         """Get OAuth configuration for a provider.
         
         Args:
-            provider_name: Name of the provider (netlify, figma, notion, linear, stripe, supabase, vercel)
+            provider_name: Name of the provider (netlify, figma, sentry, notion, linear, stripe, supabase, vercel)
             client_id: OAuth client ID
             client_secret: OAuth client secret
             callback_base_url: Base URL for OAuth callbacks (e.g., https://kooder.dev)
@@ -82,6 +83,30 @@ class OAuthProviders:
                 scopes=["mcp:connect"],  # MCP scope like Claude uses
                 redirect_uri=redirect_uri,
                 user_info_url="https://api.figma.com/v1/me",
+            )
+        
+        elif provider_name == OAuthProviders.SENTRY:
+            # Sentry OAuth for MCP STDIO server
+            # MCP Server: @sentry/mcp-server@latest (STDIO mode with --access-token)
+            # OAuth: Standard OAuth 2.0 with pre-registered application
+            # Docs: https://docs.sentry.io/api/auth/
+            # Token: User Auth Token with required scopes for MCP tools
+            return OAuthProviderConfig(
+                provider_name=provider_name,
+                client_id=client_id,
+                client_secret=client_secret,
+                authorize_url="https://sentry.io/oauth/authorize/",
+                token_url="https://sentry.io/api/0/oauth/token/",
+                scopes=[
+                    "org:read",
+                    "project:read", 
+                    "project:write",
+                    "team:read",
+                    "team:write",
+                    "event:write"
+                ],
+                redirect_uri=redirect_uri,
+                user_info_url="https://sentry.io/api/0/",
             )
         
         elif provider_name == OAuthProviders.STRIPE:

@@ -385,6 +385,29 @@ class Session:
             self.config.mcp.stdio_servers.append(netlify_mcp_server)
             logger.info(f"✅ Added Netlify STDIO MCP server with OAuth token (length: {len(deployment_tokens['netlify'])})")
 
+        # ========== Add/Update Sentry MCP Server if user has Sentry OAuth token ==========
+        if 'sentry' in deployment_tokens and deployment_tokens['sentry']:
+            from openhands.core.config.mcp_config import MCPStdioServerConfig
+            
+            # Remove any existing Sentry MCP server (to replace with fresh token)
+            self.config.mcp.stdio_servers = [
+                s for s in self.config.mcp.stdio_servers 
+                if not (isinstance(s, MCPStdioServerConfig) and s.name == 'sentry')
+            ]
+            
+            # Add fresh Sentry MCP server with current OAuth token
+            # Sentry uses STDIO MCP server via npx @sentry/mcp-server@latest
+            # Token passed as CLI argument (--access-token), NOT environment variable
+            sentry_token = deployment_tokens['sentry']
+            sentry_mcp_server = MCPStdioServerConfig(
+                name='sentry',
+                command='npx',
+                args=['@sentry/mcp-server@latest', '--access-token', sentry_token],
+                env={}  # Token passed via CLI arg, not env var
+            )
+            self.config.mcp.stdio_servers.append(sentry_mcp_server)
+            logger.info(f"✅ Added Sentry STDIO MCP server with OAuth token (length: {len(sentry_token)})")
+
         # ========== Dynamic LLM Configuration ==========
         # Get appropriate LLM configurations based on user type
         try:
