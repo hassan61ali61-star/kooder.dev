@@ -543,9 +543,10 @@ async def oauth_connection_status(
             # Assume 3600 seconds expiry if we don't know
             connected_at = expires_at - 3600
         
-        # Try to get user info
+        # Try to get user info (only for OAuth providers)
         user_info = None
-        if connected and token_secret:
+        NON_OAUTH_PROVIDERS = ['context7']
+        if connected and token_secret and provider not in NON_OAUTH_PROVIDERS:
             try:
                 # Extract actual token value from SecretStr
                 access_token = token_secret.get_secret_value()
