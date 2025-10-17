@@ -53,6 +53,9 @@ class Settings(BaseModel):
     # Provider-specific metadata (e.g., Stripe account info)
     provider_metadata: Dict[str, Dict[str, Any]] = Field(default_factory=dict, description="Provider-specific metadata")
     
+    # MCP enabled/disabled status for each provider (controls whether tools are loaded into agent)
+    mcp_enabled_status: Dict[str, bool] = Field(default_factory=dict, description="MCP provider enabled/disabled status")
+    
     # ADD THESE TWO NEW FIELDS:
     mode: Literal['GP', 'EP', 'NP'] | None = Field(default='GP', description="Project mode: General, Existing Project, or New Project")
     task_complexity: Literal['simple', 'medium', 'complex'] | None = Field(default=None, description="Task complexity level for EP mode")

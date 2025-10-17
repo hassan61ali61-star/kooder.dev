@@ -35,6 +35,7 @@ class OAuthConnectionStatus(BaseModel):
     """OAuth connection status for a provider."""
     provider: str
     connected: bool
+    enabled: bool = True  # Whether MCP tools are enabled for this provider
     user_info: dict | None = None
     connected_at: int | None = None
 
@@ -488,6 +489,11 @@ async def oauth_callback(
                     "livemode": token_data.get("livemode", False),
                 }
         
+        # Enable MCP tools by default when connecting
+        if not settings.mcp_enabled_status:
+            settings.mcp_enabled_status = {}
+        settings.mcp_enabled_status[provider] = True
+        
         # Save settings
         logger.info(f"🔐 [OAUTH_FLOW] Storing tokens for user_id={user_id}")
         await settings_store.store(settings)
@@ -556,9 +562,13 @@ async def oauth_connection_status(
             except Exception as e:
                 logger.debug(f"Could not fetch user info for {provider}: {e}")
         
+        # Check if MCP tools are enabled (default to True if not set)
+        enabled = settings.mcp_enabled_status.get(provider, True) if settings.mcp_enabled_status else True
+        
         return OAuthConnectionStatus(
             provider=provider,
             connected=connected,
+            enabled=enabled,
             user_info=user_info,
             connected_at=connected_at,
         )
@@ -616,6 +626,56 @@ async def oauth_disconnect(
         raise HTTPException(status_code=500, detail="Failed to disconnect provider")
 
 
+@app.post('/toggle-enabled/{provider}')
+async def toggle_mcp_enabled(
+    provider: str,
+    enabled: bool = Query(..., description="Enable or disable MCP tools for this provider"),
+    user_id: str = Depends(require_user),
+) -> JSONResponse:
+    """Toggle whether MCP tools are loaded for a connected provider.
+    
+    This controls whether a connected integration's tools are available to the agent.
+    The integration remains connected, but tools won't be loaded if disabled.
+    
+    Args:
+        provider: Provider name (context7, notion, linear, etc.)
+        enabled: True to enable tools, False to disable
+        user_id: Authenticated user ID
+        
+    Returns:
+        Success response with updated enabled status
+    """
+    try:
+        settings_store = await _get_settings_store(user_id)
+        settings = await settings_store.load()
+        
+        if not settings:
+            settings = Settings()
+        
+        # Ensure mcp_enabled_status dict exists
+        if not settings.mcp_enabled_status:
+            settings.mcp_enabled_status = {}
+        
+        # Update enabled status
+        settings.mcp_enabled_status[provider] = enabled
+        
+        # Save updated settings
+        await settings_store.store(settings)
+        
+        logger.info(f"🔧 [MCP_TOGGLE] {provider} {'enabled' if enabled else 'disabled'} for user {user_id}")
+        
+        return JSONResponse(content={
+            "ok": True,
+            "provider": provider,
+            "enabled": enabled,
+            "message": f"{provider} tools {'enabled' if enabled else 'disabled'}"
+        })
+        
+    except Exception as e:
+        logger.error(f"Error toggling MCP enabled status for {provider}: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to toggle MCP enabled status")
+
+
 @app.post('/enable/{provider}')
 async def enable_provider(
     provider: str,
@@ -652,8 +712,15 @@ async def enable_provider(
         if not settings.deployment_tokens:
             settings.deployment_tokens = {}
         
+        # Initialize mcp_enabled_status if needed
+        if not settings.mcp_enabled_status:
+            settings.mcp_enabled_status = {}
+        
         # Set enabled flag as SecretStr (required by settings store)
         settings.deployment_tokens[provider] = SecretStr('enabled')
+        
+        # Enable MCP tools by default when connecting
+        settings.mcp_enabled_status[provider] = True
         
         # Save updated settings
         await settings_store.store(settings)

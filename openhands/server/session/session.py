@@ -289,9 +289,17 @@ class Session:
         # Store deployment tokens in session for runtime access
         self.deployment_tokens = deployment_tokens
         logger.info(f"📦 Total deployment tokens in session: {list(deployment_tokens.keys())}")
+        
+        # ========== Extract MCP enabled status (controls whether to load MCP tools) ==========
+        mcp_enabled_status = {}
+        if hasattr(settings, 'mcp_enabled_status') and settings.mcp_enabled_status:
+            mcp_enabled_status = settings.mcp_enabled_status
+            logger.info(f"🔧 [MCP_ENABLED] Loaded enabled status: {mcp_enabled_status}")
+        else:
+            logger.info(f"🔧 [MCP_ENABLED] No enabled status found, all connected providers will be enabled by default")
 
         # ========== Add/Update Vercel MCP Server if user has Vercel OAuth token ==========
-        if 'vercel' in deployment_tokens and deployment_tokens['vercel']:
+        if 'vercel' in deployment_tokens and deployment_tokens['vercel'] and mcp_enabled_status.get('vercel', True):
             from openhands.core.config.mcp_config import MCPSHTTPServerConfig
             
             # Remove any existing Vercel MCP server (to replace with fresh token)
@@ -309,7 +317,7 @@ class Session:
             logger.info(f"✅ Added Vercel MCP server with OAuth token (length: {len(deployment_tokens['vercel'])})")
 
         # ========== Add/Update Notion MCP Server if user has Notion OAuth token ==========
-        if 'notion' in deployment_tokens and deployment_tokens['notion']:
+        if 'notion' in deployment_tokens and deployment_tokens['notion'] and mcp_enabled_status.get('notion', True):
             from openhands.core.config.mcp_config import MCPSHTTPServerConfig
             
             # Remove any existing Notion MCP server (to replace with fresh token)
@@ -327,7 +335,7 @@ class Session:
             logger.info(f"✅ Added Notion MCP server with OAuth token (length: {len(deployment_tokens['notion'])})")
 
         # ========== Add/Update Linear MCP Server if user has Linear OAuth token ==========
-        if 'linear' in deployment_tokens and deployment_tokens['linear']:
+        if 'linear' in deployment_tokens and deployment_tokens['linear'] and mcp_enabled_status.get('linear', True):
             from openhands.core.config.mcp_config import MCPSHTTPServerConfig
             
             # Remove any existing Linear MCP server (to replace with fresh token)
@@ -345,7 +353,7 @@ class Session:
             logger.info(f"✅ Added Linear MCP server with OAuth token (length: {len(deployment_tokens['linear'])})")
 
         # ========== Add/Update Supabase MCP Server if user has Supabase OAuth token ==========
-        if 'supabase' in deployment_tokens and deployment_tokens['supabase']:
+        if 'supabase' in deployment_tokens and deployment_tokens['supabase'] and mcp_enabled_status.get('supabase', True):
             from openhands.core.config.mcp_config import MCPSHTTPServerConfig
             
             # Remove any existing Supabase MCP server (to replace with fresh token)
@@ -363,7 +371,7 @@ class Session:
             logger.info(f"✅ Added Supabase MCP server with OAuth token (length: {len(deployment_tokens['supabase'])})")
 
         # ========== Add/Update Netlify MCP Server if user has Netlify OAuth token ==========
-        if 'netlify' in deployment_tokens and deployment_tokens['netlify']:
+        if 'netlify' in deployment_tokens and deployment_tokens['netlify'] and mcp_enabled_status.get('netlify', True):
             from openhands.core.config.mcp_config import MCPStdioServerConfig
             
             # Remove any existing Netlify MCP server (to replace with fresh token)
@@ -386,7 +394,7 @@ class Session:
             logger.info(f"✅ Added Netlify STDIO MCP server with OAuth token (length: {len(deployment_tokens['netlify'])})")
 
         # ========== Add/Update Sentry MCP Server if user has Sentry OAuth token ==========
-        if 'sentry' in deployment_tokens and deployment_tokens['sentry']:
+        if 'sentry' in deployment_tokens and deployment_tokens['sentry'] and mcp_enabled_status.get('sentry', True):
             from openhands.core.config.mcp_config import MCPSHTTPServerConfig
             
             # Remove any existing Sentry MCP server (to replace with fresh token)
@@ -411,7 +419,7 @@ class Session:
         # Context7 provides up-to-date documentation for 1000+ npm packages and frameworks
         # Uses hosted HTTP server - no authentication required
         # User can enable/disable via UI settings
-        if 'context7' in deployment_tokens and deployment_tokens['context7'] == 'enabled':
+        if 'context7' in deployment_tokens and deployment_tokens['context7'] == 'enabled' and mcp_enabled_status.get('context7', True):
             from openhands.core.config.mcp_config import MCPSHTTPServerConfig
             
             # Remove any existing Context7 MCP server (to replace)
