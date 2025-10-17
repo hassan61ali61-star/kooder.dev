@@ -407,6 +407,30 @@ class Session:
             self.config.mcp.shttp_servers.append(sentry_mcp_server)
             logger.info(f"✅ Added Sentry hosted MCP server with DCR OAuth token (length: {len(deployment_tokens['sentry'])})")
 
+        # ========== Add Context7 MCP Server if user has enabled it ==========
+        # Context7 provides up-to-date documentation for 1000+ npm packages and frameworks
+        # Uses hosted HTTP server - no authentication required
+        # User can enable/disable via UI settings
+        if 'context7' in deployment_tokens and deployment_tokens['context7'] == 'enabled':
+            from openhands.core.config.mcp_config import MCPSHTTPServerConfig
+            
+            # Remove any existing Context7 MCP server (to replace)
+            self.config.mcp.shttp_servers = [
+                s for s in self.config.mcp.shttp_servers 
+                if not (isinstance(s, MCPSHTTPServerConfig) and s.url == 'https://mcp.context7.com/mcp')
+            ]
+            
+            # Add Context7 MCP server
+            # Transport: HTTP
+            # Authentication: None (public server)
+            # Docs: https://github.com/upstash/context7-mcp
+            context7_mcp_server = MCPSHTTPServerConfig(
+                url='https://mcp.context7.com/mcp',
+                api_key=None  # No authentication required
+            )
+            self.config.mcp.shttp_servers.append(context7_mcp_server)
+            logger.info("✅ Added Context7 hosted MCP server (no auth required)")
+
         # ========== Dynamic LLM Configuration ==========
         # Get appropriate LLM configurations based on user type
         try:

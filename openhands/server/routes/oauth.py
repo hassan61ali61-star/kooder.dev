@@ -574,6 +574,8 @@ async def oauth_disconnect(
 ) -> JSONResponse:
     """Disconnect OAuth provider by removing stored tokens.
     
+    For non-OAuth providers like Context7, this disables the integration.
+    
     Args:
         provider: Provider name
         user_id: Authenticated user ID
@@ -611,3 +613,56 @@ async def oauth_disconnect(
     except Exception as e:
         logger.error(f"Error disconnecting {provider}: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail="Failed to disconnect provider")
+
+
+@app.post('/enable/{provider}')
+async def enable_provider(
+    provider: str,
+    user_id: str = Depends(require_user),
+) -> JSONResponse:
+    """Enable a non-OAuth provider (like Context7).
+    
+    This sets a flag in deployment_tokens to indicate the provider is enabled.
+    Used for integrations that don't require OAuth authentication.
+    
+    Args:
+        provider: Provider name (e.g., 'context7')
+        user_id: Authenticated user ID
+        
+    Returns:
+        Success response
+    """
+    try:
+        # Only allow specific non-OAuth providers
+        NON_OAUTH_PROVIDERS = ['context7']
+        if provider not in NON_OAUTH_PROVIDERS:
+            raise HTTPException(
+                status_code=400, 
+                detail=f"Provider '{provider}' requires OAuth authentication. Use /api/oauth/authorize/{provider} instead."
+            )
+        
+        settings_store = await _get_settings_store(user_id)
+        settings = await settings_store.load()
+        
+        if not settings:
+            settings = Settings()
+        
+        # Initialize deployment_tokens if needed
+        if not settings.deployment_tokens:
+            settings.deployment_tokens = {}
+        
+        # Set enabled flag
+        settings.deployment_tokens[provider] = 'enabled'
+        
+        # Save updated settings
+        await settings_store.store(settings)
+        
+        logger.info(f"✅ Enabled {provider} for user {user_id}")
+        
+        return JSONResponse(content={"ok": True, "message": f"Enabled {provider}"})
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error enabling {provider}: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Failed to enable {provider}")

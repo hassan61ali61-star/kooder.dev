@@ -21,6 +21,9 @@ interface UseMcpOAuthReturn {
  * Handles the OAuth authorization flow by redirecting to the provider's authorization URL
  * (full page redirect, similar to Claude's approach).
  * 
+ * For non-OAuth providers (like Context7), directly enables/disables the integration
+ * without requiring OAuth authentication.
+ * 
  * After the OAuth callback completes, the user is redirected back to the MCP settings page
  * with success/error query parameters.
  */
@@ -44,7 +47,34 @@ export function useMcpOAuth({
     setError(null);
 
     try {
-      // Get authorization URL from backend
+      // Handle non-OAuth providers (like Context7)
+      const NON_OAUTH_PROVIDERS = ['context7'];
+      if (NON_OAUTH_PROVIDERS.includes(provider)) {
+        const headers: HeadersInit = {
+          "Content-Type": "application/json",
+        };
+        
+        if (session?.access_token) {
+          headers["Authorization"] = `Bearer ${session.access_token}`;
+        }
+
+        const response = await fetch(`${BACKEND_BASE_URL}/api/oauth/enable/${provider}`, {
+          method: "POST",
+          credentials: "include",
+          headers,
+        });
+
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(errorData.detail || `Failed to enable ${provider}`);
+        }
+
+        onSuccess?.();
+        setIsConnecting(false);
+        return;
+      }
+
+      // Handle OAuth providers
       const headers: HeadersInit = {
         "Content-Type": "application/json",
       };
