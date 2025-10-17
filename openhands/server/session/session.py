@@ -411,7 +411,7 @@ class Session:
         # Context7 provides up-to-date documentation for 1000+ npm packages and frameworks
         # Uses hosted HTTP server - no authentication required
         # User can enable/disable via UI settings
-        if 'context7' in deployment_tokens and deployment_tokens['context7'].get_secret_value() == 'enabled':
+        if 'context7' in deployment_tokens and deployment_tokens['context7'] == 'enabled':
             from openhands.core.config.mcp_config import MCPSHTTPServerConfig
             
             # Remove any existing Context7 MCP server (to replace)

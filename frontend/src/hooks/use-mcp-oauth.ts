@@ -69,6 +69,7 @@ export function useMcpOAuth({
           throw new Error(errorData.detail || `Failed to enable ${provider}`);
         }
 
+        // Success! Call onSuccess callback
         onSuccess?.();
         setIsConnecting(false);
         return;

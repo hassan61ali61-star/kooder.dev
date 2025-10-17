@@ -49,12 +49,23 @@ function MCPSettingsScreen() {
   const { data: connectionStatus, refetch: refetchConnectionStatus } = useMcpConnectionStatus();
   const [searchParams, setSearchParams] = useSearchParams();
   
+  // Track which provider was just connected for success toast
+  const [lastConnectedProvider, setLastConnectedProvider] = useState<string | null>(null);
+  
   // Create OAuth hook (provider is passed to connect/disconnect methods)
   const mcpOAuth = useMcpOAuth({
     onSuccess: () => {
+      // Show success toast for non-OAuth providers (like Context7)
+      if (lastConnectedProvider) {
+        toast.success(`Successfully connected ${lastConnectedProvider}!`, {
+          position: 'top-right',
+        });
+        setLastConnectedProvider(null);
+      }
       refetchConnectionStatus();
     },
     onError: (error) => {
+      setLastConnectedProvider(null);
       toast.error(error.message, {
         position: 'top-right',
       });
@@ -180,8 +191,10 @@ function MCPSettingsScreen() {
 
   // Handle OAuth connection
   const handleConnect = (provider: string) => {
-    // Trigger OAuth flow - this will redirect the page
-    // Provider is now passed directly to the connect method
+    // Store provider name for success toast (used by non-OAuth providers like Context7)
+    setLastConnectedProvider(provider);
+    // Trigger OAuth flow - this will redirect the page for OAuth providers
+    // For non-OAuth providers (Context7), this will enable directly and call onSuccess
     mcpOAuth.connect(provider);
   };
 
