@@ -58,6 +58,7 @@ CACHE_PROMPT_SUPPORTED_MODELS = [
     'claude-opus-4-1-20250805',
     'claude-sonnet-4-5-20250929',
     'claude-sonnet-4*',
+    'claude-haiku-4-5-20251001',
     'claude-opus-4*',
 ]
 
@@ -76,6 +77,7 @@ FUNCTION_CALLING_SUPPORTED_MODELS = [
     'claude-sonnet-4-20250514',
     'claude-opus-4-1-20250805',
     'claude-sonnet-4-5-20250929',
+    'claude-haiku-4-5-20251001',
     
     # OpenAI families
     'gpt-4o*',
@@ -118,6 +120,7 @@ REASONING_EFFORT_SUPPORTED_MODELS = [
     # DeepSeek reasoning family
     'deepseek-r1-0528*',
     'claude-sonnet-4-5*',
+    'claude-haiku-4-5-20251001',
     
 ]
 

@@ -56,6 +56,11 @@ export const MODEL_CATALOG: Record<ProviderId, ModelOption[]> = {
       info: "Best at Coding",
       recommended: true,
     },
+    {
+      id: "claude-haiku-4-5-20251001",
+      name: "claude-haiku-4-5-20251001",
+      info: "Fast & Cost-effective",
+    },
   ],
   openai: [
     {
@@ -215,7 +220,9 @@ export const VERIFIED_ANTHROPIC_MODELS = [
   "claude-3-5-haiku-20241022",
   "claude-3-7-sonnet-20250219",
   "claude-sonnet-4-20250514",
-  "claude-opus-4-1-20250805", // Fixed typo
+  "claude-sonnet-4-5-20250929",
+  "claude-haiku-4-5-20251001",
+  "claude-opus-4-1-20250805",
 ];
 
 // export const VERIFIED_MISTRAL_MODELS = [
@@ -255,7 +262,7 @@ export const AGENT_MODEL_ALLOWLIST: Record<
     providers: ["openai", "anthropic"], // Removed moonshot
     modelsByProvider: {
       openai: ["gpt-5-codex","gpt-5"],
-      anthropic: ["claude-sonnet-4-5-20250929", "claude-sonnet-4-20250514", "claude-opus-4-1-20250805"], // Fixed typo
+      anthropic: ["claude-sonnet-4-5-20250929", "claude-haiku-4-5-20251001", "claude-sonnet-4-20250514", "claude-opus-4-1-20250805"], // Fixed typo
       // moonshot: ["moonshot/kimi-k2-0711-preview", "moonshot/kimi-k2-instruct"],
     },
   },
@@ -263,14 +270,14 @@ export const AGENT_MODEL_ALLOWLIST: Record<
     providers: ["anthropic", "openai"], // Removed moonshot
     modelsByProvider: {
       openai: ["gpt-5-codex","gpt-5"],
-      anthropic: ["claude-sonnet-4-5-20250929", "claude-sonnet-4-20250514", "claude-opus-4-1-20250805"],
+      anthropic: ["claude-sonnet-4-5-20250929", "claude-haiku-4-5-20251001", "claude-sonnet-4-20250514", "claude-opus-4-1-20250805"],
       // moonshot: ["moonshot/kimi-k2-0711-preview", "moonshot/kimi-k2-instruct"],
     },
   },
   Designer: {
     providers: ["anthropic"], // Removed qwen
     modelsByProvider: {
-      anthropic: ["claude-sonnet-4-5-20250929", "claude-sonnet-4-20250514"],
+      anthropic: ["claude-sonnet-4-5-20250929", "claude-haiku-4-5-20251001", "claude-sonnet-4-20250514"],
       // vertixai: ["gemini/gemini-2.5-flash", "gemini/gemini-2.5-flash-lite"],
       // qwen: ["dashscope/qwen3-coder-plus-2025-07-22"],
     },
@@ -278,7 +285,7 @@ export const AGENT_MODEL_ALLOWLIST: Record<
   CodeSeeker: {
     providers: ["anthropic", "openai","vertixai", "moonshot"],
     modelsByProvider: {
-      anthropic: ["claude-sonnet-4-5-20250929", "claude-sonnet-4-20250514", "claude-opus-4-1-20250805"],
+      anthropic: ["claude-sonnet-4-5-20250929", "claude-haiku-4-5-20251001", "claude-sonnet-4-20250514", "claude-opus-4-1-20250805"],
       openai: ["gpt-5-codex","gpt-5"],
       moonshot: ["moonshot/kimi-k2-0711-preview", "moonshot/kimi-k2-instruct"],
       vertixai: ["gemini/gemini-2.5-flash", "gemini/gemini-2.5-flash-lite"],
@@ -288,7 +295,7 @@ export const AGENT_MODEL_ALLOWLIST: Record<
   Reviewer: {
     providers: ["anthropic", "openai"],
     modelsByProvider: {
-      anthropic: ["claude-sonnet-4-5-20250929", "claude-sonnet-4-20250514", "claude-opus-4-1-20250805"],
+      anthropic: ["claude-sonnet-4-5-20250929", "claude-haiku-4-5-20251001", "claude-sonnet-4-20250514", "claude-opus-4-1-20250805"],
       openai: ["gpt-5-codex","gpt-5"],
     },
   },

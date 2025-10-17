@@ -1,0 +1,127 @@
+[33mc1159edf3[m[33m ([m[1;36mHEAD -> [m[1;32mmy-new-branch[m[33m, [m[1;31morigin/my-new-branch[m[33m)[m HEAD@{0}: reset: moving to c1159ed
+[33m3525b860b[m[33m ([m[1;31morigin/main[m[33m, [m[1;32mbackup-my-new-branch[m[33m)[m HEAD@{1}: pull: Fast-forward
+[33mdd48ed54d[m HEAD@{2}: commit: Update Runtime system
+[33m3d210624b[m HEAD@{3}: commit: Kooder Complex for EP V1.0
+[33mfe2677008[m HEAD@{4}: reset: moving to origin/my-new-branch
+[33m8fbd0c8c5[m HEAD@{5}: commit: ...
+[33m6c85dc4a3[m HEAD@{6}: pull: Fast-forward
+[33mac3ebfd3d[m HEAD@{7}: pull: Fast-forward
+[33ma55efea61[m HEAD@{8}: pull: Fast-forward
+[33m8be543a01[m HEAD@{9}: pull: Fast-forward
+[33m2959bce1f[m HEAD@{10}: pull: Fast-forward
+[33m552a896c6[m HEAD@{11}: pull: Fast-forward
+[33m0739bc316[m HEAD@{12}: pull: Fast-forward
+[33m208fea7f5[m HEAD@{13}: commit: Change Prompt structure.
+[33mc998e8da2[m HEAD@{14}: commit: improve: Kooder Agen
+[33m40d2af192[m HEAD@{15}: merge origin/my-new-branch: Merge made by the 'ort' strategy.
+[33m5332387fe[m HEAD@{16}: commit: improve: Kooder Agen
+[33mad8907d57[m HEAD@{17}: pull: Fast-forward
+[33m16ee78b99[m HEAD@{18}: pull: Fast-forward
+[33mbe588263d[m HEAD@{19}: commit: Fix, SecretStr Problem
+[33mac61c0fe9[m HEAD@{20}: pull: Fast-forward
+[33m69853da64[m HEAD@{21}: pull: Fast-forward
+[33m346a7738b[m HEAD@{22}: pull: Fast-forward
+[33mdffe8ad7b[m HEAD@{23}: commit: Fix, pydantic problem
+[33m9a35bd3a4[m HEAD@{24}: pull: Fast-forward
+[33md27d8d6b4[m HEAD@{25}: checkout: moving from main to my-new-branch
+[33ma799044c0[m[33m ([m[1;32mmain[m[33m)[m HEAD@{26}: checkout: moving from my-new-branch to main
+[33md27d8d6b4[m HEAD@{27}: checkout: moving from main to my-new-branch
+[33ma799044c0[m[33m ([m[1;32mmain[m[33m)[m HEAD@{28}: checkout: moving from my-new-branch to main
+[33md27d8d6b4[m HEAD@{29}: commit: Upate kooder agent
+[33mad8c9bbbc[m HEAD@{30}: commit: Upate kooder agent
+[33mdc78d631f[m HEAD@{31}: pull: Fast-forward
+[33m27563e562[m HEAD@{32}: commit: Kooder Complex for EP V1.0
+[33m29fb712b0[m HEAD@{33}: commit: Update the PromptManager
+[33mbd797c10a[m HEAD@{34}: commit: Update the PromptManager
+[33m3c8ad3ba9[m HEAD@{35}: commit: Update the PromptManager
+[33m7fd70a863[m HEAD@{36}: commit: Update the PromptManager
+[33m916c2c445[m HEAD@{37}: commit: Update the PromptManager
+[33mefc34acf5[m HEAD@{38}: pull: Fast-forward
+[33m93de22196[m HEAD@{39}: pull: Fast-forward
+[33mab748faa1[m HEAD@{40}: reset: moving to HEAD
+[33mab748faa1[m HEAD@{41}: commit: Add a new model gpt-5-codex
+[33m5ba4be2e9[m HEAD@{42}: commit: Update the agentic-system
+[33m3fbb1240a[m HEAD@{43}: reset: moving to origin/my-new-branch
+[33m07c26ca23[m HEAD@{44}: commit: Update the agentic-system
+[33mc785a39e0[m HEAD@{45}: commit: Update the agentic-system
+[33mec226cf02[m HEAD@{46}: pull: Fast-forward
+[33m9245e5207[m HEAD@{47}: commit: Update the agentic-system
+[33me7081f3d8[m HEAD@{48}: pull: Fast-forward
+[33m6a88408f7[m HEAD@{49}: pull: Fast-forward
+[33ma684d202d[m HEAD@{50}: pull: Fast-forward
+[33maf71b27e6[m HEAD@{51}: commit: fix delegation result and prevent the delegation loop
+[33me3bacff14[m HEAD@{52}: commit: fix delegation result and prevent the delegation loop
+[33mc533817a1[m HEAD@{53}: commit: fix delegation result and prevent the delegation loop
+[33me86d85f51[m HEAD@{54}: commit: fix delegation result and prevent the delegation loop
+[33m78d811e2c[m HEAD@{55}: commit: fix delegation result and prevent the delegation loop
+[33m8cf8c2dde[m HEAD@{56}: commit: fix delegation result and prevent the delegation loop
+[33m1120ffb29[m HEAD@{57}: commit: Update Reviewer
+[33m779998d46[m HEAD@{58}: commit: Update the agentic-system
+[33mae2992305[m HEAD@{59}: commit: Update Reviewer
+[33mc20e5a2b6[m HEAD@{60}: commit: Update Reviewer
+[33m95b329409[m HEAD@{61}: pull: Fast-forward
+[33m7b626bea2[m HEAD@{62}: pull: Fast-forward
+[33mcf6823daf[m HEAD@{63}: commit: Update Reviewer
+[33m46f97db45[m HEAD@{64}: pull origin my-new-branch --no-rebase: Merge made by the 'ort' strategy.
+[33mc1c08d7b7[m HEAD@{65}: commit: New project mode V1.0
+[33m2734bf7cb[m HEAD@{66}: pull: Fast-forward
+[33mda7ef5bf5[m HEAD@{67}: pull: Fast-forward
+[33m2ec7a47b2[m HEAD@{68}: commit: New project mode V1.0
+[33m9e71868bd[m HEAD@{69}: commit: New project mode V1.0
+[33m9c32476e4[m HEAD@{70}: commit: New project mode V1.0
+[33m7e8257398[m HEAD@{71}: commit: New project mode V1.0
+[33m313d1b344[m HEAD@{72}: pull: Fast-forward
+[33me1b090a4b[m HEAD@{73}: pull: Fast-forward
+[33m2ad087e1d[m HEAD@{74}: commit: Add two provider to code_seeker
+[33mc9bc247f0[m HEAD@{75}: commit: Add two provider to code_seeker
+[33m01c053aaa[m HEAD@{76}: commit: Add two provider to code_seeker
+[33m21fc29c99[m HEAD@{77}: commit: Add two provider to code_seeker
+[33me652f5c4a[m HEAD@{78}: commit: fix file retreival problem
+[33madf15f176[m HEAD@{79}: commit: fix file retreival problem
+[33m7e147e7bf[m HEAD@{80}: commit: Add project type to the system
+[33m95cb767d5[m HEAD@{81}: commit: fix file retreival problem
+[33md0bab9ba6[m HEAD@{82}: pull: Fast-forward
+[33m8bc5fa874[m HEAD@{83}: commit: fix_Is_dev
+[33m1b347f5a6[m HEAD@{84}: commit: Add claude-sonnet-4.5
+[33m98405c466[m HEAD@{85}: reset: moving to 98405c4
+[33m1a470ceff[m HEAD@{86}: pull: Fast-forward
+[33mf93c1bf63[m HEAD@{87}: pull: Fast-forward
+[33m98405c466[m HEAD@{88}: commit: v1.1
+[33m75a67967f[m HEAD@{89}: reset: moving to origin/my-new-branch
+[33mdf128a2f2[m HEAD@{90}: commit: improve the system prompt
+[33me9518bc8c[m HEAD@{91}: commit: improve the system prompt
+[33m8901e4aed[m HEAD@{92}: commit: imporve the agent system prompt
+[33m209b64423[m HEAD@{93}: commit: imporve the agent system prompt
+[33m0d23c9b34[m HEAD@{94}: commit: imporve the agent system prompt
+[33mfdf261278[m HEAD@{95}: commit: fix token expiration
+[33mc7b43a95d[m HEAD@{96}: commit: fix: delegation agentstate prompr for sup-Agents
+[33m1764861ef[m HEAD@{97}: commit: fix: delegation agentstate prompr for sup-Agents
+[33me4e129e86[m HEAD@{98}: commit: fix: delegation agentstate prompr for sup-Agents
+[33m2b44f8ace[m HEAD@{99}: commit: fix: delegation agentstate prompr for sup-Agents
+[33m10f9840e1[m HEAD@{100}: commit: fix: delegation agentstate prompr for sup-Agents
+[33m0cd506308[m HEAD@{101}: commit: fix: anthropic max token
+[33m5fe5b3800[m HEAD@{102}: commit: fix image paste problem
+[33m39fbb354c[m HEAD@{103}: commit: fix: simplify unified API key resolution + add debug logs
+[33m45728f6c9[m HEAD@{104}: pull: Fast-forward
+[33m72c65c21c[m HEAD@{105}: reset: moving to 72c65c2
+[33m7c658a918[m HEAD@{106}: pull: Fast-forward
+[33mbe6380f99[m HEAD@{107}: commit: Fix API key resolution - use provider keys when appropriate
+[33m4757af815[m HEAD@{108}: pull: Fast-forward
+[33m2e1b2723c[m HEAD@{109}: commit: Add a Reviewer to the agents
+[33m4d86ee11b[m HEAD@{110}: commit: Add a Reviewer to the agent tools
+[33m4e45b68f1[m HEAD@{111}: commit: Add a Reviewer to the agent tools
+[33mb085409b7[m HEAD@{112}: commit: Add a Reviewer to the agent tools
+[33m183604900[m HEAD@{113}: commit: Add a Reviewer to the agent tools
+[33mcc253db34[m HEAD@{114}: commit: Add a Reviewer to the agent tools
+[33m872ef2d05[m HEAD@{115}: commit: Add a Reviewer to the agent tools
+[33m7693a49b0[m HEAD@{116}: commit: Add a Reviewer to the agent tools
+[33m2769d5d43[m HEAD@{117}: commit: Add a Reviewer to the agent tools
+[33m7008f097b[m HEAD@{118}: commit: Add a Reviewer to the agent tools
+[33mafc1cf51f[m HEAD@{119}: commit: Add a Reviewer to the agent tools
+[33mb51cbaa64[m HEAD@{120}: commit: add context to system prompt as user want
+[33m6a1715e34[m HEAD@{121}: commit: add context to system prompt as user want
+[33m9a0d5be6c[m HEAD@{122}: commit: add context to system prompt as user want
+[33m98bd39564[m HEAD@{123}: commit: Add a Reviewer to the agent tools
+[33m2f287e822[m HEAD@{124}: commit: Redesign deployment component
+[33m79b2655ff[m HEAD@{125}: commit: Redesign deployment component
+[33m60af99148[m HEAD@{126}
