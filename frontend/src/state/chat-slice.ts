@@ -377,6 +377,15 @@ export const chatSlice = createSlice({
       planFeedback?: string;
     }>) => {
       const { phases, timestamp, eventID, planStatus, planFeedback } = action.payload;
+      
+      // 🔍 DEBUG: Log what status we're setting
+      console.log('🔍 REDUX addPlanMessage:', {
+        eventID,
+        receivedStatus: planStatus,
+        finalStatus: planStatus || "pending",
+        timestamp
+      });
+      
       const message: ChatMessage = {
         sender: "assistant",
         content: `Plan proposed with ${phases.length} phases`,

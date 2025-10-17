@@ -96,7 +96,18 @@ const messageActions = {
     }
   },
   [ActionType.PLAN]: (message: ActionMessage) => {
+    // 🔍 DEBUG: Log the entire message to see what we're receiving
+    console.log('🔍 PLAN ACTION RECEIVED:', {
+      id: message.id,
+      hasPhases: !!message.args?.phases,
+      phasesIsArray: Array.isArray(message.args?.phases),
+      planStatus: message.args?.planStatus,
+      planFeedback: message.args?.planFeedback,
+      fullArgs: message.args
+    });
+    
     if (message.args?.phases && Array.isArray(message.args.phases)) {
+      console.log('🔍 Dispatching addPlanMessage with status:', message.args.planStatus);
       store.dispatch(addPlanMessage({
         phases: message.args.phases,
         timestamp: message.timestamp,

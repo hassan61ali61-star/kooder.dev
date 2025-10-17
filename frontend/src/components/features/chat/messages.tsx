@@ -209,7 +209,31 @@ Messages.displayName = "Messages";
 
 export const shouldDisableChatInput = (messages: ExtendedMessage[]): boolean => {
   // ONLY block for pending plans, NOT for API values
-  return messages.some(msg => 
-    msg.planData && isPlanUiPending(msg.planStatus)
-  );
+  // Safety measure: After 60 seconds, allow user to send messages even with pending plan
+  // This prevents indefinite blocking if plan status persistence fails
+  
+  const TIMEOUT_MS = 60 * 1000; // 60 seconds
+  const now = Date.now();
+  
+  return messages.some(msg => {
+    if (!msg.planData || !isPlanUiPending(msg.planStatus)) {
+      return false;
+    }
+    
+    // Parse the timestamp and check if 60 seconds have passed
+    try {
+      const messageTime = new Date(msg.timestamp).getTime();
+      const elapsedTime = now - messageTime;
+      
+      if (elapsedTime > TIMEOUT_MS) {
+        console.warn(`⏰ Plan message timeout: ${Math.round(elapsedTime / 1000)}s elapsed. Allowing user input despite pending status.`);
+        return false; // Don't block after timeout
+      }
+      
+      return true; // Block within timeout period
+    } catch (error) {
+      console.error('Failed to parse message timestamp:', error);
+      return true; // Block on error (safer default)
+    }
+  });
 };
