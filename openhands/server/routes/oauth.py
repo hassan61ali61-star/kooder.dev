@@ -651,8 +651,8 @@ async def enable_provider(
         if not settings.deployment_tokens:
             settings.deployment_tokens = {}
         
-        # Set enabled flag
-        settings.deployment_tokens[provider] = 'enabled'
+        # Set enabled flag as SecretStr (required by settings store)
+        settings.deployment_tokens[provider] = SecretStr('enabled')
         
         # Save updated settings
         await settings_store.store(settings)
