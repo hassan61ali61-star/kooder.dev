@@ -16,6 +16,7 @@ import { IntegrationCarousel } from "#/components/features/settings/mcp-settings
 import { integrations } from "#/data/integrations";
 import { useMcpConnectionStatus } from "#/hooks/use-mcp-connection-status";
 import { useMcpOAuth } from "#/hooks/use-mcp-oauth";
+import { useAuth } from "#/context/auth-context";
 
 type MCPServerType = "sse" | "stdio" | "shttp";
 
@@ -32,6 +33,7 @@ interface MCPServerConfig {
 
 function MCPSettingsScreen() {
   const { t } = useTranslation();
+  const { session } = useAuth();
   const { data: settings, isLoading } = useSettings();
   const { mutate: deleteMcpServer } = useDeleteMcpServer();
   const { mutate: addMcpServer } = useAddMcpServer();
@@ -209,6 +211,45 @@ function MCPSettingsScreen() {
     });
   };
 
+  // Handle MCP toggle enable/disable
+  const handleToggleEnabled = async (provider: string, enabled: boolean) => {
+    const BACKEND_BASE_URL = import.meta.env.VITE_BACKEND_BASE_URL || "http://localhost:3000";
+    
+    try {
+      const headers: HeadersInit = {
+        "Content-Type": "application/json",
+      };
+
+      if (session?.access_token) {
+        headers["Authorization"] = `Bearer ${session.access_token}`;
+      }
+
+      const response = await fetch(
+        `${BACKEND_BASE_URL}/api/oauth/toggle-enabled/${provider}?enabled=${enabled}`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers,
+        }
+      );
+
+      if (response.ok) {
+        // Refresh connection status to reflect the change
+        refetchConnectionStatus();
+        toast.success(
+          enabled ? `${provider} MCP tools enabled` : `${provider} MCP tools disabled`,
+          { position: 'top-right' }
+        );
+      } else {
+        throw new Error("Failed to toggle MCP status");
+      }
+    } catch (error) {
+      toast.error(`Failed to ${enabled ? 'enable' : 'disable'} ${provider}`, {
+        position: 'top-right',
+      });
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="px-11 py-9 flex flex-col gap-5">
@@ -242,6 +283,7 @@ function MCPSettingsScreen() {
               connectionStatus={connectionStatus || {}}
               onConnect={handleConnect}
               onDisconnect={handleDisconnect}
+              onToggleEnabled={handleToggleEnabled}
             />
           </div>
 

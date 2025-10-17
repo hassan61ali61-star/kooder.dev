@@ -4,8 +4,10 @@ import type { Integration } from '#/data/integrations';
 
 interface IntegrationCardProps extends Integration {
   connected?: boolean;
+  enabled?: boolean;
   onConnect?: (provider: string) => void;
   onDisconnect?: (provider: string) => void;
+  onToggleEnabled?: (provider: string, enabled: boolean) => void;
 }
 
 export function IntegrationCard({
@@ -18,8 +20,10 @@ export function IntegrationCard({
   actionText,
   externalUrl,
   connected = false,
+  enabled = true,
   onConnect,
   onDisconnect,
+  onToggleEnabled,
 }: IntegrationCardProps) {
   const handleAction = () => {
     if (action === 'external-link' && externalUrl) {
@@ -109,6 +113,32 @@ export function IntegrationCard({
       <p className="text-xs text-neutral-400 leading-relaxed mb-4 line-clamp-2 flex-grow">
         {description}
       </p>
+
+      {/* Enable/Disable Toggle - only shown when connected */}
+      {connected && !isComingSoon && onToggleEnabled && (
+        <div className="flex items-center justify-between mb-3 px-2 py-1.5 rounded-lg bg-[#1a1a1a] border border-[#252525]">
+          <span className="text-xs text-neutral-400">MCP Tools</span>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleEnabled(id, !enabled);
+            }}
+            className={`
+              relative inline-flex h-5 w-9 items-center rounded-full transition-colors duration-200 ease-in-out
+              ${enabled ? 'bg-indigo-500' : 'bg-neutral-700'}
+            `}
+            role="switch"
+            aria-checked={enabled}
+          >
+            <span
+              className={`
+                inline-block h-4 w-4 transform rounded-full bg-white transition-transform duration-200 ease-in-out
+                ${enabled ? 'translate-x-5' : 'translate-x-1'}
+              `}
+            />
+          </button>
+        </div>
+      )}
 
       {/* Action Button - always at bottom */}
       <button

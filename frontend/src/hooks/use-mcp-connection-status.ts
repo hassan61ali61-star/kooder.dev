@@ -10,13 +10,14 @@ type OAuthProvider = typeof OAUTH_PROVIDERS[number];
 interface ConnectionStatus {
   provider: string;
   connected: boolean;
+  enabled: boolean;  // Whether MCP tools are enabled for this provider
   user_info?: Record<string, any>;
   connected_at?: number;
 }
 
 /**
  * Hook to check connection status for all MCP integrations.
- * Returns a map of provider -> connected boolean.
+ * Returns a map of provider -> {connected, enabled}.
  * 
  * This hook queries the backend OAuth status endpoint for each supported provider,
  * including both OAuth providers (Figma, Notion, etc.) and non-OAuth integrations (Context7).
@@ -27,7 +28,7 @@ export function useMcpConnectionStatus() {
   const query = useQuery({
     queryKey: ["mcp-connection-status"],
     queryFn: async () => {
-      const statusMap: Record<string, boolean> = {};
+      const statusMap: Record<string, { connected: boolean; enabled: boolean }> = {};
 
       // Query each provider's connection status
       await Promise.all(
@@ -52,14 +53,17 @@ export function useMcpConnectionStatus() {
 
             if (response.ok) {
               const data: ConnectionStatus = await response.json();
-              statusMap[provider] = data.connected;
+              statusMap[provider] = {
+                connected: data.connected,
+                enabled: data.enabled ?? true,  // Default to true if not present
+              };
             } else {
               // If status check fails, assume not connected
-              statusMap[provider] = false;
+              statusMap[provider] = { connected: false, enabled: true };
             }
           } catch (error) {
             // On error, assume not connected
-            statusMap[provider] = false;
+            statusMap[provider] = { connected: false, enabled: true };
           }
         })
       );

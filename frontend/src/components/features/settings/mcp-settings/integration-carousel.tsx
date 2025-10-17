@@ -6,9 +6,10 @@ import type { Integration } from "#/data/integrations";
 
 interface IntegrationCarouselProps {
   integrations: Integration[];
-  connectionStatus?: Record<string, boolean>;
+  connectionStatus?: Record<string, { connected: boolean; enabled: boolean }>;
   onConnect?: (provider: string) => void;
   onDisconnect?: (provider: string) => void;
+  onToggleEnabled?: (provider: string, enabled: boolean) => void;
 }
 
 export function IntegrationCarousel({
@@ -16,6 +17,7 @@ export function IntegrationCarousel({
   connectionStatus = {},
   onConnect,
   onDisconnect,
+  onToggleEnabled,
 }: IntegrationCarouselProps) {
   const scrollContainerRef = React.useRef<HTMLDivElement>(null);
   const [isScrollable, setIsScrollable] = React.useState(false);
@@ -91,16 +93,21 @@ export function IntegrationCarousel({
           msOverflowStyle: "none", // IE/Edge
         }}
       >
-        {integrations.map((integration) => (
-          <div key={integration.id} className="flex-shrink-0 w-[280px]">
-            <IntegrationCard
-              {...integration}
-              connected={connectionStatus[integration.id] || false}
-              onConnect={onConnect}
-              onDisconnect={onDisconnect}
-            />
-          </div>
-        ))}
+        {integrations.map((integration) => {
+          const status = connectionStatus[integration.id] || { connected: false, enabled: true };
+          return (
+            <div key={integration.id} className="flex-shrink-0 w-[280px]">
+              <IntegrationCard
+                {...integration}
+                connected={status.connected}
+                enabled={status.enabled}
+                onConnect={onConnect}
+                onDisconnect={onDisconnect}
+                onToggleEnabled={onToggleEnabled}
+              />
+            </div>
+          );
+        })}
       </div>
 
       {/* Right Arrow */}
