@@ -1,0 +1,89 @@
+{
+  "review_type": "IMPLEMENTATION",
+  "timestamp": "2024-01-XX",
+  "task": "Complete Figma and Stripe MCP integration with auto-configuration after OAuth",
+  "status": "CONCERNS",
+  "files_reviewed": [
+    {
+      "path": "openhands/server/config/mcp_defaults.py",
+      "status": "created",
+      "lines_reviewed": "1-75"
+    },
+    {
+      "path": "openhands/server/routes/oauth.py",
+      "status": "modified",
+      "lines_reviewed": "498-519"
+    },
+    {
+      "path": "openhands/server/settings.py",
+      "status": "modified",
+      "lines_reviewed": "60"
+    },
+    {
+      "path": "openhands/server/session/session.py",
+      "status": "modified",
+      "lines_reviewed": "236, 302-353, 443-482"
+    },
+    {
+      "path": "openhands/mcp/client.py",
+      "status": "verified",
+      "lines_reviewed": "57-82"
+    },
+    {
+      "path": "docs/integrations/figma_setup.md",
+      "status": "created",
+      "lines_reviewed": "1-202"
+    },
+    {
+      "path": "docs/integrations/stripe_setup.md",
+      "status": "created",
+      "lines_reviewed": "1-100"
+    },
+    {
+      "path": ".env.example.oauth",
+      "status": "modified",
+      "lines_reviewed": "28-82"
+    }
+  ],
+  "critical_issues": [],
+  "suggestions": [
+    {
+      "type": "remove_unused_code",
+      "description": "settings.mcp_servers field is populated by oauth.py but never read by session.py",
+      "impact": "unnecessary_complexity",
+      "fix": "Remove mcp_servers field from settings.py and related logic in oauth.py lines 505-517, or make session.py actually use it"
+    },
+    {
+      "type": "use_constants",
+      "description": "session.py hardcodes MCP URLs instead of importing from MCPServerDefaults",
+      "impact": "maintenance_risk",
+      "fix": "Import MCPServerDefaults in session.py and use MCPServerDefaults.FIGMA_MCP_URL, MCPServerDefaults.STRIPE_MCP_URL"
+    },
+    {
+      "type": "standardize_pattern",
+      "description": "Inconsistent URL deduplication: Figma/Stripe use substring match ('in'), Vercel/Notion/Linear use exact match ('==')",
+      "impact": "consistency",
+      "fix": "Use exact match pattern consistently: `s.url == MCPServerDefaults.FIGMA_MCP_URL`"
+    }
+  ],
+  "good_decisions": [
+    "Comprehensive documentation in figma_setup.md and stripe_setup.md",
+    "Follows established pattern from Vercel/Notion/Linear integrations",
+    "Proper OAuth token storage in deployment_tokens",
+    "Uses MCPSHTTPServerConfig consistently with other providers",
+    "Auto-configuration eliminates manual user setup"
+  ],
+  "evidence_gaps": [],
+  "exploration_map": [
+    {
+      "path": "openhands/server/config/oauth_providers.py",
+      "reason": "verify Figma and Stripe OAuth configuration",
+      "relation": "imported by oauth.py"
+    },
+    {
+      "path": "openhands/server/session/session.py lines 302-353",
+      "reason": "compare Vercel/Notion/Linear patterns",
+      "relation": "template for Figma/Stripe implementation"
+    }
+  ]
+}
