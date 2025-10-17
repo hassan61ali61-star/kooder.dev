@@ -671,7 +671,7 @@ class Session:
         # Standard event forwarding to client
         # UI might need enhancement to understand events from different agents if not already handled
         # For now, all AGENT/USER/ENV events are generically passed.
-        event_dict_to_send = event_to_dict(event)
+        event_dict_to_send = event_to_dict(event, for_socketio=True)
     
         # ========== ADD DEBUG LOGGING HERE ==========
         # Check if this is an AppIsRunning action

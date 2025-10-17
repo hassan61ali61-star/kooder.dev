@@ -159,12 +159,12 @@ async def connect(connection_id: str, environ, auth):
             elif isinstance(event, AgentStateChangedObservation):
                 agent_state_changed = event
             else:
-                await sio.emit('oh_event', event_to_dict(event), to=connection_id)
+                await sio.emit('oh_event', event_to_dict(event, for_socketio=True), to=connection_id)
                 events_replayed += 1
 
         # Send final agent state if available
         if agent_state_changed:
-            await sio.emit('oh_event', event_to_dict(agent_state_changed), to=connection_id)
+            await sio.emit('oh_event', event_to_dict(agent_state_changed, for_socketio=True), to=connection_id)
             events_replayed += 1
 
         logger.debug(f'Finished replaying event stream. Sent {events_replayed} events for {conversation_id}')

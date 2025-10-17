@@ -1,0 +1,91 @@
+{
+  "timestamp": "2025-10-17T06:21:57.960012",
+  "review_type": "STRATEGY",
+  "task": "Optimize Socket.IO event payload size by filtering llm_metrics data",
+  "status": "CONCERNS",
+  "critical_issues": [],
+  "suggestions": [
+    "Update all Socket.IO emission points to use for_socketio=True",
+    "Remove serialize_metrics_full() function reference",
+    "Add test coverage for for_socketio parameter"
+  ],
+  "files_reviewed": [
+    {
+      "path": "openhands/llm/metrics.py",
+      "sha256": "c075bfc694aec4c6907dd1ce005ad43be41f5cd01711e9ef5c2e1a687e45b1d2",
+      "byte_length": 10617
+    },
+    {
+      "path": "openhands/events/serialization/event.py",
+      "sha256": "b9f535f50b054b166da30aa32252f1e0afe520ba1302ac88ba3607093cfc4101",
+      "byte_length": 7573
+    },
+    {
+      "path": "openhands/server/listen_socket.py",
+      "sha256": "45cfa4cf841c30ce47deeea30bf4e58a5d4fbc5611ac9c91fae714dcae1e2132",
+      "byte_length": 8255
+    },
+    {
+      "path": "openhands/server/session/session.py",
+      "sha256": "26a6d99874a532791dbabccf2c34f93012e71b2c69e25433b97fe7f2eb0a776c",
+      "byte_length": 43006
+    },
+    {
+      "path": "openhands/events/stream.py",
+      "sha256": "24513dbe16cf5b11d762cf9657da13b2efe27acdb78c86742387a0fbf97c0633",
+      "byte_length": 37364
+    },
+    {
+      "path": "frontend/src/types/message.tsx",
+      "sha256": "4522709344656aa27762efaffbc46b431ff49aa4c236adc0b1abd65d4876695e",
+      "byte_length": 1718
+    },
+    {
+      "path": "frontend/src/services/actions.ts",
+      "sha256": "d2f302d40935dcedf709de007f499d56ba81129f6e520d0dd3336ee6197e122b",
+      "byte_length": 17973
+    },
+    {
+      "path": "tests/unit/test_event_serialization.py",
+      "sha256": "fe17ec9c70a31fe12d67acfae81b3d3f0b1a8487564248664b408e48a4df8f71",
+      "byte_length": 4361
+    }
+  ],
+  "exploration_map": [
+    {
+      "path": "openhands/llm/metrics.py",
+      "reason": "verify metrics structure",
+      "relation": "source"
+    },
+    {
+      "path": "openhands/events/serialization/event.py",
+      "reason": "check serialization logic",
+      "relation": "implements"
+    },
+    {
+      "path": "openhands/server/listen_socket.py",
+      "reason": "Socket.IO emission during replay",
+      "relation": "uses event_to_dict"
+    },
+    {
+      "path": "openhands/server/session/session.py",
+      "reason": "Socket.IO emission for live events",
+      "relation": "uses event_to_dict"
+    },
+    {
+      "path": "openhands/events/stream.py",
+      "reason": "verify storage preserves full metrics",
+      "relation": "uses event_to_dict"
+    },
+    {
+      "path": "frontend/src/types/message.tsx",
+      "reason": "verify frontend interface",
+      "relation": "consumer"
+    },
+    {
+      "path": "frontend/src/services/actions.ts",
+      "reason": "verify frontend only uses accumulated values",
+      "relation": "consumer"
+    }
+  ]
+}

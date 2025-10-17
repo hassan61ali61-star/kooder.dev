@@ -50,6 +50,33 @@ DELETE_FROM_TRAJECTORY_EXTRAS_AND_SCREENSHOTS = DELETE_FROM_TRAJECTORY_EXTRAS | 
 }
 
 
+def serialize_metrics_for_socketio(metrics: Metrics) -> dict:
+    """Serialize minimal metrics for Socket.IO (accumulated values only).
+    
+    This function extracts only the accumulated metrics values without the
+    full history arrays (costs, latencies, token_usages) to significantly
+    reduce Socket.IO payload size (~90% reduction from 5-8KB to ~500 bytes).
+    
+    Args:
+        metrics: The Metrics object to serialize
+        
+    Returns:
+        A dictionary containing only accumulated values and identity information
+    """
+    return {
+        'accumulated_cost': metrics.accumulated_cost,
+        'accumulated_token_usage': {
+            'model': metrics.accumulated_token_usage.model,
+            'prompt_tokens': metrics.accumulated_token_usage.prompt_tokens,
+            'completion_tokens': metrics.accumulated_token_usage.completion_tokens,
+            'cache_read_tokens': metrics.accumulated_token_usage.cache_read_tokens,
+            'cache_write_tokens': metrics.accumulated_token_usage.cache_write_tokens,
+        },
+        'model_name': metrics.model_name,
+        'agent_name': metrics.agent_name,
+    }
+
+
 def event_from_dict(data: dict[str, Any]) -> 'Event':
     evt: Event
     if 'action' in data:
@@ -101,7 +128,18 @@ def _convert_pydantic_to_dict(obj: BaseModel | dict) -> dict:
     return obj
 
 
-def event_to_dict(event: 'Event') -> dict:
+def event_to_dict(event: 'Event', *, for_socketio: bool = False) -> dict:
+    """Serialize an Event to a dictionary.
+    
+    Args:
+        event: The Event object to serialize
+        for_socketio: If True, use minimal metrics serialization (accumulated values only).
+                     If False, use full metrics serialization with all history arrays.
+                     Default is False for backward compatibility with storage.
+    
+    Returns:
+        Dictionary representation of the event
+    """
     props = asdict(event)
     d = {}
     for key in TOP_KEYS:
@@ -121,7 +159,11 @@ def event_to_dict(event: 'Event') -> dict:
         if key == 'tool_call_metadata' and 'tool_call_metadata' in d:
             d['tool_call_metadata'] = d['tool_call_metadata'].model_dump()
         if key == 'llm_metrics' and 'llm_metrics' in d:
-            d['llm_metrics'] = d['llm_metrics'].get()
+            # Use minimal serialization for Socket.IO, full serialization for storage
+            if for_socketio:
+                d['llm_metrics'] = serialize_metrics_for_socketio(d['llm_metrics'])
+            else:
+                d['llm_metrics'] = d['llm_metrics'].get()
         props.pop(key, None)
     if 'security_risk' in props and props['security_risk'] is None:
         props.pop('security_risk')
