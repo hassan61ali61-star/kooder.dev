@@ -3,10 +3,19 @@ from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChun
 _REVIEWER_DESCRIPTION = """Analyzes strategies and implementations for quality, correctness, and potential issues.
 
 **USAGE:**
-- SIMPLE tasks (clear bugs, syntax errors): Skip review
-- MODERATE/COMPLEX tasks: Review implementation PLAN before showing to user, then review again after implementation
+- SIMPLE tasks (syntax errors): Skip review
+- MODERATE/COMPLEX tasks: 
+  1. Review PLANNING TODO (before executing discovery)
+  2. Review IMPLEMENTATION PLAN (before showing to user)
+  3. Review implementation after Executor completes work
 
-**Review PLAN (before user sees it) to validate:**
+**Review PLANNING TODO (before executing discovery) to validate:**
+- All necessary information sources identified
+- Appropriate tools selected for discovery
+- Logical order of information gathering
+- No critical discovery steps missing
+
+**Review IMPLEMENTATION PLAN (before user sees it) to validate:**
 
 **Review BEFORE implementation to validate:**
 - Plans don't miss critical code context or dependencies
