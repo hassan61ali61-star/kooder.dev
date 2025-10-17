@@ -3,8 +3,8 @@ import { useAuth } from "#/context/auth-context";
 
 const BACKEND_BASE_URL = import.meta.env.VITE_BACKEND_BASE_URL || "http://localhost:3000";
 
-// Supported OAuth providers
-const OAUTH_PROVIDERS = ["figma", "linear", "netlify", "notion", "stripe", "supabase", "vercel"] as const;
+// Supported OAuth providers and non-OAuth MCP integrations
+const OAUTH_PROVIDERS = ["figma", "linear", "netlify", "notion", "stripe", "supabase", "vercel", "context7"] as const;
 type OAuthProvider = typeof OAUTH_PROVIDERS[number];
 
 interface ConnectionStatus {
@@ -15,10 +15,11 @@ interface ConnectionStatus {
 }
 
 /**
- * Hook to check connection status for all MCP integrations that support OAuth.
+ * Hook to check connection status for all MCP integrations.
  * Returns a map of provider -> connected boolean.
  * 
- * This hook queries the backend OAuth status endpoint for each supported provider.
+ * This hook queries the backend OAuth status endpoint for each supported provider,
+ * including both OAuth providers (Figma, Notion, etc.) and non-OAuth integrations (Context7).
  */
 export function useMcpConnectionStatus() {
   const { session } = useAuth();
