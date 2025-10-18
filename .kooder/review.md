@@ -32,3 +32,37 @@
 2. Non-existent function reference in proposal
 3. Missing parameter propagation through call chain
 4. No test coverage for new `for_socketio` parameter
+
+## Review #2 - IMPLEMENTATION - 2024-01-XX
+**Task**: Complete Figma and Stripe MCP integration with auto-configuration after OAuth
+**Status**: CONCERNS
+**Key Decisions Reviewed**:
+- Auto-configure MCP servers after OAuth success (oauth.py)
+- Store MCP configs in settings.mcp_servers field
+- Add Figma/Stripe MCP servers in session.py from deployment_tokens
+- Use MCPSHTTPServerConfig transport type
+- Follow Vercel/Notion/Linear pattern
+
+**Recommendations Made**:
+1. **Remove unused mcp_servers field** - session.py doesn't read it, making it dead code
+2. **Use MCPServerDefaults URLs** - session.py hardcodes URLs instead of importing constants
+3. **Standardize URL deduplication** - Figma/Stripe use substring match, others use exact match
+4. **Consider consolidating logic** - oauth.py stores config that session.py never uses
+
+**Files Reviewed**:
+- openhands/server/config/mcp_defaults.py (created)
+- openhands/server/routes/oauth.py (lines 498-519)
+- openhands/server/settings.py (line 60)
+- openhands/server/session/session.py (lines 443-482, 236, 302-353)
+- openhands/mcp/client.py (lines 57-82)
+- docs/integrations/figma_setup.md (created)
+- docs/integrations/stripe_setup.md (created)
+- .env.example.oauth (lines 28-82)
+
+**Previous Issues Resolved**: N/A (Different task)
+
+**New Issues Found**:
+1. **Unused field** - settings.mcp_servers populated but never read by session.py
+2. **Hardcoded URLs** - session.py duplicates URLs instead of importing from MCPServerDefaults
+3. **Inconsistent deduplication** - Figma/Stripe use `in`, Vercel/Notion/Linear use `==`
+4. **Unnecessary storage** - oauth.py creates mcp_servers entries that serve no functional purpose

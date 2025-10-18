@@ -4,7 +4,7 @@ import { useAuth } from "#/context/auth-context";
 const BACKEND_BASE_URL = import.meta.env.VITE_BACKEND_BASE_URL || "http://localhost:3000";
 
 // Supported OAuth providers and non-OAuth MCP integrations
-const OAUTH_PROVIDERS = ["figma", "linear", "netlify", "notion", "stripe", "supabase", "vercel", "context7"] as const;
+const OAUTH_PROVIDERS = ["figma", "linear", "netlify", "notion", "stripe", "supabase", "vercel", "sentry", "context7"] as const;
 type OAuthProvider = typeof OAUTH_PROVIDERS[number];
 
 interface ConnectionStatus {
@@ -71,9 +71,10 @@ export function useMcpConnectionStatus() {
       return statusMap;
     },
     enabled: !!session?.access_token,
-    staleTime: 1000 * 60 * 2, // 2 minutes - status shouldn't change often
+    staleTime: 1000 * 10, // 10 seconds - allow quick refresh after OAuth connections
     gcTime: 1000 * 60 * 10, // 10 minutes
     retry: 1,
+    refetchOnWindowFocus: true, // Refetch when user returns to tab after OAuth
     meta: {
       disableToast: true, // Don't show error toasts for status checks
     },

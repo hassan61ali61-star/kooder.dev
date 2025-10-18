@@ -40,6 +40,7 @@ from openhands.server.llm_factory import LLMFactory
 from openhands.integrations.oauth.token_manager import OAuthTokenManager
 from openhands.storage.settings.supabase_settings_store import SupabaseSettingsStore
 from openhands.server.config.oauth_providers import OAuthProviders
+from openhands.server.config.mcp_defaults import MCPServerDefaults
 import os
 
 ROOM_KEY = 'room:{sid}'
@@ -438,6 +439,48 @@ class Session:
             )
             self.config.mcp.shttp_servers.append(context7_mcp_server)
             logger.info("✅ Added Context7 hosted MCP server (no auth required)")
+
+        # ========== Add Figma MCP Server if user has OAuth token ==========
+        if 'figma' in deployment_tokens and deployment_tokens['figma'] and mcp_enabled_status.get('figma', True):
+            from openhands.core.config.mcp_config import MCPSHTTPServerConfig
+            
+            # Remove any existing Figma MCP server (to replace)
+            self.config.mcp.shttp_servers = [
+                s for s in self.config.mcp.shttp_servers 
+                if not (isinstance(s, MCPSHTTPServerConfig) and s.url == MCPServerDefaults.FIGMA_MCP_URL)
+            ]
+            
+            # Add Figma MCP server
+            # Transport: HTTP
+            # Authentication: OAuth Bearer token
+            # Docs: https://www.figma.com/developers/mcp
+            figma_mcp_server = MCPSHTTPServerConfig(
+                url=MCPServerDefaults.FIGMA_MCP_URL,
+                api_key=deployment_tokens['figma']
+            )
+            self.config.mcp.shttp_servers.append(figma_mcp_server)
+            logger.info(f"✅ Added Figma MCP server with OAuth token (length: {len(deployment_tokens['figma'])})")
+
+        # ========== Add Stripe MCP Server if user has OAuth token ==========
+        if 'stripe' in deployment_tokens and deployment_tokens['stripe'] and mcp_enabled_status.get('stripe', True):
+            from openhands.core.config.mcp_config import MCPSHTTPServerConfig
+            
+            # Remove any existing Stripe MCP server (to replace)
+            self.config.mcp.shttp_servers = [
+                s for s in self.config.mcp.shttp_servers 
+                if not (isinstance(s, MCPSHTTPServerConfig) and s.url == MCPServerDefaults.STRIPE_MCP_URL)
+            ]
+            
+            # Add Stripe MCP server
+            # Transport: HTTP
+            # Authentication: OAuth Bearer token
+            # Docs: https://docs.stripe.com/mcp
+            stripe_mcp_server = MCPSHTTPServerConfig(
+                url=MCPServerDefaults.STRIPE_MCP_URL,
+                api_key=deployment_tokens['stripe']
+            )
+            self.config.mcp.shttp_servers.append(stripe_mcp_server)
+            logger.info(f"✅ Added Stripe MCP server with OAuth token (length: {len(deployment_tokens['stripe'])})")
 
         # ========== Dynamic LLM Configuration ==========
         # Get appropriate LLM configurations based on user type
