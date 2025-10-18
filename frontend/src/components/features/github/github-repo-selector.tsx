@@ -43,7 +43,8 @@ export function GitHubRepositorySelector({
     const repo = allRepositories.find((r) => r.id.toString() === id);
     if (repo) {
       dispatch(setSelectedRepository(repo.full_name));
-      dispatch(setSelectedBranch(null)); // Clear branch when repo changes
+      // Set default branch if available, otherwise clear
+      dispatch(setSelectedBranch(repo.default_branch || null));
       posthog.capture("repository_selected");
       onSelect();  // Now this just shows the branch selector, doesn't submit
       setSelectedKey(id);

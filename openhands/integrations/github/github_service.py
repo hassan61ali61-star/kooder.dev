@@ -120,6 +120,7 @@ class GitHubService(GitService):
                         full_name=repo.get("full_name"),
                         stargazers_count=repo.get("stargazers_count"),
                         link_header=next_link,
+                        default_branch=repo.get("default_branch"),
                     )
                     for repo in repos_json
                 ]

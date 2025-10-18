@@ -40,12 +40,14 @@ export function GitHubBranchSelector({
     }
   }, [selectedBranch]);
 
-  // Clear branch selection when repository changes  
+  // Auto-select default branch when branches load
   React.useEffect(() => {
     if (branches && branches.length > 0) {
-      // Don't auto-select any branch - let user choose
-      // Reset selection if previous selection is not in current branches
-      if (selectedBranch && !branches.find(b => b.name === selectedBranch)) {
+      // If we have a selectedBranch from Redux, use it
+      if (selectedBranch && branches.find(b => b.name === selectedBranch)) {
+        setSelectedKey(selectedBranch);
+      } else if (selectedBranch && !branches.find(b => b.name === selectedBranch)) {
+        // Reset selection if previous selection is not in current branches
         dispatch(setSelectedBranch(null));
         setSelectedKey(null);
       }
