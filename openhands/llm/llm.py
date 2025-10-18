@@ -235,9 +235,12 @@ class LLM(RetryMixin, DebugMixin):
             kwargs.pop('top_p')  # reasoning model like o3 doesn't support top_p
 
 
-        # Explicitly disable Anthropic extended thinking for Opus 4.1 to avoid
+        # Explicitly disable Anthropic extended thinking for Opus 4.1 and Haiku 4.5 to avoid
         # requiring 'thinking' content blocks. See issue #10510.
-        if 'claude-opus-4-1' in self.config.model.lower():
+        # Haiku 4.5 requires proper thinking block handling in multi-turn conversations
+        # which is not fully implemented yet.
+        _model_check = self.config.model.lower()
+        if 'claude-opus-4-1' in _model_check or 'claude-haiku-4-5' in _model_check or 'claude-haiku-4.5' in _model_check:
             kwargs['thinking'] = {'type': 'disabled'}
 
         # Anthropic constraint: Opus 4.1 and Sonnet 4.5 models cannot accept both temperature and top_p
