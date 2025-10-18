@@ -92,6 +92,7 @@ export interface GitHubRepository {
   html_url?: string;
   description?: string | null;
   link_header?: string | null;
+  default_branch?: string | null;
 }
 
 export interface GitHubUser {
