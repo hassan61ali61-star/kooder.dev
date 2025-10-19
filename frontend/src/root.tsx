@@ -10,6 +10,7 @@ import "./tailwind.css";
 import "./index.css";
 import React from "react";
 import { Toaster } from "react-hot-toast";
+import { OnboardingGuard } from "#/components/onboarding-guard";
 
 export const meta: MetaFunction = () => [
   { title: "Kooder - AI Software Engineer for Modern Development" },
@@ -94,5 +95,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-  return <Outlet />;
+  return (
+    <OnboardingGuard>
+      <Outlet />
+    </OnboardingGuard>
+  );
 }
