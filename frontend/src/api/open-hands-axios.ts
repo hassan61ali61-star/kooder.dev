@@ -11,7 +11,7 @@ import { t0, dt, diag } from '#/utils/diag';
 export const openHands = axios.create({
   baseURL:
     import.meta.env.VITE_BACKEND_BASE_URL?.replace(/\/+$/, '') ||
-    window.location.origin,
+    (typeof window !== 'undefined' ? window.location.origin : ''),
   withCredentials: false,
 });
 
