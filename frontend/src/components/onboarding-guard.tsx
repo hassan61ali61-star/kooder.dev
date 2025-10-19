@@ -14,6 +14,12 @@ export function OnboardingGuard({ children }: OnboardingGuardProps) {
   const [onboardingComplete, setOnboardingComplete] = useState<boolean | null>(null);
 
   useEffect(() => {
+    // Skip during SSR (server-side rendering)
+    if (typeof window === 'undefined') {
+      setIsChecking(false);
+      return;
+    }
+
     const checkOnboardingStatus = async () => {
       // Only check onboarding for authenticated users
       if (!session?.access_token || !user) {
