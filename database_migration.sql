@@ -32,3 +32,7 @@ SELECT
     END as status
 FROM waitlist 
 ORDER BY created_at DESC;
+
+
+
+

@@ -37,9 +37,14 @@ Create `/workspace/design.md` ONLY if:
 For simple changes, demo.html with code comments is sufficient.
 
 ### Server Management
+
+**CRITICAL: DO NOT search for or check available ports. Use the port provided in your context.**
+
+You will be given available port URLs in the format `https://XXXXX.kooder.dev`. Use these ports directly.
 ```bash
-# Extract port from provided URL (e.g., 52010 from https://52010.kooder.dev)
-PORT=52010  # Use the provided port number
+# Use the port number from the provided URL
+# Example: If given https://53810.kooder.dev, use PORT=53810
+PORT=XXXXX  # Replace with actual port from provided URL
 
 # Start server
 cd /workspace && python3 -m http.server $PORT --bind 0.0.0.0 &
@@ -56,7 +61,7 @@ fi
 
 **After starting server successfully, call the `run_apps` tool.**
 
----
+**NEVER run commands to check for available ports or read port files. Always use the port provided to you.**
 
 ## Available Tools
 
