@@ -66,3 +66,41 @@
 2. **Hardcoded URLs** - session.py duplicates URLs instead of importing from MCPServerDefaults
 3. **Inconsistent deduplication** - Figma/Stripe use `in`, Vercel/Notion/Linear use `==`
 4. **Unnecessary storage** - oauth.py creates mcp_servers entries that serve no functional purpose
+
+## Review #3 - IMPLEMENTATION - 2025-01-19
+**Task**: Post-authentication onboarding flow with payment options (Pay as you go $10 credits or API key)
+**Status**: CONCERNS
+**Key Decisions Reviewed**:
+- Store onboarding state in user_credits table (onboarding_completed, payment_method)
+- Upsert pattern for marking onboarding complete
+- Webhook auto-completion for Stripe payment path
+- Graceful fallback in auth-callback for onboarding check failures
+- $10 hardcoded amount for onboarding credits
+- Separate onboarding API router with 4 endpoints
+
+**Recommendations Made**:
+1. **Add idempotency protection** - Check onboarding status before marking complete; prevent payment_method changes
+2. **Improve webhook error handling** - Don't silently swallow critical errors (onboarding completion failures)
+3. **Frontend race prevention** - Disable both payment buttons when either is clicked
+4. **Add billing enabled check** - select-api-key endpoint missing server_config.enable_billing check
+5. **Consider payment_method immutability** - Once set, prevent changes to avoid confusion
+
+**Files Reviewed**:
+- database_migration.sql (lines 36-73)
+- openhands/storage/billing_store.py (lines 179-240)
+- openhands/server/routes/onboarding.py (full file, 242 lines)
+- openhands/server/routes/billing.py (lines 345-362 webhook handler)
+- openhands/server/app.py (line 38 import, line 101 router registration)
+- frontend/src/routes/onboarding.tsx (full file, 331 lines)
+- frontend/src/routes/auth-callback.tsx (lines 73-114)
+- frontend/src/routes.ts (line 16)
+
+**Previous Issues Resolved**: N/A (New feature implementation)
+
+**New Issues Found**:
+1. **RACE CONDITION** - Upsert allows payment_method to change; clicking both buttons or webhook timing could flip method
+2. **SECURITY** - No idempotency check; onboarding can be marked complete multiple times with different methods
+3. **DATA INTEGRITY** - Partial upsert could leave inconsistent state
+4. **ERROR HANDLING** - Webhook silently swallows all errors (line 389-392 billing.py); failed onboarding completions won't retry
+5. **MISSING VALIDATION** - No check if onboarding already complete before processing; allows duplicate payments
+6. **INCOMPLETE GUARD** - select-api-key endpoint missing enable_billing check (only select-credits has it)

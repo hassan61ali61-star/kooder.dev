@@ -1,0 +1,37 @@
+{
+  "review_id": 3,
+  "review_type": "IMPLEMENTATION",
+  "timestamp": "2025-01-19T00:00:00Z",
+  "task": "Post-authentication onboarding flow with payment options",
+  "status": "CONCERNS",
+  "files_reviewed": [
+    {"path": "database_migration.sql", "sha256": "8523870644c4f44f52607fafa42a1ff8e2c4d61e81aa9bda00339a7023d51ef9", "byte_length": 2215},
+    {"path": "openhands/storage/billing_store.py", "sha256": "5d583d21d69686e088263a1dcf0e68f278e55d578a5c80fd3aa1061adfedf688", "byte_length": 7696},
+    {"path": "openhands/server/routes/onboarding.py", "sha256": "edb5db28f0f027c102d0b463dba86cd2bd8057aa8b6354e96710e9c648736091", "byte_length": 7849},
+    {"path": "openhands/server/routes/billing.py", "sha256": "6c52a8e8f639d84e554c420be41f8d703765dd4fbdbb47018a9d6483bbb53262", "byte_length": 12487},
+    {"path": "openhands/server/app.py", "sha256": "d4b3d4e3e15e9417d24d19790e5d15a58f23e66bfdb02c1c8e24811f7b2585fd", "byte_length": 3254},
+    {"path": "frontend/src/routes/onboarding.tsx", "sha256": "93c66c7ee871163d7f6a696d3a885c15010faecaab7a5d039599872d9c6e1fe4", "byte_length": 10041},
+    {"path": "frontend/src/routes/auth-callback.tsx", "sha256": "53c0926b997045879fefe2f869138018e08333263b9d3a0d0055a97b8b64c7d0", "byte_length": 7468},
+    {"path": "frontend/src/routes.ts", "sha256": "ba840a87dea64d2fa21586f15e40c9f97ad5e2b09459374ef9515cfd58d70f4e", "byte_length": 1946}
+  ],
+  "critical_issues": [
+    "RACE CONDITION - Upsert allows payment_method to change if both buttons clicked or webhook timing conflict",
+    "SECURITY - No idempotency check prevents multiple onboarding completions with different methods",
+    "DATA INTEGRITY - Partial upsert could leave inconsistent state between onboarding_completed and payment_method",
+    "ERROR HANDLING - Webhook silently swallows all errors (line 389-392 billing.py); failed completions won't retry",
+    "MISSING VALIDATION - No check if onboarding already complete before processing; allows duplicate payments",
+    "INCOMPLETE GUARD - select-api-key endpoint missing enable_billing check"
+  ],
+  "suggestions": [
+    "Add idempotency protection in mark_onboarding_completed: check if already complete with same method (return success) or different method (return error)",
+    "Improve webhook error handling: log errors but re-raise for critical failures like onboarding completion to trigger retry",
+    "Frontend race prevention: disable both payment buttons when either is clicked",
+    "Add server_config.enable_billing check to select-api-key endpoint for consistency",
+    "Consider making payment_method immutable after first set to prevent confusion"
+  ],
+  "exploration_map": [
+    {"path": "openhands/server/auth.py", "reason": "verify require_user authentication pattern", "relation": "imported by onboarding.py"},
+    {"path": "openhands/server/middleware.py", "reason": "understand JWT verification flow", "relation": "processes auth before endpoints"},
+    {"path": "frontend/package.json", "reason": "verify react-icons dependency available", "relation": "dependency check"}
+  ]
+}

@@ -171,6 +171,94 @@ class BillingStore:
         except Exception as e:
             logger.error(f"Error getting transactions for user {user_id}: {e}")
             raise
+    
+    # ========================================
+    # ONBOARDING METHODS
+    # ========================================
+    
+    async def has_completed_onboarding(self, user_id: str) -> bool:
+        """Check if user has completed onboarding flow."""
+        try:
+            response = self.client.table('user_credits')\
+                .select('onboarding_completed')\
+                .eq('user_id', user_id)\
+                .execute()
+            
+            if response.data and len(response.data) > 0:
+                return response.data[0].get('onboarding_completed', False)
+            
+            # User doesn't exist in user_credits yet, onboarding not complete
+            return False
+            
+        except Exception as e:
+            logger.error(f"Error checking onboarding status for user {user_id}: {e}")
+            raise
+    
+    async def mark_onboarding_completed(self, user_id: str, payment_method: str) -> None:
+        """Mark user's onboarding as completed with selected payment method.
+        
+        Args:
+            user_id: User ID
+            payment_method: Either 'credits' or 'api-key'
+        """
+        try:
+            if payment_method not in ['credits', 'api-key']:
+                raise ValueError(f"Invalid payment method: {payment_method}. Must be 'credits' or 'api-key'")
+            
+            # Idempotency check: Check if onboarding already completed
+            response = self.client.table('user_credits')\
+                .select('onboarding_completed, payment_method')\
+                .eq('user_id', user_id)\
+                .execute()
+            
+            if response.data and len(response.data) > 0:
+                existing_completed = response.data[0].get('onboarding_completed', False)
+                existing_method = response.data[0].get('payment_method')
+                
+                if existing_completed:
+                    # Already completed - check if payment method matches
+                    if existing_method != payment_method:
+                        raise ValueError(
+                            f"Onboarding already completed with different payment method: "
+                            f"{existing_method} (attempted: {payment_method})"
+                        )
+                    # Same method - idempotent, just log and return early
+                    logger.info(f"Onboarding already completed for user {user_id} with method: {payment_method} (idempotent)")
+                    return
+            
+            # Update or insert user_credits record
+            self.client.table('user_credits').upsert({
+                'user_id': user_id,
+                'onboarding_completed': True,
+                'payment_method': payment_method
+            }, on_conflict='user_id').execute()
+            
+            logger.info(f"Marked onboarding complete for user {user_id} with payment method: {payment_method}")
+            
+        except Exception as e:
+            logger.error(f"Error marking onboarding complete for user {user_id}: {e}")
+            raise
+    
+    async def get_payment_method(self, user_id: str) -> Optional[str]:
+        """Get user's selected payment method.
+        
+        Returns:
+            Payment method string ('credits' or 'api-key') or None if not set
+        """
+        try:
+            response = self.client.table('user_credits')\
+                .select('payment_method')\
+                .eq('user_id', user_id)\
+                .execute()
+            
+            if response.data and len(response.data) > 0:
+                return response.data[0].get('payment_method')
+            
+            return None
+            
+        except Exception as e:
+            logger.error(f"Error getting payment method for user {user_id}: {e}")
+            raise
 
 # Singleton instance
 _billing_store: Optional[BillingStore] = None

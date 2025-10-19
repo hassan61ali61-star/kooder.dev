@@ -32,3 +32,42 @@ SELECT
     END as status
 FROM waitlist 
 ORDER BY created_at DESC;
+
+-- ========================================
+-- ONBOARDING MIGRATION
+-- ========================================
+-- Add onboarding fields to user_credits table
+-- Run this SQL in your Supabase SQL Editor: https://supabase.com/dashboard/project/itfmemhnvkilnfqdmaye/sql
+
+-- Add onboarding_completed column (default FALSE for new users)
+ALTER TABLE user_credits ADD COLUMN IF NOT EXISTS onboarding_completed BOOLEAN DEFAULT FALSE;
+
+-- Add payment_method column (stores 'credits' or 'api-key')
+ALTER TABLE user_credits ADD COLUMN IF NOT EXISTS payment_method VARCHAR(20) DEFAULT NULL;
+
+-- Add index for faster onboarding status lookups
+CREATE INDEX IF NOT EXISTS idx_user_credits_onboarding ON user_credits(user_id, onboarding_completed);
+
+-- Add index for payment method queries
+CREATE INDEX IF NOT EXISTS idx_user_credits_payment_method ON user_credits(user_id, payment_method);
+
+-- Add comments for documentation
+COMMENT ON COLUMN user_credits.onboarding_completed IS 'TRUE = user completed onboarding, FALSE = onboarding pending';
+COMMENT ON COLUMN user_credits.payment_method IS 'Payment method chosen during onboarding: "credits" or "api-key"';
+
+-- View onboarding status for all users
+SELECT 
+    user_id,
+    balance,
+    onboarding_completed,
+    payment_method,
+    stripe_customer_id,
+    initial_credit_claimed,
+    created_at,
+    CASE 
+        WHEN onboarding_completed = TRUE THEN 'Completed'
+        WHEN onboarding_completed = FALSE THEN 'Pending'
+        ELSE 'Unknown'
+    END as onboarding_status
+FROM user_credits 
+ORDER BY created_at DESC;
