@@ -504,10 +504,10 @@ const UnifiedConfigTab: React.FC<UnifiedConfigTabProps> = ({
             <select
               value={selectedProvider}
               onChange={(e) => onProviderChange(e.target.value)}
-              className="w-full px-3 py-2.5 bg-gray-800 border border-gray-700 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none text-foreground transition-colors"
+              className="w-full px-3 py-2.5 bg-gray-800 border border-gray-700 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none text-white transition-colors"
             >
               {UNIFIED_MODE_PROVIDER_IDS.map((pid) => (
-                <option key={pid} value={pid}>
+                <option key={pid} value={pid} className="bg-gray-800 text-white">
                   {PROVIDER_LABELS[pid]}
                 </option>
               ))}
@@ -520,10 +520,10 @@ const UnifiedConfigTab: React.FC<UnifiedConfigTabProps> = ({
             <select
               value={selectedModel}
               onChange={(e) => onModelChange(e.target.value)}
-              className="w-full px-3 py-2.5 bg-gray-800 border border-gray-700 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none text-foreground transition-colors"
+              className="w-full px-3 py-2.5 bg-gray-800 border border-gray-700 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none text-white transition-colors"
             >
               {getModelsForAgentProvider("Kooder", selectedProvider as ProviderId).map((model) => (
-                <option key={model.id} value={model.id}>
+                <option key={model.id} value={model.id} className="bg-gray-800 text-white">
                   {model.name}
                 </option>
               ))}
@@ -776,10 +776,10 @@ const IndividualAgentsTab: React.FC<IndividualAgentsTabProps> = ({
                         value={provider}
                         onChange={(e) => onConfigChange(agent, "provider", e.target.value)}
                         disabled={agentConfig.useDefault}
-                        className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1.5 text-sm text-foreground focus:border-blue-500 focus:outline-none"
+                        className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1.5 text-sm text-white focus:border-blue-500 focus:outline-none"
                       >
                         {providerOptions.map((pid) => (
-                          <option key={pid} value={pid}>
+                          <option key={pid} value={pid} className="bg-gray-800 text-white">
                             {PROVIDER_LABELS[pid]}
                           </option>
                         ))}
@@ -793,16 +793,16 @@ const IndividualAgentsTab: React.FC<IndividualAgentsTabProps> = ({
                         value={agentConfig.model || meta.recommendedModel}
                         onChange={(e) => onConfigChange(agent, "model", e.target.value)}
                         disabled={agentConfig.useDefault}
-                        className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1.5 text-sm text-foreground focus:border-blue-500 focus:outline-none"
+                        className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1.5 text-sm text-white focus:border-blue-500 focus:outline-none"
                       >
                         {modelOptions.length > 0 ? (
                           modelOptions.map((m) => (
-                            <option key={m.id} value={m.id}>
+                            <option key={m.id} value={m.id} className="bg-gray-800 text-white">
                               {m.name}
                             </option>
                           ))
                         ) : (
-                          <option value={agentConfig.model || meta.recommendedModel}>
+                          <option value={agentConfig.model || meta.recommendedModel} className="bg-gray-800 text-white">
                             {agentConfig.model || meta.recommendedModel}
                           </option>
                         )}
