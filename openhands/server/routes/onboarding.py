@@ -226,13 +226,10 @@ async def select_api_key_payment(
     """Select API key payment method and mark onboarding complete.
     
     Returns redirect URL to settings page for API key configuration.
-    """
-    if not server_config.enable_billing:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Billing is not enabled"
-        )
     
+    Note: This endpoint is ALWAYS available regardless of ENABLE_BILLING flag,
+    since API key option is the fallback when billing is disabled.
+    """
     try:
         billing_store = get_billing_store()
         
