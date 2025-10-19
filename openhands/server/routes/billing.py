@@ -128,9 +128,16 @@ async def add_credits_to_user(user_id: str, amount: Decimal) -> None:
 @app.post('/create-checkout-session', response_model=CheckoutSessionResponse)
 async def create_checkout_session(
     request: CreateCheckoutSessionRequest,
-    user_id: str = Depends(require_user)
+    user_id: str = Depends(require_user),
+    is_onboarding: bool = False
 ) -> CheckoutSessionResponse:
-    """Create a Stripe checkout session for adding credits."""
+    """Create a Stripe checkout session for adding credits.
+    
+    Args:
+        request: Checkout session details including amount
+        user_id: Authenticated user ID
+        is_onboarding: Whether this is part of onboarding flow (default False)
+    """
     if not stripe.api_key:
         logger.error("Stripe API key not configured")
         raise HTTPException(
@@ -148,6 +155,21 @@ async def create_checkout_session(
         # Get or create Stripe customer
         customer_id = await get_or_create_stripe_customer(user_id)
         
+        # Set success/cancel URLs based on onboarding flow
+        success_url = 'https://kooder.dev/?onboarding=success' if is_onboarding else STRIPE_SUCCESS_URL
+        cancel_url = 'https://kooder.dev/onboarding?checkout=cancel' if is_onboarding else STRIPE_CANCEL_URL
+        
+        # Build metadata
+        metadata = {
+            'user_id': user_id,
+            'credit_amount': str(request.amount),
+            'type': 'credit_purchase'
+        }
+        
+        # Add onboarding flag if applicable
+        if is_onboarding:
+            metadata['is_onboarding'] = 'true'
+        
         # Create checkout session
         session = stripe.checkout.Session.create(
             customer=customer_id,
@@ -164,16 +186,13 @@ async def create_checkout_session(
                 'quantity': 1,
             }],
             mode='payment',
-            success_url=STRIPE_SUCCESS_URL,
-            cancel_url=STRIPE_CANCEL_URL,
-            metadata={
-                'user_id': user_id,
-                'credit_amount': str(request.amount),
-                'type': 'credit_purchase'
-            }
+            success_url=success_url,
+            cancel_url=cancel_url,
+            metadata=metadata
         )
         
-        logger.info(f"Created checkout session {session.id} for user {user_id}, amount: ${request.amount}")
+        flow_type = "onboarding " if is_onboarding else ""
+        logger.info(f"Created {flow_type}checkout session {session.id} for user {user_id}, amount: ${request.amount}")
         return CheckoutSessionResponse(redirect_url=session.url)
         
     except stripe.error.StripeError as e:
@@ -323,6 +342,7 @@ async def stripe_webhook(request: Request):
                 # Handle successful payment
                 user_id = session['metadata'].get('user_id')
                 credit_amount = session['metadata'].get('credit_amount')
+                is_onboarding = session['metadata'].get('is_onboarding') == 'true'
                 
                 if user_id and credit_amount:
                     amount = Decimal(credit_amount)
@@ -334,6 +354,16 @@ async def stripe_webhook(request: Request):
                         stripe_session_id=session['id']
                     )
                     logger.info(f"Added ${amount} credits to user {user_id}")
+                    
+                    # If this is part of onboarding, mark onboarding as complete
+                    if is_onboarding:
+                        try:
+                            await billing_store.mark_onboarding_completed(user_id, 'credits')
+                            logger.info(f"Marked onboarding complete for user {user_id} via Stripe webhook (credits)")
+                        except Exception as onboarding_error:
+                            logger.critical(f"CRITICAL: Failed to mark onboarding complete for user {user_id} after payment: {onboarding_error}")
+                            # Re-raise so Stripe retries the webhook
+                            raise
                     
             elif session['mode'] == 'setup':
                 # Handle successful setup (initial $50 credit)

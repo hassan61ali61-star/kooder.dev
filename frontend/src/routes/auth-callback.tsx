@@ -69,16 +69,49 @@ export default function AuthCallback() {
         }
 
         // SIMPLIFIED: If we got here, user was already approved at login
-        // No need to check permissions again - just go to the app
-        setStatus("success");
-        setMessage("Success! Redirecting...");
-        clearTimeout(timeoutId);
-        
-        // Clear any stored email from the approval process
-        sessionStorage.removeItem("approved_email");
-        
-        // Go directly to the app
-        setTimeout(() => navigate("/"), 1000);
+        // Check if user has completed onboarding
+        try {
+          const onboardingRes = await fetch("/api/onboarding/status", {
+            headers: {
+              Authorization: `Bearer ${session.access_token}`,
+            },
+          });
+
+          if (onboardingRes.ok) {
+            const { onboarding_completed } = await onboardingRes.json();
+            
+            setStatus("success");
+            setMessage("Success! Redirecting...");
+            clearTimeout(timeoutId);
+            
+            // Clear any stored email from the approval process
+            sessionStorage.removeItem("approved_email");
+            
+            // Redirect based on onboarding status
+            setTimeout(() => {
+              if (!onboarding_completed) {
+                navigate("/onboarding");
+              } else {
+                navigate("/");
+              }
+            }, 1000);
+          } else {
+            // If onboarding check fails, proceed to app anyway
+            setStatus("success");
+            setMessage("Success! Redirecting...");
+            clearTimeout(timeoutId);
+            sessionStorage.removeItem("approved_email");
+            setTimeout(() => navigate("/"), 1000);
+          }
+        } catch (error) {
+          console.error("Failed to check onboarding status:", error);
+          // If onboarding check fails, proceed to app anyway
+          setStatus("success");
+          setMessage("Success! Redirecting...");
+          clearTimeout(timeoutId);
+          sessionStorage.removeItem("approved_email");
+          setTimeout(() => navigate("/"), 1000);
+        }
 
       } catch (error) {
         console.error("Auth callback error:", error);

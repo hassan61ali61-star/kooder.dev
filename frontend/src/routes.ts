@@ -13,6 +13,7 @@ export default [
   route("login", "routes/login.tsx"),
   route("waitlist", "routes/waitlist.tsx"),
   route("waitlist-pending", "routes/waitlist-pending.tsx"),
+  route("onboarding", "routes/onboarding.tsx"),
 
   route("auth/callback", "routes/auth-callback.tsx"),
   route("github-app/callback", "routes/github-app-callback.tsx"),
