@@ -490,7 +490,7 @@ const UnifiedConfigTab: React.FC<UnifiedConfigTabProps> = ({
               value={selectedProvider}
               onChange={(e) => onProviderChange(e.target.value)}
               className="w-full px-3 py-2.5 bg-gray-800 border border-gray-700 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none text-white transition-colors"
-              style={{ backgroundColor: "#1a1c1e", color: "white" }}
+              style={{ backgroundColor: "#1a1c1e", borderColor: "#374151", color: "white" }}
             >
               {UNIFIED_MODE_PROVIDER_IDS.map((pid) => (
                 <option key={pid} value={pid} className="bg-gray-800 text-white" style={{ backgroundColor: "#1a1c1e", color: "white" }}>
@@ -507,7 +507,7 @@ const UnifiedConfigTab: React.FC<UnifiedConfigTabProps> = ({
               value={selectedModel}
               onChange={(e) => onModelChange(e.target.value)}
               className="w-full px-3 py-2.5 bg-gray-800 border border-gray-700 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none text-white transition-colors"
-              style={{ backgroundColor: "#1a1c1e", color: "white" }}
+              style={{ backgroundColor: "#1a1c1e", borderColor: "#374151", color: "white" }}
             >
               {getModelsForAgentProvider("Kooder", selectedProvider as ProviderId).map((model) => (
                 <option key={model.id} value={model.id} className="bg-gray-800 text-white" style={{ backgroundColor: "#1a1c1e", color: "white" }}>
@@ -552,7 +552,8 @@ const UnifiedConfigTab: React.FC<UnifiedConfigTabProps> = ({
                 value={apiKeys[selectedProvider] || ""}
                 onChange={(e) => onApiKeyChange(selectedProvider, e.target.value)}
                 placeholder="Enter your API key"
-                className="w-full px-3 py-2.5 pr-10 bg-gray-800 border border-gray-700 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none text-foreground"
+                className="w-full px-3 py-2.5 pr-10 bg-gray-800 border border-gray-700 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none text-white"
+                style={{ backgroundColor: "#1a1c1e", borderColor: "#374151", color: "white" }}
               />
               <button
                 type="button"
@@ -583,17 +584,19 @@ const UnifiedConfigTab: React.FC<UnifiedConfigTabProps> = ({
           </div>
 
           <div className="space-y-1.5 max-h-[500px] overflow-y-auto">
-            {affectedAgents.slice(0, 6).map((agent) => (
+            {affectedAgents.slice(0, 6).map((agent) => {
+              const bgColor = agent.status === "new" ? "rgba(59, 130, 246, 0.1)" : "hsl(240 3% 8%)";
+              const borderColor = agent.status === "new" ? "rgba(59, 130, 246, 0.3)" : "#374151";
+              
+              return (
               <div
                 key={agent.name}
-                className={`flex items-center gap-2.5 p-2.5 rounded-lg border transition-colors ${
-                  agent.status === "new"
-                    ? "bg-blue-500/10 border-blue-500/30"
-                    : agent.status === "disabled"
-                    ? "bg-background-subtle border-gray-700 opacity-50"
-                    : "bg-background-subtle border-gray-700"
-                }`}
-                style={{ backgroundColor: agent.status === "new" ? undefined : "hsl(240 3% 8%)" }}
+                className="flex items-center gap-2.5 p-2.5 rounded-lg border transition-colors"
+                style={{ 
+                  backgroundColor: bgColor,
+                  borderColor: borderColor,
+                  opacity: agent.status === "disabled" ? 0.5 : 1
+                }}
               >
                 <div
                   className={`w-8 h-8 rounded flex items-center justify-center flex-shrink-0 font-bold text-sm`}
@@ -628,7 +631,8 @@ const UnifiedConfigTab: React.FC<UnifiedConfigTabProps> = ({
                   )}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
 
           {affectedAgents.length > 6 && (
@@ -699,18 +703,17 @@ const IndividualAgentsTab: React.FC<IndividualAgentsTabProps> = ({
           
           // Map agent colors to actual color values for borders
           const agentBorderColors: Record<string, string> = {
-            "blue": "rgba(37, 99, 235, 0.4)",    // blue-600 with 40% opacity
-            "green": "rgba(22, 163, 74, 0.4)",   // green-600 with 40% opacity
-            "orange": "rgba(234, 88, 12, 0.4)",  // orange-600 with 40% opacity
-            "purple": "rgba(147, 51, 234, 0.4)", // purple-600 with 40% opacity
-            "red": "rgba(220, 38, 38, 0.4)",     // red-600 with 40% opacity
+            "blue": "rgba(37, 99, 235, 0.5)",    // blue-600 with 50% opacity
+            "green": "rgba(22, 163, 74, 0.5)",   // green-600 with 50% opacity
+            "orange": "rgba(234, 88, 12, 0.5)",  // orange-600 with 50% opacity
+            "purple": "rgba(147, 51, 234, 0.5)", // purple-600 with 50% opacity
+            "red": "rgba(220, 38, 38, 0.5)",     // red-600 with 50% opacity
           };
           
           const agentColor = meta.colorGradient.match(/from-(\w+)-/)?.[1] || "gray";
+          // Always use agent color for border, unless truly unconfigured
           const borderColor = isUnconfigured 
-            ? "rgba(59, 130, 246, 0.3)" // blue-500/30
-            : !hasApiKey 
-            ? "rgba(234, 179, 8, 0.3)"  // yellow-500/30
+            ? "rgba(59, 130, 246, 0.3)" // blue-500/30 for unconfigured
             : agentBorderColors[agentColor] || "rgba(75, 85, 99, 0.4)";
 
           return (
@@ -781,7 +784,7 @@ const IndividualAgentsTab: React.FC<IndividualAgentsTabProps> = ({
                         onChange={(e) => onConfigChange(agent, "provider", e.target.value)}
                         disabled={agentConfig.useDefault}
                         className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1.5 text-sm text-white focus:border-blue-500 focus:outline-none"
-                        style={{ backgroundColor: "#1a1c1e", color: "white" }}
+                        style={{ backgroundColor: "#1a1c1e", borderColor: "#374151", color: "white" }}
                       >
                         {providerOptions.map((pid) => (
                           <option key={pid} value={pid} className="bg-gray-800 text-white" style={{ backgroundColor: "#1a1c1e", color: "white" }}>
@@ -799,7 +802,7 @@ const IndividualAgentsTab: React.FC<IndividualAgentsTabProps> = ({
                         onChange={(e) => onConfigChange(agent, "model", e.target.value)}
                         disabled={agentConfig.useDefault}
                         className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1.5 text-sm text-white focus:border-blue-500 focus:outline-none"
-                        style={{ backgroundColor: "#1a1c1e", color: "white" }}
+                        style={{ backgroundColor: "#1a1c1e", borderColor: "#374151", color: "white" }}
                       >
                         {modelOptions.length > 0 ? (
                           modelOptions.map((m) => (
