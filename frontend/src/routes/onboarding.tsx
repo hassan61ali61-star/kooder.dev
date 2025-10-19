@@ -2,8 +2,9 @@ import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useAuth } from "#/context/auth-context";
 import KooderLogo from "#/assets/branding/kooder.svg?react";
-import { HiCreditCard, HiKey, HiCheck, HiX } from "react-icons/hi";
+import { HiCreditCard, HiKey, HiCheck, HiX, HiClock } from "react-icons/hi";
 import { cn } from "#/utils/utils";
+import { useConfig } from "#/hooks/query/use-config";
 
 interface CardState {
   status: "idle" | "loading" | "success" | "error";
@@ -15,6 +16,8 @@ export default function Onboarding() {
   const navigate = useNavigate();
   const { session } = useAuth();
   const [searchParams] = useSearchParams();
+  const { data: config } = useConfig();
+  const billingEnabled = config?.FEATURE_FLAGS.ENABLE_BILLING ?? false;
   
   const [creditsCardState, setCreditsCardState] = useState<CardState>({ status: "idle" });
   const [apiKeyCardState, setApiKeyCardState] = useState<CardState>({ status: "idle" });
@@ -22,6 +25,15 @@ export default function Onboarding() {
   const checkoutError = searchParams.get("checkout");
 
   const handleBuyCredits = async () => {
+    // Check if billing is enabled
+    if (!billingEnabled) {
+      setCreditsCardState({
+        status: "error",
+        errorMessage: "Billing is not available yet. Please use your own API key for now.",
+      });
+      return;
+    }
+
     if (!session?.access_token) {
       setCreditsCardState({
         status: "error",
@@ -49,18 +61,17 @@ export default function Onboarding() {
 
       setCreditsCardState({
         status: "success",
-        successMessage: "Redirecting to payment...",
+        successMessage: "Redirecting to checkout...",
       });
 
-      // Redirect to Stripe checkout
-      setTimeout(() => {
-        window.location.href = data.redirect_url;
-      }, 1000);
+      if (data.checkout_url) {
+        window.location.href = data.checkout_url;
+      }
     } catch (error) {
-      console.error("Failed to initiate credit purchase:", error);
+      console.error("Failed to create checkout session:", error);
       setCreditsCardState({
         status: "error",
-        errorMessage: "Payment failed. Please try again or contact support.",
+        errorMessage: "Failed to create checkout session. Please try again.",
       });
     }
   };
@@ -143,19 +154,26 @@ export default function Onboarding() {
                 {/* Pay as you go Card */}
                 <PaymentOptionCard
                   variant="payg"
-                  icon={HiCreditCard}
+                  icon={billingEnabled ? HiCreditCard : HiClock}
                   title="Pay as you go"
-                  description="Purchase credits powered by Agent Compute Units. Includes LLM tokens and infrastructure costs in one simple unit."
+                  description={
+                    billingEnabled 
+                      ? "Purchase credits powered by Agent Compute Units. Includes LLM tokens and infrastructure costs in one simple unit."
+                      : "Credit-based billing will be available soon. For now, please use your own API key."
+                  }
                   features={[
                     "Full access to all features",
                     "Credits never expire",
                     "No recurring charges",
                   ]}
-                  buttonLabel="Buy $10 credits"
+                  buttonLabel={billingEnabled ? "Buy $10 credits" : "Coming Soon"}
                   buttonVariant="primary"
                   onAction={handleBuyCredits}
                   cardState={creditsCardState}
                   isAnyLoading={isAnyLoading}
+                  badge={billingEnabled ? "No subscription" : "Coming Soon"}
+                  badgeColor={billingEnabled ? "green" : "yellow"}
+                  isDisabledByFlag={!billingEnabled}
                 />
 
                 {/* API Key Card */}
@@ -211,6 +229,9 @@ interface PaymentOptionCardProps {
   onAction: () => void;
   cardState: CardState;
   isAnyLoading: boolean;
+  badge?: string;
+  badgeColor?: "green" | "yellow";
+  isDisabledByFlag?: boolean;
 }
 
 function PaymentOptionCard({
@@ -223,8 +244,11 @@ function PaymentOptionCard({
   onAction,
   cardState,
   isAnyLoading,
+  badge,
+  badgeColor = "green",
+  isDisabledByFlag = false,
 }: PaymentOptionCardProps) {
-  const isDisabled = isAnyLoading || cardState.status === "success";
+  const isDisabled = isAnyLoading || cardState.status === "success" || isDisabledByFlag;
 
   return (
     <div
@@ -232,12 +256,25 @@ function PaymentOptionCard({
         "bg-card border border-border rounded-lg p-8 space-y-6",
         "transition-all duration-200",
         "hover:border-[hsl(240,5%,25%)] hover:shadow-lg",
-        "animate-in fade-in slide-in-from-bottom-4 duration-300"
+        "animate-in fade-in slide-in-from-bottom-4 duration-300",
+        isDisabledByFlag && "opacity-60 cursor-not-allowed"
       )}
     >
-      {/* Icon */}
-      <div className="bg-secondary rounded-lg p-3 w-fit">
-        <Icon className="w-6 h-6 text-foreground" />
+      {/* Icon and Badge */}
+      <div className="flex items-start justify-between">
+        <div className="bg-secondary rounded-lg p-3 w-fit">
+          <Icon className="w-6 h-6 text-foreground" />
+        </div>
+        {badge && (
+          <span className={cn(
+            "inline-block px-3 py-1 rounded-full text-xs font-medium",
+            badgeColor === "green" 
+              ? "bg-green-500/20 text-green-400" 
+              : "bg-yellow-500/20 text-yellow-400"
+          )}>
+            {badge}
+          </span>
+        )}
       </div>
 
       {/* Content */}
