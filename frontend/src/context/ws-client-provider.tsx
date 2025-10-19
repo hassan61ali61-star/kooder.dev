@@ -238,9 +238,9 @@ export function WsClientProvider({
     console.error("WebSocket connection error:", error);
     console.error(
       "WS: Connection URL:",
-      window.location.protocol + "//" + window.location.host,
+      typeof window !== 'undefined' ? window.location.protocol + "//" + window.location.host : '',
     );
-    console.error("WS: Origin:", window.location.origin);
+    console.error("WS: Origin:", typeof window !== 'undefined' ? window.location.origin : '');
     diag("ws_connect_error", { error: String(error) });
     setStatus(WsClientProviderStatus.DISCONNECTED);
     updateStatusWhenErrorMessagePresent(error);
@@ -280,7 +280,9 @@ export function WsClientProvider({
       query.user_id = userId;
     }
 
-    const baseUrl = window.location.protocol + "//" + window.location.host;
+    const baseUrl = typeof window !== 'undefined' 
+      ? window.location.protocol + "//" + window.location.host 
+      : '';
     console.info(`WS: Connecting to ${baseUrl} with query:`, query);
 
     // Disconnect previous socket if exists

@@ -76,7 +76,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         github: 'read:user user:email',
         gitlab: 'read_user'
     };
-    const redirectUrl = options?.redirectTo || `${window.location.origin}/auth/callback`;
+    const redirectUrl = options?.redirectTo || 
+      (typeof window !== 'undefined' ? `${window.location.origin}/auth/callback` : '/auth/callback');
     console.log(`[AuthProvider] Using redirect URL: ${redirectUrl}`);
 
     try {

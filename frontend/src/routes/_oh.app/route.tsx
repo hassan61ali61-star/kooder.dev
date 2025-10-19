@@ -61,7 +61,9 @@ function AppContent() {
     }
   }, [conversation, isFetched, conversationId]);
 
-  const [width, setWidth] = React.useState(window.innerWidth);
+  const [width, setWidth] = React.useState(
+    typeof window !== 'undefined' ? window.innerWidth : 1024
+  );
 
   const secrets = React.useMemo(
     // secrets to filter go here
@@ -124,10 +126,14 @@ function AppContent() {
   });
 
   function handleResize() {
-    setWidth(window.innerWidth);
+    if (typeof window !== 'undefined') {
+      setWidth(window.innerWidth);
+    }
   }
 
   React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    
     window.addEventListener("resize", handleResize);
     return () => {
       window.removeEventListener("resize", handleResize);
