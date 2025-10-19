@@ -297,21 +297,6 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
       {/* Header */}
       <div className="flex items-center justify-between">
         <h2 className="text-2xl font-semibold text-foreground">Agent Configuration</h2>
-        <div className="flex items-center gap-3 text-sm">
-          <div className="flex items-center gap-2">
-            <div className="w-2 h-2 rounded-full bg-blue-500"></div>
-            <span className="text-gray-400">{AVAILABLE_AGENTS.length} agents</span>
-          </div>
-          {agentsNeedingSetup > 0 && (
-            <>
-              <span className="text-gray-600">•</span>
-              <div className="flex items-center gap-2">
-                <div className="w-2 h-2 rounded-full bg-yellow-500"></div>
-                <span className="text-yellow-500 font-medium">{agentsNeedingSetup} need setup</span>
-              </div>
-            </>
-          )}
-        </div>
       </div>
 
       {/* Tab Navigation */}
@@ -711,13 +696,28 @@ const IndividualAgentsTab: React.FC<IndividualAgentsTabProps> = ({
             : apiKeys[provId] || initialConfig?.providerApiKeys?.[provId];
 
           const isUnconfigured = !agentConfig.model && !agentConfig.useDefault;
+          
+          // Map agent colors to actual color values for borders
+          const agentBorderColors: Record<string, string> = {
+            "blue": "rgba(37, 99, 235, 0.4)",    // blue-600 with 40% opacity
+            "green": "rgba(22, 163, 74, 0.4)",   // green-600 with 40% opacity
+            "orange": "rgba(234, 88, 12, 0.4)",  // orange-600 with 40% opacity
+            "purple": "rgba(147, 51, 234, 0.4)", // purple-600 with 40% opacity
+            "red": "rgba(220, 38, 38, 0.4)",     // red-600 with 40% opacity
+          };
+          
+          const agentColor = meta.colorGradient.match(/from-(\w+)-/)?.[1] || "gray";
+          const borderColor = isUnconfigured 
+            ? "rgba(59, 130, 246, 0.3)" // blue-500/30
+            : !hasApiKey 
+            ? "rgba(234, 179, 8, 0.3)"  // yellow-500/30
+            : agentBorderColors[agentColor] || "rgba(75, 85, 99, 0.4)";
 
           return (
             <div
               key={agent}
-              className={`bg-background-subtle border rounded-lg p-5 transition-all duration-200 hover:transform hover:-translate-y-1 hover:shadow-[0_8px_24px_rgba(0,0,0,0.3)] ${
-                isUnconfigured ? "border-blue-500/30" : !hasApiKey ? "border-yellow-500/30" : "border-border"
-              }`}
+              className="bg-background-subtle rounded-lg p-5 transition-all duration-200 hover:transform hover:-translate-y-1 hover:shadow-[0_8px_24px_rgba(0,0,0,0.3)] border-2"
+              style={{ borderColor }}
             >
               {/* Header */}
               <div className="flex items-start justify-between mb-4">
