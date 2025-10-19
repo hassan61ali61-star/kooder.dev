@@ -1,5 +1,5 @@
 // Path: frontend/src/components/features/agent-config/agent-configuration.tsx
-// Fixed type mismatch for providerApiKeys (nullables → strings) and wired to new verified-models helpers.
+// Redesigned with two-tab approach matching theme system
 
 import React, { useState } from "react";
 import {
@@ -13,7 +13,7 @@ import {
 
 import {
   PROVIDER_LABELS,
-  UNIFIED_MODE_PROVIDER_IDS,  // Add this
+  UNIFIED_MODE_PROVIDER_IDS,
   getProvidersForAgent,
   getModelsForAgentProvider,
   getDefaultModelForAgentProvider,
@@ -30,10 +30,23 @@ const EyeIcon = ({ className }: { className?: string }) => (
     <path fillRule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clipRule="evenodd" />
   </svg>
 );
+
 const EyeOffIcon = ({ className }: { className?: string }) => (
   <svg className={className} width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
     <path fillRule="evenodd" d="M3.707 2.293a1 1 0 00-1.414 1.414l14 14a1 1 0 001.414-1.414l-1.473-1.473A10.014 10.014 0 0019.542 10C18.268 5.943 14.478 3 10 3a9.958 9.958 0 00-4.512 1.074l-1.78-1.781zm4.261 4.26l1.514 1.515a2.003 2.003 0 012.45 2.45l1.514 1.514a4 4 0 00-5.478-5.478z" clipRule="evenodd" />
     <path d="M12.454 16.697L9.75 13.992a4 4 0 01-3.742-3.741L2.335 6.578A9.98 9.98 0 00.458 10c1.274 4.057 5.065 7 9.542 7 .847 0 1.669-.105 2.454-.303z" />
+  </svg>
+);
+
+const InfoIcon = ({ className }: { className?: string }) => (
+  <svg className={className} width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+    <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
+  </svg>
+);
+
+const CheckIcon = ({ className }: { className?: string }) => (
+  <svg className={className} width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+    <path d="M13.78 4.22a.75.75 0 010 1.06l-7.25 7.25a.75.75 0 01-1.06 0L2.22 9.28a.75.75 0 011.06-1.06L6 10.94l6.72-6.72a.75.75 0 011.06 0z"/>
   </svg>
 );
 
@@ -42,6 +55,8 @@ interface AgentConfigurationProps {
   onSave: (config: Partial<MultiAgentConfig>) => void;
   isSaving: boolean;
 }
+
+type TabMode = "unified" | "individual";
 
 // normalize null → "" for safer local state typing
 const normalizeProviderApiKeys = (input?: Record<string, string | null>): Record<string, string> => {
@@ -79,12 +94,10 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
   onSave,
   isSaving,
 }) => {
-  const [configMode, setConfigMode] = useState<"unified" | "individual">(
-    initialConfig?.configurationMode || "unified",
-  );
-  const [showModelDropdown, setShowModelDropdown] = useState(false);
-
-  // Unified selections
+  // Tab state
+  const [activeTab, setActiveTab] = useState<TabMode>("unified");
+  
+  // Unified mode state
   const [selectedProvider, setSelectedProvider] = useState<string>(
     initialConfig?.unifiedProvider || "anthropic",
   );
@@ -95,69 +108,52 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
     initialConfig?.unifiedReasoningEffort || "high",
   );
 
-  // Initialize state directly from props using initializer functions
+  // Agent configurations
   const [agentConfigs, setAgentConfigs] = useState<Record<string, any>>(
     () => initializeAgentConfigs(initialConfig)
   );
+  
+  // API Keys
   const [apiKeys, setApiKeys] = useState<Record<string, string>>(
     () => normalizeProviderApiKeys(initialConfig?.providerApiKeys)
   );
 
   const [showApiKeys, setShowApiKeys] = useState<Record<string, boolean>>({});
-
   const [resetModalOpen, setResetModalOpen] = useState(false);
 
-  // helpers wired to new catalog
+  // Helper functions
   const getDefaultModelForProvider = (agent: AgentName, provider: string): string => {
     const prov = (provider || "anthropic").toLowerCase() as ProviderId;
     return getDefaultModelForAgentProvider(agent, prov) || "claude-sonnet-4-20250514";
-    };
+  };
+
   const getRequiredProviders = (): Set<string> => {
     const required = new Set<string>();
-    if (configMode === "unified") {
-      required.add((selectedProvider || "").toLowerCase());
-    } else {
-      Object.values(agentConfigs).forEach((cfg: any) => {
-        if (cfg.useDefault) {
-          required.add((selectedProvider || "").toLowerCase());
-        } else if (cfg.provider) {
-          required.add(String(cfg.provider).toLowerCase());
-        }
-      });
-    }
+    required.add((selectedProvider || "").toLowerCase());
+    
+    Object.values(agentConfigs).forEach((cfg: any) => {
+      if (!cfg.useDefault && cfg.provider) {
+        required.add(String(cfg.provider).toLowerCase());
+      }
+    });
     return required;
   };
+
   const getMissingApiKeys = (): string[] => {
     const required = getRequiredProviders();
     const missing: string[] = [];
     required.forEach((provider) => {
-      // Check provider-specific key in provider_api_keys (normalize key to lower-case)
       const p = (provider || "").toLowerCase();
       const hasKey = apiKeys[p] || initialConfig?.providerApiKeys?.[p] || "";
-      
       if (!hasKey) missing.push(p);
     });
     return missing;
   };
 
+  const toggleApiKeyVisibility = (key: string) => {
+    setShowApiKeys((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
-
-  // Stats calculation with proper state initialization
-  const stats = React.useMemo(() => {
-    const configData: MultiAgentConfig = {
-      configurationMode: configMode,
-      unifiedProvider: selectedProvider,
-      unifiedModel: selectedModel,
-      unifiedBaseUrl: null,
-      unifiedReasoningEffort: unifiedReasoningEffort,
-      agentConfigs: agentConfigs,
-      providerApiKeys: apiKeys,
-    };
-    
-    return calculateModelStats(configData);
-  }, [configMode, selectedProvider, selectedModel, unifiedReasoningEffort, agentConfigs, apiKeys]);
-
-  // UI handlers
   const handleToggleAgentDefault = (agent: string) => {
     setAgentConfigs((prev) => ({
       ...prev,
@@ -195,6 +191,12 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
     });
   };
 
+  const handleUnifiedProviderChange = (provider: string) => {
+    setSelectedProvider(provider);
+    const def = getDefaultModelForAgentProvider("Kooder", provider as ProviderId) || "";
+    setSelectedModel(def || selectedModel);
+  };
+
   const handleSave = () => {
     const missing = getMissingApiKeys();
     if (missing.length > 0) {
@@ -225,10 +227,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
         }
       }
 
-      // Create processed config - exclude api_key to let system use provider keys
       const { api_key, ...processedConfig } = cfg;
-      
-      // Only include api_key if it's truly agent-specific and different from provider key
       const hasProviderKey = apiKeys[provider.toLowerCase()];
       const agentSpecificKey = api_key && api_key !== apiKeys[provider.toLowerCase()];
       
@@ -242,7 +241,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
     });
 
     const payload: Partial<MultiAgentConfig> = {
-      configurationMode: configMode,
+      configurationMode: "unified", // Keep for compatibility
       unifiedProvider: selectedProvider,
       unifiedModel: selectedModel,
       unifiedReasoningEffort: unifiedReasoningEffort,
@@ -254,9 +253,9 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
   };
 
   const handleReset = () => {
-    setConfigMode("unified");
     setSelectedProvider("anthropic");
     setSelectedModel("claude-sonnet-4-20250514");
+    setUnifiedReasoningEffort("high");
     setApiKeys({});
 
     const reset: Record<string, any> = {};
@@ -266,431 +265,127 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
         useDefault: true,
         provider: "anthropic",
         model: AGENT_METADATA[agent as AgentName].recommendedModel,
+        reasoningEffort: "high",
       };
     });
     setAgentConfigs(reset);
     setResetModalOpen(false);
   };
 
-  const toggleApiKeyVisibility = (key: string) => {
-    setShowApiKeys((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
-
-
-
-  const handleUnifiedProviderChange = (provider: string) => {
-    setSelectedProvider(provider);
-    // pick a sensible default model (use Kooder's allowlist for unified picker)
-    const def = getDefaultModelForAgentProvider("Kooder", provider as ProviderId) || "";
-    setSelectedModel(def || selectedModel);
-  };
-
   const missingApiKeys = getMissingApiKeys();
-  const requiredProviders = Array.from(getRequiredProviders());
+  const stats = React.useMemo(() => {
+    const configData: MultiAgentConfig = {
+      configurationMode: "unified",
+      unifiedProvider: selectedProvider,
+      unifiedModel: selectedModel,
+      unifiedBaseUrl: null,
+      unifiedReasoningEffort: unifiedReasoningEffort,
+      agentConfigs: agentConfigs,
+      providerApiKeys: apiKeys,
+    };
+    return calculateModelStats(configData);
+  }, [selectedProvider, selectedModel, unifiedReasoningEffort, agentConfigs, apiKeys]);
 
-  // Provider list for Unified mode (dynamic from catalog)
-  const unifiedProviderIds = UNIFIED_MODE_PROVIDER_IDS;
+  // Count agents needing setup
+  const agentsNeedingSetup = AVAILABLE_AGENTS.filter((agent) => {
+    const cfg = agentConfigs[agent];
+    return !cfg || (!cfg.model && !cfg.useDefault);
+  }).length;
 
   return (
     <div className="space-y-6">
-      {/* Missing keys alert */}
-      {missingApiKeys.length > 0 && (
-        <div className="bg-yellow-900/20 border border-yellow-600/30 rounded-xl p-4">
-          <div className="flex items-start gap-3">
-            <span className="text-yellow-500 text-xl">⚠️</span>
-            <div>
-              <h3 className="text-yellow-400 font-semibold mb-1">API Keys Required</h3>
-              <p className="text-yellow-300/80 text-sm">
-                Providers need keys:{" "}
-                {missingApiKeys.map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join(", ")}
-              </p>
-            </div>
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <h2 className="text-2xl font-semibold text-foreground">Agent Configuration</h2>
+        <div className="flex items-center gap-3 text-sm">
+          <div className="flex items-center gap-2">
+            <div className="w-2 h-2 rounded-full bg-blue-500"></div>
+            <span className="text-gray-400">{AVAILABLE_AGENTS.length} agents</span>
           </div>
-        </div>
-      )}
-
-      {/* Main Card */}
-      <div className="bg-base-secondary border border-tertiary rounded-xl p-6">
-        <div className="mb-6">
-          <h2 className="text-xl font-semibold mb-2">Agent Configuration</h2>
-          <p className="text-gray-400 text-sm">Choose how to configure AI models for your agents</p>
-        </div>
-
-        {/* Mode selector */}
-        <div className="flex gap-2 p-1 bg-neutral-800 rounded-lg mb-6">
-          <button
-            onClick={() => setConfigMode("unified")}
-            className={`flex-1 px-4 py-2 rounded-md font-medium transition-all ${
-              configMode === "unified" ? "bg-white text-black" : "text-gray-400 hover:text-white"
-            }`}
-          >
-            🎯 Unified Configuration
-          </button>
-          <button
-            onClick={() => setConfigMode("individual")}
-            className={`flex-1 px-4 py-2 rounded-md font-medium transition-all ${
-              configMode === "individual" ? "bg-white text-black" : "text-gray-400 hover:text-white"
-            }`}
-          >
-            🔧 Individual Configuration
-          </button>
-        </div>
-
-        {/* Stats */}
-        <div className="grid grid-cols-3 gap-4 p-4 bg-neutral-900 rounded-lg mb-6">
-          <div className="text-center">
-            <div className="text-2xl font-bold text-primary">{AVAILABLE_AGENTS.length}</div>
-            <div className="text-xs text-gray-400">Total Agents</div>
-          </div>
-          <div className="text-center">
-            <div className="text-2xl font-bold text-primary">{stats.modelsUsed}</div>
-            <div className="text-xs text-gray-400">Models Used</div>
-          </div>
-          <div className="text-center">
-            <div className="text-2xl font-bold text-primary">{stats.apiKeysRequired}</div>
-            <div className="text-xs text-gray-400">API Keys Required</div>
-          </div>
-        </div>
-
-        {/* Content */}
-        {configMode === "unified" ? (
-          <div>
-            {/* Info */}
-            <div className="flex gap-3 p-3 bg-primary/10 border border-primary/20 rounded-lg mb-6">
-              <span className="text-primary">ℹ️</span>
-              <p className="text-sm text-primary-light">All agents will use the same model. Simple setup.</p>
-            </div>
-
-            {/* Unified settings */}
-            <div className="bg-neutral-900 p-6 rounded-lg mb-6">
-              <h3 className="text-lg font-semibold mb-6">Global Model Settings</h3>
-
-              <div className="grid grid-cols-3 gap-4 mb-4">
-                <div>
-                  <label className="block text-sm text-gray-300 mb-2">LLM Provider</label>
-                  <select
-                    value={selectedProvider}
-                    onChange={(e) => handleUnifiedProviderChange(e.target.value)}
-                    className="w-full px-3 py-2 bg-base-primary border border-tertiary rounded-lg focus:border-primary focus:outline-none text-white"
-                  >
-                    {unifiedProviderIds.map((pid) => (
-                      <option key={pid} value={pid}>
-                        {PROVIDER_LABELS[pid]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="relative">
-                  <label className="block text-sm text-gray-300 mb-2">Model</label>
-                  <button
-                    onClick={() => setShowModelDropdown(!showModelDropdown)}
-                    className="w-full px-3 py-2 bg-base-primary border border-tertiary rounded-lg focus:border-primary focus:outline-none text-left flex justify-between items-center text-white"
-                  >
-                    <span>{selectedModel}</span>
-                    <span>▼</span>
-                  </button>
-
-                  {showModelDropdown && (
-                    <div className="absolute top-full mt-1 w-full bg-neutral-900 border border-tertiary rounded-lg shadow-lg z-10 p-2 max-h-64 overflow-y-auto">
-                      {getModelsForAgentProvider("Kooder", selectedProvider as ProviderId).map((model) => (
-                        <div key={model.id}>
-                          <button
-                            onClick={() => {
-                              setSelectedModel(model.id);
-                              setShowModelDropdown(false);
-                            }}
-                            className={`w-full px-3 py-2 text-left rounded hover:bg-neutral-700 flex justify-between items-center text-white ${
-                              selectedModel === model.id ? "bg-primary/20" : ""
-                            }`}
-                          >
-                            <span>{model.name}</span>
-                            {model.recommended && (
-                              <span className="text-xs px-2 py-0.5 bg-success/20 text-success rounded">
-                                Recommended
-                              </span>
-                            )}
-                          </button>
-                          {model.info && <p className="text-xs text-gray-500 px-3 pb-2">{model.info}</p>}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-sm text-gray-300 mb-2">Reasoning Level</label>
-                  <select
-                    value={unifiedReasoningEffort}
-                    onChange={(e) => setUnifiedReasoningEffort(e.target.value)}
-                    className="w-full px-3 py-2 bg-base-primary border border-tertiary rounded-lg focus:border-primary focus:outline-none text-white"
-                  >
-                    {REASONING_LEVELS.map((level) => (
-                      <option key={level.id} value={level.id}>
-                        {level.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+          {agentsNeedingSetup > 0 && (
+            <>
+              <span className="text-gray-600">•</span>
+              <div className="flex items-center gap-2">
+                <div className="w-2 h-2 rounded-full bg-yellow-500"></div>
+                <span className="text-yellow-500 font-medium">{agentsNeedingSetup} need setup</span>
               </div>
-
-              <div>
-                <label className="block text-sm text-gray-300 mb-2">
-                  API Key for {selectedProvider ? selectedProvider.charAt(0).toUpperCase() + selectedProvider.slice(1) : "Provider"}
-                  {missingApiKeys.includes(selectedProvider) && <span className="text-yellow-400 ml-2">⚠️ Required</span>}
-                </label>
-                <div className="relative">
-                  <input
-                    type={showApiKeys[selectedProvider] ? "text" : "password"}
-                    value={apiKeys[selectedProvider] || ""}
-                    onChange={(e) => setApiKeys((prev) => ({ ...prev, [selectedProvider]: e.target.value }))}
-                    placeholder="Enter your API key"
-                    className="w-full px-3 py-2 pr-10 bg-base-primary border border-tertiary rounded-lg focus:border-primary focus:outline-none text-white"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => toggleApiKeyVisibility(selectedProvider)}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-300"
-                  >
-                    {showApiKeys[selectedProvider] ? <EyeOffIcon className="w-5 h-5" /> : <EyeIcon className="w-5 h-5" />}
-                  </button>
-                </div>
-                {(apiKeys[selectedProvider] || initialConfig?.providerApiKeys?.[selectedProvider]) && 
-                  <p className="text-xs text-success mt-2">✓ API key is configured</p>}
-              </div>
-            </div>
-
-            {/* Agent overview */}
-            <h3 className="text-lg font-semibold mb-4">Agent Overview</h3>
-            <div className="grid grid-cols-2 gap-4">
-              {AVAILABLE_AGENTS.map((agent) => {
-                const meta = AGENT_METADATA[agent as AgentName];
-                return (
-                  <div key={agent} className="bg-neutral-900 border border-tertiary rounded-lg p-4 hover:border-primary transition-colors">
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="flex items-center gap-3">
-                        <div className={`w-9 h-9 bg-gradient-to-br ${meta.colorGradient} rounded-lg flex items-center justify-center font-bold text-white`}>
-                          {meta.iconLetter}
-                        </div>
-                        <div>
-                          <div className="font-semibold flex items-center gap-2 text-white">
-                            {agent}
-                            {meta.isMain && <span className="text-xs px-2 py-0.5 bg-yellow-600/20 text-yellow-400 rounded">MAIN</span>}
-                          </div>
-                          <div className="text-xs text-gray-400">{meta.role}</div>
-                        </div>
-                      </div>
-                      <span className="text-xs px-2 py-1 bg-success/20 text-success rounded border border-success/30">Active</span>
-                    </div>
-                    <div className="flex items-center gap-2 opacity-50">
-                      <div className="w-10 h-5 bg-neutral-700 rounded-full relative">
-                        <div className="w-4 h-4 bg-gray-500 rounded-full absolute top-0.5 left-0.5" />
-                      </div>
-                      <span className="text-xs text-gray-500">Override Settings</span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        ) : (
-          // Individual configuration
-          <div>
-            <div className="flex gap-3 p-3 bg-primary/10 border border-primary/20 rounded-lg mb-6">
-              <span className="text-primary">ℹ️</span>
-              <p className="text-sm text-primary-light">
-                Configure a specific model for each agent. The provider/model dropdowns are filtered to that agent’s allowlist.
-              </p>
-            </div>
-
-            {/* Required API Keys (only providers used) */}
-            <div className="bg-neutral-900 p-6 rounded-lg mb-6">
-              <h3 className="text-lg font-semibold mb-4 text-white">
-                🔑 Required API Keys <span className="text-sm font-normal text-gray-400 ml-2">(Only showing providers in use)</span>
-              </h3>
-              <div className="grid grid-cols-3 gap-4">
-                {requiredProviders.map((provider) => (
-                  <div key={provider}>
-                    <div className="flex justify-between items-center mb-2">
-                      <label className="text-sm text-gray-300">
-                        {provider ? provider.charAt(0).toUpperCase() + provider.slice(1) : "Provider"} API Key
-                      </label>
-                      <span
-                        className={`text-xs px-2 py-0.5 rounded ${
-                          (() => {
-                            const p = (provider || "").toLowerCase();
-                            const hasProviderKey = apiKeys[p] || initialConfig?.providerApiKeys?.[p];
-                            return hasProviderKey ? "bg-success/20 text-success" : "bg-red-500/20 text-red-400";
-                          })()
-                        }`}
-                      >
-                        {(() => {
-                          const p = (provider || "").toLowerCase();
-                          const hasProviderKey = apiKeys[p] || initialConfig?.providerApiKeys?.[p];
-                          return hasProviderKey ? "Configured" : "Required";
-                        })()}
-                      </span>
-                    </div>
-                    <div className="relative">
-                      <input
-                        type={showApiKeys[provider] ? "text" : "password"}
-                        value={apiKeys[(provider || "").toLowerCase()] || ""}
-                        onChange={(e) =>
-                          setApiKeys((prev) => ({
-                            ...prev,
-                            [(provider || "").toLowerCase()]: e.target.value,
-                          }))
-                        }
-                        placeholder={`Enter ${provider || "provider"} API key`}
-                        className={`w-full px-3 py-2 pr-10 bg-base-primary border ${
-                          missingApiKeys.includes(provider) ? "border-yellow-600" : "border-tertiary"
-                        } rounded-lg focus:border-primary focus:outline-none text-sm text-white`}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => toggleApiKeyVisibility(provider)}
-                        className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-300"
-                      >
-                        {showApiKeys[provider] ? <EyeOffIcon className="w-4 h-4" /> : <EyeIcon className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Agent cards */}
-            <h3 className="text-lg font-semibold mb-4 text-white">Individual Agent Configuration</h3>
-            <div className="grid grid-cols-2 gap-4">
-              {AVAILABLE_AGENTS.map((agentName) => {
-                const agent = agentName as AgentName;
-                const meta = AGENT_METADATA[agent];
-                const agentConfig = agentConfigs[agent] || {};
-                const provider = agentConfig.useDefault ? selectedProvider : (agentConfig.provider || "anthropic");
-                const provId = (provider.toLowerCase() as ProviderId);
-
-                const providerOptions = getProvidersForAgent(agent);
-                const modelOptions = getModelsForAgentProvider(agent, provId);
-
-                const hasApiKey = (() => {
-                  if (agentConfig.useDefault) {
-                    // Using default/unified configuration
-                    return apiKeys[selectedProvider] || initialConfig?.providerApiKeys?.[selectedProvider];
-                  } else {
-                    // Individual agent configuration
-                    return apiKeys[provId] || initialConfig?.providerApiKeys?.[provId];
-                  }
-                })();
-
-                return (
-                  <div key={agent} className={`bg-neutral-900 border ${!hasApiKey ? "border-yellow-600/50" : "border-tertiary"} rounded-lg p-4`}>
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="flex items-center gap-3">
-                        <div className={`w-9 h-9 bg-gradient-to-br ${meta.colorGradient} rounded-lg flex items-center justify-center font-bold text-white`}>
-                          {meta.iconLetter}
-                        </div>
-                        <div>
-                          <div className="font-semibold flex items-center gap-2 text-white">
-                            {agent}
-                            {meta.isMain && <span className="text-xs px-2 py-0.5 bg-yellow-600/20 text-yellow-400 rounded">MAIN</span>}
-                          </div>
-                          <div className="text-xs text-gray-400">{meta.role}</div>
-                        </div>
-                      </div>
-                      {!hasApiKey && <span className="text-xs text-yellow-400">⚠️</span>}
-                    </div>
-
-                    <button onClick={() => handleToggleAgentDefault(agent)} className="flex items-center gap-2 mb-4">
-                      <div className={`w-10 h-5 rounded-full relative transition-colors ${agentConfig.useDefault ? "bg-primary" : "bg-neutral-700"}`}>
-                        <div className={`w-4 h-4 bg-white rounded-full absolute top-0.5 transition-transform ${agentConfig.useDefault ? "translate-x-5" : "translate-x-0.5"}`} />
-                      </div>
-                      <span className="text-sm text-gray-300">Use default model</span>
-                    </button>
-
-                    <div className={agentConfig.useDefault ? "opacity-50 pointer-events-none" : ""}>
-                      <div className="space-y-3">
-                        <div>
-                          <label className="block text-xs text-gray-400 mb-1">Provider</label>
-                          <select
-                            value={provider}
-                            onChange={(e) => handleAgentConfigChange(agent, "provider", e.target.value)}
-                            disabled={agentConfig.useDefault}
-                            className="w-full px-2 py-1.5 bg-base-primary border border-tertiary rounded text-sm focus:border-primary focus:outline-none text-white"
-                          >
-                            {providerOptions.map((pid) => (
-                              <option key={pid} value={pid}>
-                                {PROVIDER_LABELS[pid]}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        <div>
-                          <label className="block text-xs text-gray-400 mb-1">Model</label>
-                          <select
-                            value={agentConfig.model || meta.recommendedModel}
-                            onChange={(e) => handleAgentConfigChange(agent, "model", e.target.value)}
-                            disabled={agentConfig.useDefault}
-                            className="w-full px-2 py-1.5 bg-base-primary border border-tertiary rounded text-sm focus:border-primary focus:outline-none text-white"
-                          >
-                            {modelOptions.length > 0 ? (
-                              modelOptions.map((m) => (
-                                <option key={m.id} value={m.id}>
-                                  {m.name}
-                                </option>
-                              ))
-                            ) : (
-                              <option value={agentConfig.model || meta.recommendedModel}>
-                                {agentConfig.model || meta.recommendedModel}
-                              </option>
-                            )}
-                          </select>
-                          <p className="text-xs text-success mt-1">Recommended: {meta.recommendedModel}</p>
-                        </div>
-
-                        <div>
-                          <label className="block text-xs text-gray-400 mb-1">Reasoning Level</label>
-                          <select
-                            value={agentConfig.reasoningEffort || "high"}
-                            onChange={(e) => handleAgentConfigChange(agent, "reasoningEffort", e.target.value)}
-                            disabled={agentConfig.useDefault}
-                            className="w-full px-2 py-1.5 bg-base-primary border border-tertiary rounded text-sm focus:border-primary focus:outline-none text-white"
-                          >
-                            {REASONING_LEVELS.map((level) => (
-                              <option key={level.id} value={level.id}>
-                                {level.label}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        <p className={`text-xs ${hasApiKey ? "text-success" : "text-yellow-400"}`}>
-                          {hasApiKey
-                            ? `✓ Using ${provider ? provider.charAt(0).toUpperCase() + provider.slice(1) : "Provider"} API key`
-                            : `⚠️ ${provider ? provider.charAt(0).toUpperCase() + provider.slice(1) : "Provider"} API key required`}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
+            </>
+          )}
+        </div>
       </div>
 
-      {/* Action bar */}
-      <div className="bg-base-secondary/50 backdrop-blur-sm border border-tertiary rounded-xl p-4">
+      {/* Tab Navigation */}
+      <div className="flex items-center gap-1 border-b border-border">
+        <button
+          onClick={() => setActiveTab("unified")}
+          className={`px-6 py-3 text-sm font-medium transition-all relative ${
+            activeTab === "unified"
+              ? "text-foreground"
+              : "text-gray-500 hover:text-gray-400"
+          }`}
+        >
+          Unified Configuration
+          {activeTab === "unified" && (
+            <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-500" />
+          )}
+        </button>
+        <button
+          onClick={() => setActiveTab("individual")}
+          className={`px-6 py-3 text-sm font-medium transition-all relative ${
+            activeTab === "individual"
+              ? "text-foreground"
+              : "text-gray-500 hover:text-gray-400"
+          }`}
+        >
+          Individual Agents
+          {activeTab === "individual" && (
+            <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-500" />
+          )}
+        </button>
+      </div>
+
+      {/* Tab Content */}
+      {activeTab === "unified" ? (
+        <UnifiedConfigTab
+          selectedProvider={selectedProvider}
+          selectedModel={selectedModel}
+          unifiedReasoningEffort={unifiedReasoningEffort}
+          apiKeys={apiKeys}
+          showApiKeys={showApiKeys}
+          agentConfigs={agentConfigs}
+          onProviderChange={handleUnifiedProviderChange}
+          onModelChange={setSelectedModel}
+          onReasoningChange={setUnifiedReasoningEffort}
+          onApiKeyChange={(provider, value) => setApiKeys(prev => ({ ...prev, [provider]: value }))}
+          onToggleApiKeyVisibility={toggleApiKeyVisibility}
+          missingApiKeys={missingApiKeys}
+          initialConfig={initialConfig}
+        />
+      ) : (
+        <IndividualAgentsTab
+          agentConfigs={agentConfigs}
+          apiKeys={apiKeys}
+          showApiKeys={showApiKeys}
+          selectedProvider={selectedProvider}
+          onToggleDefault={handleToggleAgentDefault}
+          onConfigChange={handleAgentConfigChange}
+          onToggleApiKeyVisibility={toggleApiKeyVisibility}
+          initialConfig={initialConfig}
+        />
+      )}
+
+      {/* Action Bar */}
+      <div className="sticky bottom-0 bg-background-subtle border border-border rounded-lg p-4 backdrop-blur-sm">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className={`w-2 h-2 rounded-full ${missingApiKeys.length > 0 ? "bg-yellow-500 animate-pulse" : "bg-success"}`} />
-            <span className="text-sm text-tertiary-alt">
+            <div className={`w-2 h-2 rounded-full ${missingApiKeys.length > 0 ? "bg-yellow-500 animate-pulse" : "bg-green-500"}`} />
+            <span className="text-sm text-gray-400">
               {missingApiKeys.length > 0
-                ? `⚠️ Missing API keys for: ${missingApiKeys
+                ? `Missing API keys for: ${missingApiKeys
                     .filter((p) => p)
                     .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
                     .join(", ")}`
-                : "✅ Configuration is ready"}
+                : "Configuration is ready"}
             </span>
           </div>
           <div className="flex gap-3">
@@ -698,26 +393,26 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
               type="button"
               variant="secondary"
               onClick={() => setResetModalOpen(true)}
-              className="border-neutral-600 hover:border-red-600 hover:text-red-500"
+              className="border-gray-700 hover:border-red-600 hover:text-red-500"
             >
-              Reset to Defaults
+              Reset
             </BrandButton>
             <BrandButton type="button" variant="primary" onClick={handleSave} isDisabled={isSaving}>
-              {isSaving ? "Saving..." : "Save Configuration"}
+              {isSaving ? "Saving..." : "Save All Changes"}
             </BrandButton>
           </div>
         </div>
       </div>
 
-      {/* Reset modal */}
+      {/* Reset Modal */}
       {resetModalOpen && (
         <ModalBackdrop onClose={() => setResetModalOpen(false)}>
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-base-secondary p-6 rounded-xl flex flex-col gap-4 border border-tertiary max-w-sm text-white"
+            className="bg-background-subtle p-6 rounded-xl flex flex-col gap-4 border border-border max-w-sm"
           >
-            <p className="text-lg font-semibold">Reset Configuration?</p>
-            <p className="text-sm text-tertiary-alt">Are you sure you want to reset all agent configurations to their default values?</p>
+            <p className="text-lg font-semibold text-foreground">Reset Configuration?</p>
+            <p className="text-sm text-gray-400">Are you sure you want to reset all agent configurations to their default values?</p>
             <div className="w-full flex gap-3 mt-4">
               <BrandButton type="button" variant="secondary" className="grow" onClick={() => setResetModalOpen(false)}>
                 Cancel
@@ -729,6 +424,426 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
           </div>
         </ModalBackdrop>
       )}
+    </div>
+  );
+};
+
+// Unified Config Tab Component
+interface UnifiedConfigTabProps {
+  selectedProvider: string;
+  selectedModel: string;
+  unifiedReasoningEffort: string;
+  apiKeys: Record<string, string>;
+  showApiKeys: Record<string, boolean>;
+  agentConfigs: Record<string, any>;
+  onProviderChange: (provider: string) => void;
+  onModelChange: (model: string) => void;
+  onReasoningChange: (effort: string) => void;
+  onApiKeyChange: (provider: string, value: string) => void;
+  onToggleApiKeyVisibility: (provider: string) => void;
+  missingApiKeys: string[];
+  initialConfig?: MultiAgentConfig;
+}
+
+const UnifiedConfigTab: React.FC<UnifiedConfigTabProps> = ({
+  selectedProvider,
+  selectedModel,
+  unifiedReasoningEffort,
+  apiKeys,
+  showApiKeys,
+  agentConfigs,
+  onProviderChange,
+  onModelChange,
+  onReasoningChange,
+  onApiKeyChange,
+  onToggleApiKeyVisibility,
+  missingApiKeys,
+  initialConfig,
+}) => {
+  // Calculate affected agents
+  const affectedAgents = AVAILABLE_AGENTS.map((agent) => {
+    const cfg = agentConfigs[agent];
+    const isUsingDefault = !cfg || cfg.useDefault;
+    const isDisabled = cfg && cfg.disabled;
+    const isUnconfigured = !cfg || !cfg.model;
+    
+    return {
+      name: agent,
+      meta: AGENT_METADATA[agent as AgentName],
+      status: isDisabled ? "disabled" : isUnconfigured ? "new" : isUsingDefault ? "active" : "custom",
+    };
+  });
+
+  const activeCount = affectedAgents.filter(a => a.status === "active" || a.status === "new").length;
+  const skippedCount = affectedAgents.filter(a => a.status === "disabled" || a.status === "custom").length;
+
+  return (
+    <div className="space-y-6">
+      {/* Info Banner */}
+      <div className="flex gap-3 p-4 bg-background-subtle border border-border rounded-lg">
+        <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-blue-500/10 flex items-center justify-center">
+          <InfoIcon className="w-5 h-5 text-blue-500" />
+        </div>
+        <div>
+          <h3 className="text-sm font-medium text-foreground mb-1">Quick Setup</h3>
+          <p className="text-sm text-gray-400">
+            Set default configuration that will apply to all agents. You can override individual agents later.
+          </p>
+        </div>
+      </div>
+
+      {/* Split Panel */}
+      <div className="grid grid-cols-1 lg:grid-cols-[60%,40%] gap-6">
+        {/* Left: Default Configuration */}
+        <div className="bg-background-subtle border border-border rounded-lg p-6 space-y-5">
+          <h3 className="text-lg font-semibold text-foreground mb-4">Default Configuration</h3>
+
+          {/* Provider */}
+          <div>
+            <label className="block text-xs font-medium text-gray-400 mb-2 uppercase tracking-wide">Provider</label>
+            <select
+              value={selectedProvider}
+              onChange={(e) => onProviderChange(e.target.value)}
+              className="w-full px-3 py-2.5 bg-gray-800 border border-gray-700 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none text-foreground transition-colors"
+            >
+              {UNIFIED_MODE_PROVIDER_IDS.map((pid) => (
+                <option key={pid} value={pid}>
+                  {PROVIDER_LABELS[pid]}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Model */}
+          <div>
+            <label className="block text-xs font-medium text-gray-400 mb-2 uppercase tracking-wide">Model</label>
+            <select
+              value={selectedModel}
+              onChange={(e) => onModelChange(e.target.value)}
+              className="w-full px-3 py-2.5 bg-gray-800 border border-gray-700 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none text-foreground transition-colors"
+            >
+              {getModelsForAgentProvider("Kooder", selectedProvider as ProviderId).map((model) => (
+                <option key={model.id} value={model.id}>
+                  {model.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Reasoning Level */}
+          <div>
+            <label className="block text-xs font-medium text-gray-400 mb-2 uppercase tracking-wide">Reasoning Level</label>
+            <div className="flex gap-2">
+              {REASONING_LEVELS.map((level) => (
+                <button
+                  key={level.id}
+                  onClick={() => onReasoningChange(level.id)}
+                  className={`flex-1 px-4 py-2 text-sm font-medium rounded-lg transition-all ${
+                    unifiedReasoningEffort === level.id
+                      ? "bg-blue-500/20 border-2 border-blue-500 text-foreground"
+                      : "bg-gray-800 border border-gray-700 text-gray-400 hover:bg-gray-700 hover:text-foreground"
+                  }`}
+                >
+                  {level.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* API Key */}
+          <div>
+            <label className="block text-xs font-medium text-gray-400 mb-2 uppercase tracking-wide">
+              API Key
+              {missingApiKeys.includes(selectedProvider) && (
+                <span className="text-yellow-500 ml-2">⚠️ Required</span>
+              )}
+            </label>
+            <div className="relative">
+              <input
+                type={showApiKeys[selectedProvider] ? "text" : "password"}
+                value={apiKeys[selectedProvider] || ""}
+                onChange={(e) => onApiKeyChange(selectedProvider, e.target.value)}
+                placeholder="Enter your API key"
+                className="w-full px-3 py-2.5 pr-10 bg-gray-800 border border-gray-700 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none text-foreground"
+              />
+              <button
+                type="button"
+                onClick={() => onToggleApiKeyVisibility(selectedProvider)}
+                className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-300"
+              >
+                {showApiKeys[selectedProvider] ? <EyeOffIcon className="w-5 h-5" /> : <EyeIcon className="w-5 h-5" />}
+              </button>
+            </div>
+            {(apiKeys[selectedProvider] || initialConfig?.providerApiKeys?.[selectedProvider]) && 
+              <p className="text-xs text-green-500 mt-2">Encrypted and stored securely</p>}
+          </div>
+        </div>
+
+        {/* Right: Affected Agents */}
+        <div className="bg-background-subtle border border-border rounded-lg p-6">
+          <div className="mb-4">
+            <h3 className="text-lg font-semibold text-foreground mb-1">Affected Agents</h3>
+            <div className="flex items-center gap-2 text-xs">
+              <span className="text-green-500 font-medium">{activeCount} will be updated</span>
+              {skippedCount > 0 && (
+                <>
+                  <span className="text-gray-600">•</span>
+                  <span className="text-gray-500">{skippedCount} skipped</span>
+                </>
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-1.5 max-h-[500px] overflow-y-auto">
+            {affectedAgents.slice(0, 6).map((agent) => (
+              <div
+                key={agent.name}
+                className={`flex items-center gap-2.5 p-2.5 rounded-lg border transition-colors ${
+                  agent.status === "new"
+                    ? "bg-blue-500/10 border-blue-500/30"
+                    : agent.status === "disabled"
+                    ? "bg-gray-800 border-gray-700 opacity-50"
+                    : "bg-gray-800 border-gray-700"
+                }`}
+              >
+                <div
+                  className={`w-8 h-8 rounded flex items-center justify-center flex-shrink-0 font-bold text-sm`}
+                  style={{
+                    background: agent.meta.colorGradient.replace("from-", "").replace("to-", "").split(" ")[0],
+                    opacity: 0.2,
+                  }}
+                >
+                  <span className="text-foreground" style={{ opacity: 5 }}>
+                    {agent.meta.iconLetter}
+                  </span>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-medium text-foreground truncate">{agent.name}</div>
+                  <div
+                    className={`text-[11px] truncate ${
+                      agent.status === "new" ? "text-blue-500" : "text-gray-500"
+                    }`}
+                  >
+                    {agent.status === "new" ? "Will be configured" : agent.meta.role}
+                  </div>
+                </div>
+                <div className="flex-shrink-0">
+                  {agent.status === "active" && <CheckIcon className="w-4 h-4 text-green-500" />}
+                  {agent.status === "new" && (
+                    <span className="text-[10px] px-2 py-0.5 bg-blue-500/20 text-blue-500 rounded font-medium">
+                      NEW
+                    </span>
+                  )}
+                  {agent.status === "disabled" && (
+                    <span className="text-gray-500">−</span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {affectedAgents.length > 6 && (
+            <div className="mt-4 pt-3 border-t border-border text-xs text-gray-500 text-center">
+              6 of {affectedAgents.length} agents shown
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Individual Agents Tab Component
+interface IndividualAgentsTabProps {
+  agentConfigs: Record<string, any>;
+  apiKeys: Record<string, string>;
+  showApiKeys: Record<string, boolean>;
+  selectedProvider: string;
+  onToggleDefault: (agent: string) => void;
+  onConfigChange: (agent: AgentName, field: string, value: any) => void;
+  onToggleApiKeyVisibility: (provider: string) => void;
+  initialConfig?: MultiAgentConfig;
+}
+
+const IndividualAgentsTab: React.FC<IndividualAgentsTabProps> = ({
+  agentConfigs,
+  apiKeys,
+  showApiKeys,
+  selectedProvider,
+  onToggleDefault,
+  onConfigChange,
+  onToggleApiKeyVisibility,
+  initialConfig,
+}) => {
+  return (
+    <div className="space-y-6">
+      {/* Info Banner */}
+      <div className="flex gap-3 p-4 bg-background-subtle border border-border rounded-lg">
+        <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-teal-500/10 flex items-center justify-center">
+          <span className="text-2xl">🧩</span>
+        </div>
+        <div>
+          <h3 className="text-sm font-medium text-foreground mb-1">Individual Configuration</h3>
+          <p className="text-sm text-gray-400">
+            Customize each agent independently with specific models and settings
+          </p>
+        </div>
+      </div>
+
+      {/* Agent Cards Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {AVAILABLE_AGENTS.map((agentName) => {
+          const agent = agentName as AgentName;
+          const meta = AGENT_METADATA[agent];
+          const agentConfig = agentConfigs[agent] || {};
+          const provider = agentConfig.useDefault ? selectedProvider : (agentConfig.provider || "anthropic");
+          const provId = (provider.toLowerCase() as ProviderId);
+
+          const providerOptions = getProvidersForAgent(agent);
+          const modelOptions = getModelsForAgentProvider(agent, provId);
+
+          const hasApiKey = agentConfig.useDefault
+            ? apiKeys[selectedProvider] || initialConfig?.providerApiKeys?.[selectedProvider]
+            : apiKeys[provId] || initialConfig?.providerApiKeys?.[provId];
+
+          const isUnconfigured = !agentConfig.model && !agentConfig.useDefault;
+
+          return (
+            <div
+              key={agent}
+              className={`bg-background-subtle border rounded-lg p-5 transition-all duration-200 hover:transform hover:-translate-y-1 hover:shadow-[0_8px_24px_rgba(0,0,0,0.3)] ${
+                isUnconfigured ? "border-blue-500/30" : !hasApiKey ? "border-yellow-500/30" : "border-border"
+              }`}
+            >
+              {/* Header */}
+              <div className="flex items-start justify-between mb-4">
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`w-12 h-12 rounded-lg flex items-center justify-center font-bold text-lg bg-gradient-to-br ${meta.colorGradient}`}
+                  >
+                    {meta.iconLetter}
+                  </div>
+                  <div>
+                    <div className="font-semibold text-foreground flex items-center gap-2">
+                      {agent}
+                      {meta.isMain && (
+                        <span className="text-[10px] px-2 py-0.5 bg-yellow-500/20 text-yellow-500 rounded font-medium">
+                          MAIN
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-xs text-gray-500">{meta.role}</div>
+                  </div>
+                </div>
+
+                {/* Toggle Switch */}
+                <label className="flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={agentConfig.useDefault}
+                    onChange={() => onToggleDefault(agent)}
+                    className="sr-only peer"
+                  />
+                  <div className="w-10 h-5 bg-gray-700 rounded-full peer peer-checked:bg-blue-500 relative transition-colors">
+                    <div className={`w-4 h-4 bg-white rounded-full absolute top-0.5 transition-transform ${agentConfig.useDefault ? "translate-x-5" : "translate-x-0.5"}`} />
+                  </div>
+                </label>
+              </div>
+
+              {isUnconfigured && !agentConfig.useDefault ? (
+                /* Unconfigured State */
+                <div className="flex flex-col items-center justify-center py-8 text-center">
+                  <div className="w-16 h-16 rounded-full bg-blue-500/10 flex items-center justify-center mb-3">
+                    <span className="text-3xl">{meta.iconLetter}</span>
+                  </div>
+                  <div className="text-sm font-medium text-blue-500 mb-1">Not Configured</div>
+                  <div className="text-xs text-gray-500 mb-4">Click to set up</div>
+                  <button
+                    onClick={() => onToggleDefault(agent)}
+                    className="w-full px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors font-medium text-sm"
+                  >
+                    Configure Agent
+                  </button>
+                </div>
+              ) : (
+                /* Configured State */
+                <div className={agentConfig.useDefault ? "opacity-50 pointer-events-none" : ""}>
+                  <div className="space-y-3 mb-4">
+                    {/* Provider */}
+                    <div>
+                      <label className="block text-xs text-gray-500 mb-1">Provider</label>
+                      <select
+                        value={provider}
+                        onChange={(e) => onConfigChange(agent, "provider", e.target.value)}
+                        disabled={agentConfig.useDefault}
+                        className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1.5 text-sm text-foreground focus:border-blue-500 focus:outline-none"
+                      >
+                        {providerOptions.map((pid) => (
+                          <option key={pid} value={pid}>
+                            {PROVIDER_LABELS[pid]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Model */}
+                    <div>
+                      <label className="block text-xs text-gray-500 mb-1">Model</label>
+                      <select
+                        value={agentConfig.model || meta.recommendedModel}
+                        onChange={(e) => onConfigChange(agent, "model", e.target.value)}
+                        disabled={agentConfig.useDefault}
+                        className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1.5 text-sm text-foreground focus:border-blue-500 focus:outline-none"
+                      >
+                        {modelOptions.length > 0 ? (
+                          modelOptions.map((m) => (
+                            <option key={m.id} value={m.id}>
+                              {m.name}
+                            </option>
+                          ))
+                        ) : (
+                          <option value={agentConfig.model || meta.recommendedModel}>
+                            {agentConfig.model || meta.recommendedModel}
+                          </option>
+                        )}
+                      </select>
+                    </div>
+
+                    {/* Reasoning */}
+                    <div>
+                      <label className="block text-xs text-gray-500 mb-1">Reasoning</label>
+                      <div className="flex gap-1">
+                        {["low", "medium", "high"].map((level) => (
+                          <button
+                            key={level}
+                            onClick={() => onConfigChange(agent, "reasoningEffort", level)}
+                            disabled={agentConfig.useDefault}
+                            className={`flex-1 px-2 py-1 text-xs font-medium rounded transition-all ${
+                              (agentConfig.reasoningEffort || "high") === level
+                                ? "bg-blue-500/20 border border-blue-500 text-foreground"
+                                : "bg-gray-800 border border-gray-700 text-gray-500"
+                            }`}
+                          >
+                            {level.charAt(0).toUpperCase() + level.slice(1, 3)}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Advanced Settings Button */}
+                  <button
+                    disabled={agentConfig.useDefault}
+                    className="w-full px-3 py-2 text-sm text-blue-500 hover:bg-blue-500/10 rounded-lg transition-colors font-medium"
+                  >
+                    Advanced Settings
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 };
