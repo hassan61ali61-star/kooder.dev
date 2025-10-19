@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useAuth } from "#/context/auth-context";
 import KooderLogo from "#/assets/branding/kooder.svg?react";
-import { CreditCard, Key, Check, X } from "react-icons/hi";
+import { HiCreditCard, HiKey, HiCheck, HiX } from "react-icons/hi";
 import { cn } from "#/utils/utils";
 
 interface CardState {
@@ -143,7 +143,7 @@ export default function Onboarding() {
                 {/* Pay as you go Card */}
                 <PaymentOptionCard
                   variant="payg"
-                  icon={CreditCard}
+                  icon={HiCreditCard}
                   title="Pay as you go"
                   description="Purchase credits powered by Agent Compute Units. Includes LLM tokens and infrastructure costs in one simple unit."
                   features={[
@@ -161,7 +161,7 @@ export default function Onboarding() {
                 {/* API Key Card */}
                 <PaymentOptionCard
                   variant="api-key"
-                  icon={Key}
+                  icon={HiKey}
                   title="Use your own API key"
                   description="Connect your own API keys from OpenAI, Anthropic, or other providers. You control your usage and billing directly."
                   features={[
@@ -249,7 +249,7 @@ function PaymentOptionCard({
         <ul className="space-y-3">
           {features.map((feature, index) => (
             <li key={index} className="flex items-start gap-3">
-              <Check className="w-5 h-5 text-foreground flex-shrink-0 mt-0.5" />
+              <HiCheck className="w-5 h-5 text-foreground flex-shrink-0 mt-0.5" />
               <span className="text-sm text-muted-foreground">{feature}</span>
             </li>
           ))}
@@ -282,7 +282,7 @@ function PaymentOptionCard({
           )}
           {cardState.status === "success" && (
             <div className="flex items-center justify-center gap-2">
-              <Check className="w-4 h-4 animate-in zoom-in duration-400" />
+              <HiCheck className="w-4 h-4 animate-in zoom-in duration-400" />
               <span>{cardState.successMessage}</span>
             </div>
           )}
@@ -297,7 +297,7 @@ function PaymentOptionCard({
             role="alert"
             className="bg-secondary border border-border rounded-md p-3 flex items-start gap-2 animate-in slide-in-from-top-2 duration-300"
           >
-            <X className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
+            <HiX className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
             <span className="text-sm text-foreground">{cardState.errorMessage}</span>
           </div>
         )}
@@ -308,7 +308,7 @@ function PaymentOptionCard({
             role="alert"
             className="bg-secondary border border-border rounded-md p-3 flex items-start gap-2 animate-in slide-in-from-top-2 duration-300"
           >
-            <Check className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
+            <HiCheck className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
             <span className="text-sm text-foreground">{cardState.successMessage}</span>
           </div>
         )}
