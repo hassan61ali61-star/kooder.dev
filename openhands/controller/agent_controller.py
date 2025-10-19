@@ -1515,7 +1515,21 @@ class AgentController:
             # sync existing metrics BEFORE resetting the agent
             await self.update_state_after_step()
             self.state.metrics.merge(self.state.local_metrics)
-            self._reset()
+            
+            # For ERROR: Full reset (delegation failed)
+            # For STOPPED: Partial reset (preserve delegation so agent can report back when finished)
+            if new_state == AgentState.ERROR:
+                self._reset()  # Full reset - delegation failed
+            elif new_state == AgentState.STOPPED:
+                # Preserve delegated_by_agent_name so agent can report completion later
+                # This allows user to STOP, provide help, then let agent finish and notify delegator
+                # Only clear local waiting state
+                logger.debug(
+                    f'🔍 DELEGATION_DEBUG: Agent {self.agent.name} STOPPED. '
+                    f'Preserving delegated_by_agent_name={self.state.delegated_by_agent_name} '
+                    f'for later completion reporting.'
+                )
+                self._waiting_on_delegate = False
         elif (
             new_state == AgentState.RUNNING
             and self.state.agent_state == AgentState.PAUSED
