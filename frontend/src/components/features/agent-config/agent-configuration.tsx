@@ -471,8 +471,8 @@ const UnifiedConfigTab: React.FC<UnifiedConfigTabProps> = ({
             <select
               value={selectedProvider}
               onChange={(e) => onProviderChange(e.target.value)}
-              className="w-full px-3 py-2.5 bg-gray-800 border border-gray-700 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none text-white transition-colors"
-              style={{ backgroundColor: "#1a1c1e", borderColor: "#374151", color: "white" }}
+              className="w-full px-3 py-2.5 bg-gray-800 border border-border rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none text-white transition-colors"
+              style={{ backgroundColor: "#1a1c1e", color: "white" }}
             >
               {UNIFIED_MODE_PROVIDER_IDS.map((pid) => (
                 <option key={pid} value={pid} className="bg-gray-800 text-white" style={{ backgroundColor: "#1a1c1e", color: "white" }}>
@@ -488,8 +488,8 @@ const UnifiedConfigTab: React.FC<UnifiedConfigTabProps> = ({
             <select
               value={selectedModel}
               onChange={(e) => onModelChange(e.target.value)}
-              className="w-full px-3 py-2.5 bg-gray-800 border border-gray-700 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none text-white transition-colors"
-              style={{ backgroundColor: "#1a1c1e", borderColor: "#374151", color: "white" }}
+              className="w-full px-3 py-2.5 bg-gray-800 border border-border rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none text-white transition-colors"
+              style={{ backgroundColor: "#1a1c1e", color: "white" }}
             >
               {getModelsForAgentProvider("Kooder", selectedProvider as ProviderId).map((model) => (
                 <option key={model.id} value={model.id} className="bg-gray-800 text-white" style={{ backgroundColor: "#1a1c1e", color: "white" }}>
@@ -505,8 +505,8 @@ const UnifiedConfigTab: React.FC<UnifiedConfigTabProps> = ({
             <select
               value={unifiedReasoningEffort}
               onChange={(e) => onReasoningChange(e.target.value)}
-              className="w-full px-3 py-2.5 bg-gray-800 border border-gray-700 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none text-white transition-colors"
-              style={{ backgroundColor: "#1a1c1e", borderColor: "#374151", color: "white" }}
+              className="w-full px-3 py-2.5 bg-gray-800 border border-border rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none text-white transition-colors"
+              style={{ backgroundColor: "#1a1c1e", color: "white" }}
             >
               {REASONING_LEVELS.map((level) => (
                 <option key={level.id} value={level.id} className="bg-gray-800 text-white" style={{ backgroundColor: "#1a1c1e", color: "white" }}>
@@ -530,8 +530,8 @@ const UnifiedConfigTab: React.FC<UnifiedConfigTabProps> = ({
                 value={apiKeys[selectedProvider] || ""}
                 onChange={(e) => onApiKeyChange(selectedProvider, e.target.value)}
                 placeholder="Enter your API key"
-                className="w-full px-3 py-2.5 pr-10 bg-gray-800 border border-gray-700 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none text-white"
-                style={{ backgroundColor: "#1a1c1e", borderColor: "#374151", color: "white" }}
+                className="w-full px-3 py-2.5 pr-10 bg-gray-800 border border-border rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none text-white"
+                style={{ backgroundColor: "#1a1c1e", color: "white" }}
               />
               <button
                 type="button"
@@ -564,7 +564,7 @@ const UnifiedConfigTab: React.FC<UnifiedConfigTabProps> = ({
           <div className="space-y-1.5 max-h-[500px] overflow-y-auto">
             {affectedAgents.slice(0, 6).map((agent) => {
               const bgColor = agent.status === "new" ? "rgba(59, 130, 246, 0.1)" : "hsl(240 3% 8%)";
-              const borderColor = agent.status === "new" ? "rgba(59, 130, 246, 0.3)" : "#374151";
+              const borderColor = agent.status === "new" ? "rgba(59, 130, 246, 0.3)" : "hsl(240, 3.7%, 15.9%)";
               
               return (
               <div
@@ -666,10 +666,10 @@ const IndividualAgentsTab: React.FC<IndividualAgentsTabProps> = ({
 
           const isUnconfigured = !agentConfig.model && !agentConfig.useDefault;
           
-          // Use neutral gray border for all cards (same as Affected Agents)
+          // Use neutral gray border for all cards (same as Default Configuration panel)
           const borderColor = isUnconfigured 
             ? "rgba(59, 130, 246, 0.3)" // blue-500/30 for unconfigured only
-            : "#374151"; // neutral dark gray for all configured agents
+            : "hsl(240, 3.7%, 15.9%)"; // same border color as Default Configuration panel
 
           return (
             <div
@@ -738,8 +738,8 @@ const IndividualAgentsTab: React.FC<IndividualAgentsTabProps> = ({
                         value={provider}
                         onChange={(e) => onConfigChange(agent, "provider", e.target.value)}
                         disabled={agentConfig.useDefault}
-                        className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1.5 text-sm text-white focus:border-blue-500 focus:outline-none"
-                        style={{ backgroundColor: "#1a1c1e", borderColor: "#374151", color: "white" }}
+                        className="w-full bg-gray-800 border border-border rounded px-2 py-1.5 text-sm text-white focus:border-blue-500 focus:outline-none"
+                        style={{ backgroundColor: "#1a1c1e", color: "white" }}
                       >
                         {providerOptions.map((pid) => (
                           <option key={pid} value={pid} className="bg-gray-800 text-white" style={{ backgroundColor: "#1a1c1e", color: "white" }}>
@@ -756,8 +756,8 @@ const IndividualAgentsTab: React.FC<IndividualAgentsTabProps> = ({
                         value={agentConfig.model || meta.recommendedModel}
                         onChange={(e) => onConfigChange(agent, "model", e.target.value)}
                         disabled={agentConfig.useDefault}
-                        className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1.5 text-sm text-white focus:border-blue-500 focus:outline-none"
-                        style={{ backgroundColor: "#1a1c1e", borderColor: "#374151", color: "white" }}
+                        className="w-full bg-gray-800 border border-border rounded px-2 py-1.5 text-sm text-white focus:border-blue-500 focus:outline-none"
+                        style={{ backgroundColor: "#1a1c1e", color: "white" }}
                       >
                         {modelOptions.length > 0 ? (
                           modelOptions.map((m) => (
@@ -780,8 +780,8 @@ const IndividualAgentsTab: React.FC<IndividualAgentsTabProps> = ({
                         value={agentConfig.reasoningEffort || "high"}
                         onChange={(e) => onConfigChange(agent, "reasoningEffort", e.target.value)}
                         disabled={agentConfig.useDefault}
-                        className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1.5 text-sm text-white focus:border-blue-500 focus:outline-none"
-                        style={{ backgroundColor: "#1a1c1e", borderColor: "#374151", color: "white" }}
+                        className="w-full bg-gray-800 border border-border rounded px-2 py-1.5 text-sm text-white focus:border-blue-500 focus:outline-none"
+                        style={{ backgroundColor: "#1a1c1e", color: "white" }}
                       >
                         <option value="low" className="bg-gray-800 text-white" style={{ backgroundColor: "#1a1c1e", color: "white" }}>Low</option>
                         <option value="medium" className="bg-gray-800 text-white" style={{ backgroundColor: "#1a1c1e", color: "white" }}>Medium</option>
