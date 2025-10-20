@@ -294,11 +294,6 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-semibold text-foreground">Agent Configuration</h2>
-      </div>
-
       {/* Tab Navigation */}
       <div className="flex items-center gap-1 border-b border-border">
         <button
@@ -464,19 +459,6 @@ const UnifiedConfigTab: React.FC<UnifiedConfigTabProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Info Banner */}
-      <div className="flex gap-3 p-4 bg-background-subtle border border-border rounded-lg">
-        <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-blue-500/10 flex items-center justify-center">
-          <InfoIcon className="w-5 h-5 text-blue-500" />
-        </div>
-        <div>
-          <h3 className="text-sm font-medium text-foreground mb-1">Quick Setup</h3>
-          <p className="text-sm text-gray-400">
-            Set default configuration that will apply to all agents. You can override individual agents later.
-          </p>
-        </div>
-      </div>
-
       {/* Split Panel */}
       <div className="grid grid-cols-1 lg:grid-cols-[60%,40%] gap-6">
         {/* Left: Default Configuration */}
@@ -511,7 +493,7 @@ const UnifiedConfigTab: React.FC<UnifiedConfigTabProps> = ({
             >
               {getModelsForAgentProvider("Kooder", selectedProvider as ProviderId).map((model) => (
                 <option key={model.id} value={model.id} className="bg-gray-800 text-white" style={{ backgroundColor: "#1a1c1e", color: "white" }}>
-                  {model.name}
+                  {model.name}{model.recommended ? " (Recommended)" : ""}
                 </option>
               ))}
             </select>
@@ -666,19 +648,6 @@ const IndividualAgentsTab: React.FC<IndividualAgentsTabProps> = ({
 }) => {
   return (
     <div className="space-y-6">
-      {/* Info Banner */}
-      <div className="flex gap-3 p-4 bg-background-subtle border border-border rounded-lg">
-        <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-teal-500/10 flex items-center justify-center">
-          <span className="text-2xl">🧩</span>
-        </div>
-        <div>
-          <h3 className="text-sm font-medium text-foreground mb-1">Individual Configuration</h3>
-          <p className="text-sm text-gray-400">
-            Customize each agent independently with specific models and settings
-          </p>
-        </div>
-      </div>
-
       {/* Agent Cards Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {AVAILABLE_AGENTS.map((agentName) => {
@@ -793,7 +762,7 @@ const IndividualAgentsTab: React.FC<IndividualAgentsTabProps> = ({
                         {modelOptions.length > 0 ? (
                           modelOptions.map((m) => (
                             <option key={m.id} value={m.id} className="bg-gray-800 text-white" style={{ backgroundColor: "#1a1c1e", color: "white" }}>
-                              {m.name}
+                              {m.name}{m.recommended ? " (Recommended)" : ""}
                             </option>
                           ))
                         ) : (
