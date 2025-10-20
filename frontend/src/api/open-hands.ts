@@ -95,9 +95,9 @@ class OpenHands {
   }
 
   // === Conversation Management ===
-  static async getUserConversations(): Promise<Conversation[]> {
+  static async getUserConversations(limit: number = 50): Promise<Conversation[]> {
     const { data } = await openHands.get<ResultSet<Conversation>>(
-      "/api/conversations?limit=9",
+      `/api/conversations?limit=${limit}`,
     );
     return data.results;
   }

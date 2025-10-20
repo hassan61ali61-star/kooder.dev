@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -91,27 +92,27 @@ class FileConversationStore(ConversationStore):
         except FileNotFoundError:
             return ConversationMetadataResultSet([])
         
-        # Fetch metadata for all conversations
-        conversations = []
+        # Load all metadata in parallel with automatic exception handling
+        results = await asyncio.gather(
+            *[self.get_metadata(cid) for cid in conversation_ids],
+            return_exceptions=True
+        )
         
-        # Prepare age filter if needed
-        now = None
+        # Filter out errors and extract valid metadata
+        conversations = []
+        for i, result in enumerate(results):
+            if isinstance(result, ConversationMetadata):
+                conversations.append(result)
+            elif isinstance(result, Exception):
+                logger.warning(f'Could not load conversation metadata: {conversation_ids[i]}')
+        
+        # Apply age filter if requested
         if max_age_seconds is not None:
             now = datetime.now(timezone.utc)
-        
-        for conversation_id in conversation_ids:
-            try:
-                metadata = await self.get_metadata(conversation_id)
-                
-                # Apply age filter if requested
-                if max_age_seconds is not None and metadata.created_at:
-                    age_seconds = (now - metadata.created_at.replace(tzinfo=timezone.utc)).total_seconds()
-                    if age_seconds > max_age_seconds:
-                        continue
-                
-                conversations.append(metadata)
-            except Exception:
-                logger.warning(f'Could not load conversation metadata: {conversation_id}')
+            conversations = [
+                c for c in conversations
+                if c.created_at and (now - c.created_at.replace(tzinfo=timezone.utc)).total_seconds() <= max_age_seconds
+            ]
         
         # Sort by creation date (newest first)
         conversations.sort(key=_sort_key, reverse=True)

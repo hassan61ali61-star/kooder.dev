@@ -1,0 +1,67 @@
+{
+  "review_id": "20250120_asyncio_gather_optimization",
+  "timestamp": "2025-01-20T00:00:00Z",
+  "type": "IMPLEMENTATION",
+  "task": "Optimize conversation list loading performance using asyncio.gather instead of wait_all",
+  "status": "CONCERNS",
+  "files_reviewed": [
+    {
+      "path": "/workspace/kooder.dev/openhands/storage/conversation/file_conversation_store.py",
+      "sha256": "placeholder",
+      "byte_length": 3874,
+      "lines_changed": "102-114"
+    },
+    {
+      "path": "/workspace/kooder.dev/frontend/src/api/open-hands.ts",
+      "sha256": "placeholder",
+      "byte_length": 16529,
+      "lines_changed": "98-103"
+    }
+  ],
+  "critical_issues": [
+    {
+      "type": "NameError",
+      "severity": "CRITICAL",
+      "description": "asyncio module not imported but asyncio.gather is used",
+      "file": "openhands/storage/conversation/file_conversation_store.py",
+      "line": "proposed line ~102",
+      "fix": "Add 'import asyncio' to the imports section at the top of the file"
+    }
+  ],
+  "suggestions": [
+    {
+      "type": "SCOPE_CREEP",
+      "description": "Frontend API change is out of scope - limit parameter already exists",
+      "recommendation": "Remove frontend modification from task scope. The backend already accepts limit parameter (manage_conversations.py line 385), and frontend already uses it (open-hands.ts line 100 with limit=9). If making limit configurable in frontend is desired, that should be a separate task."
+    }
+  ],
+  "good_decisions": [
+    "Using asyncio.gather with return_exceptions=True instead of wait_all() - better exception handling",
+    "Maintaining exact error logging behavior with logger.warning()",
+    "Preserving order using enumerate() for exception-to-conversation_id mapping",
+    "Significant performance improvement (sequential to parallel execution)"
+  ],
+  "evidence_gaps": [],
+  "exploration_map": [
+    {
+      "path": "/workspace/kooder.dev/openhands/utils/async_utils.py",
+      "reason": "Verify wait_all() behavior and exception handling pattern",
+      "relation": "imported by conversation_store.py and file_conversation_store.py"
+    },
+    {
+      "path": "/workspace/kooder.dev/openhands/storage/local.py",
+      "reason": "Verify file operations are thread-safe for concurrent reads",
+      "relation": "implements FileStore.read() called by get_metadata()"
+    },
+    {
+      "path": "/workspace/kooder.dev/tests/unit/test_file_conversation_store.py",
+      "reason": "Validate expected behavior for invalid conversation handling",
+      "relation": "tests file_conversation_store.py search() method"
+    },
+    {
+      "path": "/workspace/kooder.dev/openhands/server/routes/manage_conversations.py",
+      "reason": "Verify limit parameter already exists in API",
+      "relation": "calls conversation_store.search() method being optimized"
+    }
+  ]
+}
