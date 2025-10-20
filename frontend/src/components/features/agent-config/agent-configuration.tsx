@@ -661,7 +661,7 @@ const UnifiedConfigTab: React.FC<UnifiedConfigTabProps> = ({
           <div className="mb-4">
             <h3 className="text-lg font-semibold text-foreground mb-1">Affected Agents</h3>
             <div className="flex items-center gap-2 text-xs">
-              <span className="text-green-500 font-medium">{activeCount} will be updated</span>
+              <span className="text-blue-400 font-medium">{activeCount} will be updated</span>
               {skippedCount > 0 && (
                 <>
                   <span className="text-gray-600">•</span>
@@ -708,7 +708,7 @@ const UnifiedConfigTab: React.FC<UnifiedConfigTabProps> = ({
                   </div>
                 </div>
                 <div className="flex-shrink-0">
-                  {agent.status === "active" && <CheckIcon className="w-4 h-4 text-green-500" />}
+                  {agent.status === "active" && <CheckIcon className="w-4 h-4 text-blue-400" />}
                   {agent.status === "new" && (
                     <span className="text-[10px] px-2 py-0.5 bg-blue-500/20 text-blue-500 rounded font-medium">
                       NEW
