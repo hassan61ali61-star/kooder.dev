@@ -14,7 +14,7 @@ export const useUserConversations = () => {
 
   return useQuery({
     queryKey: ["user", "conversations"],
-    queryFn: OpenHands.getUserConversations,
+    queryFn: () => OpenHands.getUserConversations(),
     enabled: isAuthenticated,
   });
 };
