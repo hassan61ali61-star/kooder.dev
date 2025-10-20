@@ -520,22 +520,18 @@ const UnifiedConfigTab: React.FC<UnifiedConfigTabProps> = ({
           {/* Reasoning Level */}
           <div>
             <label className="block text-xs font-medium text-gray-400 mb-2 uppercase tracking-wide">Reasoning Level</label>
-            <div className="flex gap-2">
+            <select
+              value={unifiedReasoningEffort}
+              onChange={(e) => onReasoningChange(e.target.value)}
+              className="w-full px-3 py-2.5 bg-gray-800 border border-gray-700 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none text-white transition-colors"
+              style={{ backgroundColor: "#1a1c1e", borderColor: "#374151", color: "white" }}
+            >
               {REASONING_LEVELS.map((level) => (
-                <button
-                  key={level.id}
-                  onClick={() => onReasoningChange(level.id)}
-                  className={`flex-1 px-4 py-2 text-sm font-medium rounded-lg transition-all ${
-                    unifiedReasoningEffort === level.id
-                      ? "bg-blue-500/20 border-2 border-blue-500 text-foreground"
-                      : "bg-gray-800 border border-gray-700 text-gray-400 hover:bg-gray-700 hover:text-foreground"
-                  }`}
-                  style={unifiedReasoningEffort !== level.id ? { backgroundColor: "#1a1c1e" } : undefined}
-                >
+                <option key={level.id} value={level.id} className="bg-gray-800 text-white" style={{ backgroundColor: "#1a1c1e", color: "white" }}>
                   {level.label}
-                </button>
+                </option>
               ))}
-            </div>
+            </select>
           </div>
 
           {/* API Key */}
@@ -701,25 +697,15 @@ const IndividualAgentsTab: React.FC<IndividualAgentsTabProps> = ({
 
           const isUnconfigured = !agentConfig.model && !agentConfig.useDefault;
           
-          // Map agent colors to actual color values for borders
-          const agentBorderColors: Record<string, string> = {
-            "blue": "rgba(37, 99, 235, 0.5)",    // blue-600 with 50% opacity
-            "green": "rgba(22, 163, 74, 0.5)",   // green-600 with 50% opacity
-            "orange": "rgba(234, 88, 12, 0.5)",  // orange-600 with 50% opacity
-            "purple": "rgba(147, 51, 234, 0.5)", // purple-600 with 50% opacity
-            "red": "rgba(220, 38, 38, 0.5)",     // red-600 with 50% opacity
-          };
-          
-          const agentColor = meta.colorGradient.match(/from-(\w+)-/)?.[1] || "gray";
-          // Always use agent color for border, unless truly unconfigured
+          // Use neutral gray border for all cards (same as Affected Agents)
           const borderColor = isUnconfigured 
-            ? "rgba(59, 130, 246, 0.3)" // blue-500/30 for unconfigured
-            : agentBorderColors[agentColor] || "rgba(75, 85, 99, 0.4)";
+            ? "rgba(59, 130, 246, 0.3)" // blue-500/30 for unconfigured only
+            : "#374151"; // neutral dark gray for all configured agents
 
           return (
             <div
               key={agent}
-              className="bg-background-subtle rounded-lg p-5 transition-all duration-200 hover:transform hover:-translate-y-1 hover:shadow-[0_8px_24px_rgba(0,0,0,0.3)] border-2"
+              className="bg-background-subtle rounded-lg p-5 transition-all duration-200 hover:transform hover:-translate-y-1 hover:shadow-[0_8px_24px_rgba(0,0,0,0.3)] border"
               style={{ borderColor }}
             >
               {/* Header */}
@@ -821,23 +807,17 @@ const IndividualAgentsTab: React.FC<IndividualAgentsTabProps> = ({
                     {/* Reasoning */}
                     <div>
                       <label className="block text-xs text-gray-500 mb-1">Reasoning</label>
-                      <div className="flex gap-1">
-                        {["low", "medium", "high"].map((level) => (
-                          <button
-                            key={level}
-                            onClick={() => onConfigChange(agent, "reasoningEffort", level)}
-                            disabled={agentConfig.useDefault}
-                            className={`flex-1 px-2 py-1 text-xs font-medium rounded transition-all ${
-                              (agentConfig.reasoningEffort || "high") === level
-                                ? "bg-blue-500/20 border border-blue-500 text-foreground"
-                                : "bg-gray-800 border border-gray-700 text-gray-500"
-                            }`}
-                            style={(agentConfig.reasoningEffort || "high") !== level ? { backgroundColor: "#1a1c1e" } : undefined}
-                          >
-                            {level.charAt(0).toUpperCase() + level.slice(1, 3)}
-                          </button>
-                        ))}
-                      </div>
+                      <select
+                        value={agentConfig.reasoningEffort || "high"}
+                        onChange={(e) => onConfigChange(agent, "reasoningEffort", e.target.value)}
+                        disabled={agentConfig.useDefault}
+                        className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1.5 text-sm text-white focus:border-blue-500 focus:outline-none"
+                        style={{ backgroundColor: "#1a1c1e", borderColor: "#374151", color: "white" }}
+                      >
+                        <option value="low" className="bg-gray-800 text-white" style={{ backgroundColor: "#1a1c1e", color: "white" }}>Low</option>
+                        <option value="medium" className="bg-gray-800 text-white" style={{ backgroundColor: "#1a1c1e", color: "white" }}>Medium</option>
+                        <option value="high" className="bg-gray-800 text-white" style={{ backgroundColor: "#1a1c1e", color: "white" }}>High</option>
+                      </select>
                     </div>
                   </div>
 
