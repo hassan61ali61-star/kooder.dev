@@ -126,27 +126,41 @@ const CustomDropdown: React.FC<CustomDropdownProps> = ({
           className="absolute z-50 w-full mt-1 bg-gray-800 border border-border rounded-lg shadow-lg max-h-60 overflow-y-auto"
           style={{ backgroundColor: "#1a1c1e" }}
         >
-          {options.map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              onClick={() => {
-                onChange(option.id);
-                setIsOpen(false);
-              }}
-              className={`w-full ${paddingClass} text-left hover:bg-gray-700 transition-colors flex items-center justify-between ${textSizeClass} ${
-                option.id === value ? "bg-gray-700" : ""
-              }`}
-              style={{ color: "white" }}
-            >
-              <span className="truncate">{option.name}</span>
-              {option.recommended && (
-                <span className="ml-2 text-xs px-2 py-0.5 bg-green-500/20 text-green-400 rounded flex-shrink-0">
-                  Recommended
-                </span>
-              )}
-            </button>
-          ))}
+          {options.map((option) => {
+            const isSelected = option.id === value;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                onClick={() => {
+                  onChange(option.id);
+                  setIsOpen(false);
+                }}
+                className={`w-full ${paddingClass} text-left transition-colors flex items-center justify-between ${textSizeClass}`}
+                style={{ 
+                  color: "white",
+                  backgroundColor: isSelected ? "#374151" : "transparent"
+                }}
+                onMouseEnter={(e) => {
+                  if (!isSelected) {
+                    e.currentTarget.style.backgroundColor = "#374151";
+                  }
+                }}
+                onMouseLeave={(e) => {
+                  if (!isSelected) {
+                    e.currentTarget.style.backgroundColor = "transparent";
+                  }
+                }}
+              >
+                <span className="truncate">{option.name}</span>
+                {option.recommended && (
+                  <span className="ml-2 text-xs px-2 py-0.5 bg-green-500/20 text-green-400 rounded flex-shrink-0">
+                    Recommended
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>
