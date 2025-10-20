@@ -154,7 +154,7 @@ const CustomDropdown: React.FC<CustomDropdownProps> = ({
               >
                 <span className="truncate">{option.name}</span>
                 {option.recommended && (
-                  <span className="ml-2 text-xs px-2 py-0.5 bg-green-500/20 text-green-400 rounded flex-shrink-0">
+                  <span className="ml-2 text-xs px-2 py-0.5 bg-blue-500/20 text-blue-400 rounded flex-shrink-0">
                     Recommended
                   </span>
                 )}
