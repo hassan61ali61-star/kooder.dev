@@ -50,6 +50,109 @@ const CheckIcon = ({ className }: { className?: string }) => (
   </svg>
 );
 
+const ChevronDownIcon = ({ className }: { className?: string }) => (
+  <svg className={className} width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+    <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
+  </svg>
+);
+
+// Custom Dropdown Component with right-aligned badges
+interface DropdownOption {
+  id: string;
+  name: string;
+  recommended?: boolean;
+}
+
+interface CustomDropdownProps {
+  value: string;
+  options: DropdownOption[];
+  onChange: (value: string) => void;
+  disabled?: boolean;
+  className?: string;
+  size?: "default" | "small";
+}
+
+const CustomDropdown: React.FC<CustomDropdownProps> = ({
+  value,
+  options,
+  onChange,
+  disabled = false,
+  className = "",
+  size = "default",
+}) => {
+  const [isOpen, setIsOpen] = React.useState(false);
+  const dropdownRef = React.useRef<HTMLDivElement>(null);
+
+  // Close dropdown when clicking outside
+  React.useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+
+    if (isOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+    }
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [isOpen]);
+
+  const selectedOption = options.find((opt) => opt.id === value);
+  const paddingClass = size === "small" ? "px-2 py-1.5" : "px-3 py-2.5";
+  const textSizeClass = size === "small" ? "text-sm" : "text-base";
+
+  return (
+    <div ref={dropdownRef} className={`relative ${className}`}>
+      {/* Dropdown Button */}
+      <button
+        type="button"
+        onClick={() => !disabled && setIsOpen(!isOpen)}
+        disabled={disabled}
+        className={`w-full ${paddingClass} bg-gray-800 border border-border rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none text-white transition-colors flex items-center justify-between ${textSizeClass} ${
+          disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"
+        }`}
+        style={{ backgroundColor: "#1a1c1e", color: "white" }}
+      >
+        <span className="truncate">{selectedOption?.name || value}</span>
+        <ChevronDownIcon className={`w-5 h-5 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+      </button>
+
+      {/* Dropdown Menu */}
+      {isOpen && !disabled && (
+        <div
+          className="absolute z-50 w-full mt-1 bg-gray-800 border border-border rounded-lg shadow-lg max-h-60 overflow-y-auto"
+          style={{ backgroundColor: "#1a1c1e" }}
+        >
+          {options.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              onClick={() => {
+                onChange(option.id);
+                setIsOpen(false);
+              }}
+              className={`w-full ${paddingClass} text-left hover:bg-gray-700 transition-colors flex items-center justify-between ${textSizeClass} ${
+                option.id === value ? "bg-gray-700" : ""
+              }`}
+              style={{ color: "white" }}
+            >
+              <span className="truncate">{option.name}</span>
+              {option.recommended && (
+                <span className="ml-2 text-xs px-2 py-0.5 bg-green-500/20 text-green-400 rounded flex-shrink-0">
+                  Recommended
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
 interface AgentConfigurationProps {
   config?: MultiAgentConfig;
   onSave: (config: Partial<MultiAgentConfig>) => void;
@@ -485,18 +588,11 @@ const UnifiedConfigTab: React.FC<UnifiedConfigTabProps> = ({
           {/* Model */}
           <div>
             <label className="block text-xs font-medium text-gray-400 mb-2 uppercase tracking-wide">Model</label>
-            <select
+            <CustomDropdown
               value={selectedModel}
-              onChange={(e) => onModelChange(e.target.value)}
-              className="w-full px-3 py-2.5 bg-gray-800 border border-border rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none text-white transition-colors"
-              style={{ backgroundColor: "#1a1c1e", color: "white" }}
-            >
-              {getModelsForAgentProvider("Kooder", selectedProvider as ProviderId).map((model) => (
-                <option key={model.id} value={model.id} className="bg-gray-800 text-white" style={{ backgroundColor: "#1a1c1e", color: "white" }}>
-                  {model.name}{model.recommended ? " (Recommended)" : ""}
-                </option>
-              ))}
-            </select>
+              onChange={onModelChange}
+              options={getModelsForAgentProvider("Kooder", selectedProvider as ProviderId)}
+            />
           </div>
 
           {/* Reasoning Level */}
@@ -752,25 +848,13 @@ const IndividualAgentsTab: React.FC<IndividualAgentsTabProps> = ({
                     {/* Model */}
                     <div>
                       <label className="block text-xs text-gray-500 mb-1">Model</label>
-                      <select
+                      <CustomDropdown
                         value={agentConfig.model || meta.recommendedModel}
-                        onChange={(e) => onConfigChange(agent, "model", e.target.value)}
+                        onChange={(value) => onConfigChange(agent, "model", value)}
                         disabled={agentConfig.useDefault}
-                        className="w-full bg-gray-800 border border-border rounded px-2 py-1.5 text-sm text-white focus:border-blue-500 focus:outline-none"
-                        style={{ backgroundColor: "#1a1c1e", color: "white" }}
-                      >
-                        {modelOptions.length > 0 ? (
-                          modelOptions.map((m) => (
-                            <option key={m.id} value={m.id} className="bg-gray-800 text-white" style={{ backgroundColor: "#1a1c1e", color: "white" }}>
-                              {m.name}{m.recommended ? " (Recommended)" : ""}
-                            </option>
-                          ))
-                        ) : (
-                          <option value={agentConfig.model || meta.recommendedModel} className="bg-gray-800 text-white" style={{ backgroundColor: "#1a1c1e", color: "white" }}>
-                            {agentConfig.model || meta.recommendedModel}
-                          </option>
-                        )}
-                      </select>
+                        options={modelOptions.length > 0 ? modelOptions : [{ id: agentConfig.model || meta.recommendedModel, name: agentConfig.model || meta.recommendedModel }]}
+                        size="small"
+                      />
                     </div>
 
                     {/* Reasoning */}
