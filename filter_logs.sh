@@ -1,8 +1,8 @@
 #!/bin/bash
 
 # Input and output file names
-INPUT_FILE="container1_specific12.md"
-OUTPUT_FILE="container1_specific11.md"
+INPUT_FILE="container1_specific11.md"
+OUTPUT_FILE="kooder-logs.md"
 
 # Check if input file exists
 if [ ! -f "$INPUT_FILE" ]; then
@@ -13,7 +13,7 @@ fi
 # Remove lines containing '🔍 DELEGATION_DEBUG' or '🔍plan_debugging'
 # Using grep with -v to invert match (exclude matching lines) and -E for extended regex
 # grep -vE "🔍 SOLUTION_VERIFY|🔍plan_debugging" "$INPUT_FILE" > "$OUTPUT_FILE"
-grep -vE "DELEGATION_DEBUG|🔍plan_debugging" "$INPUT_FILE" > "$OUTPUT_FILE"
+grep -vE "fastapi_timing|eyJpc3MiOiJodHRwczovL2l0Zm1lbWhudmtpbG5mcWRtYXllLnN1cGFiYXNlLmNvL" "$INPUT_FILE" > "$OUTPUT_FILE"
 
 # Check if the operation was successful
 if [ $? -eq 0 ]; then

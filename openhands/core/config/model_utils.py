@@ -23,7 +23,10 @@ ANTHROPIC_MODEL_SUBSTRS = [
     'claude-sonnet-4',
     'claude-opus-4-20250514',
     'claude-opus-4-1-20250805',
-    
+    'claude-sonnet-4-5-20250929',
+    'claude-sonnet-4*',
+    'claude-haiku-4-5-20251001',
+    'claude-opus-4*',
     # Google Gemini models
     'gemini/gemini-2.5-pro',
 ]
