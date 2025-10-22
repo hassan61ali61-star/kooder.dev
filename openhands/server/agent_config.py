@@ -92,17 +92,26 @@ class MultiAgentConfig(BaseModel):
     
     def get_agent_config(self, agent_name: str) -> AgentModelConfig:
         """Get configuration for a specific agent"""
-        if self.configuration_mode == "unified" or agent_name not in self.agent_configs:
-            # Return unified configuration
-            return AgentModelConfig(
-                agent_name=agent_name,
-                provider=self.unified_provider,
-                model=self.unified_model,
-                base_url=self.unified_base_url,
-                use_default=True,
-                reasoning_effort=self.unified_reasoning_effort
-            )
-        return self.agent_configs[agent_name]
+        # Check if agent has individual configuration with use_default=False
+        if agent_name in self.agent_configs:
+            agent_config = self.agent_configs[agent_name]
+            # If agent explicitly has use_default=False, return its individual config
+            if not agent_config.use_default:
+                return agent_config
+        
+        # Otherwise, return unified configuration
+        # This happens when:
+        # 1. Agent not in agent_configs at all
+        # 2. Agent has use_default=True
+        # 3. configuration_mode is "unified" and agent uses defaults
+        return AgentModelConfig(
+            agent_name=agent_name,
+            provider=self.unified_provider,
+            model=self.unified_model,
+            base_url=self.unified_base_url,
+            use_default=True,
+            reasoning_effort=self.unified_reasoning_effort
+        )
     
     def get_agent_config_with_resolved_key(self, agent_name: str, settings: Optional = None) -> tuple[AgentModelConfig, Optional[SecretStr]]:
         """
