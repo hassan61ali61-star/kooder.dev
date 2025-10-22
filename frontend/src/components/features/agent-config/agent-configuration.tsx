@@ -467,6 +467,9 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
           onToggleDefault={handleToggleAgentDefault}
           onConfigChange={handleAgentConfigChange}
           onToggleApiKeyVisibility={toggleApiKeyVisibility}
+          onApiKeyChange={(provider, value) => 
+            setApiKeys((prev) => ({ ...prev, [provider]: value }))
+          }
           initialConfig={initialConfig}
         />
       )}
@@ -743,6 +746,7 @@ interface IndividualAgentsTabProps {
   onToggleDefault: (agent: string) => void;
   onConfigChange: (agent: AgentName, field: string, value: any) => void;
   onToggleApiKeyVisibility: (provider: string) => void;
+  onApiKeyChange: (provider: string, value: string) => void;
   initialConfig?: MultiAgentConfig;
 }
 
@@ -754,10 +758,83 @@ const IndividualAgentsTab: React.FC<IndividualAgentsTabProps> = ({
   onToggleDefault,
   onConfigChange,
   onToggleApiKeyVisibility,
+  onApiKeyChange,
   initialConfig,
 }) => {
+  // Calculate required providers based on agent configurations
+  const getRequiredProvidersForIndividual = (): Set<string> => {
+    const required = new Set<string>();
+    Object.values(agentConfigs).forEach((cfg: any) => {
+      if (cfg.useDefault) {
+        required.add((selectedProvider || "").toLowerCase());
+      } else if (cfg.provider) {
+        required.add(String(cfg.provider).toLowerCase());
+      }
+    });
+    return required;
+  };
+
+  const requiredProviders = Array.from(getRequiredProvidersForIndividual());
+
   return (
     <div className="space-y-6">
+      {/* Info Banner */}
+      <div className="flex gap-3 p-3 bg-blue-500/10 border border-blue-500/20 rounded-lg">
+        <span className="text-blue-500">ℹ️</span>
+        <p className="text-sm text-blue-400">
+          Configure a specific model for each agent. The provider/model dropdowns are filtered to that agent's allowlist.
+        </p>
+      </div>
+
+      {/* Required API Keys Section */}
+      <div className="bg-background-subtle border border-border rounded-lg p-6">
+        <h3 className="text-lg font-semibold mb-4 text-foreground">
+          🔑 Required API Keys <span className="text-sm font-normal text-gray-500 ml-2">(Only showing providers in use)</span>
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {requiredProviders.map((provider) => {
+            const p = (provider || "").toLowerCase();
+            const hasProviderKey = apiKeys[p] || initialConfig?.providerApiKeys?.[p];
+            
+            return (
+              <div key={provider}>
+                <div className="flex justify-between items-center mb-2">
+                  <label className="text-sm text-gray-300">
+                    {provider ? provider.charAt(0).toUpperCase() + provider.slice(1) : "Provider"} API Key
+                  </label>
+                  <span
+                    className={`text-xs px-2 py-0.5 rounded ${
+                      hasProviderKey ? "bg-green-500/20 text-green-400" : "bg-red-500/20 text-red-400"
+                    }`}
+                  >
+                    {hasProviderKey ? "Configured" : "Required"}
+                  </span>
+                </div>
+                <div className="relative">
+                  <input
+                    type={showApiKeys[provider] ? "text" : "password"}
+                    value={apiKeys[p] || ""}
+                    onChange={(e) => onApiKeyChange(p, e.target.value)}
+                    placeholder={`Enter ${provider || "provider"} API key`}
+                    className={`w-full px-3 py-2 pr-10 bg-gray-800 border ${
+                      !hasProviderKey ? "border-yellow-600" : "border-border"
+                    } rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none text-sm text-white`}
+                    style={{ backgroundColor: "#1a1c1e", color: "white" }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => onToggleApiKeyVisibility(provider)}
+                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-300"
+                  >
+                    {showApiKeys[provider] ? <EyeOffIcon className="w-4 h-4" /> : <EyeIcon className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Agent Cards Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {AVAILABLE_AGENTS.map((agentName) => {
