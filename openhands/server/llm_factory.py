@@ -222,12 +222,12 @@ class LLMFactory:
                 agent_config = agent_configs.get(frontend_name, {})
                 
                 # Determine which configuration to use
-                use_unified = (
-                    configuration_mode == "unified" or 
-                    agent_config.get("use_default", True)
-                )
+                # IMPORTANT: Check the agent's use_default flag first
+                # Even if configuration_mode is "unified", agents with use_default=False 
+                # should use their individual configuration
+                use_default = agent_config.get("use_default", True)
                 
-                if use_unified:
+                if use_default:
                     # Use unified configuration (keys come from provider_api_keys in the simplified design)
                     provider = unified_provider
                     model = unified_model
