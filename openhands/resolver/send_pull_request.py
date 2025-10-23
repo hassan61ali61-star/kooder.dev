@@ -179,13 +179,13 @@ def make_commit(repo_dir: str, issue: Issue, issue_type: str) -> None:
     if not result.stdout.strip():
         # If username is not set, configure git
         subprocess.run(
-            f'git -C {repo_dir} config user.name "kooder" && '
-            f'git -C {repo_dir} config user.email "atef@kooder.dev" && '
+            f'git -C {repo_dir} config user.name "kooder-agent" && '
+            f'git -C {repo_dir} config user.email "1312266+kooder-ai[bot]@users.noreply.github.com" && '
             f'git -C {repo_dir} config alias.git "git --no-pager"',
             shell=True,
             check=True,
         )
-        logger.info('Git user configured as kooder')
+        logger.info('Git user configured as kooder-agent')
 
     # Add all changes to the git index
     result = subprocess.run(
@@ -223,9 +223,9 @@ def make_commit(repo_dir: str, issue: Issue, issue_type: str) -> None:
         raise RuntimeError(f'Failed to commit changes: {result}')
 
 
-def send_pull_request(
+async def send_pull_request(
     issue: Issue,
-    token: str,
+    token: str | None,  # Can be None if user_id and installation_id are provided
     username: str | None,
     platform: Platform,
     patch_dir: str,
@@ -235,6 +235,8 @@ def send_pull_request(
     target_branch: str | None = None,
     reviewer: str | None = None,
     pr_title: str | None = None,
+    user_id: str | None = None,  # NEW: For GitHub App integration
+    installation_id: int | None = None,  # NEW: For GitHub App integration
 ) -> str:
     """Send a pull request to a GitHub or Gitlab repository.
 
@@ -256,10 +258,21 @@ def send_pull_request(
 
     handler = None
     if platform == Platform.GITHUB:
-        handler = ServiceContextIssue(
-            GithubIssueHandler(issue.owner, issue.repo, token, username), None
-        )
+        # Use GitHub App integration if user_id and installation_id are provided
+        if user_id and installation_id:
+            handler = ServiceContextIssue(
+                GithubIssueHandler(issue.owner, issue.repo, user_id, installation_id, username, token), None
+            )
+        elif token:
+            # Fallback to legacy token-based authentication
+            handler = ServiceContextIssue(
+                GithubIssueHandler(issue.owner, issue.repo, "legacy", 0, username, token), None
+            )
+        else:
+            raise ValueError("Either token or (user_id and installation_id) must be provided for GitHub")
     else:  # platform == Platform.GITLAB
+        if not token:
+            raise ValueError("Token is required for GitLab")
         handler = ServiceContextIssue(
             GitlabIssueHandler(issue.owner, issue.repo, token, username), None
         )
@@ -300,7 +313,7 @@ def send_pull_request(
     handler._strategy.set_owner(push_owner)
 
     logger.info('Pushing changes...')
-    push_url = handler.get_clone_url()
+    push_url = await handler.get_clone_url()
     result = subprocess.run(
         ['git', '-C', patch_dir, 'push', push_url, branch_name],
         capture_output=True,
@@ -355,15 +368,17 @@ def send_pull_request(
     return url
 
 
-def update_existing_pull_request(
+async def update_existing_pull_request(
     issue: Issue,
-    token: str,
+    token: str | None,
     username: str | None,
     platform: Platform,
     patch_dir: str,
     llm_config: LLMConfig,
     comment_message: str | None = None,
     additional_message: str | None = None,
+    user_id: str | None = None,  # NEW: For GitHub App integration
+    installation_id: int | None = None,  # NEW: For GitHub App integration
 ) -> str:
     """Update an existing pull request with the new patches.
 
@@ -381,10 +396,21 @@ def update_existing_pull_request(
 
     handler = None
     if platform == Platform.GITHUB:
-        handler = ServiceContextIssue(
-            GithubIssueHandler(issue.owner, issue.repo, token, username), llm_config
-        )
+        # Use GitHub App integration if user_id and installation_id are provided
+        if user_id and installation_id:
+            handler = ServiceContextIssue(
+                GithubIssueHandler(issue.owner, issue.repo, user_id, installation_id, username, token), llm_config
+            )
+        elif token:
+            # Fallback to legacy token-based authentication
+            handler = ServiceContextIssue(
+                GithubIssueHandler(issue.owner, issue.repo, "legacy", 0, username, token), llm_config
+            )
+        else:
+            raise ValueError("Either token or (user_id and installation_id) must be provided for GitHub")
     else:  # platform == Platform.GITLAB
+        if not token:
+            raise ValueError("Token is required for GitLab")
         handler = ServiceContextIssue(
             GitlabIssueHandler(issue.owner, issue.repo, token, username), llm_config
         )
@@ -392,9 +418,10 @@ def update_existing_pull_request(
     branch_name = issue.head_branch
 
     # Prepare the push command
+    authorize_url = await handler.get_authorize_url()
     push_command = (
         f'git -C {patch_dir} push '
-        f'{handler.get_authorize_url()}'
+        f'{authorize_url}'
         f'{issue.owner}/{issue.repo}.git {branch_name}'
     )
 

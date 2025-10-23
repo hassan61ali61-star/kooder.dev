@@ -310,9 +310,9 @@ class ActionExecutor:
 
     async def _init_bash_commands(self):
         INIT_COMMANDS = [
-            'git config --file ./.git_config user.name "kooder" && git config --file ./.git_config user.email "kooder@kooder.dev" && alias git="git --no-pager" && export GIT_CONFIG=$(pwd)/.git_config'
+            'git config --file ./.git_config user.name "kooder-agent" && git config --file ./.git_config user.email "1312266+kooder-ai[bot]@users.noreply.github.com" && alias git="git --no-pager" && export GIT_CONFIG=$(pwd)/.git_config'
             if os.environ.get('LOCAL_RUNTIME_MODE') == '1'
-            else 'git config --global user.name "kooder" && git config --global user.email "kooder@kooder.dev" && alias git="git --no-pager"'
+            else 'git config --global user.name "kooder-agent" && git config --global user.email "1312266+kooder-ai[bot]@users.noreply.github.com" && alias git="git --no-pager"'
         ]
         logger.debug(f'Initializing by running {len(INIT_COMMANDS)} bash commands...')
         for command_idx, command in enumerate(INIT_COMMANDS):
