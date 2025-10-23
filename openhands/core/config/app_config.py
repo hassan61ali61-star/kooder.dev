@@ -70,6 +70,7 @@ class AppConfig(BaseModel):
     workspace_mount_path: str | None = Field(default=None)
     workspace_mount_path_in_sandbox: str = Field(default='/workspace')
     workspace_mount_rewrite: str | None = Field(default=None)
+    enable_browser: bool = Field(default=True)
     # End of deprecated parameters
     
     cache_dir: str = Field(default='/tmp/cache')
