@@ -496,7 +496,7 @@ def test_git_operation(temp_dir, runtime_cls):
             logger.info('Setting git config author')
             obs = _run_cmd_action(
                 runtime,
-                'git config --file ./.git_config user.name "openhands" && git config --file ./.git_config user.email "openhands@all-hands.dev"',
+                'git config --file ./.git_config user.name "kooder-agent" && git config --file ./.git_config user.email "1312266+kooder-ai@users.noreply.github.com"',
             )
             assert obs.exit_code == 0
 

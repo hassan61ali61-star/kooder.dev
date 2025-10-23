@@ -155,7 +155,7 @@
 **Status**: APPROVED
 **Key Decisions Reviewed**:
 - Use "kooder-agent" (not just "kooder") for consistency with naming pattern
-- Use "kooder-agent@kooder.dev" email consistently (not 1312266+kooder-ai[bot]@users.noreply.github.com)
+- Use "kooder-agent@kooder.dev" email consistently (not 1312266+kooder-ai@users.noreply.github.com)
 - Update branch naming pattern from "openhands-workspace" to "kooder-workspace"
 - Fix runtime initialization, PR resolver, system prompt, knowledge base docs, branch naming, and test config
 - Update current session git config immediately
@@ -191,4 +191,4 @@
 ✅ "kooder-agent" for git user.name (consistent across all 4 locations)
 ✅ "kooder-agent@kooder.dev" for git user.email (consistent across all 4 locations)
 ✅ "kooder-workspace" for branch prefixes (consistent across all 3 locations)
-✅ Removes inconsistent "1312266+kooder-ai[bot]@users.noreply.github.com" from send_pull_request.py
+✅ Removes inconsistent "1312266+kooder-ai@users.noreply.github.com" from send_pull_request.py
