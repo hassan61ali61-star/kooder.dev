@@ -179,13 +179,13 @@ def make_commit(repo_dir: str, issue: Issue, issue_type: str) -> None:
     if not result.stdout.strip():
         # If username is not set, configure git
         subprocess.run(
-            f'git -C {repo_dir} config user.name "kooder-agent" && '
-            f'git -C {repo_dir} config user.email "1312266+kooder-ai[bot]@users.noreply.github.com" && '
+            f'git -C {repo_dir} config user.name "kooder-ai[bot]" && '
+            f'git -C {repo_dir} config user.email "213028734+kooder-ai[bot]@users.noreply.github.com" && '
             f'git -C {repo_dir} config alias.git "git --no-pager"',
             shell=True,
             check=True,
         )
-        logger.info('Git user configured as kooder-agent')
+        logger.info('Git user configured as kooder-ai[bot]')
 
     # Add all changes to the git index
     result = subprocess.run(
