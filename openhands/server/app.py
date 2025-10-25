@@ -58,6 +58,9 @@ def combine_lifespans(*lifespans):
 
 @asynccontextmanager
 async def _lifespan(app: FastAPI):
+    # Initialize shared services (including Supabase client) on startup
+    await shared.initialize_shared_services()
+    
     # Use getattr to safely access __aenter__ if conversation_manager exists
     cm = getattr(shared, 'conversation_manager', None)
     if cm and hasattr(cm, '__aenter__'):
