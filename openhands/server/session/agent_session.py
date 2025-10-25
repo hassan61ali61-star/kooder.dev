@@ -426,6 +426,9 @@ class AgentSession:
                 # Store MCP config for lazy executor initialization
                 self._mcp_config = config.mcp
                 
+                # NEW: Refresh expiring tokens before MCP initialization
+                await self._refresh_expiring_mcp_tokens()
+                
                 # NOW add MCP tools to planner (memory exists)
                 await add_mcp_tools_to_agent(
                     planner_agent, 
@@ -433,6 +436,13 @@ class AgentSession:
                     self.memory,
                 )
                 self.logger.info("Added MCP tools to KooderAgent")
+                
+                # NEW: Start background token refresh task
+                if hasattr(self, 'settings') and hasattr(self, 'settings_store') and self.settings and self.settings_store:
+                    self._token_refresh_task = asyncio.create_task(
+                        self._token_refresh_background_task()
+                    )
+                    self.logger.debug("Started background token refresh task")
                 
                 # For Phase 1, state restoration is global and applies to Planner.
                 planner_initial_state = self._maybe_restore_state()
@@ -506,6 +516,92 @@ class AgentSession:
                 total_start_duration,
             )
 
+    async def _refresh_expiring_mcp_tokens(self) -> None:
+        """Refresh expiring OAuth tokens before MCP initialization.
+        
+        This ensures MCP connections always use fresh tokens.
+        Called once at session start, before MCP tools are added.
+        """
+        # Check if we have settings available
+        if not hasattr(self, 'settings') or not hasattr(self, 'settings_store'):
+            return
+        
+        if not self.settings or not self.settings_store:
+            return
+            
+        if not self.settings.deployment_tokens:
+            return
+        
+        from openhands.integrations.oauth.token_refresh import (
+            is_token_expired,
+            auto_refresh_if_needed
+        )
+        
+        # Check each deployment token
+        for provider in list(self.settings.deployment_tokens.keys()):
+            try:
+                # Check if token expires in next 10 minutes
+                if await is_token_expired(provider, self.settings, buffer_seconds=600):
+                    self.logger.info(f"🔄 Token for {provider} expiring soon, refreshing...")
+                    
+                    refreshed = await auto_refresh_if_needed(
+                        provider=provider,
+                        settings=self.settings,
+                        settings_store=self.settings_store
+                    )
+                    
+                    if refreshed:
+                        self.logger.info(f"✅ Pre-refreshed token for {provider}")
+                    else:
+                        self.logger.warning(f"⚠️ Failed to refresh token for {provider}")
+            
+            except Exception as e:
+                self.logger.error(f"Error checking/refreshing token for {provider}: {e}")
+                # Continue with other providers
+
+    async def _token_refresh_background_task(self) -> None:
+        """Background task to proactively refresh tokens.
+        
+        Runs every 30 minutes to keep tokens fresh during long sessions.
+        """
+        while not self._closed:
+            try:
+                # Wait 30 minutes
+                await asyncio.sleep(1800)
+                
+                # Check if session still active
+                if self._closed:
+                    break
+                
+                # Check if we have settings available
+                if not hasattr(self, 'settings') or not hasattr(self, 'settings_store'):
+                    continue
+                    
+                if not self.settings or not self.settings_store:
+                    continue
+                
+                self.logger.debug("🔄 Running background token refresh check...")
+                
+                from openhands.integrations.oauth.token_refresh import proactive_token_refresh
+                
+                # Refresh any tokens expiring in next 10 minutes
+                results = await proactive_token_refresh(
+                    settings=self.settings,
+                    settings_store=self.settings_store
+                )
+                
+                # Log results
+                refreshed = [p for p, status in results.items() if status is True]
+                if refreshed:
+                    self.logger.info(f"✅ Background refresh completed for: {refreshed}")
+                    
+            except asyncio.CancelledError:
+                self.logger.info("Token refresh task cancelled")
+                break
+            except Exception as e:
+                self.logger.error(f"Error in token refresh background task: {e}")
+                # Continue running despite errors
+
     async def close(self):
         self.logger.info(
             f'🔍plan_debugging: AgentSession.close() called. '
@@ -517,6 +613,14 @@ class AgentSession:
             return
         self._closed = True
         self.logger.info(f"Closing AgentSession {self.sid}...")
+        
+        # NEW: Cancel token refresh background task
+        if hasattr(self, '_token_refresh_task'):
+            self._token_refresh_task.cancel()
+            try:
+                await self._token_refresh_task
+            except asyncio.CancelledError:
+                pass
 
         while self._starting and should_continue():
             self.logger.debug(f'Waiting for AgentSession {self.sid} initialization to finish before closing...')

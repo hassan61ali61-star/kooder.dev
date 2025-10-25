@@ -54,7 +54,7 @@ class MCPClient(BaseModel):
         self,
         server: MCPSSEServerConfig | MCPSHTTPServerConfig,
         conversation_id: str | None = None,
-        deployment_tokens: dict[str, str] | None = None,  # ADD THIS
+        deployment_tokens: dict[str, str] | None = None,
         timeout: float = 30.0,
     ):
         """Connect to MCP server using SHTTP or SSE transport"""

@@ -598,6 +598,14 @@ class StandaloneConversationManager(ConversationManager):
                     sio=self.sio,
                     user_id=user_id,  # Pass verified user_id
                 )
+                
+                # NEW: Pass settings and settings_store for OAuth token refresh
+                if settings and hasattr(session, 'agent_session'):
+                    from openhands.server.settings import SettingsStoreImpl
+                    settings_store = await SettingsStoreImpl.get_instance(self.config, user_id)
+                    session.agent_session.settings = settings
+                    session.agent_session.settings_store = settings_store
+                
                 self._local_agent_loops_by_sid[sid] = session
                 logger.debug(
                     f"🔍plan_debugging: Created new Session and stored in _local_agent_loops_by_sid. "
