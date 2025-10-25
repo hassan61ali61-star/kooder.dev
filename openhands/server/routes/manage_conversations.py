@@ -310,6 +310,18 @@ async def new_conversation(request: Request, data: InitSessionRequest):
     correlation_id = f"api_newconv_{uuid.uuid4().hex[:8]}"
     user_id = get_user_id(request)
     
+    # Defense-in-depth: Validate user_id is present
+    if not user_id:
+        logger.error("Conversation creation attempted without user_id")
+        return JSONResponse(
+            content={
+                'status': 'error',
+                'message': 'Authentication required',
+                'msg_id': 'AUTH$USER_ID_MISSING',
+            },
+            status_code=status.HTTP_401_UNAUTHORIZED,
+        )
+    
     context = {
         "correlation_id": correlation_id,
         "user_id": user_id,

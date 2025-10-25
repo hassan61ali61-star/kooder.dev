@@ -120,6 +120,22 @@ openHands.interceptors.response.use(
     const original = error.config as (AxiosRequestConfig & { _retry?: boolean }) | undefined;
     const status = error.response?.status;
 
+    // Retry a single time on 503 (Service Unavailable - e.g., Supabase cold start)
+    if (status === 503 && original && !original._retry) {
+      original._retry = true;
+      
+      // Wait 1 second as suggested by Retry-After header
+      await new Promise(r => setTimeout(r, 1000));
+      
+      // Retry with fresh token
+      const token = await getAccessToken();
+      if (token) {
+        ensureAuthHeader(original, token);
+        maybeAppendQueryToken(original, token);
+      }
+      return openHands(original);
+    }
+
     // Retry a single time on 401
     if (status === 401 && original && !original._retry) {
       original._retry = true;
