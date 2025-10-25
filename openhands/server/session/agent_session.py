@@ -522,15 +522,22 @@ class AgentSession:
         This ensures MCP connections always use fresh tokens.
         Called once at session start, before MCP tools are added.
         """
+        self.logger.debug("🔍token_refresh: _refresh_expiring_mcp_tokens() called")
+        
         # Check if we have settings available
         if not hasattr(self, 'settings') or not hasattr(self, 'settings_store'):
+            self.logger.debug("🔍token_refresh: Missing settings or settings_store attributes")
             return
         
         if not self.settings or not self.settings_store:
+            self.logger.debug("🔍token_refresh: settings or settings_store is None")
             return
             
         if not self.settings.deployment_tokens:
+            self.logger.debug("🔍token_refresh: No deployment tokens found")
             return
+        
+        self.logger.info(f"🔍token_refresh: Starting token refresh check for providers: {list(self.settings.deployment_tokens.keys())}")
         
         from openhands.integrations.oauth.token_refresh import (
             is_token_expired,
