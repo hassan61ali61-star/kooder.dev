@@ -552,34 +552,70 @@ class EventStream:
         self.secrets.update(secrets)
 
     def _replace_secrets(self, data: dict[str, Any]) -> dict[str, Any]:
-        # Protect against very large or deeply nested data structures if they are not expected
-        # This is a basic check; more sophisticated checks might be needed for production systems.
-        MAX_DEPTH = 20 
+        """
+        Recursively replace secrets in data structures with cycle detection.
         
-        def recursive_replace(current_data, depth):
+        Protects against:
+        - Deeply nested structures (MCP schemas can be 50+ levels deep)
+        - Circular references (prevents infinite recursion)
+        - Memory exhaustion
+        
+        Security: Ensures secrets are replaced even at deep nesting levels.
+        Increased MAX_DEPTH to 100 to handle complex MCP tool schemas.
+        """
+        MAX_DEPTH = 100  # Increased from 20 to handle MCP schemas
+        
+        def recursive_replace(current_data, depth, visited):
+            # Cycle detection: Check if we've seen this object before
+            obj_id = id(current_data)
+            if obj_id in visited:
+                logger.debug(f"Circular reference detected in _replace_secrets at depth {depth}")
+                return current_data  # Break cycle, don't process again
+            
+            # Depth limit protection
             if depth > MAX_DEPTH:
-                logger.warning("Max recursion depth reached in _replace_secrets. Skipping deeper levels.")
+                logger.warning(
+                    f"Max recursion depth {MAX_DEPTH} reached in _replace_secrets at depth {depth}. "
+                    f"Data type: {type(current_data).__name__}. This may indicate a very deeply nested structure."
+                )
+                # Still attempt to replace secrets in strings at max depth
+                if isinstance(current_data, str):
+                    temp_val = current_data
+                    for secret_val in self.secrets.values():
+                        if secret_val and isinstance(secret_val, str) and secret_val in temp_val:
+                            temp_val = temp_val.replace(secret_val, '<secret_hidden>')
+                    return temp_val
                 return current_data
-
-            if isinstance(current_data, dict):
-                new_dict = {}
-                for key, value in current_data.items():
-                    new_dict[key] = recursive_replace(value, depth + 1)
-                return new_dict
-            elif isinstance(current_data, list):
-                new_list = []
-                for item in current_data:
-                    new_list.append(recursive_replace(item, depth + 1))
-                return new_list
-            elif isinstance(current_data, str):
-                temp_val = current_data
-                for secret_val in self.secrets.values():
-                    if secret_val and isinstance(secret_val, str) and secret_val in temp_val: # Ensure secret_val is not empty and is a string
-                        temp_val = temp_val.replace(secret_val, '<secret_hidden>')
-                return temp_val
-            return current_data
-
-        return recursive_replace(data, 0)
+            
+            # Mark this object as visited for cycle detection
+            # Only track mutable containers (dict/list) to avoid memory overhead
+            if isinstance(current_data, (dict, list)):
+                visited.add(obj_id)
+            
+            try:
+                if isinstance(current_data, dict):
+                    new_dict = {}
+                    for key, value in current_data.items():
+                        new_dict[key] = recursive_replace(value, depth + 1, visited)
+                    return new_dict
+                elif isinstance(current_data, list):
+                    new_list = []
+                    for item in current_data:
+                        new_list.append(recursive_replace(item, depth + 1, visited))
+                    return new_list
+                elif isinstance(current_data, str):
+                    temp_val = current_data
+                    for secret_val in self.secrets.values():
+                        if secret_val and isinstance(secret_val, str) and secret_val in temp_val:
+                            temp_val = temp_val.replace(secret_val, '<secret_hidden>')
+                    return temp_val
+                return current_data
+            finally:
+                # Clean up visited set to avoid memory leaks
+                if isinstance(current_data, (dict, list)):
+                    visited.discard(obj_id)
+        
+        return recursive_replace(data, 0, set())
 
 
     def _run_queue_loop(self) -> None:
