@@ -601,7 +601,7 @@ class StandaloneConversationManager(ConversationManager):
                 
                 # NEW: Pass settings and settings_store for OAuth token refresh
                 if settings and hasattr(session, 'agent_session'):
-                    from openhands.server.settings import SettingsStoreImpl
+                    from openhands.server.shared import SettingsStoreImpl
                     settings_store = await SettingsStoreImpl.get_instance(self.config, user_id)
                     session.agent_session.settings = settings
                     session.agent_session.settings_store = settings_store
