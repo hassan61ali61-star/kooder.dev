@@ -287,10 +287,6 @@ class Session:
                         deployment_tokens[service] = token_value
                         logger.info(f"✅ Extracted token for {service} (length: {len(token_value)})")
         
-        # Store deployment tokens in session for runtime access
-        self.deployment_tokens = deployment_tokens
-        logger.info(f"📦 Total deployment tokens in session: {list(deployment_tokens.keys())}")
-        
         # ========== Extract MCP enabled status (controls whether to load MCP tools) ==========
         mcp_enabled_status = {}
         if hasattr(settings, 'mcp_enabled_status') and settings.mcp_enabled_status:
@@ -298,9 +294,24 @@ class Session:
             logger.info(f"🔧 [MCP_ENABLED] Loaded enabled status: {mcp_enabled_status}")
         else:
             logger.info(f"🔧 [MCP_ENABLED] No enabled status found, all connected providers will be enabled by default")
+        
+        # ========== Filter deployment tokens to only include ENABLED MCP providers ==========
+        # This prevents MCP from attempting to connect to disabled providers
+        filtered_deployment_tokens = {}
+        for service, token in deployment_tokens.items():
+            is_enabled = mcp_enabled_status.get(service, True)  # Default to enabled if not explicitly disabled
+            if is_enabled:
+                filtered_deployment_tokens[service] = token
+                logger.info(f"✅ [MCP_FILTER] Including {service} (enabled)")
+            else:
+                logger.info(f"⏭️  [MCP_FILTER] Skipping {service} (disabled by user)")
+        
+        # Store FILTERED deployment tokens in session for runtime access
+        self.deployment_tokens = filtered_deployment_tokens
+        logger.info(f"📦 Total deployment tokens in session (after filtering): {list(filtered_deployment_tokens.keys())}")
 
         # ========== Add/Update Vercel MCP Server if user has Vercel OAuth token ==========
-        if 'vercel' in deployment_tokens and deployment_tokens['vercel'] and mcp_enabled_status.get('vercel', True):
+        if 'vercel' in filtered_deployment_tokens and filtered_deployment_tokens['vercel'] and mcp_enabled_status.get('vercel', True):
             from openhands.core.config.mcp_config import MCPSHTTPServerConfig
             
             # Remove any existing Vercel MCP server (to replace with fresh token)
@@ -312,13 +323,13 @@ class Session:
             # Add fresh Vercel MCP server with current OAuth token
             vercel_mcp_server = MCPSHTTPServerConfig(
                 url='https://mcp.vercel.com',
-                api_key=deployment_tokens['vercel']
+                api_key=filtered_deployment_tokens['vercel']
             )
             self.config.mcp.shttp_servers.append(vercel_mcp_server)
-            logger.info(f"✅ Added Vercel MCP server with OAuth token (length: {len(deployment_tokens['vercel'])})")
+            logger.info(f"✅ Added Vercel MCP server with OAuth token (length: {len(filtered_deployment_tokens['vercel'])})")
 
         # ========== Add/Update Notion MCP Server if user has Notion OAuth token ==========
-        if 'notion' in deployment_tokens and deployment_tokens['notion'] and mcp_enabled_status.get('notion', True):
+        if 'notion' in filtered_deployment_tokens and filtered_deployment_tokens['notion'] and mcp_enabled_status.get('notion', True):
             from openhands.core.config.mcp_config import MCPSHTTPServerConfig
             
             # Remove any existing Notion MCP server (to replace with fresh token)
@@ -330,13 +341,13 @@ class Session:
             # Add fresh Notion MCP server with current OAuth token
             notion_mcp_server = MCPSHTTPServerConfig(
                 url='https://mcp.notion.com/mcp',
-                api_key=deployment_tokens['notion']
+                api_key=filtered_deployment_tokens['notion']
             )
             self.config.mcp.shttp_servers.append(notion_mcp_server)
-            logger.info(f"✅ Added Notion MCP server with OAuth token (length: {len(deployment_tokens['notion'])})")
+            logger.info(f"✅ Added Notion MCP server with OAuth token (length: {len(filtered_deployment_tokens['notion'])})")
 
         # ========== Add/Update Linear MCP Server if user has Linear OAuth token ==========
-        if 'linear' in deployment_tokens and deployment_tokens['linear'] and mcp_enabled_status.get('linear', True):
+        if 'linear' in filtered_deployment_tokens and filtered_deployment_tokens['linear'] and mcp_enabled_status.get('linear', True):
             from openhands.core.config.mcp_config import MCPSHTTPServerConfig
             
             # Remove any existing Linear MCP server (to replace with fresh token)
@@ -348,13 +359,13 @@ class Session:
             # Add fresh Linear MCP server with current OAuth token
             linear_mcp_server = MCPSHTTPServerConfig(
                 url='https://mcp.linear.app/mcp',
-                api_key=deployment_tokens['linear']
+                api_key=filtered_deployment_tokens['linear']
             )
             self.config.mcp.shttp_servers.append(linear_mcp_server)
-            logger.info(f"✅ Added Linear MCP server with OAuth token (length: {len(deployment_tokens['linear'])})")
+            logger.info(f"✅ Added Linear MCP server with OAuth token (length: {len(filtered_deployment_tokens['linear'])})")
 
         # ========== Add/Update Supabase MCP Server if user has Supabase OAuth token ==========
-        if 'supabase' in deployment_tokens and deployment_tokens['supabase'] and mcp_enabled_status.get('supabase', True):
+        if 'supabase' in filtered_deployment_tokens and filtered_deployment_tokens['supabase'] and mcp_enabled_status.get('supabase', True):
             from openhands.core.config.mcp_config import MCPSHTTPServerConfig
             
             # Remove any existing Supabase MCP server (to replace with fresh token)
@@ -366,13 +377,13 @@ class Session:
             # Add fresh Supabase MCP server with current OAuth token
             supabase_mcp_server = MCPSHTTPServerConfig(
                 url='https://mcp.supabase.com/mcp',
-                api_key=deployment_tokens['supabase']
+                api_key=filtered_deployment_tokens['supabase']
             )
             self.config.mcp.shttp_servers.append(supabase_mcp_server)
-            logger.info(f"✅ Added Supabase MCP server with OAuth token (length: {len(deployment_tokens['supabase'])})")
+            logger.info(f"✅ Added Supabase MCP server with OAuth token (length: {len(filtered_deployment_tokens['supabase'])})")
 
         # ========== Add/Update Netlify MCP Server if user has Netlify OAuth token ==========
-        if 'netlify' in deployment_tokens and deployment_tokens['netlify'] and mcp_enabled_status.get('netlify', True):
+        if 'netlify' in filtered_deployment_tokens and filtered_deployment_tokens['netlify'] and mcp_enabled_status.get('netlify', True):
             from openhands.core.config.mcp_config import MCPStdioServerConfig
             
             # Remove any existing Netlify MCP server (to replace with fresh token)
@@ -388,14 +399,14 @@ class Session:
                 command='npx',
                 args=['-y', '@netlify/mcp'],
                 env={
-                    'NETLIFY_PERSONAL_ACCESS_TOKEN': deployment_tokens['netlify']
+                    'NETLIFY_PERSONAL_ACCESS_TOKEN': filtered_deployment_tokens['netlify']
                 }
             )
             self.config.mcp.stdio_servers.append(netlify_mcp_server)
-            logger.info(f"✅ Added Netlify STDIO MCP server with OAuth token (length: {len(deployment_tokens['netlify'])})")
+            logger.info(f"✅ Added Netlify STDIO MCP server with OAuth token (length: {len(filtered_deployment_tokens['netlify'])})")
 
         # ========== Add/Update Sentry MCP Server if user has Sentry OAuth token ==========
-        if 'sentry' in deployment_tokens and deployment_tokens['sentry'] and mcp_enabled_status.get('sentry', True):
+        if 'sentry' in filtered_deployment_tokens and filtered_deployment_tokens['sentry'] and mcp_enabled_status.get('sentry', True):
             from openhands.core.config.mcp_config import MCPSHTTPServerConfig
             
             # Remove any existing Sentry MCP server (to replace with fresh token)
@@ -411,16 +422,16 @@ class Session:
             # After DCR OAuth: Token works with hosted MCP server
             sentry_mcp_server = MCPSHTTPServerConfig(
                 url='https://mcp.sentry.dev/mcp',
-                api_key=deployment_tokens['sentry']
+                api_key=filtered_deployment_tokens['sentry']
             )
             self.config.mcp.shttp_servers.append(sentry_mcp_server)
-            logger.info(f"✅ Added Sentry hosted MCP server with DCR OAuth token (length: {len(deployment_tokens['sentry'])})")
+            logger.info(f"✅ Added Sentry hosted MCP server with DCR OAuth token (length: {len(filtered_deployment_tokens['sentry'])})")
 
         # ========== Add Context7 MCP Server if user has enabled it ==========
         # Context7 provides up-to-date documentation for 1000+ npm packages and frameworks
         # Uses hosted HTTP server - no authentication required
         # User can enable/disable via UI settings
-        if 'context7' in deployment_tokens and deployment_tokens['context7'] == 'enabled' and mcp_enabled_status.get('context7', True):
+        if 'context7' in filtered_deployment_tokens and filtered_deployment_tokens['context7'] == 'enabled' and mcp_enabled_status.get('context7', True):
             from openhands.core.config.mcp_config import MCPSHTTPServerConfig
             
             # Remove any existing Context7 MCP server (to replace)
@@ -441,7 +452,7 @@ class Session:
             logger.info("✅ Added Context7 hosted MCP server (no auth required)")
 
         # ========== Add Figma MCP Server if user has OAuth token ==========
-        if 'figma' in deployment_tokens and deployment_tokens['figma'] and mcp_enabled_status.get('figma', True):
+        if 'figma' in filtered_deployment_tokens and filtered_deployment_tokens['figma'] and mcp_enabled_status.get('figma', True):
             from openhands.core.config.mcp_config import MCPSHTTPServerConfig
             
             # Remove any existing Figma MCP server (to replace)
@@ -456,13 +467,13 @@ class Session:
             # Docs: https://www.figma.com/developers/mcp
             figma_mcp_server = MCPSHTTPServerConfig(
                 url=MCPServerDefaults.FIGMA_MCP_URL,
-                api_key=deployment_tokens['figma']
+                api_key=filtered_deployment_tokens['figma']
             )
             self.config.mcp.shttp_servers.append(figma_mcp_server)
-            logger.info(f"✅ Added Figma MCP server with OAuth token (length: {len(deployment_tokens['figma'])})")
+            logger.info(f"✅ Added Figma MCP server with OAuth token (length: {len(filtered_deployment_tokens['figma'])})")
 
         # ========== Add Stripe MCP Server if user has OAuth token ==========
-        if 'stripe' in deployment_tokens and deployment_tokens['stripe'] and mcp_enabled_status.get('stripe', True):
+        if 'stripe' in filtered_deployment_tokens and filtered_deployment_tokens['stripe'] and mcp_enabled_status.get('stripe', True):
             from openhands.core.config.mcp_config import MCPSHTTPServerConfig
             
             # Remove any existing Stripe MCP server (to replace)
@@ -477,10 +488,10 @@ class Session:
             # Docs: https://docs.stripe.com/mcp
             stripe_mcp_server = MCPSHTTPServerConfig(
                 url=MCPServerDefaults.STRIPE_MCP_URL,
-                api_key=deployment_tokens['stripe']
+                api_key=filtered_deployment_tokens['stripe']
             )
             self.config.mcp.shttp_servers.append(stripe_mcp_server)
-            logger.info(f"✅ Added Stripe MCP server with OAuth token (length: {len(deployment_tokens['stripe'])})")
+            logger.info(f"✅ Added Stripe MCP server with OAuth token (length: {len(filtered_deployment_tokens['stripe'])})")
 
         # ========== Dynamic LLM Configuration ==========
         # Get appropriate LLM configurations based on user type
