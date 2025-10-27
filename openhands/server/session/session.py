@@ -652,7 +652,7 @@ class Session:
             for agent_name, llm_config in llm_configs.items():
                 agent_to_llm_config[agent_name] = llm_config
             
-            # ========== MODIFIED: Pass deployment tokens to agent session ==========
+            # ========== MODIFIED: Pass FILTERED deployment tokens to agent session ==========
             await self.agent_session.start(
                 runtime_name=self.config.runtime,
                 config=self.config,
@@ -666,7 +666,7 @@ class Session:
                 selected_repository=selected_repository,
                 selected_branch=selected_branch,
                 initial_message=initial_message,
-                deployment_tokens=deployment_tokens,  # ADDED: Pass deployment tokens
+                deployment_tokens=self.deployment_tokens,  # FIXED: Pass FILTERED deployment tokens
             )
         except MicroagentValidationError as e:
             self.logger.exception(f'Error creating agent_session: {e}')
