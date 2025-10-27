@@ -104,7 +104,7 @@ async def _get_oauth_config(provider: str) -> OAuthProviderConfig:
                 
                 # Store credentials
                 logger.info(f"🔐 [DCR] Storing client credentials for {provider}")
-                await _store_dcr_client(provider, registration_result)
+                await _store_dcr_client(provider, registration_result, metadata)
                 logger.info(f"🔐 [DCR] Client credentials stored successfully for {provider}")
                 
                 dcr_client = {
@@ -212,12 +212,13 @@ async def _get_dcr_client(provider: str) -> Dict[str, Any] | None:
         return None
 
 
-async def _store_dcr_client(provider: str, client_data: Dict[str, Any]) -> None:
+async def _store_dcr_client(provider: str, client_data: Dict[str, Any], metadata: Dict[str, Any]) -> None:
     """Store Dynamic Client Registration credentials.
     
     Args:
         provider: OAuth provider name
         client_data: Registration response containing client_id and client_secret
+        metadata: OAuth metadata containing token_endpoint and other configuration
     """
     supabase = await get_supabase()
     if not supabase:
@@ -231,6 +232,8 @@ async def _store_dcr_client(provider: str, client_data: Dict[str, Any]) -> None:
     dcr_entry = {
         "client_id": client_data["client_id"],
         "client_secret": client_data["client_secret"],
+        "token_url": metadata.get("token_endpoint"),  # NEW: Store from metadata
+        "auth_method": client_data.get("token_endpoint_auth_method", "client_secret_basic"),  # NEW
         "registered_at": int(time.time()),
     }
     

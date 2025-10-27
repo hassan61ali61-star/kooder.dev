@@ -125,10 +125,10 @@ class OAuthHandler:
             httpx.HTTPStatusError: If token exchange fails
             Exception: For other errors during exchange
         """
-        # DCR providers (Notion, Linear, Supabase) use HTTP Basic Auth
+        # DCR providers (Notion, Linear, Supabase, Sentry) use HTTP Basic Auth
         # as specified in their DCR registration (token_endpoint_auth_method: "client_secret_basic")
         # Other providers expect credentials in body
-        dcr_providers = ["notion", "linear", "supabase"]
+        dcr_providers = ["notion", "linear", "supabase", "sentry"]
         use_basic_auth = self.config.provider_name in dcr_providers
         
         logger.info(f"🔐 [TOKEN_EXCHANGE] Starting token exchange for {self.config.provider_name}")
@@ -238,8 +238,8 @@ class OAuthHandler:
             httpx.HTTPStatusError: If refresh fails
             Exception: For other errors during refresh
         """
-        # DCR providers (Notion, Linear, Supabase) use HTTP Basic Auth for token refresh too
-        dcr_providers = ["notion", "linear", "supabase"]
+        # DCR providers (Notion, Linear, Supabase, Sentry) use HTTP Basic Auth for token refresh too
+        dcr_providers = ["notion", "linear", "supabase", "sentry"]
         use_basic_auth = self.config.provider_name in dcr_providers
         
         if use_basic_auth:

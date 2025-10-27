@@ -55,6 +55,7 @@ async def refresh_oauth_token(
     client_id: str,
     client_secret: str,
     token_url: str,
+    auth_method: str = "client_secret_basic",  # NEW parameter
     scopes: Optional[list[str]] = None
 ) -> Dict[str, Any]:
     """Refresh an OAuth access token using the refresh_token grant.
@@ -65,6 +66,7 @@ async def refresh_oauth_token(
         client_id: OAuth client ID
         client_secret: OAuth client secret
         token_url: Token endpoint URL
+        auth_method: Token endpoint auth method (client_secret_basic or client_secret_post)
         scopes: Optional list of scopes to request
         
     Returns:
@@ -73,24 +75,50 @@ async def refresh_oauth_token(
     Raises:
         httpx.HTTPError: If token refresh fails
     """
-    logger.info(f"🔄 Refreshing OAuth token for {provider}")
+    logger.info(f"🔄 Refreshing OAuth token for {provider} using {auth_method}")
     
-    data = {
-        "grant_type": "refresh_token",
-        "refresh_token": refresh_token,
-        "client_id": client_id,
-        "client_secret": client_secret,
-    }
+    # Prepare request based on auth method
+    if auth_method == "client_secret_basic":
+        # Use Basic Authentication header (Notion, Linear, Supabase, Sentry)
+        import base64
+        credentials = f"{client_id}:{client_secret}"
+        encoded = base64.b64encode(credentials.encode()).decode()
+        
+        headers = {
+            "Authorization": f"Basic {encoded}",
+            "Content-Type": "application/x-www-form-urlencoded",
+        }
+        
+        data = {
+            "grant_type": "refresh_token",
+            "refresh_token": refresh_token,
+        }
+        
+        if scopes:
+            data["scope"] = " ".join(scopes)
     
-    if scopes:
-        data["scope"] = " ".join(scopes)
+    else:
+        # client_secret_post: Send credentials in form body (standard OAuth)
+        headers = {
+            "Content-Type": "application/x-www-form-urlencoded",
+        }
+        
+        data = {
+            "grant_type": "refresh_token",
+            "refresh_token": refresh_token,
+            "client_id": client_id,
+            "client_secret": client_secret,
+        }
+        
+        if scopes:
+            data["scope"] = " ".join(scopes)
     
     async with httpx.AsyncClient() as client:
         try:
             response = await client.post(
                 token_url,
                 data=data,
-                headers={"Content-Type": "application/x-www-form-urlencoded"},
+                headers=headers,
                 timeout=30.0
             )
             response.raise_for_status()
@@ -98,20 +126,12 @@ async def refresh_oauth_token(
             token_data = response.json()
             logger.info(
                 f"✅ Token refreshed for {provider}: "
-                f"has_access_token={bool(token_data.get('access_token'))}, "
-                f"expires_in={token_data.get('expires_in')}s"
+                f"expires_in={token_data.get('expires_in', 'N/A')}s"
             )
-            
             return token_data
             
-        except httpx.HTTPStatusError as e:
-            logger.error(
-                f"❌ Failed to refresh token for {provider}: "
-                f"HTTP {e.response.status_code} - {e.response.text}"
-            )
-            raise
-        except Exception as e:
-            logger.error(f"❌ Token refresh error for {provider}: {e}")
+        except httpx.HTTPError as e:
+            logger.error(f"❌ Failed to refresh token for {provider}: {e}")
             raise
 
 
@@ -157,6 +177,7 @@ async def auto_refresh_if_needed(
             client_id=oauth_config["client_id"],
             client_secret=oauth_config["client_secret"],
             token_url=oauth_config["token_url"],
+            auth_method=oauth_config.get("auth_method", "client_secret_basic"),  # NEW
             scopes=oauth_config.get("scopes")
         )
         
@@ -198,7 +219,7 @@ async def auto_refresh_if_needed(
 async def _get_provider_oauth_config(provider: str, settings: Settings) -> Optional[Dict[str, Any]]:
     """Get OAuth configuration for a provider.
     
-    Returns dict with: client_id, client_secret, token_url, scopes (optional)
+    Returns dict with: client_id, client_secret, token_url, auth_method, scopes (optional)
     """
     from openhands.server.config.oauth_providers import OAuthProviders
     
@@ -211,12 +232,47 @@ async def _get_provider_oauth_config(provider: str, settings: Settings) -> Optio
         dcr_client = await _get_dcr_client(provider)
         
         if dcr_client:
-            return {
+            config = {
                 "client_id": dcr_client["client_id"],
                 "client_secret": dcr_client["client_secret"],
-                "token_url": dcr_client["token_url"],
+                "token_url": dcr_client.get("token_url"),
+                "auth_method": dcr_client.get("auth_method", "client_secret_basic"),
                 "scopes": dcr_client.get("scopes", [])
             }
+            
+            # NEW: Fallback for existing users missing token_url
+            if not config["token_url"]:
+                logger.warning(f"⚠️ No token_url stored for {provider}, attempting discovery...")
+                try:
+                    from openhands.integrations.oauth.dcr import discover_oauth_metadata
+                    
+                    # Map providers to their DCR base URLs
+                    dcr_base_urls = {
+                        "notion": "https://mcp.notion.com",
+                        "linear": "https://mcp.linear.app",
+                        "sentry": "https://mcp.sentry.dev",
+                        "supabase": "https://api.supabase.com",
+                    }
+                    
+                    if provider in dcr_base_urls:
+                        metadata = await discover_oauth_metadata(dcr_base_urls[provider])
+                        config["token_url"] = metadata.get("token_endpoint")
+                        
+                        if config["token_url"]:
+                            logger.info(f"✅ Discovered token_url for {provider}: {config['token_url']}")
+                            # Note: This is a runtime fix; user should reconnect for permanent storage
+                        else:
+                            logger.error(f"❌ Could not discover token_url for {provider}")
+                            return None
+                    else:
+                        logger.error(f"❌ No DCR base URL configured for {provider}")
+                        return None
+                        
+                except Exception as e:
+                    logger.error(f"❌ Metadata discovery failed for {provider}: {e}")
+                    return None
+            
+            return config
         else:
             logger.warning(f"No DCR client found for {provider}")
             return None
@@ -230,6 +286,7 @@ async def _get_provider_oauth_config(provider: str, settings: Settings) -> Optio
             "client_id": provider_config.client_id,
             "client_secret": provider_config.client_secret.get_secret_value() if provider_config.client_secret else "",
             "token_url": provider_config.token_url,
+            "auth_method": "client_secret_post",  # Standard OAuth uses form body
             "scopes": provider_config.scopes
         }
     
