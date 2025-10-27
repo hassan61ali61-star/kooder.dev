@@ -56,6 +56,9 @@ class Settings(BaseModel):
     # MCP enabled/disabled status for each provider (controls whether tools are loaded into agent)
     mcp_enabled_status: Dict[str, bool] = Field(default_factory=dict, description="MCP provider enabled/disabled status")
     
+    # OAuth reconnection required status (set when refresh token expires/invalid)
+    oauth_reconnection_required: Dict[str, bool] = Field(default_factory=dict, description="Providers requiring OAuth reconnection due to expired/invalid refresh tokens")
+    
     # ADD THESE TWO NEW FIELDS:
     mode: Literal['GP', 'EP', 'NP'] | None = Field(default='GP', description="Project mode: General, Existing Project, or New Project")
     task_complexity: Literal['simple', 'medium', 'complex'] | None = Field(default=None, description="Task complexity level for EP mode")
@@ -276,6 +279,7 @@ class GETSettingsModel(BaseModel):
     deployment_refresh_tokens: Dict[str, SecretStr | None] = Field(default_factory=dict)
     token_expiry: Dict[str, int] = Field(default_factory=dict)
     provider_metadata: Dict[str, Dict[str, Any]] = Field(default_factory=dict)
+    oauth_reconnection_required: Dict[str, bool] = Field(default_factory=dict)
 
     # ADD THESE TWO NEW FIELDS:
     mode: Literal['GP', 'EP', 'NP'] | None = None

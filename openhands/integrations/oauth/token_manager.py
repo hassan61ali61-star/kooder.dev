@@ -77,9 +77,10 @@ class OAuthTokenManager:
         
         if not refresh_token:
             logger.warning(
-                f"Token expired but no refresh token available for {provider}"
+                f"⚠️ Token expired but no refresh token available for {provider}"
             )
-            return access_token.get_secret_value()  # Return expired token, let API handle it
+            # Don't return expired token - return None to skip MCP connection
+            return None
         
         # Refresh the token
         try:
@@ -106,22 +107,50 @@ class OAuthTokenManager:
                         settings.token_expiry = {}
                     settings.token_expiry[provider] = int(time.time()) + expires_in
                 
+                # Clear reconnection flag if it was set (successful refresh)
+                if settings.oauth_reconnection_required and provider in settings.oauth_reconnection_required:
+                    settings.oauth_reconnection_required[provider] = False
+                
                 # Save updated settings
                 await self.settings_store.store(settings)
                 
-                logger.info(f"Successfully refreshed token for {provider}")
+                logger.info(f"✅ Successfully refreshed token for {provider}")
                 return new_access_token
             else:
-                logger.error(f"Token refresh returned no access token for {provider}")
+                logger.error(f"❌ Token refresh returned no access token for {provider}")
                 return None
                 
         except Exception as e:
-            logger.error(
-                f"Failed to refresh token for {provider}: {e}",
-                exc_info=True
-            )
-            # Return old token and let the API call fail with proper error
-            return access_token.get_secret_value()
+            error_message = str(e).lower()
+            
+            # Detect invalid_grant error (expired/invalid refresh token)
+            if "invalid_grant" in error_message or "400" in error_message:
+                logger.error(
+                    f"❌ OAuth refresh token expired/invalid for {provider}. "
+                    f"User must reconnect OAuth in Settings."
+                )
+                
+                # Mark provider as requiring reconnection
+                if not settings.oauth_reconnection_required:
+                    settings.oauth_reconnection_required = {}
+                settings.oauth_reconnection_required[provider] = True
+                
+                # Save the reconnection flag
+                try:
+                    await self.settings_store.store(settings)
+                    logger.info(f"🔒 Marked {provider} as requiring OAuth reconnection")
+                except Exception as save_error:
+                    logger.error(f"Failed to save reconnection flag: {save_error}")
+                
+                # Return None instead of expired token
+                return None
+            else:
+                # Other errors - log and return None
+                logger.error(
+                    f"❌ Failed to refresh token for {provider}: {e}",
+                    exc_info=True
+                )
+                return None
     
     async def _needs_refresh(
         self,

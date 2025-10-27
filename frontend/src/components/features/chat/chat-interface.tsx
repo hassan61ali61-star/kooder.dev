@@ -29,6 +29,8 @@ import { useUploadFiles } from "#/hooks/mutation/use-upload-files";
 import { downloadTrajectory } from "#/utils/download-trajectory";
 import { displayErrorToast } from "#/utils/custom-toast-handlers";
 import { Controls } from "../controls/controls";
+import { OAuthReconnectBanner } from "#/components/OAuthReconnectBanner";
+import { useSettings } from "#/hooks/query/use-settings";
 
 function getEntryPoint(
   hasRepository: boolean | null,
@@ -73,11 +75,22 @@ export function ChatInterface() {
 
   const { messages } = useSelector((state: RootState) => state.chat);
   const { curAgentState } = useSelector((state: RootState) => state.agent);
+  
+  const { data: settings } = useSettings();
+  const [dismissedBanner, setDismissedBanner] = React.useState(false);
 
   const [feedbackPolarity, setFeedbackPolarity] = React.useState<
     "positive" | "negative"
   >("positive");
   const [feedbackModalIsOpen, setFeedbackModalIsOpen] = React.useState(false);
+  
+  // Get list of providers needing OAuth reconnection
+  const providersNeedingReconnection = React.useMemo(() => {
+    if (!settings?.oauth_reconnection_required || dismissedBanner) return [];
+    return Object.entries(settings.oauth_reconnection_required)
+      .filter(([_, needsReconnection]) => needsReconnection === true)
+      .map(([provider, _]) => provider);
+  }, [settings?.oauth_reconnection_required, dismissedBanner]);
   const [messageToSend, setMessageToSend] = React.useState<string | null>(null);
 
   // Handler for action suggestions that populates the input and focuses it
@@ -223,6 +236,16 @@ export function ChatInterface() {
     <div className="h-full flex flex-col bg-background rounded-xl border border-border overflow-hidden">
       {/* Use the redesigned Controls component as the header */}
       <Controls />
+
+      {/* OAuth Reconnection Banner */}
+      {providersNeedingReconnection.length > 0 && (
+        <div className="px-4 pt-4">
+          <OAuthReconnectBanner 
+            providersNeedingReconnection={providersNeedingReconnection}
+            onDismiss={() => setDismissedBanner(true)}
+          />
+        </div>
+      )}
 
       {/* Chat Messages Area */}
       <div

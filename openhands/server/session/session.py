@@ -257,6 +257,16 @@ class Session:
                         except Exception as e:
                             logger.warning(f"Could not initialize token manager: {e}")
                     
+                    # Check if provider requires OAuth reconnection
+                    requires_reconnection = False
+                    if hasattr(settings, 'oauth_reconnection_required') and settings.oauth_reconnection_required:
+                        requires_reconnection = settings.oauth_reconnection_required.get(service, False)
+                    
+                    if requires_reconnection:
+                        logger.warning(f"🔒 {service} requires OAuth reconnection - skipping MCP setup")
+                        # Don't add to deployment_tokens so MCP won't try to connect
+                        continue
+                    
                     # Try to get valid (possibly refreshed) token
                     if token_manager:
                         try:
@@ -271,14 +281,12 @@ class Session:
                                 deployment_tokens[service] = valid_token
                                 logger.info(f"✅ Got valid token for {service} (length: {len(valid_token)})")
                             else:
-                                logger.warning(f"⚠️ No valid token available for {service}")
+                                logger.warning(f"⚠️ No valid token available for {service} - skipping MCP")
+                                # Don't add to deployment_tokens if token refresh failed
                         except Exception as e:
-                            logger.error(f"Failed to refresh/validate token for {service}: {e}")
-                            # Fall back to stored token
-                            token_secret = settings.deployment_tokens.get(service)
-                            if token_secret:
-                                deployment_tokens[service] = token_secret.get_secret_value()
-                                logger.info(f"⚠️ Using stored (possibly expired) token for {service}")
+                            logger.error(f"❌ Failed to refresh/validate token for {service}: {e}")
+                            # Don't fall back to expired tokens - skip this provider
+                            logger.warning(f"⏭️  Skipping {service} MCP due to token validation failure")
                 else:
                     # Non-MCP OAuth providers, use token as-is
                     token_secret = settings.deployment_tokens.get(service)

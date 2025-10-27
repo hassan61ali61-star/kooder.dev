@@ -202,6 +202,10 @@ async def auto_refresh_if_needed(
                     settings.token_expiry = {}
                 settings.token_expiry[provider] = int(time.time()) + expires_in
             
+            # Clear reconnection flag if it was set (successful refresh)
+            if settings.oauth_reconnection_required and provider in settings.oauth_reconnection_required:
+                settings.oauth_reconnection_required[provider] = False
+            
             # Persist to database
             await settings_store.store(settings)
             
@@ -212,7 +216,29 @@ async def auto_refresh_if_needed(
             return False
             
     except Exception as e:
-        logger.error(f"❌ Failed to auto-refresh token for {provider}: {e}")
+        error_message = str(e).lower()
+        
+        # Detect invalid_grant error (expired/invalid refresh token)
+        if "invalid_grant" in error_message or "400" in error_message:
+            logger.error(
+                f"❌ OAuth refresh token expired/invalid for {provider}. "
+                f"User must reconnect OAuth in Settings."
+            )
+            
+            # Mark provider as requiring reconnection
+            if not settings.oauth_reconnection_required:
+                settings.oauth_reconnection_required = {}
+            settings.oauth_reconnection_required[provider] = True
+            
+            # Save the reconnection flag
+            try:
+                await settings_store.store(settings)
+                logger.info(f"🔒 Marked {provider} as requiring OAuth reconnection")
+            except Exception as save_error:
+                logger.error(f"Failed to save reconnection flag: {save_error}")
+        else:
+            logger.error(f"❌ Failed to auto-refresh token for {provider}: {e}")
+        
         return False
 
 

@@ -497,6 +497,11 @@ async def oauth_callback(
             settings.mcp_enabled_status = {}
         settings.mcp_enabled_status[provider] = True
         
+        # Clear OAuth reconnection flag (user has successfully reconnected)
+        if settings.oauth_reconnection_required and provider in settings.oauth_reconnection_required:
+            settings.oauth_reconnection_required[provider] = False
+            logger.info(f"✅ Cleared OAuth reconnection flag for {provider}")
+        
         # Save settings
         logger.info(f"🔐 [OAUTH_FLOW] Storing tokens for user_id={user_id}")
         await settings_store.store(settings)
