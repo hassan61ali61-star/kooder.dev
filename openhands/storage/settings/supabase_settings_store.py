@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 from typing import Any, Dict, Optional
+from types import MappingProxyType
 
 from supabase import AsyncClient
 from postgrest import APIResponse
@@ -15,6 +16,19 @@ from openhands.server.settings import Settings
 from openhands.storage.settings.settings_store import SettingsStore
 
 SUPABASE_SETTINGS_TABLE = "settings"
+
+
+def _convert_mappingproxy_to_dict(obj: Any) -> Any:
+    """Recursively convert MappingProxyType to dict for JSON serialization."""
+    if isinstance(obj, MappingProxyType):
+        return {k: _convert_mappingproxy_to_dict(v) for k, v in obj.items()}
+    elif isinstance(obj, dict):
+        return {k: _convert_mappingproxy_to_dict(v) for k, v in obj.items()}
+    elif isinstance(obj, (list, tuple)):
+        return [_convert_mappingproxy_to_dict(item) for item in obj]
+    else:
+        return obj
+
 
 class SupabaseSettingsStore(SettingsStore):
     """
@@ -181,6 +195,9 @@ class SupabaseSettingsStore(SettingsStore):
             # Convert settings to dict with expose_secrets=True
             logger.debug("Converting settings to dict with expose_secrets=True...")
             settings_dict = settings.model_dump(mode='json', context={'expose_secrets': True})
+            
+            # Convert any MappingProxyType to regular dict for JSON serialization
+            settings_dict = _convert_mappingproxy_to_dict(settings_dict)
             
             # Log deployment tokens after serialization
             if 'deployment_tokens' in settings_dict and settings_dict['deployment_tokens']:
