@@ -174,8 +174,8 @@ class ResponsesAPIHandler:
     def _format_content(self, content: str | list) -> str | list:
         """Format content for Responses API.
         
-        If content is already a list (structured format), return as-is.
-        If content is a string, return it directly for simplicity.
+        Converts Chat Completions content format to Responses API format.
+        Chat Completions uses 'text' type, but Responses API needs 'input_text'.
         
         Args:
             content: Content in string or list format
@@ -184,7 +184,26 @@ class ResponsesAPIHandler:
             Formatted content suitable for Responses API
         """
         if isinstance(content, list):
-            return content
+            # Convert content type from Chat Completions to Responses API format
+            formatted_content = []
+            for item in content:
+                if isinstance(item, dict):
+                    item_copy = item.copy()
+                    # Map 'text' to 'input_text' for Responses API
+                    if item_copy.get('type') == 'text':
+                        item_copy['type'] = 'input_text'
+                    # Map 'image_url' to 'input_image' for Responses API
+                    elif item_copy.get('type') == 'image_url':
+                        item_copy['type'] = 'input_image'
+                        # Responses API expects 'source' instead of 'image_url'
+                        if 'image_url' in item_copy:
+                            image_data = item_copy.pop('image_url')
+                            if isinstance(image_data, dict) and 'url' in image_data:
+                                item_copy['source'] = {'url': image_data['url']}
+                    formatted_content.append(item_copy)
+                else:
+                    formatted_content.append(item)
+            return formatted_content
         return content  # Simple string format works for most cases
     
     def _generate_cache_key(self, messages: list[dict]) -> str | None:
