@@ -176,6 +176,7 @@ class ResponsesAPIHandler:
         
         Converts Chat Completions content format to Responses API format.
         Chat Completions uses 'text' type, but Responses API needs 'input_text'.
+        Also removes 'cache_control' which is not supported by Responses API.
         
         Args:
             content: Content in string or list format
@@ -189,6 +190,11 @@ class ResponsesAPIHandler:
             for item in content:
                 if isinstance(item, dict):
                     item_copy = item.copy()
+                    
+                    # Remove cache_control - Responses API doesn't support this
+                    # Caching is automatic based on prompt length (>1024 tokens)
+                    item_copy.pop('cache_control', None)
+                    
                     # Map 'text' to 'input_text' for Responses API
                     if item_copy.get('type') == 'text':
                         item_copy['type'] = 'input_text'
