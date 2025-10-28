@@ -8,10 +8,11 @@ between Chat Completions format and Responses API format, including message
 conversion, tool format conversion, and response format conversion.
 """
 
+import hashlib
 import time
 from typing import Any
 
-from litellm import ChatCompletionMessageToolCall
+from litellm import ChatCompletionMessageToolCall, PromptTokensDetails
 from litellm import Message as LiteLLMMessage
 from litellm.types.utils import ModelResponse, Usage
 
@@ -39,8 +40,15 @@ class ResponsesAPIHandler:
         """
         from openhands.io import json
         
-        # Convert messages to input string for Responses API
-        input_text = self._convert_messages_to_input(messages)
+        # Convert messages to structured format for Responses API (not string!)
+        structured_input = self._convert_messages_to_input(messages)
+        
+        # Add cache key if caching is enabled
+        if llm_instance.is_caching_prompt_active():
+            cache_key = self._generate_cache_key(messages)
+            if cache_key:
+                kwargs['prompt_cache_key'] = cache_key
+                logger.debug(f"Using prompt cache key: {cache_key}")
         
         # Convert tools format if present
         if 'tools' in kwargs:
@@ -59,8 +67,8 @@ class ResponsesAPIHandler:
         
         start_time = time.time()
         
-        # Call Responses API
-        resp = llm_instance._completion_unwrapped(input=input_text, *args, **kwargs)
+        # Call Responses API with structured input
+        resp = llm_instance._completion_unwrapped(input=structured_input, *args, **kwargs)
         
         # Convert response back to Chat Completions format
         resp = self._convert_responses_to_completion_format(resp, llm_instance.config.model)
@@ -106,37 +114,99 @@ class ResponsesAPIHandler:
         
         return resp
     
-    def _convert_messages_to_input(self, messages: list[dict]) -> str:
-        """Convert Chat Completions messages to Responses API input string.
+    def _convert_messages_to_input(self, messages: list[dict]) -> list[dict]:
+        """Convert Chat Completions messages to Responses API structured message format.
         
         Args:
             messages: List of message dictionaries in Chat Completions format
             
         Returns:
-            str: Formatted input string for Responses API
+            list[dict]: Structured messages for Responses API with caching support
         """
-        input_parts = []
+        structured_messages = []
         for msg in messages:
             role = msg.get('role', 'user')
             content = msg.get('content', '')
             
+            # Map to Responses API format
             if role == 'system':
-                input_parts.append(f"System: {content}")
-            elif role == 'user':
-                input_parts.append(f"User: {content}")
-            elif role == 'assistant':
-                input_parts.append(f"Assistant: {content}")
+                # GPT-5 uses 'developer' instead of 'system' for higher priority
+                structured_msg = {
+                    'type': 'message',
+                    'role': 'developer',
+                    'content': self._format_content(content)
+                }
+            elif role in ['user', 'assistant']:
+                structured_msg = {
+                    'type': 'message',
+                    'role': role,
+                    'content': self._format_content(content)
+                }
                 # Handle tool calls in assistant messages
-                if 'tool_calls' in msg:
+                if role == 'assistant' and 'tool_calls' in msg:
+                    # Add tool calls as separate content or append to content
                     for tool_call in msg['tool_calls']:
                         fn_name = tool_call['function']['name']
                         fn_args = tool_call['function']['arguments']
-                        input_parts.append(f"Tool call: {fn_name}({fn_args})")
+                        # Append tool call info to content
+                        if isinstance(structured_msg['content'], str):
+                            structured_msg['content'] += f"\n\nTool call: {fn_name}({fn_args})"
             elif role == 'tool':
+                # Tool results go back as user messages in Responses API
                 tool_name = msg.get('name', 'unknown')
-                input_parts.append(f"Tool result ({tool_name}): {content}")
+                structured_msg = {
+                    'type': 'message',
+                    'role': 'user',
+                    'content': self._format_content(f"Tool result ({tool_name}): {content}")
+                }
+            else:
+                # Fallback for unknown roles
+                structured_msg = {
+                    'type': 'message',
+                    'role': 'user',
+                    'content': self._format_content(content)
+                }
+            
+            structured_messages.append(structured_msg)
         
-        return "\n\n".join(input_parts)
+        return structured_messages
+    
+    def _format_content(self, content: str | list) -> str | list:
+        """Format content for Responses API.
+        
+        If content is already a list (structured format), return as-is.
+        If content is a string, return it directly for simplicity.
+        
+        Args:
+            content: Content in string or list format
+            
+        Returns:
+            Formatted content suitable for Responses API
+        """
+        if isinstance(content, list):
+            return content
+        return content  # Simple string format works for most cases
+    
+    def _generate_cache_key(self, messages: list[dict]) -> str | None:
+        """Generate a cache key based on static message prefix.
+        
+        For optimal caching, use a key that represents the static portion
+        of your prompts (e.g., system instructions that don't change).
+        
+        Args:
+            messages: List of message dictionaries
+            
+        Returns:
+            str | None: Cache key hash or None if no suitable content found
+        """
+        # Extract first system/developer message as cache key basis
+        for msg in messages:
+            if msg.get('role') in ['system', 'developer']:
+                content = msg.get('content', '')
+                if isinstance(content, str) and len(content) > 100:
+                    # Use hash of system prompt as cache key
+                    return hashlib.md5(content[:1000].encode()).hexdigest()
+        return None
     
     def _convert_tools_to_responses_format(self, tools: list[dict]) -> list[dict]:
         """Convert Chat Completions tools to Responses API format for gpt-5-codex.
@@ -280,24 +350,50 @@ class ResponsesAPIHandler:
             object='chat.completion',
         )
         
-        # Copy usage information if available
+        # Copy usage information if available - extract cached tokens properly
         usage = getattr(resp, 'usage', None) or (resp.get('usage') if hasattr(resp, 'get') else None)
         if usage:
             # Convert usage to proper format - Responses API uses input_tokens/output_tokens
             if isinstance(usage, dict):
+                input_tokens = usage.get('input_tokens', 0)
+                output_tokens = usage.get('output_tokens', 0)
+                
+                # Extract cached tokens from input_tokens_details
+                input_tokens_details = usage.get('input_tokens_details', {})
+                cached_tokens = input_tokens_details.get('cached_tokens', 0)
+                
                 completion_resp.usage = Usage(
-                    prompt_tokens=usage.get('input_tokens', 0),
-                    completion_tokens=usage.get('output_tokens', 0),
-                    total_tokens=usage.get('input_tokens', 0) + usage.get('output_tokens', 0)
+                    prompt_tokens=input_tokens,
+                    completion_tokens=output_tokens,
+                    total_tokens=input_tokens + output_tokens,
+                    prompt_tokens_details=PromptTokensDetails(
+                        cached_tokens=cached_tokens
+                    )
                 )
+                
+                # Log cache hit if tokens were cached
+                if cached_tokens > 0:
+                    logger.info(f"Cache hit! Cached tokens: {cached_tokens}, Non-cached: {input_tokens - cached_tokens}")
             else:
                 # Handle Pydantic usage object
                 input_tokens = getattr(usage, 'input_tokens', 0)
                 output_tokens = getattr(usage, 'output_tokens', 0)
+                
+                # Extract from input_tokens_details
+                input_details = getattr(usage, 'input_tokens_details', None)
+                cached_tokens = getattr(input_details, 'cached_tokens', 0) if input_details else 0
+                
                 completion_resp.usage = Usage(
                     prompt_tokens=input_tokens,
                     completion_tokens=output_tokens,
-                    total_tokens=input_tokens + output_tokens
+                    total_tokens=input_tokens + output_tokens,
+                    prompt_tokens_details=PromptTokensDetails(
+                        cached_tokens=cached_tokens
+                    )
                 )
+                
+                # Log cache hit if tokens were cached
+                if cached_tokens > 0:
+                    logger.info(f"Cache hit! Cached tokens: {cached_tokens}, Non-cached: {input_tokens - cached_tokens}")
         
         return completion_resp

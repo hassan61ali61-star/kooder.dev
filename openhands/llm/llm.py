@@ -56,6 +56,7 @@ RESPONSES_API_MODELS = [
 # cache prompt supporting models
 # remove this when we gemini and deepseek are supported
 CACHE_PROMPT_SUPPORTED_MODELS = [
+    # Claude models
     'claude-3-7-sonnet-20250219',
     'claude-3-5-sonnet-20241022',
     'claude-3-5-sonnet-20240620',
@@ -68,6 +69,12 @@ CACHE_PROMPT_SUPPORTED_MODELS = [
     'claude-sonnet-4*',
     'claude-haiku-4-5-20251001',
     'claude-opus-4*',
+    # OpenAI models with caching support
+    'gpt-5-codex',
+    'gpt-5*',
+    'o3-mini',
+    'gpt-4o',
+    'gpt-4o-mini',
 ]
 
 # function calling supporting models 
