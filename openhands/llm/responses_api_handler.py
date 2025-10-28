@@ -134,13 +134,13 @@ class ResponsesAPIHandler:
                 structured_msg = {
                     'type': 'message',
                     'role': 'developer',
-                    'content': self._format_content(content)
+                    'content': self._format_content(content, 'developer')
                 }
             elif role in ['user', 'assistant']:
                 structured_msg = {
                     'type': 'message',
                     'role': role,
-                    'content': self._format_content(content)
+                    'content': self._format_content(content, role)
                 }
                 # Handle tool calls in assistant messages
                 if role == 'assistant' and 'tool_calls' in msg:
@@ -157,29 +157,31 @@ class ResponsesAPIHandler:
                 structured_msg = {
                     'type': 'message',
                     'role': 'user',
-                    'content': self._format_content(f"Tool result ({tool_name}): {content}")
+                    'content': self._format_content(f"Tool result ({tool_name}): {content}", 'user')
                 }
             else:
                 # Fallback for unknown roles
                 structured_msg = {
                     'type': 'message',
                     'role': 'user',
-                    'content': self._format_content(content)
+                    'content': self._format_content(content, 'user')
                 }
             
             structured_messages.append(structured_msg)
         
         return structured_messages
     
-    def _format_content(self, content: str | list) -> str | list:
+    def _format_content(self, content: str | list, role: str) -> str | list:
         """Format content for Responses API.
         
         Converts Chat Completions content format to Responses API format.
-        Chat Completions uses 'text' type, but Responses API needs 'input_text'.
+        - User/Developer messages use 'input_text'
+        - Assistant messages use 'output_text'
         Also removes 'cache_control' which is not supported by Responses API.
         
         Args:
             content: Content in string or list format
+            role: Message role (user, assistant, developer) to determine content type
             
         Returns:
             Formatted content suitable for Responses API
@@ -195,9 +197,10 @@ class ResponsesAPIHandler:
                     # Caching is automatic based on prompt length (>1024 tokens)
                     item_copy.pop('cache_control', None)
                     
-                    # Map 'text' to 'input_text' for Responses API
+                    # Map 'text' based on role
                     if item_copy.get('type') == 'text':
-                        item_copy['type'] = 'input_text'
+                        # Assistant messages use 'output_text', others use 'input_text'
+                        item_copy['type'] = 'output_text' if role == 'assistant' else 'input_text'
                     # Map 'image_url' to 'input_image' for Responses API
                     elif item_copy.get('type') == 'image_url':
                         item_copy['type'] = 'input_image'
