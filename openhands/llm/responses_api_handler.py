@@ -1,0 +1,303 @@
+
+"""
+Responses API Handler for OpenHands LLM
+
+This module provides support for models that use the Responses API instead of 
+the Chat Completions API (e.g., gpt-5-codex, o3-mini). It handles the conversion 
+between Chat Completions format and Responses API format, including message 
+conversion, tool format conversion, and response format conversion.
+"""
+
+import time
+from typing import Any
+
+from litellm import ChatCompletionMessageToolCall
+from litellm import Message as LiteLLMMessage
+from litellm.types.utils import ModelResponse, Usage
+
+from openhands.core.exceptions import LLMResponseError
+from openhands.core.logger import openhands_logger as logger
+
+
+class ResponsesAPIHandler:
+    """Handler for models that use the Responses API instead of Chat Completions API."""
+
+    def handle(
+        self, llm_instance, messages: list[dict], kwargs: dict, mock_function_calling: bool, args: tuple
+    ) -> ModelResponse:
+        """Handle Responses API calls for models like gpt-5-codex.
+        
+        Args:
+            llm_instance: The LLM instance that owns this handler
+            messages: List of message dictionaries
+            kwargs: Additional keyword arguments for the API call
+            mock_function_calling: Whether function calling is being mocked
+            args: Additional positional arguments
+            
+        Returns:
+            ModelResponse: Response converted to Chat Completions format
+        """
+        from openhands.io import json
+        
+        # Convert messages to input string for Responses API
+        input_text = self._convert_messages_to_input(messages)
+        
+        # Convert tools format if present
+        if 'tools' in kwargs:
+            kwargs['tools'] = self._convert_tools_to_responses_format(kwargs['tools'])
+        
+        # Remove parameters not supported by Responses API
+        kwargs.pop('messages', None)
+        kwargs.pop('stop', None)
+        kwargs.pop('tool_choice', None)
+        kwargs.pop('extra_body', None)
+        
+        llm_instance.log_prompt(messages)
+        
+        import litellm
+        litellm.modify_params = llm_instance.config.modify_params
+        
+        start_time = time.time()
+        
+        # Call Responses API
+        resp = llm_instance._completion_unwrapped(input=input_text, *args, **kwargs)
+        
+        # Convert response back to Chat Completions format
+        resp = self._convert_responses_to_completion_format(resp, llm_instance.config.model)
+        
+        if not resp.get('choices') or len(resp['choices']) < 1:
+            logger.error(f'LLM response has no choices. Response: {resp}')
+            raise LLMResponseError('LLM response is empty or filtered.')
+        
+        latency = time.time() - start_time
+        response_id = resp.get('id', 'unknown')
+        llm_instance.metrics.add_response_latency(latency, response_id)
+        
+        message_back: str = resp['choices'][0]['message']['content'] or ''
+        tool_calls: list[ChatCompletionMessageToolCall] = resp['choices'][0][
+            'message'
+        ].get('tool_calls', [])
+        if tool_calls:
+            for tool_call in tool_calls:
+                fn_name = tool_call.function.name
+                fn_args = tool_call.function.arguments
+                message_back += f'\nFunction call: {fn_name}({fn_args})'
+        
+        llm_instance.log_response(message_back)
+        cost = llm_instance._post_completion(resp)
+        
+        if llm_instance.config.log_completions:
+            assert llm_instance.config.log_completions_folder is not None
+            log_file = os.path.join(
+                llm_instance.config.log_completions_folder,
+                f'{llm_instance.metrics.model_name.replace("/", "__")}-{time.time()}.json',
+            )
+            _d = {
+                'messages': messages,
+                'response': resp,
+                'args': args,
+                'kwargs': {k: v for k, v in kwargs.items() if k not in ('messages', 'client', 'input')},
+                'timestamp': time.time(),
+                'cost': cost,
+            }
+            import os
+            with open(log_file, 'w') as f:
+                f.write(json.dumps(_d))
+        
+        return resp
+    
+    def _convert_messages_to_input(self, messages: list[dict]) -> str:
+        """Convert Chat Completions messages to Responses API input string.
+        
+        Args:
+            messages: List of message dictionaries in Chat Completions format
+            
+        Returns:
+            str: Formatted input string for Responses API
+        """
+        input_parts = []
+        for msg in messages:
+            role = msg.get('role', 'user')
+            content = msg.get('content', '')
+            
+            if role == 'system':
+                input_parts.append(f"System: {content}")
+            elif role == 'user':
+                input_parts.append(f"User: {content}")
+            elif role == 'assistant':
+                input_parts.append(f"Assistant: {content}")
+                # Handle tool calls in assistant messages
+                if 'tool_calls' in msg:
+                    for tool_call in msg['tool_calls']:
+                        fn_name = tool_call['function']['name']
+                        fn_args = tool_call['function']['arguments']
+                        input_parts.append(f"Tool call: {fn_name}({fn_args})")
+            elif role == 'tool':
+                tool_name = msg.get('name', 'unknown')
+                input_parts.append(f"Tool result ({tool_name}): {content}")
+        
+        return "\n\n".join(input_parts)
+    
+    def _convert_tools_to_responses_format(self, tools: list[dict]) -> list[dict]:
+        """Convert Chat Completions tools to Responses API format for gpt-5-codex.
+        
+        Args:
+            tools: List of tool dictionaries in Chat Completions format
+            
+        Returns:
+            list[dict]: Tools in Responses API format
+        """
+        responses_tools = []
+        for tool in tools:
+            if tool.get('type') == 'function':
+                function = tool.get('function', {})
+                # Responses API expects the function properties at the top level
+                responses_tool = {
+                    'type': 'function',
+                    'name': function.get('name', ''),
+                    'description': function.get('description', ''),
+                }
+                # Add parameters if they exist
+                if 'parameters' in function:
+                    responses_tool['parameters'] = function['parameters']
+                
+                responses_tools.append(responses_tool)
+        return responses_tools
+
+    def _convert_responses_to_completion_format(self, resp: Any, model_name: str) -> ModelResponse:
+        """Convert Responses API response to Chat Completions format.
+        
+        Args:
+            resp: Response from Responses API
+            model_name: Name of the model being used
+            
+        Returns:
+            ModelResponse: Response in Chat Completions format
+        """
+        from openhands.io import json
+        
+        # Extract content from output - handle both dict and Pydantic objects
+        output = getattr(resp, 'output', None) or resp.get('output', [])
+        
+        content_parts = []
+        tool_calls = []
+        
+        for item in output:
+            # Handle both dict and Pydantic object access
+            item_type = getattr(item, 'type', None) or (item.get('type') if hasattr(item, 'get') else None)
+            
+            # Handle reasoning blocks (gpt-5-codex specific)
+            if item_type == 'reasoning':
+                # Get summary from reasoning
+                summary = getattr(item, 'summary', None) or (item.get('summary', []) if hasattr(item, 'get') else [])
+                for summary_item in summary:
+                    if isinstance(summary_item, str):
+                        content_parts.append(f"[Reasoning] {summary_item}")
+                    elif hasattr(summary_item, 'get'):
+                        text = summary_item.get('text', '')
+                        if text:
+                            content_parts.append(f"[Reasoning] {text}")
+            
+            # Handle message blocks
+            elif item_type == 'message':
+                # Get content from message item
+                content = getattr(item, 'content', None) or (item.get('content', []) if hasattr(item, 'get') else [])
+                
+                for content_item in content:
+                    # Check for BOTH 'text' and 'output_text' types (gpt-5-codex uses output_text)
+                    content_type = getattr(content_item, 'type', None) or (content_item.get('type') if hasattr(content_item, 'get') else None)
+                    
+                    if content_type in ('text', 'output_text'):
+                        text = getattr(content_item, 'text', None) or (content_item.get('text', '') if hasattr(content_item, 'get') else '')
+                        if text:
+                            content_parts.append(text)
+            
+            # Handle function calls (standard structured tool calls)
+            elif item_type == 'function_call':
+                # Standard function call with JSON arguments
+                tool_id = getattr(item, 'call_id', None) or (item.get('call_id', f"call_{int(time.time())}") if hasattr(item, 'get') else f"call_{int(time.time())}")
+                tool_name = getattr(item, 'name', None) or (item.get('name', '') if hasattr(item, 'get') else '')
+                tool_args = getattr(item, 'arguments', None) or (item.get('arguments', {}) if hasattr(item, 'get') else {})
+                
+                tool_calls.append(ChatCompletionMessageToolCall(
+                    id=tool_id,
+                    type='function',
+                    function={
+                        'name': tool_name,
+                        'arguments': json.dumps(tool_args) if isinstance(tool_args, dict) else tool_args,
+                    }
+                ))
+            
+            # Handle custom tool calls (free-form text, not used for standard OpenHands tools)
+            elif item_type == 'custom_tool_call':
+                # Custom tool call with raw text input
+                tool_id = getattr(item, 'call_id', None) or (item.get('call_id', f"call_{int(time.time())}") if hasattr(item, 'get') else f"call_{int(time.time())}")
+                tool_name = getattr(item, 'name', None) or (item.get('name', '') if hasattr(item, 'get') else '')
+                tool_input = getattr(item, 'input', None) or (item.get('input', '') if hasattr(item, 'get') else '')
+                
+                # For custom tools, try to parse the input as JSON if possible
+                try:
+                    tool_args = json.loads(tool_input) if isinstance(tool_input, str) else tool_input
+                except:
+                    # If not JSON, wrap in a generic structure
+                    tool_args = {'input': tool_input}
+                
+                tool_calls.append(ChatCompletionMessageToolCall(
+                    id=tool_id,
+                    type='function',
+                    function={
+                        'name': tool_name,
+                        'arguments': json.dumps(tool_args) if isinstance(tool_args, dict) else tool_args,
+                    }
+                ))
+        
+        # Combine all content - use empty string as default, not None
+        final_content = '\n'.join(content_parts) if content_parts else ''
+        
+        # Create message with proper content (empty string is valid, None can cause issues)
+        message = LiteLLMMessage(
+            role='assistant',
+            content=final_content,  # Always pass string, even if empty
+        )
+        if tool_calls:
+            message['tool_calls'] = tool_calls
+        
+        # Get response metadata - handle both dict and Pydantic
+        resp_id = getattr(resp, 'id', None) or (resp.get('id', 'unknown') if hasattr(resp, 'get') else 'unknown')
+        resp_model = getattr(resp, 'model', None) or (resp.get('model', model_name) if hasattr(resp, 'get') else model_name)
+        resp_created = getattr(resp, 'created_at', None) or (resp.get('created_at', int(time.time())) if hasattr(resp, 'get') else int(time.time()))
+        
+        # Create a proper ModelResponse using litellm's structure
+        completion_resp = ModelResponse(
+            id=resp_id,
+            choices=[{
+                'index': 0,
+                'message': message,
+                'finish_reason': 'stop',
+            }],
+            created=resp_created,
+            model=resp_model,
+            object='chat.completion',
+        )
+        
+        # Copy usage information if available
+        usage = getattr(resp, 'usage', None) or (resp.get('usage') if hasattr(resp, 'get') else None)
+        if usage:
+            # Convert usage to proper format - Responses API uses input_tokens/output_tokens
+            if isinstance(usage, dict):
+                completion_resp.usage = Usage(
+                    prompt_tokens=usage.get('input_tokens', 0),
+                    completion_tokens=usage.get('output_tokens', 0),
+                    total_tokens=usage.get('input_tokens', 0) + usage.get('output_tokens', 0)
+                )
+            else:
+                # Handle Pydantic usage object
+                input_tokens = getattr(usage, 'input_tokens', 0)
+                output_tokens = getattr(usage, 'output_tokens', 0)
+                completion_resp.usage = Usage(
+                    prompt_tokens=input_tokens,
+                    completion_tokens=output_tokens,
+                    total_tokens=input_tokens + output_tokens
+                )
+        
+        return completion_resp

@@ -17,6 +17,7 @@ from litellm import ChatCompletionMessageToolCall, ModelInfo, PromptTokensDetail
 from litellm import Message as LiteLLMMessage
 from litellm import completion as litellm_completion
 from litellm import completion_cost as litellm_completion_cost
+from litellm import responses as litellm_responses
 from litellm.exceptions import (
     RateLimitError,
 )
@@ -33,6 +34,7 @@ from openhands.llm.fn_call_converter import (
     convert_non_fncall_messages_to_fncall_messages,
 )
 from openhands.llm.metrics import Metrics
+from openhands.llm.responses_api_handler import ResponsesAPIHandler
 from openhands.llm.retry_mixin import RetryMixin
 
 __all__ = ['LLM']
@@ -44,6 +46,12 @@ LLM_RETRY_EXCEPTIONS: tuple[type[Exception], ...] = (
     litellm.InternalServerError,
     LLMNoResponseError,
 )
+
+# Models that use Responses API instead of Chat Completions API
+RESPONSES_API_MODELS = [
+    'gpt-5-codex',
+    'o3-mini',
+]
 
 # cache prompt supporting models
 # remove this when we gemini and deepseek are supported
@@ -164,6 +172,10 @@ class LLM(RetryMixin, DebugMixin):
         self.agent_name = agent_name
         self.model_info: ModelInfo | None = None
         self.retry_listener = retry_listener
+        
+        # Initialize the Responses API handler
+        self.responses_handler = ResponsesAPIHandler()
+        
         if self.config.log_completions:
             if self.config.log_completions_folder is None:
                 raise RuntimeError(
@@ -252,22 +264,45 @@ class LLM(RetryMixin, DebugMixin):
         ):
             kwargs.pop('top_p', None)
 
-        self._completion = partial(
-            litellm_completion,
-            model=self.config.model,
-            api_key=self.config.api_key.get_secret_value()
-            if self.config.api_key
-            else None,
-            base_url=self.config.base_url,
-            api_version=self.config.api_version,
-            custom_llm_provider=self.config.custom_llm_provider,
-            timeout=self.config.timeout,
-            drop_params=self.config.drop_params,
-            seed=self.config.seed,            
-            **kwargs,
+        # Check if this model uses Responses API
+        uses_responses_api = (
+            self.config.model in RESPONSES_API_MODELS
+            or self.config.model.split('/')[-1] in RESPONSES_API_MODELS
         )
 
+        if uses_responses_api:
+            # Use Responses API for gpt-5-codex and similar models
+            self._completion = partial(
+                litellm_responses,
+                model=self.config.model,
+                api_key=self.config.api_key.get_secret_value()
+                if self.config.api_key
+                else None,
+                base_url=self.config.base_url,
+                api_version=self.config.api_version,
+                custom_llm_provider=self.config.custom_llm_provider,
+                timeout=self.config.timeout,
+                **kwargs,
+            )
+        else:
+            # Use Chat Completions API for standard models
+            self._completion = partial(
+                litellm_completion,
+                model=self.config.model,
+                api_key=self.config.api_key.get_secret_value()
+                if self.config.api_key
+                else None,
+                base_url=self.config.base_url,
+                api_version=self.config.api_version,
+                custom_llm_provider=self.config.custom_llm_provider,
+                timeout=self.config.timeout,
+                drop_params=self.config.drop_params,
+                seed=self.config.seed,            
+                **kwargs,
+            )
+
         self._completion_unwrapped = self._completion
+        self._uses_responses_api = uses_responses_api
 
         @self.retry_decorator(
             num_retries=self.config.num_retries,
@@ -285,27 +320,23 @@ class LLM(RetryMixin, DebugMixin):
             mock_function_calling = not self.is_function_calling_active()
 
             # some callers might send the model and messages directly
-            # litellm allows positional args, like completion(model, messages, **kwargs)
             if len(args) > 1:
-                # ignore the first argument if it's provided (it would be the model)
-                # design wise: we don't allow overriding the configured values
-                # implementation wise: the partial function set the model as a kwarg already
-                # as well as other kwargs
                 messages = args[1] if len(args) > 1 else args[0]
                 kwargs['messages'] = messages
-
-                # remove the first args, they're sent in kwargs
                 args = args[2:]
             elif 'messages' in kwargs:
                 messages = kwargs['messages']
 
-            # ensure we work with a list of messages
             messages = messages if isinstance(messages, list) else [messages]
 
-            # handle conversion of to non-function calling messages if needed
+            # Handle Responses API conversion
+            if self._uses_responses_api:
+                return self.responses_handler.handle(self, messages, kwargs, mock_function_calling, args)
+
+            # Standard Chat Completions API handling (existing code)
             original_fncall_messages = copy.deepcopy(messages)
             mock_fncall_tools = None
-            # if the agent or caller has defined tools, and we mock via prompting, convert the messages
+            
             if mock_function_calling and 'tools' in kwargs:
                 messages = convert_fncall_messages_to_non_fncall_messages(
                     messages,
@@ -317,58 +348,40 @@ class LLM(RetryMixin, DebugMixin):
                 )
                 kwargs['messages'] = messages
 
-                # add stop words if the model supports it
                 if self.config.model not in MODELS_WITHOUT_STOP_WORDS:
                     kwargs['stop'] = STOP_WORDS
 
                 mock_fncall_tools = kwargs.pop('tools')
                 if 'openhands-lm' in self.config.model:
-                    # If we don't have this, we might run into issue when serving openhands-lm
-                    # using SGLang
-                    # BadRequestError: litellm.BadRequestError: OpenAIException - Error code: 400 - {'object': 'error', 'message': '400', 'type': 'Failed to parse fc related info to json format!', 'param': None, 'code': 400}
                     kwargs['tool_choice'] = 'none'
                 else:
-                    # tool_choice should not be specified when mocking function calling
                     kwargs.pop('tool_choice', None)
 
-            # if we have no messages, something went very wrong
             if not messages:
                 raise ValueError(
                     'The messages list is empty. At least one message is required.'
                 )
 
-            # log the entire LLM prompt
             self.log_prompt(messages)
-
-            # set litellm modify_params to the configured value
-            # True by default to allow litellm to do transformations like adding a default message, when a message is empty
-            # NOTE: this setting is global; unlike drop_params, it cannot be overridden in the litellm completion partial
             litellm.modify_params = self.config.modify_params
 
-            # if we're not using litellm proxy, remove the extra_body
             if 'litellm_proxy' not in self.config.model:
                 kwargs.pop('extra_body', None)
                  
-            # Record start time for latency measurement
             start_time = time.time()
-            # we don't support streaming here, thus we get a ModelResponse
             resp: ModelResponse = self._completion_unwrapped(*args, **kwargs)
 
-            # Check if choices are empty, which can happen with content filtering
             if not resp.choices:
                 from openhands.core.exceptions import LLMResponseError
-
                 logger.error(f'LLM response has no choices. Response: {resp}')
                 raise LLMResponseError('LLM response is empty or filtered.')
 
-            # Calculate and record latency
             latency = time.time() - start_time
             response_id = resp.get('id', 'unknown')
             self.metrics.add_response_latency(latency, response_id)
 
             non_fncall_response = copy.deepcopy(resp)
 
-            # if we mocked function calling, and we have tools, convert the response back to function calling format
             if mock_function_calling and mock_fncall_tools is not None:
                 if len(resp.choices) < 1:
                     raise LLMNoResponseError(
@@ -389,7 +402,6 @@ class LLM(RetryMixin, DebugMixin):
                     )
                 resp.choices[0].message = fn_call_response_message
 
-            # Check if resp has 'choices' key with at least one item
             if not resp.get('choices') or len(resp['choices']) < 1:
                 raise LLMNoResponseError(
                     'Response choices is less than 1 - This is only seen in Gemini models so far. Response: '
@@ -406,22 +418,16 @@ class LLM(RetryMixin, DebugMixin):
                     fn_args = tool_call.function.arguments
                     message_back += f'\nFunction call: {fn_name}({fn_args})'
 
-            # log the LLM response
             self.log_response(message_back)
-
-            # post-process the response first to calculate cost
             cost = self._post_completion(resp)
 
-            # log for evals or other scripts that need the raw completion
             if self.config.log_completions:
                 assert self.config.log_completions_folder is not None
                 log_file = os.path.join(
                     self.config.log_completions_folder,
-                    # use the metric model name (for draft editor)
                     f'{self.metrics.model_name.replace("/", "__")}-{time.time()}.json',
                 )
 
-                # set up the dict to be logged
                 _d = {
                     'messages': messages,
                     'response': resp,
@@ -435,12 +441,8 @@ class LLM(RetryMixin, DebugMixin):
                     'cost': cost,
                 }
 
-                # if non-native function calling, save messages/response separately
                 if mock_function_calling:
-                    # Overwrite response as non-fncall to be consistent with messages
                     _d['response'] = non_fncall_response
-
-                    # Save fncall_messages/response separately
                     _d['fncall_messages'] = original_fncall_messages
                     _d['fncall_response'] = resp
                 with open(log_file, 'w') as f:
