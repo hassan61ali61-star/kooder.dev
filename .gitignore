@@ -240,3 +240,5 @@ containers/runtime/code
 Task_*.md
 task_store.md
 test_tasks.md
+docker-compose.yml
+docker-compose.dev.yml
