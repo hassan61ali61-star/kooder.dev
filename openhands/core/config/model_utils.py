@@ -36,8 +36,8 @@ ANTHROPIC_MODEL_SUBSTRS = [
 GPT_MODEL_SUBSTRS = [
     # OpenAI models
     'o3',
-    'gpt-5-2025-08-07',
-    'gpt-5',
+    # 'gpt-5-2025-08-07',  # GPT-5 models removed per user request
+    # 'gpt-5',             # GPT-5 models removed per user request
     
     # Moonshot models
     # 'moonshot/kimi-k2-0711-preview',

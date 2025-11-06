@@ -334,8 +334,9 @@ class LLMFactory:
             temperature=1.0,  # Default temperature
             reasoning_effort='high',
         )
-        if model.startswith("gpt-5"):
-            llm_config.native_tool_calling = True
+        # GPT-5 models removed per user request
+        # if model.startswith("gpt-5"):
+        #     llm_config.native_tool_calling = True
         # Apply provider-specific settings
         if provider == "mistral":
             llm_config.temperature = 0.7  # Mistral works better with lower temperature

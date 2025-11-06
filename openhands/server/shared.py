@@ -95,28 +95,28 @@ openai_model = LLMConfig(
     temperature=1.0,
     reasoning_effort='high',
 )
-gpt_5 = openai_model = LLMConfig(
-    model="gpt-5",
-    api_key=SecretStr(os.environ.get("OPENAI_API_KEY", "")),
-    temperature=1.0,
-    reasoning_effort='high',
-    native_tool_calling=True,
-)
-gpt_5_mini = openai_model = LLMConfig(
-    model="gpt-5-mini-2025-08-07",
-    api_key=SecretStr(os.environ.get("OPENAI_API_KEY", "")),
-    temperature=1.0,
-    reasoning_effort='high',
-    verbosity='high', 
-)
-gpt_5_nano = openai_model = LLMConfig(
-    model="gpt-5-nano-2025-08-07",
-    api_key=SecretStr(os.environ.get("OPENAI_API_KEY", "")),
-    temperature=1.0,
-    reasoning_effort='high',
-    verbosity='high',  
-
-)
+# GPT-5 models removed per user request
+# gpt_5 = openai_model = LLMConfig(
+#     model="gpt-5",
+#     api_key=SecretStr(os.environ.get("OPENAI_API_KEY", "")),
+#     temperature=1.0,
+#     reasoning_effort='high',
+#     native_tool_calling=True,
+# )
+# gpt_5_mini = openai_model = LLMConfig(
+#     model="gpt-5-mini-2025-08-07",
+#     api_key=SecretStr(os.environ.get("OPENAI_API_KEY", "")),
+#     temperature=1.0,
+#     reasoning_effort='high',
+#     verbosity='high', 
+# )
+# gpt_5_nano = openai_model = LLMConfig(
+#     model="gpt-5-nano-2025-08-07",
+#     api_key=SecretStr(os.environ.get("OPENAI_API_KEY", "")),
+#     temperature=1.0,
+#     reasoning_effort='high',
+#     verbosity='high',  
+# )
 # Azure OpenAI o4-mini configuration
 azure_o4_mini = LLMConfig(
     model="azure/o4-mini",
@@ -183,9 +183,10 @@ config.llms["bedrock_model"] = bedrock_model  # Anthropic via AWS
 config.llms["azure_o4_mini"] = azure_o4_mini  # OpenAI via Azure
 # config.llms["kimi_k2_model"] = kimi_k2_model  # Disabled - Moonshot
 # config.llms["qwen_model"] = qwen_model  # Disabled - Qwen
-config.llms["gpt_5"] = gpt_5  # OpenAI GPT-5
-config.llms["gpt_5_mini"] = gpt_5_mini  # OpenAI GPT-5 Mini
-config.llms["gpt_5_nano"] = gpt_5_nano  # OpenAI GPT-5 Nano
+# GPT-5 models removed per user request
+# config.llms["gpt_5"] = gpt_5  # OpenAI GPT-5
+# config.llms["gpt_5_mini"] = gpt_5_mini  # OpenAI GPT-5 Mini
+# config.llms["gpt_5_nano"] = gpt_5_nano  # OpenAI GPT-5 Nano
 config.llms["conversation_title_llm"] = conversation_title_llm  # VertixAI (Google)
 
 # Configure agent configs to use specific LLMs

@@ -3,7 +3,7 @@
 Responses API Handler for OpenHands LLM
 
 This module provides support for models that use the Responses API instead of 
-the Chat Completions API (e.g., gpt-5-codex, o3-mini). It handles the conversion 
+the Chat Completions API (e.g., o3-mini). It handles the conversion 
 between Chat Completions format and Responses API format, including message 
 conversion, tool format conversion, and response format conversion.
 """
@@ -26,7 +26,7 @@ class ResponsesAPIHandler:
     def handle(
         self, llm_instance, messages: list[dict], kwargs: dict, mock_function_calling: bool, args: tuple
     ) -> ModelResponse:
-        """Handle Responses API calls for models like gpt-5-codex.
+        """Handle Responses API calls for models like o3-mini.
         
         Args:
             llm_instance: The LLM instance that owns this handler
@@ -237,7 +237,7 @@ class ResponsesAPIHandler:
         return None
     
     def _convert_tools_to_responses_format(self, tools: list[dict]) -> list[dict]:
-        """Convert Chat Completions tools to Responses API format for gpt-5-codex.
+        """Convert Chat Completions tools to Responses API format for o3-mini.
         
         Args:
             tools: List of tool dictionaries in Chat Completions format
@@ -284,7 +284,7 @@ class ResponsesAPIHandler:
             # Handle both dict and Pydantic object access
             item_type = getattr(item, 'type', None) or (item.get('type') if hasattr(item, 'get') else None)
             
-            # Handle reasoning blocks (gpt-5-codex specific)
+            # Handle reasoning blocks (o3-mini specific)
             if item_type == 'reasoning':
                 # Get summary from reasoning
                 summary = getattr(item, 'summary', None) or (item.get('summary', []) if hasattr(item, 'get') else [])
@@ -302,7 +302,7 @@ class ResponsesAPIHandler:
                 content = getattr(item, 'content', None) or (item.get('content', []) if hasattr(item, 'get') else [])
                 
                 for content_item in content:
-                    # Check for BOTH 'text' and 'output_text' types (gpt-5-codex uses output_text)
+                    # Check for BOTH 'text' and 'output_text' types (o3-mini uses output_text)
                     content_type = getattr(content_item, 'type', None) or (content_item.get('type') if hasattr(content_item, 'get') else None)
                     
                     if content_type in ('text', 'output_text'):

@@ -391,7 +391,7 @@ def test_defaults_dict_after_updates(default_config):
 
 def test_invalid_toml_format(monkeypatch, temp_toml_file, default_config):
     # Invalid TOML format doesn't break the configuration
-    monkeypatch.setenv('LLM_MODEL', 'gpt-5-turbo-1106')
+    monkeypatch.setenv('LLM_MODEL', 'claude-sonnet-4-5-20250929')
     monkeypatch.setenv('WORKSPACE_MOUNT_PATH', '/home/user/project')
     monkeypatch.delenv('LLM_API_KEY', raising=False)
 
@@ -403,7 +403,7 @@ def test_invalid_toml_format(monkeypatch, temp_toml_file, default_config):
     default_config.jwt_secret = None  # prevent leak
     for llm in default_config.llms.values():
         llm.api_key = None  # prevent leak
-    assert default_config.get_llm_config().model == 'gpt-5-turbo-1106'
+    assert default_config.get_llm_config().model == 'claude-sonnet-4-5-20250929'
     assert default_config.get_llm_config().custom_llm_provider is None
     assert default_config.workspace_mount_path == '/home/user/project'
 
