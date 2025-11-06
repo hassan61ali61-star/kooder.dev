@@ -63,22 +63,7 @@ export const MODEL_CATALOG: Record<ProviderId, ModelOption[]> = {
     },
   ],
   openai: [
-    {
-      id: "gpt-5-codex",
-      name: "gpt-5-codex",
-      info: "Best OpenAI model for coding tasks",
-      recommended: true,
-    },
-    {
-      id: "gpt-5",
-      name: "gpt-5",
-      info: "Latest GPT-5 model",
-    },
-    // {
-    //   id: "gpt-5-nano",
-    //   name: "gpt-5-nano",
-    //   info: "Smallest GPT-5 variant",
-    // },
+    // GPT-5 models have been removed per user request
   ],
   // vertixai: [
   //   {
@@ -200,7 +185,7 @@ export const VERIFIED_MODELS = Array.from(
 
 // For normalizing LiteLLM responses missing provider prefix
 export const VERIFIED_OPENAI_MODELS = [
-  "gpt-5",
+  // GPT-5 models have been removed per user request
   // "gpt-5-mini",
   // "gpt-5-nano",
   // "gpt-4o",
@@ -259,17 +244,17 @@ export const AGENT_MODEL_ALLOWLIST: Record<
   }
 > = {
   Kooder: {
-    providers: ["openai", "anthropic"], // Removed moonshot
+    providers: ["anthropic"], // Removed openai and moonshot since GPT-5 models were removed
     modelsByProvider: {
-      openai: ["gpt-5-codex","gpt-5"],
+      // openai: [], // GPT-5 models removed per user request
       anthropic: ["claude-sonnet-4-5-20250929", "claude-haiku-4-5-20251001", "claude-sonnet-4-20250514", "claude-opus-4-1-20250805"], // Fixed typo
       // moonshot: ["moonshot/kimi-k2-0711-preview", "moonshot/kimi-k2-instruct"],
     },
   },
   Executor: {
-    providers: ["anthropic", "openai"], // Removed moonshot
+    providers: ["anthropic"], // Removed openai and moonshot since GPT-5 models were removed
     modelsByProvider: {
-      openai: ["gpt-5-codex","gpt-5"],
+      // openai: [], // GPT-5 models removed per user request
       anthropic: ["claude-sonnet-4-5-20250929", "claude-haiku-4-5-20251001", "claude-sonnet-4-20250514", "claude-opus-4-1-20250805"],
       // moonshot: ["moonshot/kimi-k2-0711-preview", "moonshot/kimi-k2-instruct"],
     },
@@ -283,20 +268,20 @@ export const AGENT_MODEL_ALLOWLIST: Record<
     },
   },
   CodeSeeker: {
-    providers: ["anthropic", "openai","vertixai", "moonshot"],
+    providers: ["anthropic", "vertixai", "moonshot"], // Removed openai since GPT-5 models were removed
     modelsByProvider: {
       anthropic: ["claude-sonnet-4-5-20250929", "claude-haiku-4-5-20251001", "claude-sonnet-4-20250514", "claude-opus-4-1-20250805"],
-      openai: ["gpt-5-codex","gpt-5"],
+      // openai: [], // GPT-5 models removed per user request
       moonshot: ["moonshot/kimi-k2-0711-preview", "moonshot/kimi-k2-instruct"],
       vertixai: ["gemini/gemini-2.5-flash", "gemini/gemini-2.5-flash-lite"],
     },
   },
   // Add this:
   Reviewer: {
-    providers: ["anthropic", "openai"],
+    providers: ["anthropic"], // Removed openai since GPT-5 models were removed
     modelsByProvider: {
       anthropic: ["claude-sonnet-4-5-20250929", "claude-haiku-4-5-20251001", "claude-sonnet-4-20250514", "claude-opus-4-1-20250805"],
-      openai: ["gpt-5-codex","gpt-5"],
+      // openai: [], // GPT-5 models removed per user request
     },
   },
 };
